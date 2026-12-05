@@ -977,6 +977,103 @@ def _fetch_live_l2_orderbook(symbol: str, limit: int = 100) -> dict:
 
 
 _OPTIONS_SURFACE_CACHE = {}
+_BTC_15M_CACHE = {"ts": 0.0, "closes": []}
+_GLOBAL_RADAR_CACHE = {}
+_GLOBAL_RADAR_HIST = {}
+_HLP_CACHE = {"ts": 0.0, "tracker": None, "ok": False}
+_SPOOF_TRACKERS = {}
+_PREV_L2_BOOKS = {}
+
+
+def _fetch_btc_15m_closes_cached(limit: int = 100) -> list:
+    """Cached 45s BTCUSDT 15m close series for Cross-Asset Lead-Lag propagation."""
+    now = time.time()
+    if (now - float(_BTC_15M_CACHE.get("ts") or 0.0)) < 45.0 and len(_BTC_15M_CACHE.get("closes") or []) >= 30:
+        return list(_BTC_15M_CACHE["closes"])
+    try:
+        r = requests.get(
+            f"https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit={int(limit)}",
+            timeout=3.0,
+            verify=True,
+        )
+        if r.status_code == 200:
+            rows = r.json() or []
+            closes = [float(x[4]) for x in rows if isinstance(x, (list, tuple)) and len(x) > 4]
+            if len(closes) >= 20:
+                _BTC_15M_CACHE["ts"] = now
+                _BTC_15M_CACHE["closes"] = closes
+                return list(closes)
+    except Exception as exc:
+        logger.debug("_fetch_btc_15m_closes_cached failed: %s", exc)
+    return list(_BTC_15M_CACHE.get("closes") or [])
+
+
+def _fetch_spot_klines_15m(pair: str, limit: int = 120) -> list:
+    """Fetch Binance Spot 15m klines for Spot vs Perpetual CVD Divergence (Pilar 10)."""
+    try:
+        from features.spot_perp_leadlag import fetch_binance_spot_klines
+        return fetch_binance_spot_klines(pair, interval="15m", limit=int(limit), timeout=3.0, closed_only=True) or []
+    except Exception as exc:
+        logger.debug("_fetch_spot_klines_15m failed for %s: %s", pair, exc)
+    return []
+
+
+def _fetch_cached_global_radar(pair: str, spot_px: float, binance_oi: float, binance_funding: float) -> dict:
+    """Fetch Coinbase US Institutional Premium + Bybit/OKX Global OI & Funding Dispersion (60s TTL)."""
+    now = time.time()
+    cached = _GLOBAL_RADAR_CACHE.get(pair)
+    if cached and (now - cached[0] < 60.0):
+        return dict(cached[1])
+    hist = _GLOBAL_RADAR_HIST.setdefault(pair, {"prem": [], "oi": []})
+    try:
+        from features.global_radar import fetch_global_liquidity_radar
+        res = fetch_global_liquidity_radar(
+            symbol=pair,
+            binance_spot_price=spot_px if spot_px > 0 else None,
+            binance_oi=float(binance_oi or 0.0),
+            binance_funding=float(binance_funding or 0.0),
+            premium_history_bps=hist["prem"][-60:] if hist["prem"] else None,
+            global_oi_history=hist["oi"][-60:] if hist["oi"] else None,
+            timeout=2.5,
+        )
+        if isinstance(res, dict):
+            if res.get("status") == "OK" and res.get("cb_prem_bps") is not None:
+                hist["prem"].append(float(res["cb_prem_bps"]))
+                hist["prem"] = hist["prem"][-120:]
+            if float(res.get("oi_global") or 0.0) > 0:
+                hist["oi"].append(float(res["oi_global"]))
+                hist["oi"] = hist["oi"][-120:]
+            res["available"] = (res.get("status") == "OK") or (int(res.get("venues_online") or 0) > 0)
+            _GLOBAL_RADAR_CACHE[pair] = (now, res)
+            return dict(res)
+    except Exception as exc:
+        logger.debug("_fetch_cached_global_radar failed for %s: %s", pair, exc)
+    return {"available": False, "status": "UNAVAILABLE", "venues_online": 0, "cb_prem_bps": None, "cb_prem_zscore": 0.0}
+
+
+def _fetch_cached_hlp_signal(pair: str) -> dict:
+    """Fetch Hyperliquid HLP Vault Whale Spillover signal (45s TTL global vault fetch)."""
+    now = time.time()
+    try:
+        from features.hyperliquid_radar import HLPSpilloverTracker, fetch_hlp_vault_state
+        tracker = _HLP_CACHE.get("tracker")
+        if tracker is None:
+            tracker = HLPSpilloverTracker()
+            _HLP_CACHE["tracker"] = tracker
+        if (now - float(_HLP_CACHE.get("ts") or 0.0)) >= 45.0:
+            raw = fetch_hlp_vault_state(timeout=2.5)
+            _HLP_CACHE["ts"] = now
+            if isinstance(raw, dict) and raw:
+                tracker.ingest_clearinghouse_state(raw, now_ms=int(now * 1000))
+                _HLP_CACHE["ok"] = True
+        if _HLP_CACHE.get("ok"):
+            sig = tracker.get_coin_signal(pair)
+            if isinstance(sig, dict):
+                sig["available"] = True
+                return sig
+    except Exception as exc:
+        logger.debug("_fetch_cached_hlp_signal failed for %s: %s", pair, exc)
+    return {"available": False, "state": "UNAVAILABLE", "z_delta_hlp": 0.0}
 
 
 def _fetch_live_agg_trades(pair: str, limit: int = 1000) -> list:
@@ -1095,7 +1192,8 @@ def layer1_scanning(symbol: str):
     except Exception:
         pass
 
-    # Parallel institutional deep-data fetch (1,000x 15m bars + 100-lvl L2 book + 1,000 aggTrades + 200 OI bars)
+    # Parallel institutional deep-data fetch (1,000x 15m bars + 100-lvl L2 book + 1,000 aggTrades + 200 OI bars
+    # + 120x 15m Spot klines + 100x 15m BTC leader klines + Global Cross-Exchange Radar + Hyperliquid HLP Vault)
     def _fetch_15m_deep():
         try:
             kr = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=1000", timeout=4.0, verify=True)
@@ -1105,19 +1203,37 @@ def layer1_scanning(symbol: str):
             logger.warning("15m deep klines fetch failed for %s: %s", symbol, exc)
         return []
 
+    _live_px_l1 = float(data_1h.get("live_price") or data_1h.get("current_price") or 0.0)
+    _oi_dict_l1 = data_1h.get("open_interest") if isinstance(data_1h.get("open_interest"), dict) else {}
+    _oi_usd_l1 = float(_oi_dict_l1.get("open_interest", 0.0) or 0.0) * _live_px_l1 if _live_px_l1 > 0 else 0.0
+    _fr_pre_l1 = data_1h.get("funding_rate") if isinstance(data_1h.get("funding_rate"), dict) else {}
+    _fr_raw_pre = float(_fr_pre_l1.get("funding_rate_raw", _fr_pre_l1.get("rate", 0.0)) or 0.0)
+
     book = {}
     kl_15m = []
     agg_trades = []
     oi_series = []
-    with _TPE(max_workers=4) as _ex_l1:
+    spot_kl_15m = []
+    btc_closes_15m = []
+    global_radar_info = {"available": False}
+    hlp_info = {"available": False, "state": "UNAVAILABLE"}
+    with _TPE(max_workers=8) as _ex_l1:
         _f_bk = _ex_l1.submit(_fetch_live_l2_orderbook, symbol, 100)
         _f_15 = _ex_l1.submit(_fetch_15m_deep)
         _f_ag = _ex_l1.submit(_fetch_live_agg_trades, pair, 1000)
         _f_oi = _ex_l1.submit(_fetch_oi_history, pair, "15m", 200)
+        _f_sp = _ex_l1.submit(_fetch_spot_klines_15m, pair, 120)
+        _f_bt = _ex_l1.submit(_fetch_btc_15m_closes_cached, 100) if not pair.startswith("BTC") else None
+        _f_gr = _ex_l1.submit(_fetch_cached_global_radar, pair, _live_px_l1, _oi_usd_l1, _fr_raw_pre)
+        _f_hl = _ex_l1.submit(_fetch_cached_hlp_signal, pair)
         book = _f_bk.result() or {}
         kl_15m = _f_15.result() or []
         agg_trades = _f_ag.result() or []
         oi_series = _f_oi.result() or []
+        spot_kl_15m = _f_sp.result() or []
+        btc_closes_15m = (_f_bt.result() or []) if _f_bt is not None else []
+        global_radar_info = _f_gr.result() or {"available": False}
+        hlp_info = _f_hl.result() or {"available": False, "state": "UNAVAILABLE"}
 
     # === 28-PILLAR MATHEMATICAL & MICROSTRUCTURE PROOF ENGINE ===
     ofi_info = {"obi_weighted_20": 0.0, "obi_depth_100": 0.0, "book_levels_analyzed": 0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}
@@ -1136,6 +1252,7 @@ def layer1_scanning(symbol: str):
     closes_15m = [float(x[4]) for x in kl_15m if len(x) > 4]
     highs_15m = [float(x[2]) for x in kl_15m if len(x) > 4]
     lows_15m = [float(x[3]) for x in kl_15m if len(x) > 4]
+    vols_15m = [float(x[5]) for x in kl_15m if len(x) > 5]
     try:
         if closes_15m:
             from features.regime import hurst_exponent, variance_ratio, detect_market_regime
@@ -1146,6 +1263,54 @@ def layer1_scanning(symbol: str):
                 stat_regime = reg_obj["regime"]
     except Exception as exc:
         logger.warning("15m regime analysis failed for %s: %s", symbol, exc)
+
+    # Multi-Timeframe 538-Factor Quant Matrix (15m Execution + 1H Tactical + 4H Structural = 1,614 factor evaluations!)
+    qf_15m = None
+    try:
+        if len(closes_15m) >= 60 and len(vols_15m) == len(closes_15m):
+            from quant_factors import evaluate_all_quant_factors
+            _q15 = evaluate_all_quant_factors(
+                closes_15m[-500:], highs_15m[-500:], lows_15m[-500:], vols_15m[-500:],
+                funding_data=data_1h.get("funding_rate"),
+                open_interest_data=data_1h.get("open_interest"),
+                long_short_data=data_1h.get("long_short_ratio"),
+            )
+            qf_15m = {
+                "composite_quant_score": _q15.get("composite_quant_score", 50.0),
+                "signal": _q15.get("signal", "NEUTRAL"),
+                "total_factors_evaluated": _q15.get("total_factors_evaluated", 0),
+                "pillars": _q15.get("pillars", {}),
+            }
+    except Exception as exc:
+        logger.debug("15m 538-factor quant eval skipped for %s: %s", symbol, exc)
+
+    qf_4h = data_4h.get("quant_factors_4h") if isinstance(data_4h, dict) else None
+    _q15_sc = float((qf_15m or {}).get("composite_quant_score", 50.0) or 50.0)
+    _q1h_sc = float(qf_summary.get("composite_quant_score", 50.0) or 50.0)
+    _q4h_sc = float((qf_4h or {}).get("composite_quant_score", 50.0) or 50.0)
+    _mtf_bull_cnt = int(_q15_sc >= 54.0) + int(_q1h_sc >= 54.0) + int(_q4h_sc >= 54.0)
+    _mtf_bear_cnt = int(_q15_sc <= 46.0) + int(_q1h_sc <= 46.0) + int(_q4h_sc <= 46.0)
+    _mtf_q_consensus = (
+        "ALIGNED_BULL" if _mtf_bull_cnt == 3
+        else ("ALIGNED_BEAR" if _mtf_bear_cnt == 3
+              else ("LEAN_BULL" if _mtf_bull_cnt >= 2
+                    else ("LEAN_BEAR" if _mtf_bear_cnt >= 2 else "MIXED")))
+    )
+    _total_mtf_factors = (
+        int((qf_15m or {}).get("total_factors_evaluated", 0) or 0)
+        + int(qf_summary.get("total_factors_evaluated", 538) or 538)
+        + int((qf_4h or {}).get("total_factors_evaluated", 0) or 0)
+    )
+    mtf_quant_matrix = {
+        "score_15m": round(_q15_sc, 2) if qf_15m else None,
+        "signal_15m": (qf_15m or {}).get("signal"),
+        "score_1h": round(_q1h_sc, 2),
+        "signal_1h": qf_summary.get("signal", "NEUTRAL"),
+        "score_4h": round(_q4h_sc, 2) if qf_4h else None,
+        "signal_4h": (qf_4h or {}).get("signal"),
+        "consensus": _mtf_q_consensus,
+        "total_factors_mtf": _total_mtf_factors,
+    }
 
     # Feature #3: Compute 15m Micro-Timing Exhaustion Indicators (zero extra API calls, uses kl_15m)
     micro_15m = {"rsi_15m": 50.0, "ema20_15m": 0.0, "atr_15m": 0.0, "dist_ema20_atr_15m": 0.0, "available": False}
@@ -1235,6 +1400,8 @@ def layer1_scanning(symbol: str):
     hawkes_info = {"state": "BASELINE", "ratio_minus": 1.0, "ratio_plus": 1.0, "block_long": False, "block_short": False}
     agg_buy_usd = 0.0
     agg_sell_usd = 0.0
+    agg_buy_base = 0.0
+    agg_sell_base = 0.0
     try:
         if agg_trades:
             from features.hawkes import HawkesCascadeTracker
@@ -1250,8 +1417,10 @@ def layer1_scanning(symbol: str):
                     side_t = "SELL" if is_sell else "BUY"
                     if is_sell:
                         agg_sell_usd += val_usd
+                        agg_sell_base += qty_t
                     else:
                         agg_buy_usd += val_usd
+                        agg_buy_base += qty_t
                     hk.update_event(t_s, side_t, val_usd)
                     last_t = t_s
             if last_t is not None:
@@ -1306,6 +1475,215 @@ def layer1_scanning(symbol: str):
     except Exception:
         pass
 
+    # =========================================================================
+    # 7 ORTHOGONAL INSTITUTIONAL ALPHA MODULES (ALL WIRED, ZERO FAKE DATA)
+    # =========================================================================
+    # 1. Spot vs Perpetual CVD Divergence (Pilar 10)
+    spot_perp_info = {"available": False, "signal_regime": "UNAVAILABLE", "d_sp": 0.0, "veto_long": False, "veto_short": False, "leveraged_bull_trap": False, "stealth_accumulation": False}
+    try:
+        if len(spot_kl_15m) >= 24 and len(kl_15m) >= 24:
+            from features.spot_perp_leadlag import compute_spot_perp_divergence
+            _oi_delta_pct = None
+            if len(oi_series) >= 5 and oi_series[-5] > 0:
+                _oi_delta_pct = ((oi_series[-1] - oi_series[-5]) / oi_series[-5]) * 100.0
+            _px_delta_pct = ((closes_15m[-1] - closes_15m[-5]) / closes_15m[-5] * 100.0) if len(closes_15m) >= 5 and closes_15m[-5] > 0 else None
+            _sp_res = compute_spot_perp_divergence(
+                spot_kl_15m[-120:], kl_15m[-120:],
+                z_window=min(48, len(spot_kl_15m), len(kl_15m)),
+                delta_oi_pct=_oi_delta_pct,
+                delta_price_pct=_px_delta_pct,
+            )
+            if isinstance(_sp_res, dict) and _sp_res.get("status") != "INSUFFICIENT_DATA":
+                spot_perp_info = {**_sp_res, "available": True}
+    except Exception as exc:
+        logger.debug("spot_perp_leadlag skipped for %s: %s", symbol, exc)
+
+    # 2. Fractional Differentiation (FFD) + Kyle's Lambda Book Fragility (Pilar 11)
+    fracdiff_info = {"available": False, "ffd_price_zscore": 0.0, "ffd_oi_zscore": 0.0}
+    kyle_info = {"available": False, "kyle_lambda": 0.0, "kyle_lambda_zscore": 0.0, "fragility_zscore": 0.0, "is_book_fragile": False}
+    try:
+        if len(closes_15m) >= 40:
+            from features.fracdiff_kyle import compute_fracdiff_features, compute_kyles_lambda
+            _fd_res = compute_fracdiff_features(
+                closes_15m[-300:],
+                oi_series=oi_series[-300:] if len(oi_series) >= 40 else None,
+            )
+            if isinstance(_fd_res, dict):
+                fracdiff_info = {
+                    "available": True,
+                    "d": _fd_res.get("d", 0.35),
+                    "ffd_price": round(float(_fd_res.get("ffd_price", 0.0) or 0.0), 5),
+                    "ffd_price_zscore": round(float(_fd_res.get("ffd_price_zscore", 0.0) or 0.0), 3),
+                    "ffd_oi_zscore": round(float(_fd_res.get("ffd_oi_zscore", 0.0) or 0.0), 3),
+                    "corr_with_log_price": round(float(_fd_res.get("corr_with_log_price", 0.0) or 0.0), 3),
+                }
+            # Compute signed 15m bar volume directly from Binance kline taker_buy_base_vol (idx 9) vs total vol (idx 5)
+            _sv_15m = []
+            for _row in kl_15m[-120:]:
+                if len(_row) > 9:
+                    _tv = float(_row[5] or 0.0)
+                    _tb = float(_row[9] or 0.0)
+                    _sv_15m.append(2.0 * _tb - _tv)
+            if len(_sv_15m) >= 25:
+                _kl_res = compute_kyles_lambda(closes_15m[-len(_sv_15m):], _sv_15m, window=20, z_window=min(60, len(_sv_15m)))
+                if isinstance(_kl_res, dict):
+                    kyle_info = {
+                        "available": True,
+                        "kyle_lambda": round(float(_kl_res.get("kyle_lambda", 0.0) or 0.0), 8),
+                        "kyle_lambda_zscore": round(float(_kl_res.get("kyle_lambda_zscore", 0.0) or 0.0), 3),
+                        "fragility_zscore": round(float(_kl_res.get("fragility_zscore", 0.0) or 0.0), 3),
+                        "is_book_fragile": bool(_kl_res.get("is_book_fragile", False)),
+                    }
+    except Exception as exc:
+        logger.debug("fracdiff_kyle skipped for %s: %s", symbol, exc)
+
+    # 3. Cross-Asset BTC -> Altcoin Lead-Lag Propagation (Pilar 14)
+    leadlag_info = {"available": False, "beta": 1.0, "catchup_gap_pct": 0.0, "impulse_active": False, "impulse_direction": "NONE"}
+    try:
+        if not pair.startswith("BTC") and len(btc_closes_15m) >= 25 and len(closes_15m) >= 25:
+            from features.cross_asset_leadlag import compute_cross_asset_leadlag
+            _n_ll = min(len(btc_closes_15m), len(closes_15m), 96)
+            _ll_res = compute_cross_asset_leadlag(
+                btc_closes_15m[-_n_ll:],
+                {pair: closes_15m[-_n_ll:]},
+                alt_micro_dict={pair: {"obi_20": obi_20}},
+                window=min(60, _n_ll - 1),
+            )
+            if isinstance(_ll_res, dict):
+                _alt_gap = (_ll_res.get("altcoin_gaps") or {}).get(pair) or {}
+                leadlag_info = {
+                    "available": True,
+                    "beta": round(float(_alt_gap.get("beta", 1.0) or 1.0), 3),
+                    "catchup_gap_pct": round(float(_alt_gap.get("catchup_gap_pct", _alt_gap.get("gap_pct", 0.0)) or 0.0), 4),
+                    "catchup_zscore": round(float(_alt_gap.get("catchup_zscore", _alt_gap.get("gap_zscore", 0.0)) or 0.0), 3),
+                    "leader_impulse_sigma": round(float(_ll_res.get("leader_impulse_sigma", 0.0) or 0.0), 3),
+                    "impulse_active": bool(_ll_res.get("impulse_active", False)),
+                    "impulse_direction": str(_ll_res.get("impulse_direction") or "NONE"),
+                }
+    except Exception as exc:
+        logger.debug("cross_asset_leadlag skipped for %s: %s", symbol, exc)
+
+    # 4. Anti-Spoofing Order Book Persistence & Hidden Iceberg Detector (Pilar 20)
+    spoof_info = {"available": False, "obi_clean": obi_20, "spoof_wall_detected": False, "spoof_side": "NONE", "cfr": 0.0, "iceberg_bid_detected": False, "iceberg_ask_detected": False, "anomaly_tag": "NONE"}
+    try:
+        if book and book.get("bids") and book.get("asks"):
+            from features.spoof_iceberg import OrderBookPersistenceTracker, compute_cancel_to_fill_ratio, detect_hidden_iceberg
+            _sp_tr = _SPOOF_TRACKERS.get(pair)
+            if _sp_tr is None:
+                _sp_tr = OrderBookPersistenceTracker()
+                _SPOOF_TRACKERS[pair] = _sp_tr
+            _prev_bk = _PREV_L2_BOOKS.get(pair)
+            _upd = _sp_tr.update(
+                book,
+                t_sec=time.time(),
+                aggressive_sell_vol=agg_sell_base,
+                aggressive_buy_vol=agg_buy_base,
+            )
+            _cfr_v = float(_upd.get("cfr", 0.0) or 0.0)
+            _ice_b = bool(_upd.get("iceberg_bid_detected", False))
+            _ice_a = bool(_upd.get("iceberg_ask_detected", False))
+            if _prev_bk and _prev_bk.get("bids") and _prev_bk.get("asks"):
+                _cfr_r = compute_cancel_to_fill_ratio(_prev_bk, book, traded_buy_vol=agg_buy_base, traded_sell_vol=agg_sell_base)
+                _ice_r = detect_hidden_iceberg(_prev_bk, book, aggressive_sell_vol=agg_sell_base, aggressive_buy_vol=agg_buy_base)
+                _cfr_v = max(_cfr_v, float(_cfr_r.get("cfr", 0.0) or 0.0))
+                _ice_b = _ice_b or bool(_ice_r.get("iceberg_bid_detected", False))
+                _ice_a = _ice_a or bool(_ice_r.get("iceberg_ask_detected", False))
+            _PREV_L2_BOOKS[pair] = book
+            spoof_info = {
+                "available": True,
+                "obi_clean": round(float(_upd.get("obi_clean", obi_20) or obi_20), 4),
+                "obi_raw": round(float(_upd.get("obi_raw", obi_20) or obi_20), 4),
+                "spoof_wall_detected": bool(_upd.get("spoof_wall_detected", False)),
+                "spoof_side": str(_upd.get("spoof_side") or "NONE"),
+                "cfr": round(_cfr_v, 3),
+                "iceberg_bid_detected": _ice_b,
+                "iceberg_ask_detected": _ice_a,
+                "anomaly_tag": str(_upd.get("anomaly_tag") or "NONE"),
+            }
+    except Exception as exc:
+        logger.debug("spoof_iceberg skipped for %s: %s", symbol, exc)
+
+    # 5. Rough Path Signatures & Levy Area Causality (Pilar 27 — Price <-> CVD <-> OI <-> OFI)
+    path_sig_info = {"available": False, "causality_regime": "UNAVAILABLE", "levy_area_cvd_price": 0.0, "flow_led_move": False, "exhaustion_trap": False}
+    try:
+        if len(kl_15m) >= 28:
+            from features.path_signatures import compute_orderflow_levy_signatures
+            _kl_tail = kl_15m[-48:]
+            _p_sig = [float(x[4]) for x in _kl_tail]
+            _cvd_sig = []
+            _ofi_sig = []
+            _cum_q = 0.0
+            for x in _kl_tail:
+                _h_s = float(x[2]); _l_s = float(x[3]); _c_s = float(x[4])
+                _q_tot = float(x[7] or 0.0) if len(x) > 7 else 0.0
+                _q_buy = float(x[10] or 0.0) if len(x) > 10 else (_q_tot * 0.5)
+                _cum_q += (2.0 * _q_buy - _q_tot)
+                _cvd_sig.append(_cum_q)
+                _clv = ((2.0 * _c_s - _h_s - _l_s) / (_h_s - _l_s)) if (_h_s - _l_s) > 1e-12 else 0.0
+                _ofi_sig.append(_clv)
+            _oi_sig = oi_series[-len(_p_sig):] if len(oi_series) >= len(_p_sig) else None
+            _ps_res = compute_orderflow_levy_signatures(
+                _p_sig, _cvd_sig, oi_series=_oi_sig, ofi_series=_ofi_sig, window=min(24, len(_p_sig) - 1)
+            )
+            if isinstance(_ps_res, dict):
+                path_sig_info = {
+                    "available": True,
+                    "causality_regime": str(_ps_res.get("causality_regime") or "NEUTRAL"),
+                    "levy_area_cvd_price": round(float(_ps_res.get("levy_area_cvd_price", 0.0) or 0.0), 4),
+                    "levy_area_oi_price": round(float(_ps_res.get("levy_area_oi_price", 0.0) or 0.0), 4),
+                    "levy_area_ofi_price": round(float(_ps_res.get("levy_area_ofi_price", 0.0) or 0.0), 4),
+                    "flow_led_move": bool(_ps_res.get("flow_led_move", False)),
+                    "exhaustion_trap": bool(_ps_res.get("exhaustion_trap", False)),
+                }
+    except Exception as exc:
+        logger.debug("path_signatures skipped for %s: %s", symbol, exc)
+
+    # 6 & 7. Global Cross-Exchange Radar (Pilar 21) & Hyperliquid HLP Vault Spillover (Pilar 26)
+    _global_radar_compact = {
+        "available": bool(global_radar_info.get("available")),
+        "cb_prem_bps": global_radar_info.get("cb_prem_bps"),
+        "cb_prem_zscore": round(float(global_radar_info.get("cb_prem_zscore", 0.0) or 0.0), 3),
+        "us_institutional_buying": bool(global_radar_info.get("us_institutional_buying", False)),
+        "asia_retail_trap": bool(global_radar_info.get("asia_retail_trap", False)),
+        "venues_online": int(global_radar_info.get("venues_online", 0) or 0),
+        "funding_dispersion_bps": round(float(global_radar_info.get("funding_dispersion_bps", 0.0) or 0.0), 3),
+        "oi_global": round(float(global_radar_info.get("oi_global", 0.0) or 0.0), 2),
+    }
+    _hlp_compact = {
+        "available": bool(hlp_info.get("available")),
+        "state": str(hlp_info.get("state") or "UNAVAILABLE"),
+        "z_delta_hlp": round(float(hlp_info.get("z_delta_hlp", 0.0) or 0.0), 3),
+        "sniper_bottom_confirmed": bool(hlp_info.get("sniper_bottom_confirmed", False)),
+        "sniper_top_confirmed": bool(hlp_info.get("sniper_top_confirmed", False)),
+        "spillover_buying_active": bool(hlp_info.get("spillover_buying_active", False)),
+        "spillover_selling_active": bool(hlp_info.get("spillover_selling_active", False)),
+    }
+
+    orthogonal_alpha = {
+        "spot_perp": spot_perp_info,
+        "fracdiff": fracdiff_info,
+        "kyle_lambda": kyle_info,
+        "cross_asset_leadlag": leadlag_info,
+        "spoof_iceberg": spoof_info,
+        "path_signatures": path_sig_info,
+        "global_radar": _global_radar_compact,
+        "hyperliquid_hlp": _hlp_compact,
+        "mtf_quant_matrix": mtf_quant_matrix,
+    }
+    _ortho_active_cnt = sum(
+        1 for _k in ("spot_perp", "fracdiff", "kyle_lambda", "cross_asset_leadlag", "spoof_iceberg", "path_signatures", "global_radar", "hyperliquid_hlp")
+        if bool((orthogonal_alpha.get(_k) or {}).get("available"))
+    )
+
+    # Extract newly added Binance institutional derivatives & live macro from market_data
+    top_traders = data_1h.get("top_trader_ratios") if isinstance(data_1h.get("top_trader_ratios"), dict) else {}
+    whale_div = str(data_1h.get("whale_retail_divergence") or "UNAVAILABLE")
+    taker_info = data_1h.get("taker_ratio") if isinstance(data_1h.get("taker_ratio"), dict) else {}
+    basis_info = data_1h.get("basis_premium") if isinstance(data_1h.get("basis_premium"), dict) else {}
+    live_macro = data_1h.get("live_macro") if isinstance(data_1h.get("live_macro"), dict) else {}
+    _fr_z30d = float(_fr_dict.get("zscore_30d", 0.0) or 0.0)
+    _fr_hist_cnt = int(_fr_dict.get("history_count", 0) or 0)
+
     # Explicit auditable data depth telemetry (thousands of real market observations per scan!)
     _c15_cnt = len(closes_15m)
     _c1h_cnt = int(data_1h.get("candles_1h_count") or qf_raw.get("bars_analyzed") or 0)
@@ -1314,7 +1692,14 @@ def layer1_scanning(symbol: str):
     _agg_cnt = len(agg_trades)
     _ob_cnt = len(book.get("bids") or []) + len(book.get("asks") or [])
     _oi_cnt = len(oi_series)
-    _total_raw_pts = _c15_cnt + _c1h_cnt + _c4h_cnt + _c1d_cnt + _agg_cnt + _ob_cnt + _oi_cnt
+    _spot15_cnt = len(spot_kl_15m)
+    _btc15_cnt = len(btc_closes_15m)
+    _tt_cnt = int(top_traders.get("points_count", 0) or 0)
+    _tk_cnt = int(taker_info.get("points_count", 0) or 0)
+    _total_raw_pts = (
+        _c15_cnt + _c1h_cnt + _c4h_cnt + _c1d_cnt + _agg_cnt + _ob_cnt + _oi_cnt
+        + _spot15_cnt + _btc15_cnt + _tt_cnt + _tk_cnt + _fr_hist_cnt
+    )
     data_audit = {
         "candles_15m": _c15_cnt,
         "candles_1h": _c1h_cnt,
@@ -1323,8 +1708,17 @@ def layer1_scanning(symbol: str):
         "agg_trades": _agg_cnt,
         "orderbook_levels": _ob_cnt,
         "oi_history_points": _oi_cnt,
+        "spot_15m_candles": _spot15_cnt,
+        "btc_leader_15m_candles": _btc15_cnt,
+        "top_trader_points": _tt_cnt,
+        "taker_ratio_points": _tk_cnt,
+        "funding_30d_points": _fr_hist_cnt,
+        "global_venues_online": _global_radar_compact["venues_online"],
+        "live_macro_sources": int(live_macro.get("sources_online", 0) or 0),
+        "orthogonal_modules_active": _ortho_active_cnt,
         "total_raw_data_points": _total_raw_pts,
         "total_quant_factors": int(qf_summary.get("total_factors_evaluated", 538) or 538),
+        "total_quant_factors_mtf": _total_mtf_factors,
         "meets_institutional_depth": _total_raw_pts >= 1500,
     }
 
@@ -1333,16 +1727,51 @@ def layer1_scanning(symbol: str):
     _adx_14_val = float(_qf_root.get("adx_14") if _qf_root.get("adx_14") is not None else (_qf_factors_map.get("adx_14", 0.0) or 0.0))
 
     dir_sign = 1.0 if math_dir == "LONG" else -1.0
-    # Real 532-factor qscore spans ~35..65 (variance +-10 around 50); scale proportionally + ADX trend confirmation
+    # Real 538-factor qscore spans ~35..65 (variance +-10 around 50); scale proportionally + ADX + orthogonal alpha
     base_edge = min(22.0, abs(c_score - 50.0) * 1.45)
-    ofi_bonus = max(-10.0, min(12.0, dir_sign * obi_20 * 24.0))
+    ofi_eff = float(spoof_info.get("obi_clean", obi_20)) if spoof_info.get("available") else obi_20
+    ofi_bonus = max(-10.0, min(12.0, dir_sign * ofi_eff * 24.0))
     hurst_bonus = 7.0 if hurst_h >= 0.55 else (5.0 if hurst_h <= 0.44 else -3.0)
     adx_bonus = 6.0 if _adx_14_val >= 25.0 else (3.0 if _adx_14_val >= 20.0 else (-3.0 if (0.0 < _adx_14_val < 14.0) else 0.0))
     mtf_bonus = 7.0 if ((math_dir == "LONG" and "BULL" in daily_tr) or (math_dir == "SHORT" and "BEAR" in daily_tr)) else (2.0 if "NEUTRAL" in daily_tr else -3.0)
+    if (math_dir == "LONG" and _mtf_q_consensus == "ALIGNED_BULL") or (math_dir == "SHORT" and _mtf_q_consensus == "ALIGNED_BEAR"):
+        mtf_bonus += 3.0
     news_bonus = max(-5.0, min(5.0, dir_sign * (news_score - 50.0) * 0.18))
     crowd_penalty = -10.0 if (math_dir == "LONG" and ls_ratio > 2.6 and "DISTRIBUTION" in vol_tr) else 0.0
 
-    p_math_score = round(max(25.0, min(96.0, 54.0 + base_edge + ofi_bonus + hurst_bonus + adx_bonus + mtf_bonus + news_bonus + crowd_penalty)), 2)
+    # Orthogonal institutional alpha adjustment (strictly bounded [-8, +8]; 0.0 when source unavailable)
+    ortho_bonus = 0.0
+    if spot_perp_info.get("available"):
+        if math_dir == "LONG" and spot_perp_info.get("stealth_accumulation"):
+            ortho_bonus += 3.5
+        elif math_dir == "LONG" and spot_perp_info.get("leveraged_bull_trap"):
+            ortho_bonus -= 5.0
+        elif math_dir == "SHORT" and spot_perp_info.get("veto_short"):
+            ortho_bonus -= 4.0
+    if top_traders.get("available"):
+        if (math_dir == "LONG" and whale_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT") or (math_dir == "SHORT" and whale_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP"):
+            ortho_bonus += 3.0
+        elif (math_dir == "LONG" and whale_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP") or (math_dir == "SHORT" and whale_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT"):
+            ortho_bonus -= 4.5
+    if taker_info.get("available"):
+        _tk_tr = str(taker_info.get("taker_trend") or "")
+        if (math_dir == "LONG" and _tk_tr == "AGGRESSIVE_BUYING") or (math_dir == "SHORT" and _tk_tr == "AGGRESSIVE_SELLING"):
+            ortho_bonus += 2.5
+        elif (math_dir == "LONG" and _tk_tr == "AGGRESSIVE_SELLING") or (math_dir == "SHORT" and _tk_tr == "AGGRESSIVE_BUYING"):
+            ortho_bonus -= 2.5
+    if path_sig_info.get("available"):
+        if path_sig_info.get("flow_led_move"):
+            ortho_bonus += 2.0
+        elif path_sig_info.get("exhaustion_trap"):
+            ortho_bonus -= 3.0
+    if _global_radar_compact.get("available"):
+        if math_dir == "LONG" and _global_radar_compact.get("us_institutional_buying"):
+            ortho_bonus += 2.0
+        elif math_dir == "LONG" and _global_radar_compact.get("asia_retail_trap"):
+            ortho_bonus -= 2.5
+    ortho_bonus = round(max(-8.0, min(8.0, ortho_bonus)), 2)
+
+    p_math_score = round(max(25.0, min(96.0, 54.0 + base_edge + ofi_bonus + hurst_bonus + adx_bonus + mtf_bonus + news_bonus + crowd_penalty + ortho_bonus)), 2)
 
     math_proof = {
         "p_math_pct": p_math_score,
@@ -1356,9 +1785,16 @@ def layer1_scanning(symbol: str):
         "realized_vol_ann_pct": round(vol_pct_24h, 2),
         "funding_rate_raw": round(funding_raw, 6),
         "funding_rate_pct": round(funding_pct, 4),
+        "funding_zscore_30d": round(_fr_z30d, 3),
+        "basis_bps": basis_info.get("basis_bps") if basis_info.get("available") else None,
+        "whale_position_ratio": top_traders.get("top_position_ratio") if top_traders.get("available") else None,
+        "whale_retail_divergence": whale_div,
+        "taker_ratio_4h": taker_info.get("avg_ratio_4h") if taker_info.get("available") else None,
+        "taker_trend": taker_info.get("taker_trend", "UNAVAILABLE"),
         "rsi_15m": micro_15m.get("rsi_15m"),
         "dist_ema20_atr_15m": micro_15m.get("dist_ema20_atr_15m"),
         "obi_weighted_20": round(obi_20, 4),
+        "obi_clean_spoof_filtered": spoof_info.get("obi_clean"),
         "obi_depth_100": round(float(ofi_info.get("obi_depth_100", obi_20) or 0), 4),
         "agg_cvd_1000_ratio": agg_cvd_ratio,
         "data_audit": data_audit,
@@ -1386,17 +1822,37 @@ def layer1_scanning(symbol: str):
         "options_dealer_gamma": options_info.get("dealer_gamma_regime", "UNKNOWN"),
         "nearest_long_liq_magnet": liq_heatmap.get("nearest_long_liq_magnet"),
         "nearest_short_liq_magnet": liq_heatmap.get("nearest_short_liq_magnet"),
+        "mtf_quant_matrix": mtf_quant_matrix,
+        "spot_perp_regime": spot_perp_info.get("signal_regime", "UNAVAILABLE"),
+        "spot_perp_d_sp": round(float(spot_perp_info.get("d_sp", 0.0) or 0.0), 3),
+        "ffd_price_zscore": fracdiff_info.get("ffd_price_zscore", 0.0),
+        "kyle_lambda_zscore": kyle_info.get("kyle_lambda_zscore", 0.0),
+        "is_book_fragile": bool(kyle_info.get("is_book_fragile", False)),
+        "spoof_wall_detected": bool(spoof_info.get("spoof_wall_detected", False)),
+        "spoof_side": spoof_info.get("spoof_side", "NONE"),
+        "iceberg_bid": bool(spoof_info.get("iceberg_bid_detected", False)),
+        "iceberg_ask": bool(spoof_info.get("iceberg_ask_detected", False)),
+        "path_causality": path_sig_info.get("causality_regime", "UNAVAILABLE"),
+        "levy_area_cvd_price": path_sig_info.get("levy_area_cvd_price", 0.0),
+        "leadlag_beta": leadlag_info.get("beta"),
+        "leadlag_catchup_gap_pct": leadlag_info.get("catchup_gap_pct"),
+        "coinbase_prem_bps": _global_radar_compact.get("cb_prem_bps"),
+        "hlp_state": _hlp_compact.get("state"),
+        "live_macro_regime": live_macro.get("macro_risk_regime", "UNAVAILABLE"),
         "composite_532_factors": round(c_score, 2),
         "ofi_contribution_pts": round(ofi_bonus, 2),
         "hurst_contribution_pts": round(hurst_bonus, 2),
         "mtf_contribution_pts": round(mtf_bonus, 2),
         "news_contribution_pts": round(news_bonus, 2),
+        "ortho_contribution_pts": ortho_bonus,
         "crowd_trap_penalty_pts": round(crowd_penalty, 2),
-        "formula": "P_Math = clip(52 + 0.65*|Q_532-50|*1.15 + 25*sign*OFI_20 + Hurst_Adj + MTF_Adj + News_Adj - Crowd_Trap)",
+        "formula": "P_Math = clip(54 + BaseEdge_538 + OFI_Clean + Hurst + ADX + MTF_15m1H4H1D + News + Orthogonal_Alpha - Crowd_Trap)",
     }
     data_1h["math_proof"] = math_proof
     data_1h["data_audit"] = data_audit
     data_1h["news_macro"] = news_macro
+    data_1h["orthogonal_alpha"] = orthogonal_alpha
+    data_1h["mtf_quant_matrix"] = mtf_quant_matrix
     data_1h["_micro_15m"] = micro_15m
     data_1h["_micro_risk"] = {
         "vpin": vpin_info,
@@ -1404,6 +1860,14 @@ def layer1_scanning(symbol: str):
         "hmm": hmm_info,
         "options": options_info,
         "liq_heatmap": liq_heatmap,
+        "spot_perp": spot_perp_info,
+        "fracdiff": fracdiff_info,
+        "kyle_lambda": kyle_info,
+        "cross_asset_leadlag": leadlag_info,
+        "spoof_iceberg": spoof_info,
+        "path_signatures": path_sig_info,
+        "global_radar": _global_radar_compact,
+        "hyperliquid_hlp": _hlp_compact,
     }
     data_1h["_liq_inputs"] = {
         "closes": closes_15m[-200:],
@@ -1432,10 +1896,17 @@ def layer1_scanning(symbol: str):
         "volume": data_1h.get("volume_profile"),
         "funding_rate": data_1h.get("funding_rate"),
         "long_short": data_1h.get("long_short_ratio"),
+        "top_traders": top_traders,
+        "whale_retail_divergence": whale_div,
+        "taker_ratio": taker_info,
+        "basis_premium": basis_info,
+        "live_macro": live_macro,
         "fear_greed": data_1h.get("fear_greed_index"),
         "smc": data_1h.get("smart_money_concepts"),
         "derivatives_matrix": data_1h.get("derivatives_matrix"),
         "quant_factors": qf_summary,
+        "mtf_quant_matrix": mtf_quant_matrix,
+        "orthogonal_alpha": orthogonal_alpha,
         "math_proof": math_proof,
         "data_audit": data_audit,
         "h4_rsi": data_4h.get("rsi_14") if isinstance(data_4h, dict) else None,
@@ -1540,6 +2011,22 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "btc_trend": btc_ctx.get("btc_1h_trend"),
         "btc_4h_pct": btc_ctx.get("btc_4h_pct"),
         "qscore": (scan_data.get("quant_factors") or {}).get("composite_quant_score"),
+        "mtf_q": scan_data.get("mtf_quant_matrix"),
+        "whale_ratio": mp.get("whale_position_ratio"),
+        "whale_div": mp.get("whale_retail_divergence"),
+        "taker_4h": mp.get("taker_ratio_4h"),
+        "taker_trend": mp.get("taker_trend"),
+        "fund_z30d": mp.get("funding_zscore_30d"),
+        "basis_bps": mp.get("basis_bps"),
+        "spot_perp": mp.get("spot_perp_regime"),
+        "kyle_z": mp.get("kyle_lambda_zscore"),
+        "book_fragile": mp.get("is_book_fragile"),
+        "spoof_side": mp.get("spoof_side"),
+        "path_cause": mp.get("path_causality"),
+        "leadlag_beta": mp.get("leadlag_beta"),
+        "cb_prem_bps": mp.get("coinbase_prem_bps"),
+        "hlp_state": mp.get("hlp_state"),
+        "macro_regime": mp.get("live_macro_regime"),
         "news": (scan_data.get("news_macro") or {}).get("market_sentiment"),
     }
     compact_json = json.dumps(compact, ensure_ascii=False)
@@ -2054,11 +2541,18 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
     )
 
     conf_cnt = int(setup_result.get("confluence_count", 0) or 0)
+    mp_l5 = scan_data.get("math_proof") or market_data.get("math_proof") or {}
+    ortho_l5 = (
+        f" WhaleDiv={mp_l5.get('whale_retail_divergence', 'N/A')}, Taker4h={mp_l5.get('taker_ratio_4h', 'N/A')}, "
+        f"FundZ30d={mp_l5.get('funding_zscore_30d', 0.0):+.2f}, SpotPerp={mp_l5.get('spot_perp_regime', 'N/A')}, "
+        f"Path={mp_l5.get('path_causality', 'N/A')}, Spoof={mp_l5.get('spoof_side', 'NONE')}, "
+        f"Macro={mp_l5.get('live_macro_regime', 'N/A')}."
+    )
     mem_block = f"\nAI Learning Memory: {memory_context}" if memory_context else ""
     prompt = (
         f"{symbol}: {direction} @ ${entry:.4f}, SL=${sl:.4f}({sl_pct:.2f}%), "
         f"TP=${tp:.4f}(RRR 1:{rrr_val}), Setup={setup_name}, Confluence={conf_cnt}, "
-        f"Confidence={prob}%, Risk {risk_score}/{risk_max}.{mem_block}\n"
+        f"Confidence={prob}%, Risk {risk_score}/{risk_max}.{ortho_l5}{mem_block}\n"
         f"APPROVE or REJECT? Output ONLY JSON."
     )
 
@@ -2424,6 +2918,61 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 elif direction == "SHORT" and _btc_4h >= 1.6 and rsi_1h < 70.0:
                     result["status"] = "REJECTED"
                     reasons.append(f"BTC Macro Divergence: altcoin SHORT blocked while BTC 4h={_btc_4h:+.2f}%")
+
+        # Gate 12e: Orthogonal Institutional Alpha Anti-Trap Vetoes (fires ONLY on live corroborated traps!)
+        if result.get("status") == "APPROVED":
+            _sp_g = micro_risk.get("spot_perp") or {}
+            if _sp_g.get("available"):
+                if direction == "LONG" and _sp_g.get("veto_long") and _sp_g.get("leveraged_bull_trap"):
+                    result["status"] = "REJECTED"
+                    reasons.append(f"Spot-Perp Leveraged Bull Trap (D_sp={float(_sp_g.get('d_sp', 0.0)):+.2f}, regime={_sp_g.get('signal_regime')})")
+                elif direction == "SHORT" and _sp_g.get("veto_short"):
+                    result["status"] = "REJECTED"
+                    reasons.append(f"Spot-Perp Stealth Spot Accumulation blocks SHORT (D_sp={float(_sp_g.get('d_sp', 0.0)):+.2f})")
+
+            _w_div_g = str(scan_data.get("whale_retail_divergence") or mp.get("whale_retail_divergence") or "UNAVAILABLE")
+            _tk_tr_g = str((scan_data.get("taker_ratio") or {}).get("taker_trend") or mp.get("taker_trend") or "UNAVAILABLE")
+            if result.get("status") == "APPROVED":
+                if direction == "LONG" and _w_div_g == "WHALE_SHORT_VS_RETAIL_LONG_TRAP" and _tk_tr_g == "AGGRESSIVE_SELLING":
+                    result["status"] = "REJECTED"
+                    reasons.append(f"Whale-vs-Retail Trap: Top traders SHORT while Retail LONG + Aggressive Taker Selling")
+                elif direction == "SHORT" and _w_div_g == "WHALE_ACCUMULATION_VS_RETAIL_SHORT" and _tk_tr_g == "AGGRESSIVE_BUYING":
+                    result["status"] = "REJECTED"
+                    reasons.append(f"Whale-vs-Retail Trap: Top traders LONG while Retail SHORT + Aggressive Taker Buying")
+
+            _spf_g = micro_risk.get("spoof_iceberg") or {}
+            _kyl_g = micro_risk.get("kyle_lambda") or {}
+            _spr_g = float(mp.get("spread_bps", 1.2) or 1.2)
+            if result.get("status") == "APPROVED":
+                if _spf_g.get("available") and _spf_g.get("spoof_wall_detected"):
+                    _sp_side = str(_spf_g.get("spoof_side") or "").upper()
+                    _obi_cl = float(_spf_g.get("obi_clean", 0.0) or 0.0)
+                    if direction == "LONG" and "BID" in _sp_side and _obi_cl < -0.20:
+                        result["status"] = "REJECTED"
+                        reasons.append(f"Spoofed Bid Wall Trap detected ({_sp_side}, clean OBI={_obi_cl:+.2f})")
+                    elif direction == "SHORT" and "ASK" in _sp_side and _obi_cl > 0.20:
+                        result["status"] = "REJECTED"
+                        reasons.append(f"Spoofed Ask Wall Trap detected ({_sp_side}, clean OBI={_obi_cl:+.2f})")
+                if (
+                    result.get("status") == "APPROVED"
+                    and _kyl_g.get("available")
+                    and _kyl_g.get("is_book_fragile")
+                    and float(_kyl_g.get("kyle_lambda_zscore", 0.0) or 0.0) >= 2.5
+                    and _spr_g >= 6.0
+                ):
+                    result["status"] = "REJECTED"
+                    reasons.append(f"Kyle's Lambda Extreme Book Fragility (z={float(_kyl_g.get('kyle_lambda_zscore', 0.0)):.2f}, spread={_spr_g:.1f}bps)")
+
+            _fz_g = float(mp.get("funding_zscore_30d", 0.0) or 0.0)
+            _fp_g = float(mp.get("funding_rate_pct", 0.0) or 0.0)
+            _setup_u_e = str(setup_result.get("setup_name") or result.get("setup_name") or "").upper()
+            if result.get("status") == "APPROVED" and "FUNDING" not in _setup_u_e:
+                if direction == "LONG" and _fz_g >= 2.4 and _fp_g >= 0.04:
+                    result["status"] = "REJECTED"
+                    reasons.append(f"30D Extreme Crowded Long Funding (z={_fz_g:+.2f}, rate={_fp_g:+.4f}%)")
+                elif direction == "SHORT" and _fz_g <= -2.4 and _fp_g <= -0.04:
+                    result["status"] = "REJECTED"
+                    reasons.append(f"30D Extreme Crowded Short Funding (z={_fz_g:+.2f}, rate={_fp_g:+.4f}%)")
 
         liq_in = market_data.get("_liq_inputs") or {}
         if result.get("status") == "APPROVED" and e_px > 0 and sl_px > 0 and len(liq_in.get("closes", [])) >= 12 and len(liq_in.get("oi", [])) >= 12:

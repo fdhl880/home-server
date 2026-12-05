@@ -140,9 +140,15 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     mp = market_data.get("math_proof") if isinstance(market_data.get("math_proof"), dict) else {}
     hurst = float(mp.get("hurst_exponent", 0.50) or 0.50)
     adx14 = float(mp.get("adx_14", 0.0) or 0.0)
-    obi20 = float(mp.get("obi_weighted_20", 0.0) or 0.0)
+    obi20 = float(mp.get("obi_clean_spoof_filtered") if mp.get("obi_clean_spoof_filtered") is not None else (mp.get("obi_weighted_20", 0.0) or 0.0))
     p_math = float(mp.get("p_math_pct", 50.0) or 50.0)
     stat_reg = str(mp.get("statistical_regime", "NORMAL") or "NORMAL")
+    mtf_q = mp.get("mtf_quant_matrix") or market_data.get("mtf_quant_matrix") or {}
+    mtf_cons = str(mtf_q.get("consensus") or "N/A")
+    path_cause = str(mp.get("path_causality") or "UNAVAILABLE")
+    spoof_wall = bool(mp.get("spoof_wall_detected", False))
+    spoof_side = str(mp.get("spoof_side") or "NONE")
+    book_fragile = bool(mp.get("is_book_fragile", False))
 
     trend_score = 0
     signals: List[str] = []
@@ -164,21 +170,32 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
         signals.append(f"RSI {rsi:.1f} Overbought")
     if obi20 >= 0.15:
         trend_score += 1
-        signals.append(f"OBI-20 Beli ({obi20:+.2f})")
+        signals.append(f"OBI-Clean Beli ({obi20:+.2f})")
     elif obi20 <= -0.15:
         trend_score -= 1
-        signals.append(f"OBI-20 Jual ({obi20:+.2f})")
+        signals.append(f"OBI-Clean Jual ({obi20:+.2f})")
+    if mtf_cons == "ALIGNED_BULL":
+        trend_score += 1
+        signals.append("MTF 15m+1H+4H Quant ALIGNED_BULL")
+    elif mtf_cons == "ALIGNED_BEAR":
+        trend_score -= 1
+        signals.append("MTF 15m+1H+4H Quant ALIGNED_BEAR")
+    if spoof_wall:
+        signals.append(f"Spoof Wall ({spoof_side})")
+    if book_fragile:
+        signals.append(f"Kyle Book Fragile (z={float(mp.get('kyle_lambda_zscore', 0.0)):.2f})")
     if volume > 250_000_000:
         signals.append(f"Likuiditas Kuat (${volume/1e6:.0f}M)")
-    signals.append(f"Regime={stat_reg} (H={hurst:.2f}, ADX={adx14:.1f}, P_Math={p_math:.1f}%)")
+    signals.append(f"Regime={stat_reg} (H={hurst:.2f}, ADX={adx14:.1f}, P_Math={p_math:.1f}%, Path={path_cause})")
 
     verdict = "BULLISH" if trend_score >= 2 else ("BEARISH" if trend_score <= -2 else "NEUTRAL")
-    analysis = f"Trend {verdict}. RSI={rsi:.1f}, EMA={ema_trend}, OBI20={obi20:+.2f}, Regime={stat_reg} (H={hurst:.2f}, ADX={adx14:.1f})."
+    analysis = f"Trend {verdict}. RSI={rsi:.1f}, EMA={ema_trend}, OBI={obi20:+.2f}, MTF-Quant={mtf_cons}, Path={path_cause}, Regime={stat_reg}."
     if use_llm:
         try:
             prompt = (
                 f"Technical Analyst crypto futures. {symbol}: Harga=${price:,.4f}, RSI={rsi:.1f}, "
-                f"EMA={ema_trend}, OBI20={obi20:+.2f}, Hurst={hurst:.2f}, ADX={adx14:.1f}, Regime={stat_reg}. "
+                f"EMA={ema_trend}, OBI_Clean={obi20:+.2f}, MTF_Quant={mtf_cons}, Path={path_cause}, "
+                f"Spoof={spoof_side}, Fragile={book_fragile}, Hurst={hurst:.2f}, ADX={adx14:.1f}, Regime={stat_reg}. "
                 f"Analisis teknikal 2 kalimat padat, Bahasa Indonesia."
             )
             analysis = call_ai(
@@ -198,6 +215,11 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
         "rsi": rsi,
         "bb_width_pct": round(bb_width, 2),
         "obi_20": obi20,
+        "spoof_wall_detected": spoof_wall,
+        "spoof_side": spoof_side,
+        "is_book_fragile": book_fragile,
+        "path_causality": path_cause,
+        "mtf_quant_consensus": mtf_cons,
         "hurst": hurst,
         "adx_14": adx14,
         "stat_regime": stat_reg,
@@ -277,12 +299,29 @@ def run_fundamentals_agent(symbol: str, market_data: dict, use_llm: bool = True)
 
     oi_vol = round(oi / volume, 3) if (oi_available and volume > 0) else None
     oi_str = f"OI/Vol={oi_vol:.2f}" if oi_vol is not None else "OI=N/A"
-    analysis = f"Funding {funding_pct:+.4f}% — {fsig}. {oi_str}, Bias={bias}."
+    mp_f = market_data.get("math_proof") if isinstance(market_data.get("math_proof"), dict) else {}
+    whale_div = str(market_data.get("whale_retail_divergence") or mp_f.get("whale_retail_divergence") or "UNAVAILABLE")
+    taker_tr = str((market_data.get("taker_ratio") or {}).get("taker_trend") or mp_f.get("taker_trend") or "UNAVAILABLE")
+    spot_perp_reg = str(mp_f.get("spot_perp_regime") or "UNAVAILABLE")
+    fr_z30d = float(mp_f.get("funding_zscore_30d", 0.0) or 0.0)
+    basis_bps = mp_f.get("basis_bps")
+    cb_prem = mp_f.get("coinbase_prem_bps")
+    hlp_st = str(mp_f.get("hlp_state") or "UNAVAILABLE")
+
+    extra_deriv = f"WhaleDiv={whale_div}, Taker={taker_tr}, SpotPerp={spot_perp_reg}, FundZ30d={fr_z30d:+.2f}"
+    if basis_bps is not None:
+        extra_deriv += f", Basis={basis_bps:+.1f}bps"
+    if cb_prem is not None:
+        extra_deriv += f", CBPrem={cb_prem:+.1f}bps"
+    if hlp_st != "UNAVAILABLE":
+        extra_deriv += f", HLP={hlp_st}"
+
+    analysis = f"Funding {funding_pct:+.4f}% — {fsig}. {oi_str}, {extra_deriv}, Bias={bias}."
     if use_llm:
         try:
             prompt = (
                 f"On-Chain & Derivatives Analyst crypto futures. {symbol}: Vol=${volume/1e6:.0f}M, "
-                f"{oi_str}, Funding={funding_pct:+.4f}% ({fsig}). "
+                f"{oi_str}, Funding={funding_pct:+.4f}% ({fsig}), {extra_deriv}. "
                 f"Analisis derivatif 2 kalimat padat, Bahasa Indonesia."
             )
             analysis = call_ai(
@@ -299,9 +338,16 @@ def run_fundamentals_agent(symbol: str, market_data: dict, use_llm: bool = True)
         "fundamental_bias": bias,
         "funding_rate": funding_pct,
         "funding_rate_pct": funding_pct,
+        "funding_zscore_30d": fr_z30d,
         "funding_signal": fsig,
         "oi_available": oi_available,
         "oi_vol_ratio": oi_vol,
+        "whale_retail_divergence": whale_div,
+        "taker_trend": taker_tr,
+        "spot_perp_regime": spot_perp_reg,
+        "basis_bps": basis_bps,
+        "coinbase_prem_bps": cb_prem,
+        "hlp_state": hlp_st,
         "analysis": analysis,
     }
 
@@ -326,6 +372,20 @@ def run_macro_analyst(symbol: str, market_data: dict, btc_macro: Optional[dict] 
 
     coin = symbol.replace("-USD", "").replace("USDT", "").upper()
     is_major = coin in {"BTC", "ETH", "BNB", "SOL", "XRP", "ADA", "AVAX", "LINK", "SUI", "LTC"}
+    live_mc = market_data.get("live_macro") if isinstance(market_data.get("live_macro"), dict) else {}
+    mp_mc = market_data.get("math_proof") if isinstance(market_data.get("math_proof"), dict) else {}
+    if live_mc.get("available"):
+        mc_parts = []
+        if live_mc.get("dxy_change_5d_pct") is not None:
+            mc_parts.append(f"DXY 5d {live_mc['dxy_change_5d_pct']:+.2f}%")
+        if live_mc.get("spx_change_5d_pct") is not None:
+            mc_parts.append(f"SPX 5d {live_mc['spx_change_5d_pct']:+.2f}%")
+        if live_mc.get("btc_dominance_pct") is not None:
+            mc_parts.append(f"BTC.D {live_mc['btc_dominance_pct']:.1f}%")
+        if mc_parts:
+            note += f" | Global Macro ({live_mc.get('macro_risk_regime')}): {', '.join(mc_parts)}"
+    if mp_mc.get("leadlag_beta") is not None and not is_major:
+        note += f" | BTC LeadLag beta={mp_mc.get('leadlag_beta')}"
     macro_score = 1 if regime == "RISK_ON" else (-1 if regime == "RISK_OFF" else 0)
     return {
         "agent": "MacroAnalyst",
@@ -333,6 +393,9 @@ def run_macro_analyst(symbol: str, market_data: dict, btc_macro: Optional[dict] 
         "macro_score": macro_score,
         "btc_4h_pct": btc_4h,
         "btc_trend": btc_tr,
+        "live_macro_regime": live_mc.get("macro_risk_regime", "UNAVAILABLE"),
+        "dxy_change_5d_pct": live_mc.get("dxy_change_5d_pct"),
+        "btc_dominance_pct": live_mc.get("btc_dominance_pct"),
         "is_major_coin": is_major,
         "analysis": note,
     }
@@ -428,6 +491,31 @@ def run_bear_researcher(
 
         if float(r.get("bb_width_pct", 0) or 0) > 14:
             risks.append("Volatilitas 24h ekstrem (>14%) — risiko wick stop-hunt")
+
+        # Orthogonal Institutional Red-Team Trap Checks
+        w_div = str(r.get("whale_retail_divergence") or "")
+        if dir_u == "LONG" and w_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP":
+            risks.append("Whale vs Retail Trap: Top Trader SHORT sementara Retail crowded LONG")
+        elif dir_u == "SHORT" and w_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT":
+            risks.append("Whale vs Retail Trap: Top Trader akumulasi LONG sementara Retail crowded SHORT")
+
+        sp_reg = str(r.get("spot_perp_regime") or "").upper()
+        if dir_u == "LONG" and "TRAP" in sp_reg:
+            risks.append(f"Spot-Perp Divergence Trap ({sp_reg}): rally futures tanpa dukungan spot")
+        elif dir_u == "SHORT" and "ACCUM" in sp_reg:
+            risks.append(f"Spot-Perp Stealth Accumulation ({sp_reg}): berbahaya melawan beli spot")
+
+        if r.get("spoof_wall_detected"):
+            risks.append(f"Orderbook Spoof Wall terdeteksi ({r.get('spoof_side')})")
+        if r.get("is_book_fragile"):
+            risks.append("Kyle's Lambda mendeteksi orderbook tipis/fragile — risiko slippage tinggi")
+        if "EXHAUSTION" in str(r.get("path_causality") or "").upper():
+            risks.append("Rough Path Signature menunjukkan pola exhaustion trap")
+        fr_z = float(r.get("funding_zscore_30d", 0.0) or 0.0)
+        if dir_u == "LONG" and fr_z >= 2.0:
+            risks.append(f"Funding 30D Z-score ekstrem tinggi ({fr_z:+.2f}) — rawan long flush")
+        elif dir_u == "SHORT" and fr_z <= -2.0:
+            risks.append(f"Funding 30D Z-score ekstrem negatif ({fr_z:+.2f}) — rawan short squeeze")
 
     if memory_context and ("ADVISORY_CAUTION" in memory_context or "CAUTION: poor history on this coin" in memory_context):
         risks.append("AI Trade Memory mencatat performa lemah berulang di koin ini (n>=4 — evaluasi SL & konfluensi ekstra)")

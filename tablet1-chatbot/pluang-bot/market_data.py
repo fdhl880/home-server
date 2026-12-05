@@ -930,22 +930,45 @@ def calculate_volume_profile(volumes, closes):
 # BINANCE FUTURES SPECIFIC DATA
 # ===================================================================
 def get_binance_funding_rate(pair="BTCUSDT"):
-    """Get real-time funding rate from Binance Futures (C6 Fix: ±0.0003 threshold + alias keys)."""
+    """Get 30-day funding rate history (90x 8h bars) + live Z-score from Binance Futures."""
     try:
-        url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={pair}&limit=3"
+        url = f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={pair}&limit=90"
         resp, rate_limited = _public_get(url, timeout=5)
         if not rate_limited and resp is not None and resp.status_code == 200:
             data = resp.json()
             if data:
+                rates = []
+                for row in data:
+                    try:
+                        rates.append(float(row.get("fundingRate", 0.0)))
+                    except (TypeError, ValueError):
+                        continue
                 latest = data[-1]
-                rate = float(latest.get("fundingRate", 0))
+                rate = float(latest.get("fundingRate", 0.0))
                 rate_pct = round(rate * 100.0, 4)
+                avg_30d = sum(rates) / len(rates) if rates else rate
+                std_30d = 0.0
+                z_30d = 0.0
+                if len(rates) >= 5:
+                    var_r = sum((r - avg_30d) ** 2 for r in rates) / max(1, len(rates) - 1)
+                    std_30d = math.sqrt(max(0.0, var_r))
+                    if std_30d > 1e-9:
+                        z_30d = (rate - avg_30d) / std_30d
+                funding_extreme = (
+                    "EXTREME_LONG_CROWD" if z_30d >= 2.0
+                    else ("EXTREME_SHORT_CROWD" if z_30d <= -2.0 else "NORMAL")
+                )
                 return {
                     "funding_rate": rate_pct,
                     "funding_rate_pct": rate_pct,
                     "funding_rate_raw": rate,
                     "rate": rate,
                     "current_rate": rate,
+                    "avg_30d_pct": round(avg_30d * 100.0, 4),
+                    "std_30d_pct": round(std_30d * 100.0, 4),
+                    "zscore_30d": round(z_30d, 3),
+                    "funding_extreme": funding_extreme,
+                    "history_count": len(rates),
                     "sentiment": "BEARISH_LONGS_PAY" if rate >= 0.0003 else ("BULLISH_SHORTS_PAY" if rate <= -0.0003 else "NEUTRAL"),
                     "timestamp": latest.get("fundingTime")
                 }
@@ -957,6 +980,11 @@ def get_binance_funding_rate(pair="BTCUSDT"):
         "funding_rate_raw": 0.0,
         "rate": 0.0,
         "current_rate": 0.0,
+        "avg_30d_pct": 0.0,
+        "std_30d_pct": 0.0,
+        "zscore_30d": 0.0,
+        "funding_extreme": "UNAVAILABLE",
+        "history_count": 0,
         "sentiment": "UNAVAILABLE",
     }
 
@@ -978,9 +1006,9 @@ def get_binance_open_interest(pair="BTCUSDT"):
 
 
 def get_binance_long_short_ratio(pair="BTCUSDT"):
-    """Get Long/Short Account Ratio from Binance Futures"""
+    """Get Retail Global Long/Short Account Ratio from Binance Futures"""
     try:
-        url = f"https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={pair}&period=1h&limit=5"
+        url = f"https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={pair}&period=1h&limit=24"
         resp, rate_limited = _public_get(url, timeout=5)
         if not rate_limited and resp is not None and resp.status_code == 200:
             data = resp.json()
@@ -993,11 +1021,267 @@ def get_binance_long_short_ratio(pair="BTCUSDT"):
                     "long_short_ratio": round(ratio, 3),
                     "long_pct": round(long_pct, 1),
                     "short_pct": round(short_pct, 1),
+                    "history_count": len(data),
                     "crowd_sentiment": "CROWD_LONG" if ratio > 1.5 else ("CROWD_SHORT" if ratio < 0.67 else "BALANCED")
                 }
     except Exception as exc:
         logger.warning("get_binance_long_short_ratio failed for %s: %s", pair, exc)
-    return {"long_short_ratio": 1.0, "crowd_sentiment": "UNAVAILABLE"}
+    return {"long_short_ratio": 1.0, "history_count": 0, "crowd_sentiment": "UNAVAILABLE"}
+
+
+def get_binance_top_trader_ratios(pair="BTCUSDT"):
+    """Get Binance Top 20% Whale Trader Position & Account Long/Short Ratios (1H x 24 bars)."""
+    out = {
+        "top_position_ratio": 1.0,
+        "top_position_long_pct": 50.0,
+        "top_position_short_pct": 50.0,
+        "top_position_delta_6h": 0.0,
+        "top_account_ratio": 1.0,
+        "top_account_long_pct": 50.0,
+        "whale_bias": "UNAVAILABLE",
+        "points_count": 0,
+        "available": False,
+    }
+    try:
+        url_pos = f"https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={pair}&period=1h&limit=24"
+        url_acc = f"https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={pair}&period=1h&limit=24"
+        with ThreadPoolExecutor(max_workers=2) as _ex:
+            f_pos = _ex.submit(_public_get, url_pos, 4.0)
+            f_acc = _ex.submit(_public_get, url_acc, 4.0)
+            resp_pos, rl_pos = f_pos.result()
+            resp_acc, rl_acc = f_acc.result()
+
+        pts = 0
+        if not rl_pos and resp_pos is not None and resp_pos.status_code == 200:
+            d_pos = resp_pos.json() or []
+            if d_pos:
+                pts += len(d_pos)
+                last_p = d_pos[-1]
+                pos_r = float(last_p.get("longShortRatio", 1.0) or 1.0)
+                pos_l = float(last_p.get("longAccount", 0.5) or 0.5) * 100.0
+                pos_s = float(last_p.get("shortAccount", 0.5) or 0.5) * 100.0
+                prev_idx = max(0, len(d_pos) - 7)
+                prev_r = float(d_pos[prev_idx].get("longShortRatio", pos_r) or pos_r)
+                out["top_position_ratio"] = round(pos_r, 3)
+                out["top_position_long_pct"] = round(pos_l, 1)
+                out["top_position_short_pct"] = round(pos_s, 1)
+                out["top_position_delta_6h"] = round(pos_r - prev_r, 3)
+                out["whale_bias"] = (
+                    "WHALE_LONG" if pos_r >= 1.20
+                    else ("WHALE_SHORT" if pos_r <= 0.83 else "BALANCED")
+                )
+                out["available"] = True
+
+        if not rl_acc and resp_acc is not None and resp_acc.status_code == 200:
+            d_acc = resp_acc.json() or []
+            if d_acc:
+                pts += len(d_acc)
+                last_a = d_acc[-1]
+                out["top_account_ratio"] = round(float(last_a.get("longShortRatio", 1.0) or 1.0), 3)
+                out["top_account_long_pct"] = round(float(last_a.get("longAccount", 0.5) or 0.5) * 100.0, 1)
+                if not out["available"]:
+                    ar = out["top_account_ratio"]
+                    out["whale_bias"] = "WHALE_LONG" if ar >= 1.20 else ("WHALE_SHORT" if ar <= 0.83 else "BALANCED")
+                    out["available"] = True
+
+        out["points_count"] = pts
+    except Exception as exc:
+        logger.warning("get_binance_top_trader_ratios failed for %s: %s", pair, exc)
+    return out
+
+
+def get_binance_taker_ratio(pair="BTCUSDT"):
+    """Get 12-hour historical Taker Buy/Sell Volume Ratio (48x 15m bars) from Binance Futures."""
+    out = {
+        "buy_sell_ratio": 1.0,
+        "avg_ratio_4h": 1.0,
+        "avg_ratio_12h": 1.0,
+        "taker_delta_ratio": 0.0,
+        "taker_trend": "UNAVAILABLE",
+        "points_count": 0,
+        "available": False,
+    }
+    try:
+        url = f"https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={pair}&period=15m&limit=48"
+        resp, rate_limited = _public_get(url, timeout=4.0)
+        if not rate_limited and resp is not None and resp.status_code == 200:
+            data = resp.json() or []
+            if data:
+                ratios = [float(r.get("buySellRatio", 1.0) or 1.0) for r in data]
+                last = data[-1]
+                b_vol = float(last.get("buyVol", 0.0) or 0.0)
+                s_vol = float(last.get("sellVol", 0.0) or 0.0)
+                avg_4h = sum(ratios[-16:]) / max(1, len(ratios[-16:]))
+                avg_12h = sum(ratios) / max(1, len(ratios))
+                delta_r = (b_vol - s_vol) / (b_vol + s_vol) if (b_vol + s_vol) > 1e-12 else 0.0
+                out.update({
+                    "buy_sell_ratio": round(ratios[-1], 3),
+                    "avg_ratio_4h": round(avg_4h, 3),
+                    "avg_ratio_12h": round(avg_12h, 3),
+                    "taker_delta_ratio": round(delta_r, 4),
+                    "taker_trend": (
+                        "AGGRESSIVE_BUYING" if avg_4h >= 1.12
+                        else ("AGGRESSIVE_SELLING" if avg_4h <= 0.89 else "BALANCED")
+                    ),
+                    "points_count": len(ratios),
+                    "available": True,
+                })
+    except Exception as exc:
+        logger.warning("get_binance_taker_ratio failed for %s: %s", pair, exc)
+    return out
+
+
+def get_binance_basis_and_premium(pair="BTCUSDT"):
+    """Get live Mark-vs-Index Basis Spread (bps) from Binance Futures /fapi/v1/premiumIndex."""
+    out = {
+        "mark_price": 0.0,
+        "index_price": 0.0,
+        "basis_bps": 0.0,
+        "last_funding_rate_pct": 0.0,
+        "basis_regime": "UNAVAILABLE",
+        "available": False,
+    }
+    try:
+        url = f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}"
+        resp, rate_limited = _public_get(url, timeout=4.0)
+        if not rate_limited and resp is not None and resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, dict):
+                mark = float(data.get("markPrice", 0.0) or 0.0)
+                idx = float(data.get("indexPrice", 0.0) or 0.0)
+                fr = float(data.get("lastFundingRate", 0.0) or 0.0)
+                if mark > 0 and idx > 0:
+                    basis_bps = ((mark - idx) / idx) * 10000.0
+                    out.update({
+                        "mark_price": round(mark, 6),
+                        "index_price": round(idx, 6),
+                        "basis_bps": round(basis_bps, 2),
+                        "last_funding_rate_pct": round(fr * 100.0, 4),
+                        "basis_regime": (
+                            "CONTANGO_PERP_PREMIUM" if basis_bps >= 8.0
+                            else ("BACKWARDATION_PERP_DISCOUNT" if basis_bps <= -8.0 else "PARITY")
+                        ),
+                        "available": True,
+                    })
+    except Exception as exc:
+        logger.warning("get_binance_basis_and_premium failed for %s: %s", pair, exc)
+    return out
+
+
+_LIVE_MACRO_CACHE = {"ts": 0.0, "data": None}
+_LIVE_MACRO_LOCK = threading.Lock()
+
+
+def get_live_macro_snapshot(ttl_sec: float = 300.0):
+    """
+    Fetch live cross-market macro anchors (5-min cached, zero fake fallbacks):
+    - DXY (US Dollar Index) 5D % change via Yahoo Finance v8
+    - S&P 500 (^GSPC) 5D % change via Yahoo Finance v8
+    - BTC Dominance (%), USDT Dominance (%), Total Crypto Market Cap 24h % via CoinGecko /api/v3/global
+    """
+    now = time.time()
+    with _LIVE_MACRO_LOCK:
+        cached = _LIVE_MACRO_CACHE.get("data")
+        if cached and (now - float(_LIVE_MACRO_CACHE.get("ts") or 0.0)) < ttl_sec:
+            return dict(cached)
+
+    out = {
+        "dxy_price": None,
+        "dxy_change_5d_pct": None,
+        "spx_price": None,
+        "spx_change_5d_pct": None,
+        "btc_dominance_pct": None,
+        "usdt_dominance_pct": None,
+        "total_mcap_change_24h_pct": None,
+        "macro_risk_regime": "UNAVAILABLE",
+        "sources_online": 0,
+        "available": False,
+    }
+    hdrs = {"User-Agent": "Mozilla/5.0"}
+
+    def _fetch_yf_5d(ticker: str):
+        try:
+            r = requests.get(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=1d&range=10d",
+                headers=hdrs,
+                timeout=3.0,
+                verify=True,
+            )
+            if r.status_code == 200:
+                res = (r.json().get("chart", {}).get("result") or [None])[0]
+                if res:
+                    closes = [c for c in ((res.get("indicators", {}).get("quote") or [{}])[0].get("close") or []) if c is not None and c > 0]
+                    if len(closes) >= 2:
+                        ref_idx = max(0, len(closes) - 6)
+                        chg_5d = ((closes[-1] - closes[ref_idx]) / closes[ref_idx]) * 100.0
+                        return round(float(closes[-1]), 3), round(float(chg_5d), 2)
+        except Exception:
+            pass
+        return None, None
+
+    def _fetch_cg_global():
+        try:
+            r = requests.get("https://api.coingecko.com/api/v3/global", headers=hdrs, timeout=3.0, verify=True)
+            if r.status_code == 200:
+                d = (r.json() or {}).get("data") or {}
+                mcap_pct = d.get("market_cap_percentage") or {}
+                btc_d = mcap_pct.get("btc")
+                usdt_d = mcap_pct.get("usdt")
+                chg_24 = d.get("market_cap_change_percentage_24h_usd")
+                if btc_d is not None:
+                    return (
+                        round(float(btc_d), 2),
+                        round(float(usdt_d), 2) if usdt_d is not None else None,
+                        round(float(chg_24), 2) if chg_24 is not None else None,
+                    )
+        except Exception:
+            pass
+        return None, None, None
+
+    try:
+        with ThreadPoolExecutor(max_workers=3) as _ex:
+            f_dxy = _ex.submit(_fetch_yf_5d, "DX-Y.NYB")
+            f_spx = _ex.submit(_fetch_yf_5d, "%5EGSPC")
+            f_cg = _ex.submit(_fetch_cg_global)
+            dxy_px, dxy_5d = f_dxy.result()
+            spx_px, spx_5d = f_spx.result()
+            btc_d, usdt_d, mcap_24 = f_cg.result()
+
+        online = 0
+        if dxy_px is not None:
+            out["dxy_price"] = dxy_px
+            out["dxy_change_5d_pct"] = dxy_5d
+            online += 1
+        if spx_px is not None:
+            out["spx_price"] = spx_px
+            out["spx_change_5d_pct"] = spx_5d
+            online += 1
+        if btc_d is not None:
+            out["btc_dominance_pct"] = btc_d
+            out["usdt_dominance_pct"] = usdt_d
+            out["total_mcap_change_24h_pct"] = mcap_24
+            online += 1
+
+        out["sources_online"] = online
+        out["available"] = online > 0
+        if online > 0:
+            score = 0
+            if dxy_5d is not None:
+                score += -1 if dxy_5d >= 0.8 else (1 if dxy_5d <= -0.8 else 0)
+            if spx_5d is not None:
+                score += 1 if spx_5d >= 1.0 else (-1 if spx_5d <= -1.0 else 0)
+            if mcap_24 is not None:
+                score += 1 if mcap_24 >= 1.5 else (-1 if mcap_24 <= -1.5 else 0)
+            out["macro_risk_regime"] = (
+                "RISK_ON" if score >= 1 else ("RISK_OFF" if score <= -1 else "NEUTRAL")
+            )
+    except Exception as exc:
+        logger.debug("get_live_macro_snapshot failed: %s", exc)
+
+    with _LIVE_MACRO_LOCK:
+        _LIVE_MACRO_CACHE["ts"] = now
+        _LIVE_MACRO_CACHE["data"] = dict(out)
+    return out
 
 
 # ===================================================================
@@ -1363,11 +1647,40 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
     dist_to_r1 = round(((support_resistance["resistance_1"] - current_price) / current_price) * 100, 2) if current_price else 0
     dist_to_s1 = round(((current_price - support_resistance["support_1"]) / current_price) * 100, 2) if current_price else 0
 
-    # === BINANCE FUTURES DATA ===
-    funding = get_binance_funding_rate(binance_pair)
-    open_interest = get_binance_open_interest(binance_pair)
-    long_short = get_binance_long_short_ratio(binance_pair)
-    fear_greed = get_crypto_fear_greed()
+    # === BINANCE FUTURES DERIVATIVES & LIVE MACRO (PARALLEL) ===
+    with ThreadPoolExecutor(max_workers=8) as _ex_deriv:
+        _f_fr = _ex_deriv.submit(get_binance_funding_rate, binance_pair)
+        _f_oi = _ex_deriv.submit(get_binance_open_interest, binance_pair)
+        _f_ls = _ex_deriv.submit(get_binance_long_short_ratio, binance_pair)
+        _f_tt = _ex_deriv.submit(get_binance_top_trader_ratios, binance_pair)
+        _f_tk = _ex_deriv.submit(get_binance_taker_ratio, binance_pair)
+        _f_bs = _ex_deriv.submit(get_binance_basis_and_premium, binance_pair)
+        _f_fg = _ex_deriv.submit(get_crypto_fear_greed)
+        _f_mc = _ex_deriv.submit(get_live_macro_snapshot)
+        funding = _f_fr.result()
+        open_interest = _f_oi.result()
+        long_short = _f_ls.result()
+        top_traders = _f_tt.result()
+        taker_ratio = _f_tk.result()
+        basis_premium = _f_bs.result()
+        fear_greed = _f_fg.result()
+        live_macro = _f_mc.result()
+
+    # Whale vs Retail Divergence classification (strictly from live Binance ratios, neutral if unavailable)
+    whale_retail_divergence = "UNAVAILABLE"
+    if top_traders.get("available") and long_short.get("crowd_sentiment") != "UNAVAILABLE":
+        _w_r = float(top_traders.get("top_position_ratio", 1.0) or 1.0)
+        _r_r = float(long_short.get("long_short_ratio", 1.0) or 1.0)
+        if _r_r >= 1.45 and _w_r <= 0.92:
+            whale_retail_divergence = "WHALE_SHORT_VS_RETAIL_LONG_TRAP"
+        elif _r_r <= 0.75 and _w_r >= 1.18:
+            whale_retail_divergence = "WHALE_ACCUMULATION_VS_RETAIL_SHORT"
+        elif _w_r >= 1.20 and _r_r >= 1.10:
+            whale_retail_divergence = "ALIGNED_LONG"
+        elif _w_r <= 0.85 and _r_r <= 0.90:
+            whale_retail_divergence = "ALIGNED_SHORT"
+        else:
+            whale_retail_divergence = "NEUTRAL"
 
     # === PRICE IN IDR ===
     price_idr = convert_usd_to_idr(current_price)
@@ -1430,13 +1743,18 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
         "funding_rate": funding,
         "open_interest": open_interest,
         "long_short_ratio": long_short,
+        "top_trader_ratios": top_traders,
+        "whale_retail_divergence": whale_retail_divergence,
+        "taker_ratio": taker_ratio,
+        "basis_premium": basis_premium,
         # Institutional SMC & Derivatives Matrix
         "smart_money_concepts": smc,
         "derivatives_matrix": deriv_confluence,
         # 500+ Multi-Pillar Quantitative Factors
         "quant_factors": quant_matrix,
-        # Macro Sentiment
+        # Macro Sentiment & Live Cross-Market Benchmarks
         "fear_greed_index": fear_greed,
+        "live_macro": live_macro,
         # Currency
         "usd_idr_rate": get_usd_idr_rate(),
         # Meta
@@ -1598,6 +1916,9 @@ def get_multi_timeframe(symbol="BTC-USD"):
             klines_4h = get_binance_klines(binance_pair, "4h", 300)
             if klines_4h and klines_4h["closes"]:
                 c4 = klines_4h["closes"]
+                h4 = klines_4h.get("highs") or c4
+                l4 = klines_4h.get("lows") or c4
+                v4 = klines_4h.get("volumes") or [1.0] * len(c4)
                 e20_4 = calculate_ema(c4, 20)
                 e50_4 = calculate_ema(c4, 50)
                 e200_4 = calculate_ema(c4, 200) if len(c4) >= 200 else calculate_ema(c4, min(len(c4), 100))
@@ -1606,6 +1927,18 @@ def get_multi_timeframe(symbol="BTC-USD"):
                     else ("STRONG_BEARISH" if (c4[-1] < e20_4 < e50_4)
                           else ("BULLISH" if e20_4 > e50_4 else "BEARISH"))
                 )
+                qf_4h = None
+                if evaluate_all_quant_factors and len(c4) >= 50:
+                    try:
+                        _q4 = evaluate_all_quant_factors(c4, h4, l4, v4)
+                        qf_4h = {
+                            "composite_quant_score": _q4.get("composite_quant_score", 50.0),
+                            "signal": _q4.get("signal", "NEUTRAL"),
+                            "total_factors_evaluated": _q4.get("total_factors_evaluated", 0),
+                            "pillars": _q4.get("pillars", {}),
+                        }
+                    except Exception:
+                        qf_4h = None
                 return {
                     "rsi_14": calculate_rsi(c4, 14),
                     "ema_20": e20_4,
@@ -1614,6 +1947,7 @@ def get_multi_timeframe(symbol="BTC-USD"):
                     "macd": calculate_macd(c4),
                     "trend": tr_4,
                     "candles_count": len(c4),
+                    "quant_factors_4h": qf_4h,
                 }
             return {"error": "No 4H data", "candles_count": 0}
         except Exception as e:

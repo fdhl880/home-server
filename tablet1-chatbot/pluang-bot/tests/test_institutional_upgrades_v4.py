@@ -92,6 +92,9 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
              patch.object(pl, "_fetch_live_l2_orderbook", return_value=fake_book), \
              patch.object(pl, "_fetch_live_agg_trades", return_value=fake_agg), \
              patch.object(pl, "_fetch_oi_history", return_value=fake_oi), \
+             patch.object(pl, "_fetch_spot_klines_15m", return_value=fake_15m[-120:]), \
+             patch.object(pl, "_fetch_cached_global_radar", return_value={"available": False, "venues_online": 0}), \
+             patch.object(pl, "_fetch_cached_hlp_signal", return_value={"available": False, "state": "UNAVAILABLE"}), \
              patch.object(pl, "_fetch_terminal_news_and_macro", return_value={"market_sentiment": "NEUTRAL", "sentiment_score": 52}), \
              patch.object(pl, "_fetch_cached_options_surface", return_value={"dealer_gamma_regime": "NEUTRAL", "dvol": 48.0, "skew_25d": 0.0}), \
              patch.object(pl, "_get_btc_macro_context", return_value={"btc_1h_trend": "BULLISH", "btc_4h_pct": 0.8, "btc_rsi_1h": 56.0}), \
@@ -106,7 +109,9 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         self.assertEqual(da["agg_trades"], 1000)
         self.assertEqual(da["orderbook_levels"], 200)
         self.assertEqual(da["oi_history_points"], 200)
-        self.assertEqual(da["total_raw_data_points"], 3565)
+        self.assertEqual(da["spot_15m_candles"], 120)
+        self.assertGreaterEqual(da["total_raw_data_points"], 3685)
+        self.assertEqual(da["total_quant_factors_mtf"], 1614)
         self.assertTrue(da["meets_institutional_depth"])
         self.assertIn("h4_trend", scan_summary)
         self.assertIn("obi_depth_100", data_1h["math_proof"])
@@ -499,6 +504,267 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                 with at._MONITOR_AI_LOCK:
                     at._MONITOR_AI_CACHE.pop("POS_SENTINEL_CLOSE", None)
                 _restore_env(saved)
+
+    def test_pillar6_orthogonal_alpha_whales_macro_mtf_and_gate12e(self):
+        """
+        Pillar 6 (Full Institutional Orthogonal Alpha Upgrade):
+        1) market_data: 30d Funding Z-score (90 bars), Whale Top-Trader Ratios, Taker Ratio, Basis, Live Macro (DXY/SPX/BTC.D).
+        2) pipeline.layer1_scanning: wires ALL 7 previously unwired orthogonal modules (spot_perp, fracdiff+kyle,
+           cross_asset_leadlag, spoof_iceberg, path_signatures, global_radar, hyperliquid_hlp) + 1,614 MTF factors (15m+1H+4H).
+        3) pipeline._apply_safety_gates (Gate 12e): blocks Spot-Perp traps, Whale-vs-Retail traps, Spoofed walls, & 30d Extreme Funding.
+        4) multi_agent_committee: Analyst Team & Red-Team BearResearcher surface orthogonal traps honestly.
+        """
+        import numpy as np
+        import market_data as md
+        import pipeline as pl
+        import multi_agent_committee as mac
+
+        # 1) Test market_data new Binance derivatives & live macro offline
+        class _Resp:
+            def __init__(self, payload, status_code=200):
+                self._p = payload
+                self.status_code = status_code
+
+            def json(self):
+                return self._p
+
+        def _fake_public_get(url, timeout=5, headers=None):
+            if "fundingRate" in url:
+                rows = [{"fundingRate": "0.0001", "fundingTime": 1700000000000 + i * 28800000} for i in range(89)]
+                rows.append({"fundingRate": "0.0009", "fundingTime": 1700000000000 + 89 * 28800000})
+                return _Resp(rows), False
+            if "topLongShortPositionRatio" in url:
+                rows = [{"longShortRatio": "0.95", "longAccount": "0.49", "shortAccount": "0.51"} for _ in range(18)]
+                rows += [{"longShortRatio": "0.80", "longAccount": "0.44", "shortAccount": "0.56"} for _ in range(6)]
+                return _Resp(rows), False
+            if "topLongShortAccountRatio" in url:
+                return _Resp([{"longShortRatio": "0.85", "longAccount": "0.46", "shortAccount": "0.54"} for _ in range(24)]), False
+            if "takerlongshortRatio" in url:
+                return _Resp([{"buySellRatio": "1.25", "buyVol": "1250", "sellVol": "1000"} for _ in range(48)]), False
+            if "premiumIndex" in url:
+                return _Resp({"markPrice": "100.12", "indexPrice": "100.00", "lastFundingRate": "0.0001"}), False
+            return _Resp([]), False
+
+        with patch.object(md, "_public_get", side_effect=_fake_public_get):
+            fr = md.get_binance_funding_rate("SOLUSDT")
+            self.assertEqual(fr["history_count"], 90)
+            self.assertGreaterEqual(fr["zscore_30d"], 2.0)
+            self.assertEqual(fr["funding_extreme"], "EXTREME_LONG_CROWD")
+
+            tt = md.get_binance_top_trader_ratios("SOLUSDT")
+            self.assertTrue(tt["available"])
+            self.assertEqual(tt["whale_bias"], "WHALE_SHORT")
+            self.assertEqual(tt["points_count"], 48)
+            self.assertLess(tt["top_position_delta_6h"], 0.0)
+
+            tk = md.get_binance_taker_ratio("SOLUSDT")
+            self.assertTrue(tk["available"])
+            self.assertEqual(tk["taker_trend"], "AGGRESSIVE_BUYING")
+            self.assertEqual(tk["points_count"], 48)
+
+            bs = md.get_binance_basis_and_premium("SOLUSDT")
+            self.assertTrue(bs["available"])
+            self.assertGreater(bs["basis_bps"], 8.0)
+            self.assertEqual(bs["basis_regime"], "CONTANGO_PERP_PREMIUM")
+
+        def _fake_macro_get(url, headers=None, timeout=3.0, verify=True):
+            if "DX-Y.NYB" in url:
+                return _Resp({"chart": {"result": [{"indicators": {"quote": [{"close": [105.0, 104.8, 104.5, 104.0, 103.5, 103.2]}]}}]}})
+            if "GSPC" in url:
+                return _Resp({"chart": {"result": [{"indicators": {"quote": [{"close": [5800.0, 5820.0, 5850.0, 5890.0, 5910.0, 5930.0]}]}}]}})
+            if "coingecko" in url:
+                return _Resp({"data": {"market_cap_percentage": {"btc": 55.2, "usdt": 4.8}, "market_cap_change_percentage_24h_usd": 2.4}})
+            return _Resp({}, status_code=404)
+
+        md._LIVE_MACRO_CACHE["ts"] = 0.0
+        md._LIVE_MACRO_CACHE["data"] = None
+        with patch.object(md.requests, "get", side_effect=_fake_macro_get):
+            mc = md.get_live_macro_snapshot(ttl_sec=0.0)
+        self.assertTrue(mc["available"])
+        self.assertEqual(mc["sources_online"], 3)
+        self.assertEqual(mc["macro_risk_regime"], "RISK_ON")
+        self.assertEqual(mc["btc_dominance_pct"], 55.2)
+
+        # 2) Test pipeline.layer1_scanning wires ALL 7 orthogonal modules + 1,614 MTF factors
+        rng = np.random.default_rng(19)
+        n15 = 400
+        px15 = (150.0 * np.exp(np.cumsum(rng.normal(0.0006, 0.008, n15)))).tolist()
+        btc15 = (95000.0 * np.exp(np.cumsum(rng.normal(0.0005, 0.006, 100)))).tolist()
+        kl15 = [
+            [1700000000000 + i * 900000, px15[i], px15[i] * 1.006, px15[i] * 0.994, px15[i], 500.0, 0, px15[i] * 500.0, 120, 290.0, px15[i] * 290.0]
+            for i in range(n15)
+        ]
+        spot15 = [
+            [1700000000000 + i * 900000, px15[i] * 1.0002, px15[i] * 1.006, px15[i] * 0.994, px15[i] * 1.0002, 420.0, 0, px15[i] * 420.0, 95, 250.0, px15[i] * 250.0]
+            for i in range(n15 - 120, n15)
+        ]
+        oi_hist = (2e8 * np.exp(np.cumsum(rng.normal(0.0003, 0.004, 200)))).tolist()
+        book_mock = {
+            "bids": [[round(px15[-1] * (1.0 - 0.0002 * k), 4), 100.0 + k] for k in range(1, 51)],
+            "asks": [[round(px15[-1] * (1.0 + 0.0002 * k), 4), 85.0 + k] for k in range(1, 51)],
+        }
+        agg_mock = [
+            {"T": 1700000000000 + i * 1000, "p": str(px15[-1]), "q": "1.5", "m": (i % 3 == 0)}
+            for i in range(200)
+        ]
+        fake_mtf = {
+            "tf_1h": {
+                "symbol": "SOL-USD",
+                "live_price": px15[-1],
+                "current_price": px15[-1],
+                "change_4h_pct": 1.8,
+                "change_24h_pct": 4.2,
+                "rsi_14": 58.0,
+                "rsi_7": 61.0,
+                "ema_trend": "STRONG_BULLISH",
+                "ema_200": px15[-1] * 0.95,
+                "macd": {"histogram": 0.4, "trend": "BULLISH"},
+                "bollinger": {"percent_b": 62.0, "squeeze": False},
+                "atr_pct": 1.1,
+                "volatility": "MODERATE",
+                "levels": {"support_1": px15[-1] * 0.98, "resistance_1": px15[-1] * 1.03},
+                "volume_profile": {"volume_trend": "ACCUMULATION", "volume_ratio": 1.3},
+                "funding_rate": fr,
+                "open_interest": {"open_interest": 1_500_000.0},
+                "long_short_ratio": {"long_short_ratio": 1.15, "crowd_sentiment": "BALANCED"},
+                "top_trader_ratios": tt,
+                "whale_retail_divergence": "NEUTRAL",
+                "taker_ratio": tk,
+                "basis_premium": bs,
+                "live_macro": mc,
+                "fear_greed_index": {"value": 60, "classification": "Greed"},
+                "smart_money_concepts": {"market_structure": "BULLISH", "liquidity_sweep": "NONE"},
+                "derivatives_matrix": {},
+                "candles_1h_count": 500,
+                "quant_factors": {"composite_quant_score": 61.0, "signal": "BUY", "action": "LONG_STANDARD", "total_factors_evaluated": 538, "bars_analyzed": 500, "adx_14": 28.0, "regime": "TREND_BULL"},
+            },
+            "tf_4h": {
+                "rsi_14": 57.0,
+                "trend": "BULLISH",
+                "ema_200": px15[-1] * 0.92,
+                "candles_count": 300,
+                "quant_factors_4h": {"composite_quant_score": 59.5, "signal": "BUY", "total_factors_evaluated": 538, "pillars": {}},
+            },
+            "tf_1d": {
+                "rsi_14": 56.0,
+                "trend": "BULLISH",
+                "ema_200": px15[-1] * 0.85,
+                "high_365d": px15[-1] * 1.4,
+                "low_365d": px15[-1] * 0.5,
+                "macd": {"trend": "BULLISH"},
+                "candles_count": 365,
+            },
+        }
+        fake_global = {
+            "available": True, "status": "OK", "cb_prem_bps": 6.5, "cb_prem_zscore": 1.9,
+            "us_institutional_buying": True, "asia_retail_trap": False,
+            "venues_online": 3, "funding_dispersion_bps": 0.4, "oi_global": 5e8,
+        }
+        fake_hlp = {
+            "available": True, "state": "SPILLOVER_BUYING", "z_delta_hlp": 1.8,
+            "sniper_bottom_confirmed": True, "sniper_top_confirmed": False,
+            "spillover_buying_active": True, "spillover_selling_active": False,
+        }
+
+        def _fake_pl_get(url, timeout=4.0, verify=True):
+            if "interval=15m" in url and "SOLUSDT" in url:
+                return _Resp(kl15)
+            return _Resp([])
+
+        try:
+            with patch.object(pl, "get_multi_timeframe", return_value=fake_mtf), \
+                 patch.object(pl, "_fetch_live_l2_orderbook", return_value=book_mock), \
+                 patch.object(pl.requests, "get", side_effect=_fake_pl_get), \
+                 patch.object(pl, "_fetch_live_agg_trades", return_value=agg_mock), \
+                 patch.object(pl, "_fetch_oi_history", return_value=oi_hist), \
+                 patch.object(pl, "_fetch_spot_klines_15m", return_value=spot15), \
+                 patch.object(pl, "_fetch_btc_15m_closes_cached", return_value=btc15), \
+                 patch.object(pl, "_fetch_cached_global_radar", return_value=fake_global), \
+                 patch.object(pl, "_fetch_cached_hlp_signal", return_value=fake_hlp), \
+                 patch.object(pl, "_fetch_cached_options_surface", return_value={"dealer_gamma_regime": "NEUTRAL", "dvol": 52.0}), \
+                 patch.object(pl, "_fetch_terminal_news_and_macro", return_value={"market_sentiment": "BULLISH", "sentiment_score": 60}), \
+                 patch.object(pl, "_get_btc_macro_context", return_value={"btc_1h_trend": "BULLISH", "btc_4h_pct": 0.9, "btc_rsi_1h": 55.0}):
+                d1h, scan_sum = pl.layer1_scanning("SOL-USD")
+
+            oa = d1h["orthogonal_alpha"]
+            for key in ("spot_perp", "fracdiff", "kyle_lambda", "cross_asset_leadlag", "spoof_iceberg", "path_signatures", "global_radar", "hyperliquid_hlp"):
+                self.assertTrue(oa[key]["available"], f"Orthogonal module {key} must be live & wired in layer1_scanning!")
+            self.assertEqual(d1h["data_audit"]["orthogonal_modules_active"], 8)
+            self.assertEqual(d1h["mtf_quant_matrix"]["total_factors_mtf"], 1614)
+            self.assertIsNotNone(d1h["mtf_quant_matrix"]["score_15m"])
+            self.assertIsNotNone(d1h["mtf_quant_matrix"]["score_4h"])
+            self.assertGreater(d1h["data_audit"]["total_raw_data_points"], 2000)
+
+            # 3) Test Gate 12e Orthogonal Anti-Trap Vetoes in _apply_safety_gates
+            def _run_gate12e(micro_override, scan_override=None, mp_override=None):
+                res_in = {
+                    "status": "APPROVED", "direction": "LONG", "confidence_score": 82,
+                    "entry_price": 150.0, "stop_loss": 148.2, "take_profit": 154.5, "take_profit_2": 154.5,
+                    "risk_reward_ratio": "1:2.5", "leverage": 20, "setup_name": "TREND_CONTINUATION",
+                    "final_reason": "Valid setup",
+                }
+                setup_in = {"setup_name": "TREND_CONTINUATION", "direction": "LONG", "confluence_count": 3, "probability_pct": 82}
+                plan_in = {"entry_price": 150.0, "stop_loss": 148.2, "take_profit": 154.5, "take_profit_2": 154.5}
+                risk_in = {"total_score": 7, "max_score": 8, "pass_rate_pct": 87.5, "critical_failures": []}
+                mp_in = {
+                    "p_math_pct": 76.0, "obi_weighted_20": 0.15, "hurst_exponent": 0.58, "adx_14": 30.0,
+                    "statistical_regime": "TREND_BULL", "spread_bps": 1.2, "funding_zscore_30d": 0.5,
+                    "funding_rate_pct": 0.01, "whale_retail_divergence": "NEUTRAL", "taker_trend": "BALANCED",
+                }
+                if mp_override:
+                    mp_in.update(mp_override)
+                sc_in = {
+                    "symbol": "SOL-USD", "atr_pct": 1.1, "rsi_14_1h": 56.0, "ema_trend_1h": "STRONG_BULLISH",
+                    "h4_trend": "BULLISH", "daily_trend": "BULLISH", "volume": {"volume_trend": "ACCUMULATION"},
+                    "long_short": {"long_short_ratio": 1.1}, "quant_factors": {"composite_quant_score": 60.0},
+                    "math_proof": mp_in, "btc_macro": {"btc_4h_pct": 0.6},
+                }
+                if scan_override:
+                    sc_in.update(scan_override)
+                md_in = {"math_proof": mp_in, "_micro_risk": micro_override}
+                return pl._apply_safety_gates(res_in, setup_in, plan_in, risk_in, sc_in, md_in)
+
+            g_sp = _run_gate12e({"spot_perp": {"available": True, "veto_long": True, "leveraged_bull_trap": True, "d_sp": -2.6, "signal_regime": "LEVERAGED_BULL_TRAP"}})
+            self.assertEqual(g_sp["status"], "REJECTED")
+            self.assertIn("Spot-Perp Leveraged Bull Trap", g_sp["final_reason"])
+
+            g_wh = _run_gate12e({}, mp_override={"whale_retail_divergence": "WHALE_SHORT_VS_RETAIL_LONG_TRAP", "taker_trend": "AGGRESSIVE_SELLING"})
+            self.assertEqual(g_wh["status"], "REJECTED")
+            self.assertIn("Whale-vs-Retail Trap", g_wh["final_reason"])
+
+            g_spf = _run_gate12e({"spoof_iceberg": {"available": True, "spoof_wall_detected": True, "spoof_side": "BID_SPOOF", "obi_clean": -0.32}})
+            self.assertEqual(g_spf["status"], "REJECTED")
+            self.assertIn("Spoofed Bid Wall Trap", g_spf["final_reason"])
+
+            g_fz = _run_gate12e({}, mp_override={"funding_zscore_30d": 2.9, "funding_rate_pct": 0.06})
+            self.assertEqual(g_fz["status"], "REJECTED")
+            self.assertIn("30D Extreme Crowded Long Funding", g_fz["final_reason"])
+
+            # 4) Test multi_agent_committee Red-Team surfaces orthogonal traps
+            d1h["whale_retail_divergence"] = "WHALE_SHORT_VS_RETAIL_LONG_TRAP"
+            d1h["math_proof"]["whale_retail_divergence"] = "WHALE_SHORT_VS_RETAIL_LONG_TRAP"
+            d1h["math_proof"]["spot_perp_regime"] = "LEVERAGED_BULL_TRAP"
+            d1h["math_proof"]["spoof_wall_detected"] = True
+            d1h["math_proof"]["spoof_side"] = "BID_SPOOF"
+            d1h["math_proof"]["is_book_fragile"] = True
+            d1h["math_proof"]["funding_zscore_30d"] = 2.6
+            r_tech = mac.run_technical_analyst("SOL-USD", d1h, use_llm=False)
+            r_fund = mac.run_fundamentals_agent("SOL-USD", d1h, use_llm=False)
+            r_mac = mac.run_macro_analyst("SOL-USD", d1h, btc_macro={"btc_4h_pct": 0.9, "btc_1h_trend": "BULLISH"})
+            with patch.object(mac, "call_ai", return_value="Red-team found multiple institutional traps."):
+                r_bear = mac.run_bear_researcher("SOL-USD", [r_tech, r_fund, r_mac], proposed_direction="LONG")
+            self.assertEqual(r_mac["live_macro_regime"], "RISK_ON")
+            joined_risks = " ".join(r_bear["risk_factors"])
+            self.assertIn("Whale vs Retail Trap", joined_risks)
+            self.assertIn("Spot-Perp", joined_risks)
+            self.assertIn("Spoof Wall", joined_risks)
+            self.assertIn("Kyle's Lambda", joined_risks)
+            self.assertIn("Funding 30D Z-score", joined_risks)
+        finally:
+            pl._SPOOF_TRACKERS.pop("SOLUSDT", None)
+            pl._PREV_L2_BOOKS.pop("SOLUSDT", None)
+            md._LIVE_MACRO_CACHE["ts"] = 0.0
+            md._LIVE_MACRO_CACHE["data"] = None
 
 
 if __name__ == "__main__":
