@@ -374,25 +374,54 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
         send_telegram_message(chat_id, msg)
         return False
 
-    # 2. Get Signal / Technical Setup
+    # 2. Get Signal / Technical Setup — STRICT SOP ENFORCEMENT (NEVER execute stale or REJECTED scan!)
     scan_file = os.path.join(RESULTS_DIR, f"{raw_sym.replace('-', '_')}_latest.json")
+    full_pipe_res = None
     signal = None
     if os.path.exists(scan_file):
         try:
-            with open(scan_file, "r", encoding="utf-8") as f:
-                saved = json.load(f)
-                signal = saved.get("layer5_final_call", {})
+            age_sec = time.time() - os.path.getmtime(scan_file)
+            if age_sec <= 900.0:  # Max 15 minutes freshness!
+                with open(scan_file, "r", encoding="utf-8") as f:
+                    saved = json.load(f)
+                cand_fc = saved.get("layer5_final_call", {}) if isinstance(saved, dict) else {}
+                if str(cand_fc.get("status") or "").upper() in ("APPROVED", "APPROVED_BY_COMMITTEE"):
+                    full_pipe_res = saved
+                    signal = cand_fc
         except Exception:
             pass
 
     if not signal or not signal.get("direction") or signal.get("direction") == "NONE":
-        send_telegram_message(chat_id, f"⏳ <i>Menghitung analisis teknikal kuantitatif untuk {pair}...</i>")
+        send_telegram_message(chat_id, f"⏳ <i>Menjalankan audit SOP penuh (3,500+ data teknikal + 9-Agent Committee) untuk {pair}...</i>")
         try:
-            res = run_5_layer_pipeline(raw_sym)
-            signal = res.get("layer5_final_call", {})
+            full_pipe_res = run_5_layer_pipeline(raw_sym, active_positions=positions)
+            signal = (full_pipe_res or {}).get("layer5_final_call", {})
         except Exception as e:
-            send_telegram_message(chat_id, f"❌ Error analisa: {e}")
+            send_telegram_message(chat_id, f"❌ Error analisa SOP: {e}")
             return False
+
+    # Enforce strict zero-bypass SOP checklist before placing ANY real Binance Futures order!
+    try:
+        from pipeline import evaluate_strict_sop_checklist
+        sop_chk = evaluate_strict_sop_checklist(full_pipe_res or {"layer5_final_call": signal}, cfg=cfg)
+    except Exception as sop_e:
+        sop_chk = {"all_passed": False, "failed_codes": [f"SOP_ERROR:{sop_e}"], "checks": []}
+
+    fc_st_u = str((signal or {}).get("status") or "").upper()
+    if fc_st_u not in ("APPROVED", "APPROVED_BY_COMMITTEE") or not sop_chk.get("all_passed", False):
+        failed_list = ", ".join(sop_chk.get("failed_codes") or [fc_st_u or "NOT_APPROVED"])
+        reason_txt = str((signal or {}).get("final_reason") or "Setup tidak memenuhi standar SOP ketat.")[:220]
+        if callback_query_id:
+            answer_callback(callback_query_id, "Ditolak: Tidak lolos SOP ketat!", show_alert=True)
+        send_telegram_message(
+            chat_id,
+            f"🛡️ <b>EKSEKUSI {pair} DITOLAK OLEH SOP CHECKLIST!</b>\n\n"
+            f"❌ <b>Status Pipeline:</b> <code>{_esc_html(fc_st_u or 'REJECTED')}</code>\n"
+            f"📋 <b>Gagal SOP:</b> <code>{_esc_html(failed_list)}</code>\n"
+            f"📝 <b>Alasan:</b> <i>{_esc_html(reason_txt)}</i>\n\n"
+            f"<i>Bot menolak membuka posisi asal-asalan. Modal 100% aman di USDT.</i>"
+        )
+        return False
 
     direction = signal.get("direction", "LONG")
     entry_price = float(signal.get("entry_price", 0))
@@ -469,6 +498,8 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
             eff_size_usd = float(execution_result.get("position_size_usdt") or pos_usd)
             eff_size_idr = convert_usd_to_idr(eff_size_usd)
 
+            _mp_t = (full_pipe_res or {}).get("math_proof") or signal.get("math_proof") or {}
+            _ns_t = signal.get("neuro_symbolic_3brain") or (full_pipe_res or {}).get("neuro_symbolic_3brain") or {}
             new_pos = {
                 "id": f"POS_{raw_sym}_{int(time.time())}",
                 "symbol": raw_sym,
@@ -477,7 +508,7 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
                 "entry_price": eff_entry,
                 "entry_price_idr": convert_usd_to_idr(eff_entry),
                 "take_profit": execution_result.get("take_profit") or tp,
-                "take_profit_1": tp,
+                "take_profit_1": tp1 or tp,
                 "take_profit_2": execution_result.get("take_profit") or tp,
                 "stop_loss": execution_result.get("stop_loss") or sl,
                 "init_stop_loss": execution_result.get("stop_loss") or sl,
@@ -494,6 +525,16 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
                 "position_size_usdt": eff_size_usd,
                 "initial_position_size_usd": eff_size_usd,
                 "initial_quantity": execution_result.get("quantity"),
+                "setup_name": signal.get("setup_name") or ((full_pipe_res or {}).get("layer2_setup") or {}).get("setup_name") or "TELEGRAM_SOP_APPROVED",
+                "regime": (_mp_t.get("statistical_regime") if isinstance(_mp_t, dict) else None) or "NORMAL",
+                "confidence_score": signal.get("confidence_score", 75),
+                "calibrated_prob": signal.get("calibrated_prob"),
+                "p_quant_ml": _ns_t.get("brain1_tabular_ml_prob"),
+                "p_knn": _ns_t.get("brain2_episodic_knn_prob"),
+                "p_llm": _ns_t.get("brain3_llm_meta_prob"),
+                "quant_feature_vector": signal.get("_quant_feature_vector"),
+                "math_proof": _mp_t,
+                "sop_audit": sop_chk,
                 "opened_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
                 "opened_ts": time.time(),
                 "status": "OPEN",
@@ -502,6 +543,11 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
                 "order_id": order_id,
                 "execution_details": execution_result
             }
+            try:
+                from ai.trade_memory import get_trade_memory_engine
+                get_trade_memory_engine().record_open(new_pos)
+            except Exception as mem_o_exc:
+                logger.debug("AI trade memory record_open skipped on /konfirmasi: %s", mem_o_exc)
             with get_file_lock(POSITIONS_FILE):
                 try:
                     positions = read_json_safe(POSITIONS_FILE, default=[], strict_on_corrupt=True, expected_type=list)
@@ -1767,6 +1813,30 @@ def handle_memory_command(chat_id):
                 f"${float(t.get('net_pnl_usd', 0)):+.2f} ({float(t.get('r_multiple_net', 0)):+.2f}R) — <i>{_esc_html(ls[:75])}</i>"
             )
 
+        # Live 3-Brain + Calibrator neural weight telemetry (verifiable proof of continuous AI learning)
+        b1_updates, b1_bias, b2_eps, b3_str, cal_n = 0, 0.0, 0, "ML 40% | kNN 25% | LLM 35%", 0
+        try:
+            tm_d = read_json_safe(os.path.join(RESULTS_DIR, "tabular_meta_weights.json"), default={}, strict_on_corrupt=False, expected_type=dict) or {}
+            b1_updates = int(tm_d.get("n_updates", 0) or 0)
+            b1_bias = float(tm_d.get("bias", 0.0) or 0.0)
+            ep_d = read_json_safe(os.path.join(RESULTS_DIR, "episodic_memory.json"), default=[], strict_on_corrupt=False, expected_type=list) or []
+            b2_eps = len(ep_d)
+            en_d = read_json_safe(os.path.join(RESULTS_DIR, "ensemble_weights.json"), default={}, strict_on_corrupt=False, expected_type=dict) or {}
+            ew = en_d.get("weights") if isinstance(en_d.get("weights"), dict) else {}
+            if ew:
+                b3_str = f"ML {float(ew.get('ml', 0.4))*100:.0f}% | kNN {float(ew.get('knn', 0.25))*100:.0f}% | LLM {float(ew.get('llm', 0.35))*100:.0f}%"
+            ca_d = read_json_safe(os.path.join(RESULTS_DIR, "calibrator_state.json"), default={}, strict_on_corrupt=False, expected_type=dict) or {}
+            cal_n = int(ca_d.get("n_samples", len(ca_d.get("history_y") or [])) or 0)
+        except Exception:
+            pass
+
+        last_verified_str = "Belum ada posisi selesai"
+        for t in reversed(recent):
+            la = t.get("learning_audit")
+            if isinstance(la, dict) and la.get("verified"):
+                last_verified_str = f"✅ {t.get('symbol')} ({la.get('steps_total', 0)} modul, {la.get('learned_at', '')})"
+                break
+
         sync_note = f"\n🔄 <i>Baru menyinkronkan +{synced_now} trade histori dari Binance Futures.</i>" if synced_now > 0 else ""
         msg = (
             f"🧠 <b>AI CONTINUOUS TRADE MEMORY &amp; SELF-LEARNING</b>\n"
@@ -1777,11 +1847,18 @@ def handle_memory_command(chat_id):
             f"📊 <b>Profit Factor:</b> <b>{s.get('profit_factor', 0):.2f}</b> | <b>Streak:</b> <code>{_esc_html(s.get('streak', '0'))}</code>\n"
             f"💵 <b>Total Net PnL:</b> <b>${float(s.get('net_pnl_usd', 0.0)):+.4f} USDT</b>\n"
             f"────────────────────────\n"
+            f"🧬 <b>Bukti Live 3-Brain Online Learning:</b>\n"
+            f"  • Brain-1 Tabular ML: <b>{b1_updates} update</b> (bias {b1_bias:+.3f})\n"
+            f"  • Brain-2 Episodic k-NN: <b>{b2_eps} episode</b> (Bayesian shrinkage)\n"
+            f"  • Brain-3 Hedge Weights: <b>{b3_str}</b>\n"
+            f"  • PAVA Calibrator: <b>{cal_n} sampel</b>\n"
+            f"  • Verifikasi Terakhir: <b>{last_verified_str}</b>\n"
+            f"────────────────────────\n"
             + ("🟢 <b>Koin Terkuat:</b>\n" + "\n".join(best_lines) + "\n" if best_lines else "")
-            + ("🔴 <b>Koin Waspada (Extra Confluence):</b>\n" + "\n".join(worst_lines) + "\n" if worst_lines else "")
+            + ("🔴 <b>Koin Waspada (Advisory n≥4):</b>\n" + "\n".join(worst_lines) + "\n" if worst_lines else "")
             + ("📝 <b>Pelajaran 5 Trade Terakhir:</b>\n" + "\n".join(lesson_lines) + "\n" if lesson_lines else "<i>Belum ada histori closed trade tersimpan.</i>\n")
             + "────────────────────────\n"
-            + "<i>Memori ini disuntikkan otomatis ke Layer 2 Setup Hunter &amp; Layer 5 Supreme Judge sebelum setiap keputusan entry, sekaligus melatih Brain 1/2/3 pada 100% posisi.</i>"
+            + "<i>Memori bersifat ADVISORY (membimbing entry &amp; SL, tidak memblokir SOP valid pada sampel kecil) dan melatih Brain 1/2/3 pada 100% posisi selesai.</i>"
             + sync_note
         )
         send_telegram_message(chat_id, msg)

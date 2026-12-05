@@ -735,7 +735,7 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
             self.assertEqual(len(snap["quant_feature_vector"]), 12)
             self.assertIsNotNone(mem.lookup_open_record(pos_id="POS_MEM_1"))
 
-            # 2) Record 2 losses on SOL-USD -> lessons & prompt warning generated
+            # 2) Record 2 losses on SOL-USD -> small sample (n=2) must stay ADVISORY (DO NOT block valid SOP!)
             cls1 = mem.record_close(pos1, exit_price=149.1, exit_reason="SL_HIT", gross_pnl_usd=-0.60, fee_usd=0.10, net_pnl_usd=-0.70)
             self.assertEqual(cls1["outcome"], "LOSS")
             self.assertTrue(any("FAST_SL_STOPHUNT" in ls for ls in cls1["lessons"]))
@@ -745,17 +745,30 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
             mem.record_open(pos2)
             mem.record_close(pos2, exit_price=149.2, exit_reason="SL_HIT", gross_pnl_usd=-0.50, fee_usd=0.10, net_pnl_usd=-0.60)
 
-            ctx = mem.build_prompt_memory_context(
+            ctx_small = mem.build_prompt_memory_context(
                 symbol="SOL-USD",
                 regime="MEAN_REVERT",
                 direction="LONG",
                 setup_name="BREAKOUT_MOMENTUM",
                 knn_note="3 analogs -> 33% WR",
             )
-            self.assertIn("AI_MEMORY", ctx)
-            self.assertIn("CAUTION: poor history on this coin", ctx)
-            self.assertIn("AvoidPastErrors", ctx)
-            self.assertIn("kNN:", ctx)
+            self.assertIn("AI_MEMORY", ctx_small)
+            self.assertIn("small sample n=2", ctx_small)
+            self.assertIn("RefineLessons", ctx_small)
+            self.assertIn("kNN:", ctx_small)
+
+            # Only once n >= 4 with <35% WR does ADVISORY_CAUTION engage (still coaching, not blind block)
+            for idx_extra in (3, 4):
+                p_ex = dict(pos1, id=f"POS_MEM_{idx_extra}")
+                mem.record_open(p_ex)
+                mem.record_close(p_ex, exit_price=149.2, exit_reason="SL_HIT", gross_pnl_usd=-0.50, fee_usd=0.10, net_pnl_usd=-0.60)
+            ctx_large = mem.build_prompt_memory_context(
+                symbol="SOL-USD",
+                regime="MEAN_REVERT",
+                direction="LONG",
+                setup_name="BREAKOUT_MOMENTUM",
+            )
+            self.assertIn("ADVISORY_CAUTION", ctx_large)
 
             # 3) Binance closed history backfill + strict deduplication by orderId
             fake_bn = MagicMock()

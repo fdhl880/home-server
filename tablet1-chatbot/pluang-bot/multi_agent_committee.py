@@ -419,8 +419,8 @@ def run_bear_researcher(
         if float(r.get("bb_width_pct", 0) or 0) > 14:
             risks.append("Volatilitas 24h ekstrem (>14%) — risiko wick stop-hunt")
 
-    if memory_context and "CAUTION: poor history on this coin" in memory_context:
-        risks.append("AI Trade Memory mencatat performa buruk berulang di koin ini")
+    if memory_context and ("ADVISORY_CAUTION" in memory_context or "CAUTION: poor history on this coin" in memory_context):
+        risks.append("AI Trade Memory mencatat performa lemah berulang di koin ini (n>=4 — evaluasi SL & konfluensi ekstra)")
 
     concrete_risk_count = len(risks)
     if not risks:
@@ -711,8 +711,8 @@ def run_portfolio_manager(
             "Your job: review the Advocate vs Red-Team debate, BTC 4H macro, microstructure, and AI_MEMORY.\n"
             "RULES:\n"
             "- Output APPROVE unless there is a CONCRETE, live price-action/orderflow FATAL FLAW (clear fakeout trap, "
-            "strong opposite BTC 4H impulse >=1.6%, severe exhaustion, OR AI_MEMORY explicitly flags '[CAUTION: poor history on this coin]' with >=3 live losses).\n"
-            "- NEVER veto simply because AI_MEMORY has 0 closed trades yet, small kNN sample, or generic/textbook caution.\n"
+            "strong opposite BTC 4H impulse >=1.6%, severe exhaustion, OR AI_MEMORY flags '[ADVISORY_CAUTION' with >=4 live trades AND <35% WR AND live confluence is weak).\n"
+            "- NEVER veto simply because AI_MEMORY is COLD_START (0 trades), small sample (n<4), or minor past stop-hunts when live SOP is strong.\n"
             "- Respond ONLY in JSON: {\"verdict\":\"APPROVE\" or \"VETO\",\"confidence_pct\":78,\"fatal_flaw\":\"\",\"decision\":\"1 sentence in Indonesian\"}"
         )
         usr_pm = (

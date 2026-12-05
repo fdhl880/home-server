@@ -392,11 +392,35 @@ class AITradeMemoryEngine:
             self._save(st)
             return rec
 
-    def sync_binance_closed_history(self, bn_client, days: int = 14, min_interval_sec: float = 1800.0) -> int:
+    def record_learning_audit(self, pos_id: str, learning_audit: Dict[str, Any]) -> bool:
+        """Attach verified closed-loop learner receipt (Brain 1/2/3/Bandit/Calibrator) to a closed trade."""
+        if not pos_id or not isinstance(learning_audit, dict):
+            return False
+        with self._lock:
+            st = self._load()
+            updated = False
+            for row in reversed(st.get("closed_trades") or []):
+                if str(row.get("id") or "") == str(pos_id):
+                    row["learning_audit"] = learning_audit
+                    updated = True
+                    break
+            if updated:
+                self._save(st)
+            return updated
+
+    def sync_binance_closed_history(
+        self,
+        bn_client,
+        days: int = 14,
+        min_interval_sec: float = 1800.0,
+        on_new_close_callback=None,
+    ) -> int:
         """
         Auto-backfill any real closed Binance Futures trades not yet in AI memory
         (e.g. manual closes on Binance app, offline closes, or pre-upgrade history).
         Deduplicated strictly by closing orderId so zero double-counting occurs.
+        If `on_new_close_callback(pos_synth, close_rec)` is provided, also trains
+        Brain 1/2/3 + Calibrator + Bandit on every newly backfilled close!
         """
         if bn_client is None or not hasattr(bn_client, "get_income_history") or not hasattr(bn_client, "get_user_trades"):
             return 0
@@ -481,7 +505,7 @@ class AITradeMemoryEngine:
                     "opened_ts": opened_ts,
                     "closed_at": close_ts_str,
                 }
-                self.record_close(
+                close_rec = self.record_close(
                     pos_synth,
                     exit_price=exit_px,
                     exit_reason="BINANCE_WIN" if (o["rpnl"] - total_fee) > 0 else "BINANCE_LOSS",
@@ -492,6 +516,11 @@ class AITradeMemoryEngine:
                     source="BINANCE_BACKFILL",
                     binance_order_id=oid_key,
                 )
+                if callable(on_new_close_callback) and isinstance(close_rec, dict):
+                    try:
+                        on_new_close_callback(pos_synth, close_rec)
+                    except Exception as cb_exc:
+                        logger.debug("on_new_close_callback skipped for %s: %s", oid_key, cb_exc)
                 known_oids.add(oid_key)
                 ingested += 1
 
@@ -532,40 +561,53 @@ class AITradeMemoryEngine:
                 f"AI_MEMORY(last {len(recent)}): {rw}W/{rl}L (WR {r_wr:.0f}%, PF {summary.get('profit_factor', 0):.2f}, streak {summary.get('streak', '0')})"
             )
 
-            # Symbol-specific history
+            # Symbol-specific history (statistically calibrated: never block on tiny n < 4 sample!)
             sym_stats = (summary.get("by_symbol") or {}).get(sym_u) or (summary.get("by_symbol") or {}).get(pair_u)
             if sym_stats:
-                sw, sl = sym_stats["w"], sym_stats["l"]
-                caution = " [CAUTION: poor history on this coin, require extra confluence]" if (sl >= 2 and sl > sw) else ""
+                sw, sl = int(sym_stats["w"]), int(sym_stats["l"])
+                s_tot = sw + sl
+                s_wr = (sw / max(1, s_tot))
+                if s_tot >= 4 and sl >= 3 and s_wr < 0.35:
+                    caution = " [ADVISORY_CAUTION: weak coin history (n>=4) — refine entry & SL, do NOT blindly veto if SOP is strong]"
+                elif s_tot >= 4 and sw >= 3 and s_wr >= 0.65:
+                    caution = " [STRENGTH: strong historical edge on this coin]"
+                else:
+                    caution = f" [NOTE: small sample n={s_tot} — advisory only, DO NOT block valid SOP]"
                 parts.append(f"ThisCoin({sym_u}): {sw}W/{sl}L net=${sym_stats['net_usd']:+.2f}{caution}")
 
-            # Direction x Regime history
+            # Direction x Regime history (require n >= 3 before surfacing bias)
             if direction:
                 dr_key = f"{str(direction).upper()}@{str(regime).upper()}"
                 dr_st = (summary.get("by_dir_regime") or {}).get(dr_key)
-                if dr_st and (dr_st["w"] + dr_st["l"]) >= 2:
+                if dr_st and (dr_st["w"] + dr_st["l"]) >= 3:
                     parts.append(f"{dr_key}: {dr_st['w']}W/{dr_st['l']}L (${dr_st['net_usd']:+.2f})")
 
-            # Setup history
+            # Setup history (require n >= 3 before surfacing bias)
             if setup_name:
                 su_st = (summary.get("by_setup") or {}).get(str(setup_name).upper())
-                if su_st and (su_st["w"] + su_st["l"]) >= 2:
+                if su_st and (su_st["w"] + su_st["l"]) >= 3:
                     parts.append(f"Setup({setup_name}): {su_st['w']}W/{su_st['l']}L")
 
-            # Recent losing lessons (avoid repeating!)
-            loss_lessons: List[str] = []
+            # Balanced coaching: both winning strengths AND refinement lessons (prevents negativity bias!)
+            win_strengths: List[str] = []
+            refine_lessons: List[str] = []
             for t in reversed(closed[-12:]):
-                if t.get("outcome") == "LOSS":
+                if t.get("outcome") == "WIN" and len(win_strengths) < 2:
                     for ls in (t.get("lessons") or []):
                         tag = ls.split(":")[0]
-                        if tag not in loss_lessons:
-                            loss_lessons.append(tag)
-                if len(loss_lessons) >= 3:
-                    break
-            if loss_lessons:
-                parts.append(f"AvoidPastErrors: {', '.join(loss_lessons)}")
+                        if tag not in win_strengths:
+                            win_strengths.append(tag)
+                elif t.get("outcome") == "LOSS" and len(refine_lessons) < 3:
+                    for ls in (t.get("lessons") or []):
+                        tag = ls.split(":")[0]
+                        if tag not in refine_lessons:
+                            refine_lessons.append(tag)
+            if win_strengths:
+                parts.append(f"WorkingPatterns: {', '.join(win_strengths)}")
+            if refine_lessons:
+                parts.append(f"RefineLessons: {', '.join(refine_lessons)}")
         else:
-            parts.append("AI_MEMORY: 0 closed trades yet (apply strict high-conviction rules)")
+            parts.append("AI_MEMORY: COLD_START (0 closed trades — apply standard SOP neutrally; do NOT reject for zero history)")
 
         if knn_note:
             parts.append(f"kNN: {str(knn_note)[:120]}")

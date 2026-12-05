@@ -36,6 +36,7 @@ def _isolate_env(tmp: str) -> dict:
     import risk.vault as rv
     import features.hmm_drift as hd
     import strategies.bandit_allocator as ba
+    import ai.trade_memory as atm
 
     saved = {
         "at_RESULTS_DIR": at.RESULTS_DIR,
@@ -50,7 +51,12 @@ def _isolate_env(tmp: str) -> dict:
         "rv_DEFAULT": rv.DEFAULT_VAULT_STATE_PATH,
         "hd_CAL": hd.DEFAULT_CALIBRATOR_PATH,
         "hd_CONF": hd.DEFAULT_CONFORMAL_PATH,
+        "hd_ADWIN": hd.DEFAULT_ADWIN_PATH,
+        "hd_META": hd.DEFAULT_META_PATH,
+        "hd_ENS": hd.DEFAULT_ENSEMBLE_PATH,
+        "hd_EP": hd.DEFAULT_EPISODES_PATH,
         "ba_DEFAULT": ba.DEFAULT_STATE_PATH,
+        "atm_DEFAULT": atm.DEFAULT_AI_MEMORY_PATH,
     }
 
     at.RESULTS_DIR = tmp
@@ -72,7 +78,12 @@ def _isolate_env(tmp: str) -> dict:
     rv.DEFAULT_VAULT_STATE_PATH = os.path.join(tmp, "vault_state.json")
     hd.DEFAULT_CALIBRATOR_PATH = os.path.join(tmp, "cal.json")
     hd.DEFAULT_CONFORMAL_PATH = os.path.join(tmp, "conf.json")
+    hd.DEFAULT_ADWIN_PATH = os.path.join(tmp, "adwin.json")
+    hd.DEFAULT_META_PATH = os.path.join(tmp, "meta.json")
+    hd.DEFAULT_ENSEMBLE_PATH = os.path.join(tmp, "ens.json")
+    hd.DEFAULT_EPISODES_PATH = os.path.join(tmp, "episodes.json")
     ba.DEFAULT_STATE_PATH = os.path.join(tmp, "bandit.json")
+    atm.DEFAULT_AI_MEMORY_PATH = os.path.join(tmp, "ai_trade_memory.json")
     return saved
 
 
@@ -82,6 +93,7 @@ def _restore_env(saved: dict) -> None:
     import risk.vault as rv
     import features.hmm_drift as hd
     import strategies.bandit_allocator as ba
+    import ai.trade_memory as atm
 
     at.RESULTS_DIR = saved["at_RESULTS_DIR"]
     at.STATE_FILE = saved["at_STATE_FILE"]
@@ -97,7 +109,12 @@ def _restore_env(saved: dict) -> None:
     rv.DEFAULT_VAULT_STATE_PATH = saved["rv_DEFAULT"]
     hd.DEFAULT_CALIBRATOR_PATH = saved["hd_CAL"]
     hd.DEFAULT_CONFORMAL_PATH = saved["hd_CONF"]
+    hd.DEFAULT_ADWIN_PATH = saved["hd_ADWIN"]
+    hd.DEFAULT_META_PATH = saved["hd_META"]
+    hd.DEFAULT_ENSEMBLE_PATH = saved["hd_ENS"]
+    hd.DEFAULT_EPISODES_PATH = saved["hd_EP"]
     ba.DEFAULT_STATE_PATH = saved["ba_DEFAULT"]
+    atm.DEFAULT_AI_MEMORY_PATH = saved["atm_DEFAULT"]
 
 
 def _cfg(**overrides) -> dict:

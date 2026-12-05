@@ -1306,9 +1306,10 @@ def get_binance_klines(pair="BTCUSDT", interval="1h", limit=120, closed_only=Tru
 def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
     """
     Get market indicators using Binance Futures API (faster for crypto).
+    Uses 500 1H candles (~20.8 days) for true EMA-200/SMA-200 & deep 530+ quant factors.
     Falls back to Yahoo Finance if Binance fails.
     """
-    klines = get_binance_klines(binance_pair, "1h", 120)
+    klines = get_binance_klines(binance_pair, "1h", 500)
     
     if not klines or not klines["closes"]:
         # Fallback to Yahoo without re-entering get_market_indicators_fast (prevents mutual recursion)
@@ -1325,13 +1326,14 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
     raw_live_px = klines.get("live_price")
     current_price = float(raw_live_px) if (raw_live_px is not None and float(raw_live_px) > 0) else closes[-1]
     
-    # === CORE INDICATORS ===
+    # === CORE INDICATORS (TRUE EMA-200 / SMA-200 ON 500 1H BARS) ===
     rsi_14 = calculate_rsi(closes, 14)
     rsi_7 = calculate_rsi(closes, 7)
     ema_9 = calculate_ema(closes, 9)
     ema_20 = calculate_ema(closes, 20)
     ema_50 = calculate_ema(closes, 50)
-    ema_200 = calculate_ema(closes, min(len(closes), 100))
+    ema_200 = calculate_ema(closes, 200) if len(closes) >= 200 else calculate_ema(closes, min(len(closes), 100))
+    sma_200 = round(sum(closes[-200:]) / 200.0, 6) if len(closes) >= 200 else round(sum(closes) / max(1, len(closes)), 6)
     macd = calculate_macd(closes)
     bb = calculate_bollinger_bands(closes)
     atr = calculate_atr(highs, lows, closes)
@@ -1406,6 +1408,8 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
         "ema_20": ema_20,
         "ema_50": ema_50,
         "ema_200": ema_200,
+        "sma_200": sma_200,
+        "candles_1h_count": len(closes),
         "ema_trend": ema_trend,
         # MACD
         "macd": macd,
@@ -1578,40 +1582,82 @@ def get_market_indicators(symbol="BTC-USD", _skip_fast=False):
 
 def get_multi_timeframe(symbol="BTC-USD"):
     """
-    Get data for multiple timeframes for confluence analysis.
-    Returns 1H and 1D indicators side by side.
+    Get institutional deep multi-timeframe data in parallel:
+    - 1H: 500 bars (~20.8 days, true EMA-200/SMA-200 + 530+ quant factors)
+    - 4H: 300 bars (50 days structural trend + true EMA-200)
+    - 1D: 365 bars (1 full year macro trend + 52-week High/Low + Daily EMA-200)
     """
     result = {"symbol": symbol}
-
-    # Determine Binance pair via universal normalizer
     binance_pair = normalize_symbol_to_pair(symbol)
 
-    # 1H timeframe (using fast Binance path)
-    result["tf_1h"] = get_market_indicators_fast(binance_pair, symbol)
+    def _fetch_1h():
+        return get_market_indicators_fast(binance_pair, symbol)
 
-    # 1D timeframe from Binance
-    try:
-        klines_d = get_binance_klines(binance_pair, "1d", 90)
-        if klines_d and klines_d["closes"]:
-            closes_d = klines_d["closes"]
-            result["tf_1d"] = {
-                "rsi_14": calculate_rsi(closes_d, 14),
-                "ema_20": calculate_ema(closes_d, 20),
-                "ema_50": calculate_ema(closes_d, 50),
-                "macd": calculate_macd(closes_d),
-                "trend": "BULLISH" if calculate_ema(closes_d, 20) > calculate_ema(closes_d, 50) else "BEARISH"
-            }
-        else:
-            result["tf_1d"] = {"error": "No daily data"}
-    except Exception as e:
-        result["tf_1d"] = {"error": str(e)}
+    def _fetch_4h():
+        try:
+            klines_4h = get_binance_klines(binance_pair, "4h", 300)
+            if klines_4h and klines_4h["closes"]:
+                c4 = klines_4h["closes"]
+                e20_4 = calculate_ema(c4, 20)
+                e50_4 = calculate_ema(c4, 50)
+                e200_4 = calculate_ema(c4, 200) if len(c4) >= 200 else calculate_ema(c4, min(len(c4), 100))
+                tr_4 = (
+                    "STRONG_BULLISH" if (c4[-1] > e20_4 > e50_4)
+                    else ("STRONG_BEARISH" if (c4[-1] < e20_4 < e50_4)
+                          else ("BULLISH" if e20_4 > e50_4 else "BEARISH"))
+                )
+                return {
+                    "rsi_14": calculate_rsi(c4, 14),
+                    "ema_20": e20_4,
+                    "ema_50": e50_4,
+                    "ema_200": e200_4,
+                    "macd": calculate_macd(c4),
+                    "trend": tr_4,
+                    "candles_count": len(c4),
+                }
+            return {"error": "No 4H data", "candles_count": 0}
+        except Exception as e:
+            return {"error": str(e), "candles_count": 0}
+
+    def _fetch_1d():
+        try:
+            klines_d = get_binance_klines(binance_pair, "1d", 365)
+            if klines_d and klines_d["closes"]:
+                closes_d = klines_d["closes"]
+                highs_d = klines_d.get("highs") or closes_d
+                lows_d = klines_d.get("lows") or closes_d
+                e20_d = calculate_ema(closes_d, 20)
+                e50_d = calculate_ema(closes_d, 50)
+                e200_d = calculate_ema(closes_d, 200) if len(closes_d) >= 200 else calculate_ema(closes_d, min(len(closes_d), 100))
+                return {
+                    "rsi_14": calculate_rsi(closes_d, 14),
+                    "ema_20": e20_d,
+                    "ema_50": e50_d,
+                    "ema_200": e200_d,
+                    "high_365d": round(max(highs_d), 6),
+                    "low_365d": round(min(lows_d), 6),
+                    "macd": calculate_macd(closes_d),
+                    "trend": "BULLISH" if e20_d > e50_d else "BEARISH",
+                    "candles_count": len(closes_d),
+                }
+            return {"error": "No daily data", "candles_count": 0}
+        except Exception as e:
+            return {"error": str(e), "candles_count": 0}
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        f_1h = ex.submit(_fetch_1h)
+        f_4h = ex.submit(_fetch_4h)
+        f_1d = ex.submit(_fetch_1d)
+        result["tf_1h"] = f_1h.result()
+        result["tf_4h"] = f_4h.result()
+        result["tf_1d"] = f_1d.result()
 
     return result
 
 
 def get_multi_timeframe_fast(binance_pair="BTCUSDT"):
     """
-    Fast multi-timeframe analysis using only Binance data.
+    Fast multi-timeframe analysis using only Binance data (deep 500x1H + 300x4H + 365x1D).
     Used for bulk scanning of the full universe.
     """
     result = {"pair": binance_pair}
@@ -1619,33 +1665,38 @@ def get_multi_timeframe_fast(binance_pair="BTCUSDT"):
     # 1H timeframe
     result["tf_1h"] = get_market_indicators_fast(binance_pair)
 
-    # 4H timeframe
+    # 4H timeframe (300 bars = 50 days)
     try:
-        klines_4h = get_binance_klines(binance_pair, "4h", 60)
+        klines_4h = get_binance_klines(binance_pair, "4h", 300)
         if klines_4h and klines_4h["closes"]:
             c4 = klines_4h["closes"]
             result["tf_4h"] = {
                 "rsi_14": calculate_rsi(c4, 14),
                 "ema_20": calculate_ema(c4, 20),
-                "trend": "BULLISH" if calculate_ema(c4, 9) > calculate_ema(c4, 20) else "BEARISH"
+                "ema_50": calculate_ema(c4, 50),
+                "ema_200": calculate_ema(c4, 200) if len(c4) >= 200 else calculate_ema(c4, min(len(c4), 100)),
+                "trend": "BULLISH" if calculate_ema(c4, 9) > calculate_ema(c4, 20) else "BEARISH",
+                "candles_count": len(c4),
             }
     except Exception:
-        result["tf_4h"] = {"error": "N/A"}
+        result["tf_4h"] = {"error": "N/A", "candles_count": 0}
 
-    # 1D timeframe
+    # 1D timeframe (365 bars = 1 full year)
     try:
-        klines_d = get_binance_klines(binance_pair, "1d", 90)
+        klines_d = get_binance_klines(binance_pair, "1d", 365)
         if klines_d and klines_d["closes"]:
             cd = klines_d["closes"]
             result["tf_1d"] = {
                 "rsi_14": calculate_rsi(cd, 14),
                 "ema_20": calculate_ema(cd, 20),
                 "ema_50": calculate_ema(cd, 50),
+                "ema_200": calculate_ema(cd, 200) if len(cd) >= 200 else calculate_ema(cd, min(len(cd), 100)),
                 "macd": calculate_macd(cd),
-                "trend": "BULLISH" if calculate_ema(cd, 20) > calculate_ema(cd, 50) else "BEARISH"
+                "trend": "BULLISH" if calculate_ema(cd, 20) > calculate_ema(cd, 50) else "BEARISH",
+                "candles_count": len(cd),
             }
     except Exception:
-        result["tf_1d"] = {"error": "N/A"}
+        result["tf_1d"] = {"error": "N/A", "candles_count": 0}
 
     return result
 

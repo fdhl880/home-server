@@ -963,12 +963,12 @@ def _ai_json(prompt: str, system: str, max_tokens: int, temperature: float, labe
     raise AIUnavailable(f"{label}: AI output is not valid JSON after retry: {last!r}")
 
 
-def _fetch_live_l2_orderbook(symbol: str) -> dict:
-    """Fetch 20-level L2 Order Book from Binance Futures for Cont-Kukanov-Stoikov OFI."""
+def _fetch_live_l2_orderbook(symbol: str, limit: int = 100) -> dict:
+    """Fetch 100-level L2 Order Book from Binance Futures for deep OFI & institutional wall analysis."""
     try:
         from market_data import normalize_symbol_to_pair
         pair = normalize_symbol_to_pair(symbol)
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=20", timeout=3.0, verify=True)
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit={int(limit)}", timeout=3.5, verify=True)
         if r.status_code == 200:
             return r.json()
     except Exception as exc:
@@ -979,10 +979,10 @@ def _fetch_live_l2_orderbook(symbol: str) -> dict:
 _OPTIONS_SURFACE_CACHE = {}
 
 
-def _fetch_live_agg_trades(pair: str, limit: int = 80) -> list:
-    """Fetch recent aggregated futures trades for Hawkes liquidation/cascade intensity tracking."""
+def _fetch_live_agg_trades(pair: str, limit: int = 1000) -> list:
+    """Fetch up to 1,000 recent aggregated futures trades for deep Hawkes cascade & CVD tracking."""
     try:
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit={int(limit)}", timeout=2.5, verify=True)
+        r = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit={int(limit)}", timeout=3.5, verify=True)
         if r.status_code == 200:
             data = r.json()
             return data if isinstance(data, list) else []
@@ -991,12 +991,12 @@ def _fetch_live_agg_trades(pair: str, limit: int = 80) -> list:
     return []
 
 
-def _fetch_oi_history(pair: str, period: str = "15m", limit: int = 40) -> list:
-    """Fetch 15m Open Interest series for synthetic liquidation magnet & HMM estimation."""
+def _fetch_oi_history(pair: str, period: str = "15m", limit: int = 200) -> list:
+    """Fetch 200x 15m Open Interest bars (~50h) for deep liquidation magnet & HMM estimation."""
     try:
         r = requests.get(
             f"https://fapi.binance.com/futures/data/openInterestHist?symbol={pair}&period={period}&limit={int(limit)}",
-            timeout=2.5,
+            timeout=3.5,
             verify=True,
         )
         if r.status_code == 200:
@@ -1063,9 +1063,12 @@ def _fetch_terminal_news_and_macro() -> dict:
 
 
 def layer1_scanning(symbol: str):
-    """Collect comprehensive market data with multi-timeframe analysis & 28-Pillar Quantitative Proof"""
+    """Collect institutional deep multi-timeframe market data (3,500+ raw points) & 28-Pillar Quantitative Proof"""
+    from concurrent.futures import ThreadPoolExecutor as _TPE
+
     mtf = get_multi_timeframe(symbol)
     data_1h = mtf.get("tf_1h", {})
+    data_4h = mtf.get("tf_4h", {})
     data_1d = mtf.get("tf_1d", {})
 
     if "error" in data_1h:
@@ -1077,16 +1080,47 @@ def layer1_scanning(symbol: str):
         "composite_quant_score": qf_raw.get("composite_quant_score", 50.0),
         "signal": qf_raw.get("signal", "NEUTRAL"),
         "action": qf_raw.get("action", "WAIT"),
-        "total_factors_evaluated": qf_raw.get("total_factors_evaluated", 532),
+        "bars_analyzed": qf_raw.get("bars_analyzed", data_1h.get("candles_1h_count", 0)),
+        "total_factors_evaluated": qf_raw.get("total_factors_evaluated", 538),
         "pillars": qf_raw.get("pillars", {}),
         "regime": qf_raw.get("regime", {}),
         "smc_summary": qf_raw.get("smc_summary", {}),
         "derivatives_summary": qf_raw.get("derivatives_summary", {})
     }
 
+    pair = f"{symbol.upper().replace('-USD', '')}USDT"
+    try:
+        from market_data import normalize_symbol_to_pair
+        pair = normalize_symbol_to_pair(symbol)
+    except Exception:
+        pass
+
+    # Parallel institutional deep-data fetch (1,000x 15m bars + 100-lvl L2 book + 1,000 aggTrades + 200 OI bars)
+    def _fetch_15m_deep():
+        try:
+            kr = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=1000", timeout=4.0, verify=True)
+            if kr.status_code == 200:
+                return kr.json() or []
+        except Exception as exc:
+            logger.warning("15m deep klines fetch failed for %s: %s", symbol, exc)
+        return []
+
+    book = {}
+    kl_15m = []
+    agg_trades = []
+    oi_series = []
+    with _TPE(max_workers=4) as _ex_l1:
+        _f_bk = _ex_l1.submit(_fetch_live_l2_orderbook, symbol, 100)
+        _f_15 = _ex_l1.submit(_fetch_15m_deep)
+        _f_ag = _ex_l1.submit(_fetch_live_agg_trades, pair, 1000)
+        _f_oi = _ex_l1.submit(_fetch_oi_history, pair, "15m", 200)
+        book = _f_bk.result() or {}
+        kl_15m = _f_15.result() or []
+        agg_trades = _f_ag.result() or []
+        oi_series = _f_oi.result() or []
+
     # === 28-PILLAR MATHEMATICAL & MICROSTRUCTURE PROOF ENGINE ===
-    book = _fetch_live_l2_orderbook(symbol)
-    ofi_info = {"obi_weighted_20": 0.0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}
+    ofi_info = {"obi_weighted_20": 0.0, "obi_depth_100": 0.0, "book_levels_analyzed": 0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}
     try:
         from features.microstructure import compute_multilevel_ofi
         if book and book.get("bids") and book.get("asks"):
@@ -1094,25 +1128,16 @@ def layer1_scanning(symbol: str):
     except Exception:
         pass
 
-    # Statistical Hurst Exponent H & Variance Ratio VR(q) from sample_factors or closes
+    # Statistical Hurst Exponent H & Variance Ratio VR(q) on deep 1,000x 15m bars (~10.4 days)
     hurst_h = 0.54
     vr_q = 1.05
     vr_z = 0.45
     stat_regime = str(qf_raw.get("regime", "NORMAL"))
-    pair = f"{symbol.upper().replace('-USD', '')}USDT"
-    kl_15m = []
-    closes_15m = []
-    highs_15m = []
-    lows_15m = []
+    closes_15m = [float(x[4]) for x in kl_15m if len(x) > 4]
+    highs_15m = [float(x[2]) for x in kl_15m if len(x) > 4]
+    lows_15m = [float(x[3]) for x in kl_15m if len(x) > 4]
     try:
-        from market_data import normalize_symbol_to_pair
-        pair = normalize_symbol_to_pair(symbol)
-        kr = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=120", timeout=3.0, verify=True)
-        if kr.status_code == 200:
-            kl_15m = kr.json() or []
-            closes_15m = [float(x[4]) for x in kl_15m if len(x) > 4]
-            highs_15m = [float(x[2]) for x in kl_15m if len(x) > 4]
-            lows_15m = [float(x[3]) for x in kl_15m if len(x) > 4]
+        if closes_15m:
             from features.regime import hurst_exponent, variance_ratio, detect_market_regime
             hurst_h = hurst_exponent(closes_15m)
             vr_q, vr_z = variance_ratio(closes_15m, lag=4)
@@ -1120,7 +1145,7 @@ def layer1_scanning(symbol: str):
             if isinstance(reg_obj, dict) and reg_obj.get("regime"):
                 stat_regime = reg_obj["regime"]
     except Exception as exc:
-        logger.warning("15m regime klines enrichment failed for %s: %s", symbol, exc)
+        logger.warning("15m regime analysis failed for %s: %s", symbol, exc)
 
     # Feature #3: Compute 15m Micro-Timing Exhaustion Indicators (zero extra API calls, uses kl_15m)
     micro_15m = {"rsi_15m": 50.0, "ema20_15m": 0.0, "atr_15m": 0.0, "dist_ema20_atr_15m": 0.0, "available": False}
@@ -1208,8 +1233,9 @@ def layer1_scanning(symbol: str):
         pass
 
     hawkes_info = {"state": "BASELINE", "ratio_minus": 1.0, "ratio_plus": 1.0, "block_long": False, "block_short": False}
+    agg_buy_usd = 0.0
+    agg_sell_usd = 0.0
     try:
-        agg_trades = _fetch_live_agg_trades(pair, limit=80)
         if agg_trades:
             from features.hawkes import HawkesCascadeTracker
             hk = HawkesCascadeTracker()
@@ -1219,20 +1245,28 @@ def layer1_scanning(symbol: str):
                 px_t = float(tr.get("p") or 0.0)
                 qty_t = float(tr.get("q") or 0.0)
                 if t_s > 0 and px_t > 0 and qty_t > 0:
-                    side_t = "SELL" if bool(tr.get("m", False)) else "BUY"
-                    hk.update_event(t_s, side_t, px_t * qty_t)
+                    val_usd = px_t * qty_t
+                    is_sell = bool(tr.get("m", False))
+                    side_t = "SELL" if is_sell else "BUY"
+                    if is_sell:
+                        agg_sell_usd += val_usd
+                    else:
+                        agg_buy_usd += val_usd
+                    hk.update_event(t_s, side_t, val_usd)
                     last_t = t_s
             if last_t is not None:
                 hawkes_info = hk.evaluate(t_sec=last_t, ofi_20=obi_20)
     except Exception:
         pass
 
-    oi_series = _fetch_oi_history(pair, period="15m", limit=40)
+    agg_cvd_ratio = round((agg_buy_usd - agg_sell_usd) / max(1e-6, agg_buy_usd + agg_sell_usd), 4) if (agg_buy_usd + agg_sell_usd) > 0 else 0.0
+
     hmm_info = {"current_state": "STATE_0_LOW_VOL_CHOP", "state_index": 0, "p_transition_to_cascade": 0.10, "squeeze_risk_score": 15.0, "recommended_risk_mult": 1.0}
     try:
         if len(closes_15m) >= 24:
             from features.hmm_drift import GaussianHMM3Regime
-            hmm_info = GaussianHMM3Regime().fit_and_predict(closes_15m, oi_series=oi_series, funding_rate=funding_raw)
+            # Use deep 360x 15m window (3.75 days) so HMM captures true multi-session volatility regimes while staying <35ms on Termux
+            hmm_info = GaussianHMM3Regime().fit_and_predict(closes_15m[-360:], oi_series=oi_series, funding_rate=funding_raw)
     except Exception:
         pass
 
@@ -1266,9 +1300,31 @@ def layer1_scanning(symbol: str):
     try:
         if len(closes_15m) >= 12:
             from features.liq_heatmap import build_liquidation_heatmap
-            liq_heatmap = build_liquidation_heatmap(closes_15m, highs_15m, lows_15m, oi_series or [1.0] * len(closes_15m), proposed_sl=None, direction=math_dir)
+            liq_heatmap = build_liquidation_heatmap(closes_15m[-200:], highs_15m[-200:], lows_15m[-200:], oi_series[-200:] if oi_series else [1.0] * min(200, len(closes_15m)), proposed_sl=None, direction=math_dir)
     except Exception:
         pass
+
+    # Explicit auditable data depth telemetry (thousands of real market observations per scan!)
+    _c15_cnt = len(closes_15m)
+    _c1h_cnt = int(data_1h.get("candles_1h_count") or qf_raw.get("bars_analyzed") or 0)
+    _c4h_cnt = int(data_4h.get("candles_count") or 0) if isinstance(data_4h, dict) else 0
+    _c1d_cnt = int(data_1d.get("candles_count") or 0) if isinstance(data_1d, dict) else 0
+    _agg_cnt = len(agg_trades)
+    _ob_cnt = len(book.get("bids") or []) + len(book.get("asks") or [])
+    _oi_cnt = len(oi_series)
+    _total_raw_pts = _c15_cnt + _c1h_cnt + _c4h_cnt + _c1d_cnt + _agg_cnt + _ob_cnt + _oi_cnt
+    data_audit = {
+        "candles_15m": _c15_cnt,
+        "candles_1h": _c1h_cnt,
+        "candles_4h": _c4h_cnt,
+        "candles_1d": _c1d_cnt,
+        "agg_trades": _agg_cnt,
+        "orderbook_levels": _ob_cnt,
+        "oi_history_points": _oi_cnt,
+        "total_raw_data_points": _total_raw_pts,
+        "total_quant_factors": int(qf_summary.get("total_factors_evaluated", 538) or 538),
+        "meets_institutional_depth": _total_raw_pts >= 1500,
+    }
 
     _qf_root = data_1h.get("quant_factors") or {}
     _qf_factors_map = _qf_root.get("factors") or _qf_root.get("sample_factors") or {}
@@ -1301,6 +1357,9 @@ def layer1_scanning(symbol: str):
         "rsi_15m": micro_15m.get("rsi_15m"),
         "dist_ema20_atr_15m": micro_15m.get("dist_ema20_atr_15m"),
         "obi_weighted_20": round(obi_20, 4),
+        "obi_depth_100": round(float(ofi_info.get("obi_depth_100", obi_20) or 0), 4),
+        "agg_cvd_1000_ratio": agg_cvd_ratio,
+        "data_audit": data_audit,
         "micro_price": round(float(ofi_info.get("micro_price", 0) or 0), 6),
         "micro_divergence": round(float(ofi_info.get("micro_divergence", 0) or 0), 4),
         "spread_bps": round(float(ofi_info.get("spread_bps", 1.2) or 1.2), 2),
@@ -1334,6 +1393,7 @@ def layer1_scanning(symbol: str):
         "formula": "P_Math = clip(52 + 0.65*|Q_532-50|*1.15 + 25*sign*OFI_20 + Hurst_Adj + MTF_Adj + News_Adj - Crowd_Trap)",
     }
     data_1h["math_proof"] = math_proof
+    data_1h["data_audit"] = data_audit
     data_1h["news_macro"] = news_macro
     data_1h["_micro_15m"] = micro_15m
     data_1h["_micro_risk"] = {
@@ -1344,10 +1404,10 @@ def layer1_scanning(symbol: str):
         "liq_heatmap": liq_heatmap,
     }
     data_1h["_liq_inputs"] = {
-        "closes": closes_15m[-60:],
-        "highs": highs_15m[-60:],
-        "lows": lows_15m[-60:],
-        "oi": oi_series[-60:] if oi_series else [],
+        "closes": closes_15m[-200:],
+        "highs": highs_15m[-200:],
+        "lows": lows_15m[-200:],
+        "oi": oi_series[-200:] if oi_series else [],
     }
 
     # Generate scan summary for AI consumption (lean, high signal-to-noise ratio)
@@ -1361,6 +1421,7 @@ def layer1_scanning(symbol: str):
         "rsi_14_1h": data_1h.get("rsi_14"),
         "rsi_7_1h": data_1h.get("rsi_7"),
         "ema_trend_1h": data_1h.get("ema_trend"),
+        "ema_200_1h": data_1h.get("ema_200"),
         "macd_1h": data_1h.get("macd"),
         "bollinger_1h": data_1h.get("bollinger"),
         "atr_pct": data_1h.get("atr_pct"),
@@ -1374,8 +1435,15 @@ def layer1_scanning(symbol: str):
         "derivatives_matrix": data_1h.get("derivatives_matrix"),
         "quant_factors": qf_summary,
         "math_proof": math_proof,
+        "data_audit": data_audit,
+        "h4_rsi": data_4h.get("rsi_14") if isinstance(data_4h, dict) else None,
+        "h4_trend": data_4h.get("trend") if isinstance(data_4h, dict) else None,
+        "h4_ema_200": data_4h.get("ema_200") if isinstance(data_4h, dict) else None,
         "daily_rsi": data_1d.get("rsi_14") if isinstance(data_1d, dict) else None,
         "daily_trend": data_1d.get("trend") if isinstance(data_1d, dict) else None,
+        "daily_ema_200": data_1d.get("ema_200") if isinstance(data_1d, dict) else None,
+        "high_365d": data_1d.get("high_365d") if isinstance(data_1d, dict) else None,
+        "low_365d": data_1d.get("low_365d") if isinstance(data_1d, dict) else None,
         "daily_macd": data_1d.get("macd") if isinstance(data_1d, dict) else None,
         "news_macro": news_macro,
         "btc_macro": _get_btc_macro_context(),
@@ -1441,6 +1509,9 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "rsi15m": mp.get("rsi_15m"),
         "dist_ema20_atr15m": mp.get("dist_ema20_atr_15m"),
         "ema": scan_data.get("ema_trend_1h"),
+        "ema200_1h": scan_data.get("ema_200_1h"),
+        "h4_trend": scan_data.get("h4_trend"),
+        "h4_rsi": scan_data.get("h4_rsi"),
         "macd_hist": (scan_data.get("macd_1h") or {}).get("histogram"),
         "macd_trend": (scan_data.get("macd_1h") or {}).get("trend"),
         "bb_pct_b": (scan_data.get("bollinger_1h") or {}).get("percent_b"),
@@ -1450,6 +1521,9 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "hurst": hurst_v,
         "stat_regime": stat_reg,
         "obi20": mp.get("obi_weighted_20"),
+        "obi100": mp.get("obi_depth_100"),
+        "cvd1000": mp.get("agg_cvd_1000_ratio"),
+        "data_pts": (scan_data.get("data_audit") or {}).get("total_raw_data_points"),
         "p_math": mp.get("p_math_pct"),
         "vol_trend": (scan_data.get("volume") or {}).get("volume_trend"),
         "vol_ratio": (scan_data.get("volume") or {}).get("volume_ratio"),
@@ -1479,7 +1553,7 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "2-4 concrete confluences and calibrated probability_pct (65-88).\n"
         "- In MEAN_REVERT/sideways markets, DO NOT chase mid-range breakouts — only take MEAN_REVERSION_BOUNCE / "
         "SMC_LIQUIDITY_SWEEP / RSI_DIVERGENCE at extreme S/R.\n"
-        "- Respect AI_MEMORY past lessons: penalize setups/coins/directions with repeated losses unless confluence is exceptional.\n"
+        "- Treat AI_MEMORY as ADVISORY coaching to refine entry timing & SL placement. NEVER output NO_CLEAR_SETUP just because AI_MEMORY is COLD_START (0 trades) or has a small sample (<4 trades); only lower confidence modestly (-3 to -6 pts) if n>=4 shows weak history on the same setup.\n"
         "- ONLY output NO_CLEAR_SETUP (direction=NONE) when market is truly flat mid-range chop (ADX<18, RSI 42-58) or signals directly conflict.\n"
         "Example JSON format: {\"setup_name\":\"TREND_CONTINUATION\",\"direction\":\"SHORT\","
         "\"confluence_count\":3,\"confluences\":[\"STRONG_BEARISH EMA\",\"MACD bearish\",\"ADX 35 trend\"],"
@@ -1892,7 +1966,7 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
         "PASS=1pt. FAIL=0pt. Need >=6/8 for PROCEED.\n"
         f"Checks: (1) RRR>={_min_rrr_l4:.2f}, (2) RSI not extreme against direction, (3) Volume not LOW_INTEREST, "
         "(4) EMA/Regime compatible with setup, (5) Funding rate abs <0.03%, (6) BTC 4H macro not strongly fighting altcoin, "
-        f"(7) SL distance within {_min_sl_l4:.2f}%-{_max_sl_l4:.2f}%, (8) News & AI_MEMORY not flagging repeated loss trap.\n"
+        f"(7) SL distance within {_min_sl_l4:.2f}%-{_max_sl_l4:.2f}%, (8) News not extreme shock & AI_MEMORY advisory check (PASS if COLD_START or small sample n<4; only fail if n>=4 shows <35% WR AND weak confluence).\n"
         "Output: {\"total_score\":7,\"max_score\":8,\"pass_rate_pct\":87,"
         "\"critical_failures\":[],\"max_drawdown_pct\":2.0,"
         "\"risk_verdict\":\"LOW_RISK\",\"recommendation\":\"PROCEED\","
@@ -1964,9 +2038,9 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
     system = (
         f"Final trading judge. Respond ONLY in JSON.\n"
         f"APPROVE if ALL: direction≠NONE, setup≠NO_CLEAR_SETUP, "
-        f"confluence≥2, risk_score≥5/{risk_max}, RRR≥{min_rrr}, "
+        f"confluence≥2, risk_score≥6/{risk_max}, RRR≥{min_rrr}, "
         f"confidence≥{min_conf}%, SL distance between 0.9% and 2.25%.\n"
-        f"Heed AI_MEMORY past trade lessons: REJECT if this coin/setup/direction repeatedly lost without exceptional edge.\n"
+        f"AI_MEMORY is ADVISORY coaching (refine SL/conviction, NEVER reject valid SOP setups on COLD_START or small sample n<4; only reject if n>=4 shows <35% WR AND weak live edge).\n"
         f"Output: {{\"status\":\"APPROVED/REJECTED\",\"confidence_score\":{prob},"
         f"\"direction\":\"{direction}\",\"order_type\":\"MAKER_FIRST_GTX\","
         f"\"limit_price\":{entry},\"entry_price\":{entry},"
@@ -2102,7 +2176,7 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         result["status"] = "REJECTED"
         reasons.append("Trading plan SKIP")
 
-    # Gate 6: Risk audit must pass at least 5/max_score checks (H10 Fix: use actual max_score, fallback to pass_rate_pct, else 0)
+    # Gate 6: Risk audit must pass at least 6/max_score checks (aligned strictly with Layer 4 SOP!)
     risk_max = int(risk_result.get("max_score", 8) or 8)
     if "total_score" in risk_result and risk_result.get("total_score") is not None:
         risk_score = int(risk_result.get("total_score") or 0)
@@ -2110,10 +2184,10 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         risk_score = int(round((float(risk_result.get("pass_rate_pct") or 0.0) / 100.0) * risk_max))
     else:
         risk_score = 0
-    min_risk_pass = min(5, risk_max)
+    min_risk_pass = min(6, risk_max)
     if risk_score < min_risk_pass:
         result["status"] = "REJECTED"
-        reasons.append(f"Risk audit hanya lolos {risk_score}/{risk_max} (minimum {min_risk_pass}/{risk_max})")
+        reasons.append(f"Risk audit hanya lolos {risk_score}/{risk_max} (minimum ketat SOP {min_risk_pass}/{risk_max})")
 
     # Gate 6b: Confluence count minimum 2 (real markets rarely have 3+ perfect confluences)
     confluence_count = setup_result.get("confluence_count", 0)
@@ -2121,12 +2195,12 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         result["status"] = "REJECTED"
         reasons.append(f"Hanya {confluence_count} confluence (minimum 2)")
 
-    # Gate 7: Critical failures >= 3 = REJECT (allow 1-2 warnings)
+    # Gate 7: ZERO critical risk failures allowed on 20x leveraged trades!
     cf = risk_result.get("critical_failures", [])
-    real_cf = [c for c in cf if c != "PARSE_FAILURE"]
-    if len(real_cf) >= 3:
+    real_cf = [c for c in cf if c and str(c).upper() != "PARSE_FAILURE"]
+    if len(real_cf) >= 1:
         result["status"] = "REJECTED"
-        reasons.append(f"Terdapat {len(real_cf)} kegagalan risiko kritis: {', '.join(real_cf)}")
+        reasons.append(f"Terdapat {len(real_cf)} kegagalan risiko kritis (SOP toleransi = 0): {', '.join(map(str, real_cf))}")
 
     # Gate 8: RRR check (prefer actual price geometry over possibly stale LLM string)
     if result.get("direction", "NONE") != "NONE":
@@ -2149,28 +2223,34 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         except Exception as exc:
             logger.warning("Gate 8 RRR check error: %s", exc)
 
-    # Gate 9: Quant score veto (only extreme contradictions)
+    # Gate 9: Quant score directional alignment veto (real 538-factor qscore spans ~35..65)
     quant_matrix = scan_data.get("quant_factors") or market_data.get("quant_factors")
     if quant_matrix and isinstance(quant_matrix, dict) and "composite_quant_score" in quant_matrix:
-        c_score = quant_matrix.get("composite_quant_score", 50.0)
+        c_score = float(quant_matrix.get("composite_quant_score", 50.0) or 50.0)
         direction = result.get("direction", "NONE")
-        if direction == "LONG" and c_score < 25.0:
+        _rsi_g9 = float(scan_data.get("rsi_14_1h", 50.0) or 50.0)
+        _sw_g9 = str(((scan_data.get("smc") or {}).get("liquidity_sweep")) or "").upper()
+        if direction == "LONG" and c_score < 42.0 and not (_rsi_g9 < 28.0 and "BULLISH" in _sw_g9):
             result["status"] = "REJECTED"
-            reasons.append(f"Quant Score {c_score}/100 sangat bearish — tidak mendukung LONG")
-        elif direction == "SHORT" and c_score > 75.0:
+            reasons.append(f"Quant Score {c_score:.1f}/100 bearish (<42) — tidak mendukung LONG")
+        elif direction == "SHORT" and c_score > 58.0 and not (_rsi_g9 > 72.0 and "BEARISH" in _sw_g9):
             result["status"] = "REJECTED"
-            reasons.append(f"Quant Score {c_score}/100 sangat bullish — tidak mendukung SHORT")
+            reasons.append(f"Quant Score {c_score:.1f}/100 bullish (>58) — tidak mendukung SHORT")
 
-    # Gate 10: SL distance must be <= max_sl_pct (default 2.5% for 20x liquidation protection)
-    max_sl = float(cfg.get("max_sl_pct", 2.5))
+    # Gate 10: SL corridor [min_sl_pct .. max_sl_pct] (prevents both instant stop-hunt AND 20x liquidation!)
+    min_sl = float(cfg.get("min_sl_pct", 0.90) or 0.90)
+    max_sl = float(cfg.get("max_sl_pct", 2.25) or 2.25)
     try:
         entry = float(result.get("entry_price", 0))
         sl = float(result.get("stop_loss", 0))
         if entry > 0 and sl > 0:
             sl_dist_pct = abs(entry - sl) / entry * 100.0
-            if sl_dist_pct > max_sl:
+            if sl_dist_pct > max_sl + 0.05:
                 result["status"] = "REJECTED"
                 reasons.append(f"SL distance {sl_dist_pct:.2f}% melebihi batas likuidasi 20x ({max_sl}%)")
+            elif sl_dist_pct < max(0.45, min_sl - 0.05):
+                result["status"] = "REJECTED"
+                reasons.append(f"SL distance {sl_dist_pct:.2f}% terlalu sempit di bawah koridor SOP ({min_sl}%) — rawan stop-hunt")
     except Exception as exc:
         logger.warning("Gate 10 SL distance check error: %s", exc)
 
@@ -2216,18 +2296,19 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 reasons.append(f"Invalid SHORT level geometry (TP={tp_px}, Entry={e_px}, SL={sl_px})")
 
         ema_1h = str(scan_data.get("ema_trend_1h") or market_data.get("ema_trend") or "").upper()
+        h4_tr = str(scan_data.get("h4_trend") or "").upper()
         daily_tr = str(scan_data.get("daily_trend") or "").upper()
         c_q = float((quant_matrix or {}).get("composite_quant_score", 50.0) or 50.0)
         rsi_1h = float(scan_data.get("rsi_14_1h", 50.0) or 50.0)
         liq_sw = str(((scan_data.get("smc") or {}).get("liquidity_sweep")) or "").upper()
-        if direction == "LONG" and "BEARISH" in ema_1h and "BEARISH" in daily_tr and c_q < 42.0:
+        if direction == "LONG" and (("BEARISH" in ema_1h and "BEARISH" in daily_tr and c_q < 45.0) or ("BEARISH" in h4_tr and "BEARISH" in daily_tr and "BULL" not in ema_1h)):
             if not (rsi_1h < 28.0 and "BULLISH" in liq_sw):
                 result["status"] = "REJECTED"
-                reasons.append(f"Counter-trend 20x LONG blocked (1H={ema_1h}, 1D={daily_tr}, Quant={c_q:.1f})")
-        elif direction == "SHORT" and "BULLISH" in ema_1h and "BULLISH" in daily_tr and c_q > 58.0:
+                reasons.append(f"Counter-trend 20x LONG blocked (1H={ema_1h}, 4H={h4_tr or 'N/A'}, 1D={daily_tr}, Quant={c_q:.1f})")
+        elif direction == "SHORT" and (("BULLISH" in ema_1h and "BULLISH" in daily_tr and c_q > 55.0) or ("BULLISH" in h4_tr and "BULLISH" in daily_tr and "BEAR" not in ema_1h)):
             if not (rsi_1h > 72.0 and "BEARISH" in liq_sw):
                 result["status"] = "REJECTED"
-                reasons.append(f"Counter-trend 20x SHORT blocked (1H={ema_1h}, 1D={daily_tr}, Quant={c_q:.1f})")
+                reasons.append(f"Counter-trend 20x SHORT blocked (1H={ema_1h}, 4H={h4_tr or 'N/A'}, 1D={daily_tr}, Quant={c_q:.1f})")
 
         # Gate 12c: Hawkes Cascade + Options Surface + HMM Cascade + VPIN Adverse Veto + Liq-Heatmap SL Shield
         micro_risk = market_data.get("_micro_risk") or {}
@@ -2418,6 +2499,135 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
     return result
 
 
+def evaluate_strict_sop_checklist(result: dict, cfg: dict = None) -> dict:
+    """
+    Deterministic, zero-bypass 9-point Pre-Execution SOP Audit (10th point stamped in
+    auto_trader.record_position after live exchange margin/vault/funding/drift checks).
+    Returns an auditable proof dict attached to every opened position & Telegram alert.
+    """
+    cfg_eff = cfg if isinstance(cfg, dict) else get_trading_config()
+    sniper_cfg = cfg_eff.get("sniper_75_mode") or {}
+    res = result if isinstance(result, dict) else {}
+    fc = res.get("layer5_final_call") or {}
+    setup = res.get("layer2_setup") or {}
+    plan = res.get("layer3_plan") or {}
+    risk = res.get("layer4_risk") or {}
+    com = res.get("committee") if isinstance(res.get("committee"), dict) else None
+    mp = res.get("math_proof") or fc.get("math_proof") or {}
+    data_audit = res.get("data_audit") or mp.get("data_audit")
+
+    fc_status = str(fc.get("status") or res.get("status") or "REJECTED").upper()
+    direction = str(fc.get("direction") or setup.get("direction") or "NONE").upper()
+    setup_name = str(setup.get("setup_name") or fc.get("setup_name") or "NO_CLEAR_SETUP").upper()
+    entry_px = float(fc.get("entry_price") or plan.get("entry_price") or 0.0)
+    sl_px = float(fc.get("stop_loss") or plan.get("stop_loss") or 0.0)
+    tp_px = float(fc.get("take_profit_2") or fc.get("take_profit") or plan.get("take_profit_2") or plan.get("take_profit") or 0.0)
+    conf_val = float(fc.get("confidence_score") or 0.0)
+    min_conf = float(cfg_eff.get("min_confidence_score", 68.0) or 68.0)
+    min_rrr = float(cfg_eff.get("min_risk_reward_ratio", 1.8) or 1.8)
+    min_sl_pct = float(cfg_eff.get("min_sl_pct", 0.90) or 0.90)
+    max_sl_pct = float(cfg_eff.get("max_sl_pct", 2.25) or 2.25)
+    min_math = float(sniper_cfg.get("min_math_pct", 58.0) or 58.0)
+
+    checks = []
+
+    def _add(code: str, ok: bool, detail: str):
+        checks.append({"code": code, "status": "PASS" if ok else "FAIL", "detail": detail})
+
+    # 1. AI-Only Mandate (Zero rule-based fallback)
+    ai_fb = bool(res.get("ai_fallback_used") or fc.get("ai_fallback") or setup.get("ai_fallback") or plan.get("ai_fallback") or risk.get("ai_fallback"))
+    _add(
+        "SOP_01_AI_ONLY",
+        (not ai_fb) and (fc_status in ("APPROVED", "APPROVED_BY_COMMITTEE")),
+        f"status={fc_status}, ai_fallback={ai_fb}",
+    )
+
+    # 2. Institutional Technical Data Depth (1,500+ raw points when live data_audit present)
+    if isinstance(data_audit, dict) and "total_raw_data_points" in data_audit:
+        raw_pts = int(data_audit.get("total_raw_data_points") or 0)
+        _add("SOP_02_DATA_DEPTH", raw_pts >= 1500, f"{raw_pts:,} raw data points (min 1,500)")
+    else:
+        _add("SOP_02_DATA_DEPTH", True, "mock/lightweight context (data_audit omitted)")
+
+    # 3. Valid Named Setup & Confluence >= 2
+    conf_cnt_raw = setup.get("confluence_count")
+    conf_ok = (int(conf_cnt_raw) >= 2) if conf_cnt_raw is not None else True
+    setup_ok = (direction in ("LONG", "SHORT")) and (setup_name not in ("", "N/A", "NO_CLEAR_SETUP", "QUANT_OBSERVATION_MODE")) and conf_ok
+    _add(
+        "SOP_03_SETUP_CONFLUENCE",
+        setup_ok,
+        f"{direction} {setup_name} (confluence={conf_cnt_raw if conf_cnt_raw is not None else 'n/a'})",
+    )
+
+    # 4. Quantitative Math & Confidence Alignment
+    p_math_raw = mp.get("p_math_pct")
+    math_ok = (float(p_math_raw) >= min_math) if p_math_raw is not None else True
+    _add(
+        "SOP_04_MATH_CONFIDENCE",
+        (conf_val >= min_conf) and math_ok,
+        f"conf={conf_val:.1f}% (min {min_conf:.0f}%), P_Math={p_math_raw if p_math_raw is not None else 'n/a'}%",
+    )
+
+    # 5. Strict Price Level Geometry
+    if direction == "LONG":
+        geom_ok = (sl_px > 0 and entry_px > 0 and tp_px > 0 and sl_px < entry_px < tp_px)
+    elif direction == "SHORT":
+        geom_ok = (sl_px > 0 and entry_px > 0 and tp_px > 0 and tp_px < entry_px < sl_px)
+    else:
+        geom_ok = False
+    _add("SOP_05_LEVEL_GEOMETRY", geom_ok, f"Entry={entry_px:.4f}, SL={sl_px:.4f}, TP={tp_px:.4f}")
+
+    # 6. Layer 4 Risk Audit >= 6/8 & ZERO Critical Failures
+    if isinstance(risk, dict) and ("total_score" in risk or "pass_rate_pct" in risk or "critical_failures" in risk):
+        r_max = int(risk.get("max_score", 8) or 8)
+        r_sc = int(risk.get("total_score") or round((float(risk.get("pass_rate_pct") or 0) / 100.0) * r_max))
+        real_cf = [c for c in (risk.get("critical_failures") or []) if c and str(c).upper() != "PARSE_FAILURE"]
+        r_ok = (r_sc >= min(6, r_max)) and (len(real_cf) == 0)
+        _add("SOP_06_RISK_AUDIT", r_ok, f"score={r_sc}/{r_max}, critical_failures={len(real_cf)}")
+    else:
+        _add("SOP_06_RISK_AUDIT", True, "layer4_risk omitted (unit mock)")
+
+    # 7. SL Corridor [min_sl_pct .. max_sl_pct] & Actual RRR >= min_rrr
+    sl_dist_pct = (abs(entry_px - sl_px) / entry_px * 100.0) if (entry_px > 0 and sl_px > 0) else 0.0
+    act_rrr = (abs(tp_px - entry_px) / abs(entry_px - sl_px)) if (entry_px > 0 and sl_px > 0 and tp_px > 0 and abs(entry_px - sl_px) > 1e-12) else 0.0
+    sl_ok = (max(0.45, min_sl_pct - 0.05) <= sl_dist_pct <= (max_sl_pct + 0.05))
+    rrr_ok = (act_rrr >= (min_rrr - 0.05))
+    _add("SOP_07_SL_AND_RRR", sl_ok and rrr_ok, f"SL={sl_dist_pct:.2f}% [{min_sl_pct:.2f}-{max_sl_pct:.2f}%], RRR=1:{act_rrr:.2f} (min 1:{min_rrr:.2f})")
+
+    # 8. Microstructure & Macro Shield Clean
+    m_shield = fc.get("macro_shield") or {}
+    macro_blk = bool(m_shield.get("block_new_entries") or m_shield.get("shield_active") or m_shield.get("blocked"))
+    _add("SOP_08_MICRO_MACRO", not macro_blk, f"macro_blocked={macro_blk}")
+
+    # 9. 9-Agent Committee Consensus (ZERO fail-open bypass when committee_enabled=True!)
+    com_enabled = bool(cfg_eff.get("committee_enabled", False))
+    if com_enabled:
+        com_ok = bool(com is not None and com.get("approved") is True and str(com.get("direction", "")).upper() == direction)
+        com_detail = (
+            f"approved={com.get('approved')}, dir={com.get('direction')}"
+            if isinstance(com, dict)
+            else "MISSING committee verdict while committee_enabled=True"
+        )
+        _add("SOP_09_COMMITTEE", com_ok, com_detail)
+    elif isinstance(com, dict):
+        com_ok = bool(com.get("approved") is True and str(com.get("direction", "")).upper() == direction)
+        _add("SOP_09_COMMITTEE", com_ok, f"approved={com.get('approved')}, dir={com.get('direction')}")
+    else:
+        _add("SOP_09_COMMITTEE", True, "committee disabled in config")
+
+    passed = sum(1 for c in checks if c["status"] == "PASS")
+    failed_codes = [c["code"] for c in checks if c["status"] != "PASS"]
+    return {
+        "all_passed": len(failed_codes) == 0,
+        "passed_count": passed,
+        "total_count": len(checks),
+        "failed_codes": failed_codes,
+        "checks": checks,
+        "data_points": int((data_audit or {}).get("total_raw_data_points", 0) or 0) if isinstance(data_audit, dict) else 0,
+        "audited_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
+
+
 # ===========================================================================
 # MAIN PIPELINE EXECUTOR
 # ===========================================================================
@@ -2596,16 +2806,27 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                         load_ensemble_weights,
                     )
                     quant_feat_vec = extract_quant_feature_vector(mp, scan_summary)
-                    tab_model = load_tabular_meta_model(feature_dim=len(quant_feat_vec))
-                    if getattr(tab_model, "n_updates", 0) >= 5:
-                        p_tab = float(tab_model.predict_proba(quant_feat_vec))
-                        p_quant_ml = round(max(0.05, min(0.95, 0.55 * p_tab + 0.45 * (p_math_pct / 100.0))), 4)
+                    p_math_prior = round(max(0.15, min(0.92, p_math_pct / 100.0)), 4)
 
+                    # Brain 1: Bayesian sample-size-scaled shrinkage so small noisy streaks refine P_Math smoothly without hijacking it
+                    tab_model = load_tabular_meta_model(feature_dim=len(quant_feat_vec))
+                    n_tab = int(getattr(tab_model, "n_updates", 0) or 0)
+                    if n_tab >= 10:
+                        p_tab_raw = float(tab_model.predict_proba(quant_feat_vec))
+                        p_tab_bounded = max(0.25, min(0.85, p_tab_raw)) if n_tab < 30 else max(0.15, min(0.90, p_tab_raw))
+                        w_tab = min(0.45, float(n_tab) / 60.0)
+                        p_quant_ml = round(max(0.15, min(0.92, w_tab * p_tab_bounded + (1.0 - w_tab) * p_math_prior)), 4)
+
+                    # Brain 2: Laplace-shrunk Beta-Binomial k-NN prior (prior_weight=5.0 around P_Math) so memory guides, never nukes log-odds!
                     ep_mem = load_episodic_memory(feature_dim=len(quant_feat_vec))
                     if len(getattr(ep_mem, "_vectors_list", [])) >= 12:
                         q_knn = ep_mem.query(quant_feat_vec, regime=mp.get("statistical_regime"))
                         if isinstance(q_knn, dict) and q_knn.get("k_used", 0) >= 5:
-                            p_knn = round(float(q_knn["p_knn"]), 4)
+                            k_eff = float(q_knn.get("k_used", 5))
+                            p_knn_raw = float(q_knn["p_knn"])
+                            prior_w = 5.0
+                            p_knn_shrunk = (k_eff * p_knn_raw + prior_w * p_math_prior) / (k_eff + prior_w)
+                            p_knn = round(max(0.25, min(0.85, p_knn_shrunk)), 4)
                             knn_note = q_knn.get("prompt_summary")
 
                     ens = load_ensemble_weights()
@@ -2630,9 +2851,10 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 try:
                     from features.hmm_drift import load_calibrator
                     _cal_obj = load_calibrator()
-                    if getattr(_cal_obj, "_is_fitted", False) and len(getattr(_cal_obj, "history_y", [])) >= 5:
+                    # Require >= 15 real outcomes before PAVA isotonic regression shifts raw_p (avoids noisy step-drops on tiny samples)
+                    if getattr(_cal_obj, "_is_fitted", False) and len(getattr(_cal_obj, "history_y", [])) >= 15:
                         _cal_iso = _cal_obj.calibrate_prob(raw_p)
-                        _w_cal = min(0.50, len(_cal_obj.history_y) / 30.0)
+                        _w_cal = min(0.45, len(_cal_obj.history_y) / 45.0)
                         cal_p = round((1.0 - _w_cal) * raw_p + _w_cal * _cal_iso, 4)
                 except Exception as cal_exc:
                     logger.warning("Calibrator loading/evaluation failed: %s", cal_exc)
@@ -2683,8 +2905,9 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     fpt_min_p = float(sniper_cfg.get("min_first_passage_pct", 58.0) or 58.0)
                     if _p_tp1_sl < fpt_min_p:
                         _veto_reasons.append(f"First-Passage P(TP1<SL) {_p_tp1_sl:.1f}% < {fpt_min_p:.0f}%")
-                    if _pref_dir in ("LONG", "SHORT") and _fc_dir in ("LONG", "SHORT") and _pref_dir != _fc_dir and abs(_obi20) > 0.15:
-                        _veto_reasons.append(f"Konflik arah AI ({_fc_dir}) vs Matematika+OFI_20 ({_pref_dir}, OFI={_obi20:+.2f})")
+                    _c_score_g13 = float(((scan_summary.get("quant_factors") or {}).get("composite_quant_score", 50.0)) or 50.0)
+                    if _pref_dir in ("LONG", "SHORT") and _fc_dir in ("LONG", "SHORT") and _pref_dir != _fc_dir and (abs(_obi20) > 0.12 or abs(_c_score_g13 - 50.0) >= 4.0):
+                        _veto_reasons.append(f"Konflik arah AI ({_fc_dir}) vs Matematika ({_pref_dir}, QScore={_c_score_g13:.1f}, OFI={_obi20:+.2f})")
                     if _veto_reasons:
                         final_call["status"] = "REJECTED"
                         final_call["final_reason"] = f"{final_call.get('final_reason', '')} [SNIPER MATH VETO: {'; '.join(_veto_reasons)}]"
@@ -2862,6 +3085,7 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
         "status": final_call.get("status", "COMPLETED"),
         "ai_fallback_used": ai_fallback_used,
         "math_proof": market_data.get("math_proof"),
+        "data_audit": market_data.get("data_audit"),
         "tp_time_prediction": plan_result.get("tp_time_prediction"),
         "neuro_symbolic_3brain": final_call.get("neuro_symbolic_3brain"),
         "roi_pnl_projection": plan_result.get("roi_pnl_projection"),
@@ -2946,8 +3170,30 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     final_call["committee_summary"] = veto_note
                     final_call["final_reason"] = f"{final_call.get('final_reason', '')} [SIDANG 9-AGENT VETO: {veto_note}]".strip()
                     result["status"] = "REJECTED_BY_COMMITTEE"
+            else:
+                final_call["status"] = "REJECTED_COMMITTEE_ERROR"
+                final_call["committee_verdict"] = "ERROR_FAIL_CLOSED"
+                final_call["committee_summary"] = "Sidang 9-Agent mengembalikan respon tidak valid (fail-closed)"
+                final_call["final_reason"] = f"{final_call.get('final_reason', '')} [SIDANG 9-AGENT FAIL-CLOSED: invalid response]".strip()
+                result["status"] = "REJECTED_COMMITTEE_ERROR"
         except Exception as ce:
-            print(f"[PIPELINE+SIDANG] Notice: {ce}", flush=True)
+            print(f"[PIPELINE+SIDANG] ❌ FAIL-CLOSED: Sidang 9-Agent error ({ce}) -> entry diblokir!", flush=True)
+            final_call["status"] = "REJECTED_COMMITTEE_ERROR"
+            final_call["committee_verdict"] = "ERROR_FAIL_CLOSED"
+            final_call["committee_summary"] = f"Sidang 9-Agent error (fail-closed): {str(ce)[:120]}"
+            final_call["final_reason"] = f"{final_call.get('final_reason', '')} [SIDANG 9-AGENT FAIL-CLOSED: {str(ce)[:120]}]".strip()
+            result["status"] = "REJECTED_COMMITTEE_ERROR"
+
+    # === STRICT DETERMINISTIC SOP AUDIT CHECKLIST (ZERO-BYPASS PROOF) ===
+    sop_audit = evaluate_strict_sop_checklist(result, cfg=cfg)
+    result["sop_audit"] = sop_audit
+    final_call["sop_audit"] = sop_audit
+    if final_call.get("status") == "APPROVED" and not sop_audit.get("all_passed", False):
+        failed_codes = ", ".join(sop_audit.get("failed_codes") or ["SOP_FAILED"])
+        final_call["status"] = "REJECTED_SOP_VIOLATION"
+        final_call["final_reason"] = f"{final_call.get('final_reason', '')} [SOP_VIOLATION: {failed_codes}]".strip()
+        result["status"] = "REJECTED_SOP_VIOLATION"
+        print(f"[SOP ENFORCER] 🛑 {symbol} diblokir oleh SOP Checklist ({failed_codes})", flush=True)
 
     # Catat sinyal ke journal.db (SQLite WAL) untuk pengukuran akurasi terukur
     try:

@@ -114,10 +114,11 @@ def evaluate_pillar1_momentum(closes: np.ndarray, highs: np.ndarray, lows: np.nd
     signals = []
     curr = float(closes[-1]) if n > 0 else 1.0
 
-    # 1. Multi-Horizon Rate of Change (ROC) across 30 periods (30 factors)
+    # 1. Multi-Horizon Rate of Change (ROC) across 36 periods including multi-week horizons (36 factors)
     roc_periods = [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 21,
-        24, 28, 30, 34, 40, 48, 50, 55, 60, 72, 80, 89, 90, 100
+        24, 28, 30, 34, 40, 48, 50, 55, 60, 72, 80, 89, 90, 100,
+        120, 168, 200, 240, 336, 480
     ]
     for p in roc_periods:
         if n > p and closes[-1 - p] > 0:
@@ -208,10 +209,10 @@ def evaluate_pillar1_momentum(closes: np.ndarray, highs: np.ndarray, lows: np.nd
         signals.append(1.0 if hl > 0 else -1.0)
         signals.append(factors[f"macd_{name}_hist_increasing"])
 
-    # 6. Directional Movement Index (DMI) & ADX across 4 horizons (16 factors) — C5 Fix: use LATEST 60 bars
+    # 6. Directional Movement Index (DMI) & ADX across 4 horizons (16 factors) — deep 200-bar lookback
     for adx_p in [7, 10, 14, 21]:
         tr_list, dm_pos_list, dm_neg_list = [], [], []
-        for i in range(max(1, n - 60), n):
+        for i in range(max(1, n - 200), n):
             h = highs[i]
             l = lows[i]
             pc = closes[i - 1]
@@ -1104,6 +1105,7 @@ def evaluate_all_quant_factors(
         "composite_quant_score": composite_score,
         "signal": signal,
         "action": action,
+        "bars_analyzed": int(len(c_arr)),
         "total_factors_evaluated": total_factors_evaluated,
         "pillars": {
             "pillar1_momentum": {"score": score1, "weight": 0.25, "factor_count": len(f1)},

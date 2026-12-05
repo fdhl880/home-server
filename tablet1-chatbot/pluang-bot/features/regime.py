@@ -72,7 +72,7 @@ def hurst_exponent(close_series: Sequence[float], max_lag: int = 20) -> float:
     if n < 20:
         return 0.50
 
-    log_p = np.log(closes[-min(n, 150):])
+    log_p = np.log(closes[-min(n, 600):])
     upper_lag = min(max_lag, len(log_p) // 3)
     if upper_lag < 4:
         return 0.50
@@ -121,7 +121,7 @@ def variance_ratio(close_series: Sequence[float], lag: int = 4) -> Tuple[float, 
     if len(closes) < max(20, q * 3 + 2):
         return (1.0, 0.0)
 
-    x = np.log(closes[-min(len(closes), 200):])
+    x = np.log(closes[-min(len(closes), 600):])
     n = len(x) - 1
     if n <= q:
         return (1.0, 0.0)
@@ -161,7 +161,7 @@ def yang_zhang_volatility(
     close_s: Sequence[float],
     window: int = 20,
     return_percentile: bool = False,
-    lookback: int = 120,
+    lookback: int = 360,
 ) -> Union[float, Tuple[float, float]]:
     """
     Yang-Zhang (2000) Realized Volatility Estimator combining overnight jumps,

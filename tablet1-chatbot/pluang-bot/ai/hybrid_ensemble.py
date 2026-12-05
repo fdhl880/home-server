@@ -229,9 +229,9 @@ class NeuroSymbolicEnsemble:
         self,
         tabular_model: Optional[TabularMetaModel] = None,
         initial_weights: Tuple[float, float, float] = (0.40, 0.25, 0.35),
-        eta_hedge: float = 2.0,
+        eta_hedge: float = 0.85,
         rolling_window: int = 50,
-        min_weight_floor: float = 0.10,
+        min_weight_floor: float = 0.20,
     ):
         self.tabular_model = tabular_model or TabularMetaModel()
         w = np.asarray(initial_weights, dtype=float)

@@ -371,22 +371,24 @@ def save_tabular_meta_model(model, path: Optional[str] = None) -> bool:
 
 
 def load_ensemble_weights(path: Optional[str] = None):
-    """Load NeuroSymbolicEnsemble with persisted Hedge brain weights."""
+    """Load NeuroSymbolicEnsemble with persisted Hedge brain weights (enforcing >=0.20 floor per brain)."""
     from ai.hybrid_ensemble import NeuroSymbolicEnsemble
     target = path or DEFAULT_ENSEMBLE_PATH
     ens = NeuroSymbolicEnsemble()
+    floor = float(getattr(ens, "min_weight_floor", 0.20) or 0.20)
     with get_file_lock(target):
         data = read_json_safe(target, default=None, strict_on_corrupt=False, expected_type=dict)
         if isinstance(data, dict):
             try:
                 w = data.get("weights")
                 if isinstance(w, dict) and all(k in w for k in ("ml", "knn", "llm")):
-                    s = float(w["ml"]) + float(w["knn"]) + float(w["llm"])
+                    vals = [max(floor, float(w["ml"])), max(floor, float(w["knn"])), max(floor, float(w["llm"]))]
+                    s = sum(vals)
                     if s > 0:
                         ens.weights = {
-                            "ml": float(w["ml"]) / s,
-                            "knn": float(w["knn"]) / s,
-                            "llm": float(w["llm"]) / s,
+                            "ml": vals[0] / s,
+                            "knn": vals[1] / s,
+                            "llm": vals[2] / s,
                         }
             except (TypeError, ValueError) as exc:
                 logger.warning("Ignoring malformed ensemble weights in %s: %s", target, exc)
@@ -404,16 +406,22 @@ def save_ensemble_weights(ens, path: Optional[str] = None) -> bool:
 
 
 def load_episodic_memory(path: Optional[str] = None, feature_dim: int = 15, max_episodes: int = 1500):
-    """Load persisted episodic market feature vectors into EpisodicMarketMemory."""
+    """Load persisted episodic market feature vectors into EpisodicMarketMemory (auto-deduplicating duplicate noise)."""
     from ai.episodic_memory import EpisodicMarketMemory
     target = path or DEFAULT_EPISODES_PATH
     mem = EpisodicMarketMemory(feature_dim=feature_dim)
     with get_file_lock(target):
         rows = read_json_safe(target, default=[], strict_on_corrupt=False, expected_type=list)
         if isinstance(rows, list):
+            seen_dup_counts: Dict[str, int] = {}
             for row in rows[-max_episodes:]:
                 if isinstance(row, dict) and isinstance(row.get("vector"), list):
                     try:
+                        # Guard against pathological identical duplicates (e.g. test/replay loops) skewing k-NN
+                        sig_key = f"{tuple(round(float(v), 4) for v in row['vector'][:10])}|{row.get('note', '')}|{row.get('outcome_win', 0)}"
+                        seen_dup_counts[sig_key] = seen_dup_counts.get(sig_key, 0) + 1
+                        if seen_dup_counts[sig_key] > 2:
+                            continue
                         mem.add_episode(
                             feature_vector=row["vector"],
                             r_multiple_net=float(row.get("r_multiple_net", 0.0)),

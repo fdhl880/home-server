@@ -114,6 +114,17 @@ def compute_multilevel_ofi(
     obi_weighted_20 = (weighted_bid_sum - weighted_ask_sum) / denom_obi if denom_obi > 1e-12 else 0.0
     obi_weighted_20 = float( max(-1.0, min(1.0, obi_weighted_20)) )
 
+    # Deep orderbook imbalance across up to 100 levels (detects institutional whale walls beyond top-20)
+    deep_levels = min(100, len(curr_bids), len(curr_asks))
+    deep_bid_sum = 0.0
+    deep_ask_sum = 0.0
+    for idx in range(deep_levels):
+        w_deep = math.exp(-0.04 * idx)
+        deep_bid_sum += w_deep * curr_bids[idx][1]
+        deep_ask_sum += w_deep * curr_asks[idx][1]
+    denom_deep = deep_bid_sum + deep_ask_sum
+    obi_depth_100 = float(max(-1.0, min(1.0, (deep_bid_sum - deep_ask_sum) / denom_deep))) if denom_deep > 1e-12 else obi_weighted_20
+
     pb_1, qb_1 = curr_bids[0]
     pa_1, qa_1 = curr_asks[0]
     mid_price = 0.5 * (pb_1 + pa_1)
@@ -136,6 +147,8 @@ def compute_multilevel_ofi(
         "ofi_raw": float(ofi_raw),
         "obi_weighted_20": float(obi_weighted_20),
         "obi_20": float(obi_weighted_20),
+        "obi_depth_100": float(obi_depth_100),
+        "book_levels_analyzed": int(deep_levels),
         "micro_price": float(micro_price),
         "mid_price": float(mid_price),
         "micro_divergence": float(micro_divergence),

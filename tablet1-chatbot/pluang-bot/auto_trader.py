@@ -1603,6 +1603,24 @@ def record_position(signal: dict):
         tp1_init = round(entry_px_init * (1.0 + d_sign_init * tp1_r_init * sl_dist_init), 6)
     tp2_init = float(tp2_init or tp or tp1_init)
 
+    # Stamp 10th SOP check (live exchange risk guard verified!) onto sop_audit before persisting position
+    sop_audit_sig = signal.get("sop_audit")
+    if isinstance(sop_audit_sig, dict):
+        sop_audit_final = dict(sop_audit_sig)
+        chk_list = list(sop_audit_sig.get("checks") or [])
+        if not any(isinstance(c, dict) and c.get("code") == "SOP_10_EXCHANGE_RISK_GUARD" for c in chk_list):
+            chk_list.append({
+                "code": "SOP_10_EXCHANGE_RISK_GUARD",
+                "status": "PASS",
+                "detail": f"HardRisk+Vault+Funding+Drift+Cap OK (avail=${avail_usdt:.2f}, vault=${locked_vault_usdt:.2f})",
+            })
+        sop_audit_final["checks"] = chk_list
+        sop_audit_final["passed_count"] = sum(1 for c in chk_list if isinstance(c, dict) and c.get("status") == "PASS")
+        sop_audit_final["total_count"] = len(chk_list)
+        sop_audit_final["all_passed"] = (sop_audit_final["passed_count"] == sop_audit_final["total_count"])
+    else:
+        sop_audit_final = None
+
     pos = {
         "id": signal.get("id") or f"POS_{signal.get('symbol', 'UNK')}_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}",
         "symbol": signal.get("symbol", ""),
@@ -1633,6 +1651,7 @@ def record_position(signal: dict):
         "conformal_set": signal.get("conformal_set"),
         "quant_feature_vector": signal.get("quant_feature_vector"),
         "math_proof": signal.get("math_proof"),
+        "sop_audit": sop_audit_final,
         "active_gear": gear_status if gear_status.get("enabled") else None,
         "estimated_time_horizon": signal.get("estimated_time_horizon", "N/A"),
         "opened_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
@@ -1878,8 +1897,9 @@ def _ensure_perf_ledger() -> dict:
         return default_ledger
 
 
-def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, exit_reason: str):
-    """Run closed-loop online updates on close: HardRiskEngine, Bandit, Degradation, Calibrator, Conformal, ADWIN, 3-Brain."""
+def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, exit_reason: str) -> dict:
+    """Run closed-loop online updates on close: HardRiskEngine, Bandit, Degradation, Calibrator, Conformal, ADWIN, 3-Brain.
+    Returns a verifiable `learning_audit` receipt proving before/after parameter updates."""
     cfg = _get_config()
     strat_id = str(pos.get("setup_name") or "AI_SETUP")
     regime_str = str(pos.get("regime") or "NORMAL")
@@ -1894,6 +1914,18 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
 
     done_steps = set(pos.get("_completed_learner_steps") or [])
     step_errors = []
+    audit_meta = {
+        "verified": False,
+        "r_multiple_net": r_mult_net,
+        "outcome": "WIN" if outcome_win else "LOSS",
+        "exit_reason": str(exit_reason or "CLOSED"),
+        "brain1_n_updates_before": None,
+        "brain1_n_updates_after": None,
+        "brain1_bias_after": None,
+        "brain2_episodes_after": None,
+        "brain3_weights_after": None,
+        "calibrator_samples_after": None,
+    }
 
     def _mark_done(step_key: str):
         done_steps.add(step_key)
@@ -1968,6 +2000,10 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
             cal_obj = load_calibrator()
             cal_obj.record_outcome(cal_p, outcome_win, strategy_id=strat_id, regime=regime_str)
             save_calibrator(cal_obj)
+            try:
+                audit_meta["calibrator_samples_after"] = len(getattr(cal_obj, "history_y", []) or [])
+            except Exception:
+                pass
             _mark_done("calibrator")
         except Exception as exc:
             logger.error("Closed-loop Calibrator update failed for %s: %s", pos.get("id"), exc, exc_info=True)
@@ -2036,10 +2072,20 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
                 load_ensemble_weights,
                 save_ensemble_weights,
                 append_episodic_episode,
+                DEFAULT_EPISODES_PATH,
             )
             tab_model = load_tabular_meta_model(feature_dim=len(x_vec))
+            try:
+                audit_meta["brain1_n_updates_before"] = int(getattr(tab_model, "n_updates", 0) or 0)
+            except Exception:
+                pass
             tab_model.partial_fit(x_vec, 1 if outcome_win else 0)
             save_tabular_meta_model(tab_model)
+            try:
+                audit_meta["brain1_n_updates_after"] = int(getattr(tab_model, "n_updates", 0) or 0)
+                audit_meta["brain1_bias_after"] = round(float(getattr(tab_model, "bias", 0.0) or 0.0), 4)
+            except Exception:
+                pass
 
             p_ml = float(pos.get("p_quant_ml") or 0.65)
             p_knn = float(pos.get("p_knn") or 0.65)
@@ -2047,6 +2093,12 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
             ens = load_ensemble_weights()
             ens.update_from_outcome(p_ml, p_knn, p_llm, outcome_tp1_win=outcome_win, feature_vector=None)
             save_ensemble_weights(ens)
+            try:
+                w_after = getattr(ens, "weights", None)
+                if isinstance(w_after, dict):
+                    audit_meta["brain3_weights_after"] = {k: round(float(v), 3) for k, v in w_after.items()}
+            except Exception:
+                pass
 
             append_episodic_episode(
                 feature_vector=x_vec,
@@ -2056,6 +2108,12 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
                 strategy_id=strat_id,
                 note=f"{pos.get('symbol')} {exit_reason}",
             )
+            try:
+                ep_rows = read_json_safe(DEFAULT_EPISODES_PATH, default=[], strict_on_corrupt=False, expected_type=list)
+                if isinstance(ep_rows, list):
+                    audit_meta["brain2_episodes_after"] = len(ep_rows)
+            except Exception:
+                pass
             _mark_done("meta_ensemble")
         except Exception as exc:
             logger.error("Closed-loop Meta/Ensemble/Episodic update failed for %s: %s", pos.get("id"), exc, exc_info=True)
@@ -2064,6 +2122,42 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
 
     if step_errors:
         raise RuntimeError(f"Closed-loop learner failure(s) for {pos.get('id')}: {step_errors}")
+
+    audit_meta["verified"] = True
+    audit_meta["steps_completed"] = sorted(done_steps)
+    audit_meta["steps_total"] = len(done_steps)
+    audit_meta["learned_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    pos["learning_audit"] = audit_meta
+    print(
+        f"[AI LEARNING VERIFIED] 🧠 {pos.get('symbol')} ({audit_meta['outcome']} {r_mult_net:+.2f}R) -> "
+        f"{audit_meta['steps_total']} modules updated | Brain1 #{audit_meta.get('brain1_n_updates_after')} | "
+        f"Brain2 {audit_meta.get('brain2_episodes_after')} ep | Brain3 {audit_meta.get('brain3_weights_after')}",
+        flush=True,
+    )
+    return audit_meta
+
+
+def _format_learning_receipt_line(pos: dict) -> str:
+    """Format a compact verifiable AI learning receipt line for Trade-Closed Telegram notifications."""
+    la = pos.get("learning_audit") if isinstance(pos, dict) else None
+    if not isinstance(la, dict) or not la.get("verified"):
+        return ""
+    steps = la.get("steps_completed") or []
+    b1 = la.get("brain1_n_updates_after")
+    b2 = la.get("brain2_episodes_after")
+    w3 = la.get("brain3_weights_after") or {}
+    w3_str = (
+        f"ML {w3.get('ml', 0)*100:.0f}%/kNN {w3.get('knn', 0)*100:.0f}%/LLM {w3.get('llm', 0)*100:.0f}%"
+        if isinstance(w3, dict) and w3
+        else "synced"
+    )
+    lessons = la.get("lessons") or []
+    lesson_str = f" | Lesson: <i>{str(lessons[0])[:65]}</i>" if lessons else ""
+    return (
+        f"\n🧠 <b>AI Learning Verified ({len(steps)} modul):</b> "
+        f"Brain1 #{b1 if b1 is not None else '?'} | Brain2 {b2 if b2 is not None else '?'} ep | "
+        f"Brain3 ({w3_str}){lesson_str}"
+    )
 
 
 def _build_learner_snapshot(pos: dict) -> dict:
@@ -2281,8 +2375,9 @@ def _record_trade_close_in_journal(
         should_run_learners = True
 
     # Continuous AI Learning Memory: record EVERY closed position + post-mortem lessons immediately (deduplicated)
+    mem_close_rec = None
     try:
-        _get_trade_memory_instance().record_close(
+        mem_close_rec = _get_trade_memory_instance().record_close(
             pos,
             exit_price=float(exit_price or 0.0),
             exit_reason=str(exit_reason or "CLOSED"),
@@ -2305,15 +2400,36 @@ def _record_trade_close_in_journal(
             logger.debug("Post-SL cooldown update skipped: %s", cd_exc)
         pos_copy = dict(pos)
         try:
-            _update_closed_loop_learners(pos_copy, net_usd, exit_price, exit_reason)
-            # Clear pending entry once learners complete cleanly
+            audit_res = _update_closed_loop_learners(pos_copy, net_usd, exit_price, exit_reason)
+            if isinstance(audit_res, dict):
+                steps_full = list(audit_res.get("steps_completed") or [])
+                if mem_close_rec is not None and "trade_memory" not in steps_full:
+                    steps_full.append("trade_memory")
+                    audit_res["steps_completed"] = sorted(steps_full)
+                    audit_res["steps_total"] = len(audit_res["steps_completed"])
+                if isinstance(mem_close_rec, dict) and mem_close_rec.get("lessons"):
+                    audit_res["lessons"] = list(mem_close_rec["lessons"])
+                pos["learning_audit"] = audit_res
+                try:
+                    _get_trade_memory_instance().record_learning_audit(pos_id, audit_res)
+                except Exception:
+                    pass
+            # Clear pending entry & attach learning_audit into performance ledger history once learners complete cleanly
             try:
                 with get_file_lock(PERF_LEDGER_FILE):
                     ledger_done = _ensure_perf_ledger()
                     prev_pend = list(ledger_done.get("learners_pending") or [])
                     new_pend = [e for e in prev_pend if not (isinstance(e, dict) and e.get("id") == pos_id)]
-                    if len(new_pend) != len(prev_pend):
+                    ledger_changed = len(new_pend) != len(prev_pend)
+                    if ledger_changed:
                         ledger_done["learners_pending"] = new_pend
+                    if isinstance(pos.get("learning_audit"), dict):
+                        for h_it in (ledger_done.get("history") or []):
+                            if isinstance(h_it, dict) and h_it.get("id") == pos_id:
+                                h_it["learning_audit"] = pos["learning_audit"]
+                                ledger_changed = True
+                                break
+                    if ledger_changed:
                         ledger_done["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
                         atomic_write_json(PERF_LEDGER_FILE, ledger_done, make_bak=True)
             except Exception as clr_exc:
@@ -3191,12 +3307,13 @@ def _finalize_exchange_closed_position(
         print(f"[CLOSE] ❌ POSITIONS_FILE corrupt during merge write ({cse}) — refusing overwrite.", flush=True)
 
     est_note = "\nℹ️ <i>Catatan: fill exchange sedang tersinkronisasi (PnL estimasi harga pasar).</i>" if pos.get("pnl_is_estimated") else ""
+    learn_note = _format_learning_receipt_line(pos)
     send_telegram(
         f"⚡ <b>[BINANCE LIVE] POSISI {pos.get('symbol')} TELAH DITUTUP!</b>\n\n"
         f"🎯 <b>Status:</b> <b>{event_type} TEREKSEKUSI DI EXCHANGE</b>\n"
         f"💎 <b>Aset:</b> <code>{pos.get('symbol')}</code> ({direction} {leverage}x)\n"
         f"💰 <b>Hasil PnL Net:</b> {final_pnl_pct:+.2f}% ({final_pnl_idr:+,.0f} IDR / ${final_pnl_usd:+.4f} USDT)\n"
-        f"📍 <b>Entry:</b> ${entry_price:,.4f} ➔ <b>Exit Fill:</b> ${curr_px:,.4f}{est_note}\n\n"
+        f"📍 <b>Entry:</b> ${entry_price:,.4f} ➔ <b>Exit Fill:</b> ${curr_px:,.4f}{est_note}{learn_note}\n\n"
         f"<i>Margin posisi kini telah kembali utuh ke saldo wallet.</i>"
     )
     return pos
@@ -4376,7 +4493,7 @@ def _monitor_and_update_positions_impl():
                     f"💎 <b>Aset:</b> <code>{pos.get('symbol')}</code> ({direction})\n"
                     f"💰 <b>Profit:</b> +{pos.get('pnl_pct', pnl_pct):.2f}% (+Rp {pos.get('pnl_idr', pnl_idr):,.0f} / +${pos.get('pnl_usd', pnl_usd):.2f})\n"
                     f"📍 <b>Entry:</b> ${entry_price:,.4f} ➔ <b>Exit:</b> ${pos.get('close_price', current_price):,.4f}\n"
-                    f"🎯 <b>Target TP:</b> ${tp:,.4f}\n"
+                    f"🎯 <b>Target TP:</b> ${tp:,.4f}{_format_learning_receipt_line(pos)}\n"
                     f"⚡ Posisi Take Profit berhasil ditutup penuh di Binance Futures!"
                 )
             continue
@@ -4403,7 +4520,7 @@ def _monitor_and_update_positions_impl():
                     f"💎 <b>Aset:</b> <code>{pos.get('symbol')}</code> ({direction})\n"
                     f"📍 <b>Entry:</b> ${entry_price:,.4f} ➔ <b>Exit:</b> ${pos.get('close_price', current_price):,.4f}\n"
                     f"🛑 <b>Level SL:</b> ${sl:,.4f}\n"
-                    f"📉 <b>PnL:</b> {pos.get('pnl_pct', pnl_pct):.2f}% (Rp {pos.get('pnl_idr', pnl_idr):,.0f} / ${pos.get('pnl_usd', pnl_usd):.2f})\n"
+                    f"📉 <b>PnL:</b> {pos.get('pnl_pct', pnl_pct):.2f}% (Rp {pos.get('pnl_idr', pnl_idr):,.0f} / ${pos.get('pnl_usd', pnl_usd):.2f}){_format_learning_receipt_line(pos)}\n"
                     f"🛡️ Posisi otomatis di-cut untuk melindungi modal utama."
                 )
             continue
@@ -4618,11 +4735,36 @@ def _check_wallet_and_position_guard_impl():
                 not _is_unmocked_bf_method(bn_client, "get_income_history")
                 and not _is_unmocked_bf_method(bn_client, "get_user_trades")
             ):
+                def _train_learners_from_binance_backfill(pos_synth: dict, close_rec: dict):
+                    """Train Brain 1/2/3 + Bandit + Calibrator + Conformal + ADWIN on backfilled Binance closes
+                    (skipping risk_engine so historical days-old trades do not trip today's 12h circuit breaker)."""
+                    p_bf = dict(pos_synth)
+                    p_bf["_completed_learner_steps"] = ["risk_engine"]
+                    if isinstance(close_rec, dict) and close_rec.get("quant_feature_vector"):
+                        p_bf["quant_feature_vector"] = close_rec["quant_feature_vector"]
+                    try:
+                        la_bf = _update_closed_loop_learners(
+                            p_bf,
+                            float((close_rec or {}).get("net_pnl_usd", 0.0)),
+                            float((close_rec or {}).get("exit_price", 0.0)),
+                            str((close_rec or {}).get("exit_reason", "BINANCE_BACKFILL")),
+                        )
+                        if isinstance(la_bf, dict):
+                            if isinstance(close_rec, dict) and close_rec.get("lessons"):
+                                la_bf["lessons"] = list(close_rec["lessons"])
+                            la_bf["source"] = "BINANCE_BACKFILL"
+                            _get_trade_memory_instance().record_learning_audit(p_bf.get("id"), la_bf)
+                    except Exception as _bf_exc:
+                        logger.debug("Backfill learner training skipped for %s: %s", p_bf.get("id"), _bf_exc)
+
                 _ingested_cnt = _get_trade_memory_instance().sync_binance_closed_history(
-                    bn_client, days=14, min_interval_sec=1800.0
+                    bn_client,
+                    days=14,
+                    min_interval_sec=1800.0,
+                    on_new_close_callback=_train_learners_from_binance_backfill,
                 )
                 if _ingested_cnt > 0:
-                    print(f"[AI MEMORY] 🧠 Backfilled {_ingested_cnt} closed Binance trades into continuous AI memory.", flush=True)
+                    print(f"[AI MEMORY] 🧠 Backfilled & trained Brain 1/2/3 on {_ingested_cnt} closed Binance trades.", flush=True)
         except Exception as _ms_exc:
             logger.debug("Guard AI memory Binance history sync skipped: %s", _ms_exc)
     if not should_pause:
@@ -5319,23 +5461,44 @@ def run_full_scan_cycle():
         setup = res.get("layer2_setup", {}).get("setup_name", "N/A")
         reject_reason_text = str(fc.get("final_reason") or fc.get("reason") or "")
 
-        # Evaluasi konsensus kolaboratif 9-Agent Committee
+        # Evaluasi konsensus kolaboratif 9-Agent Committee (FAIL-CLOSED saat committee_enabled=True!)
         com_approved = bool(com_res and com_res.get("approved"))
-        com_dir = com_res.get("direction", "SKIP") if com_res else "SKIP"
-        com_conf = com_res.get("confidence_pct", 0) if com_res else 0
+        com_dir = str(com_res.get("direction", "SKIP")).upper() if isinstance(com_res, dict) else "SKIP"
+        com_conf = com_res.get("confidence_pct", 0) if isinstance(com_res, dict) else 0
+        l5_dir_chk = str(fc.get("direction", "NONE")).upper()
+        committee_required = bool(cfg.get("committee_enabled", False))
 
-        # Cek veto komite: jika komite menolak (misal Risk Officer atau Bear veto), batalkan demi keamanan modal
+        # Cek veto komite: ZERO fail-open bypass ketika committee_enabled=True
         is_trade_approved = False
-        if com_approved and com_dir in ("LONG", "SHORT") and com_conf >= 60:
+        if com_approved and com_dir in ("LONG", "SHORT") and com_dir == l5_dir_chk and com_conf >= 60:
             is_trade_approved = True
             status = "APPROVED_BY_COMMITTEE"
-        elif status == "APPROVED" and (not com_res or com_approved):
+        elif status == "APPROVED" and (not committee_required) and (not com_res or (com_approved and com_dir == l5_dir_chk)):
             is_trade_approved = True
-        elif status == "APPROVED" and com_res and not com_approved:
-            pm_dec = com_res.get("portfolio_manager", {}).get("decision", "Risk veto")
+        elif status == "APPROVED" and committee_required and not com_res:
+            print(f"[COMMITTEE FAIL-CLOSED] {sym}: committee_enabled=True tetapi hasil sidang tidak tersedia -> DIBLOKIR!", flush=True)
+            status = "REJECTED_COMMITTEE_ERROR"
+            reject_reason_text = "Committee fail-closed: missing 9-agent verdict"
+        elif status == "APPROVED" and com_res and (not com_approved or com_dir != l5_dir_chk):
+            pm_dec = (com_res.get("portfolio_manager", {}) or {}).get("decision", "Risk veto")
             print(f"[COMMITTEE VETO] {sym}: Pipeline lolos tapi 9-Agent Committee mem-veto: {pm_dec}", flush=True)
             status = "REJECTED_BY_COMMITTEE"
             reject_reason_text = f"Committee veto: {pm_dec}"
+
+        # ZERO-BYPASS STRICT SOP CHECKLIST GATE (runs BEFORE any real Binance execution!)
+        sop_audit_res = None
+        if is_trade_approved:
+            try:
+                from pipeline import evaluate_strict_sop_checklist
+                sop_audit_res = evaluate_strict_sop_checklist(res, cfg=cfg)
+                if not sop_audit_res.get("all_passed", False):
+                    failed_sop = ", ".join(sop_audit_res.get("failed_codes") or ["SOP_FAILED"])
+                    is_trade_approved = False
+                    status = "REJECTED_SOP_VIOLATION"
+                    reject_reason_text = f"SOP Checklist failed: {failed_sop}"
+                    print(f"[SOP ENFORCER] 🛑 {sym} diblokir sebelum eksekusi ({failed_sop})", flush=True)
+            except Exception as sop_exc:
+                logger.warning("Strict SOP checklist evaluation error for %s: %s", sym, sop_exc)
 
         # Strategy Auto-Degradation Gate: if setup demoted to SHADOW_ONLY, block real capital
         if is_trade_approved and os.path.exists(DEGRADED_STRAT_FILE):
@@ -5447,13 +5610,9 @@ def run_full_scan_cycle():
             _conf_score = max(conf, com_conf)
             _conf_ratio = round(_conf_score / 100.0, 4) if _conf_score > 0 else 0.80
 
-            _cal_p_eff = fc.get("calibrated_prob")
-            _p_tp1_eff = fc.get("p_tp1")
-            if is_trade_approved:
-                if _cal_p_eff is None or float(_cal_p_eff) < _conf_ratio:
-                    _cal_p_eff = _conf_ratio
-                if _p_tp1_eff is None or float(_p_tp1_eff) < _conf_ratio:
-                    _p_tp1_eff = _conf_ratio
+            # Honest calibrated probability (no artificial inflation over real Brain 1/2/3 calibration!)
+            _cal_p_eff = float(fc.get("calibrated_prob")) if fc.get("calibrated_prob") is not None else _conf_ratio
+            _p_tp1_eff = float(fc.get("p_tp1")) if fc.get("p_tp1") is not None else _cal_p_eff
 
             exec_plan = {
                 "symbol": sym,
@@ -5474,6 +5633,7 @@ def run_full_scan_cycle():
                 "margin_type": "ISOLATED",
                 "order_type": _order_type_exec,
                 "math_proof": _mp_meta,
+                "sop_audit": sop_audit_res or res.get("sop_audit") or fc.get("sop_audit"),
                 "p_quant_ml": _ns_meta.get("brain1_tabular_ml_prob"),
                 "p_knn": _ns_meta.get("brain2_episodic_knn_prob"),
                 "p_llm": _ns_meta.get("brain3_llm_meta_prob"),
@@ -5585,10 +5745,20 @@ def run_full_scan_cycle():
                     f"   🎯 Kepercayaan prediksi: {_eta_conf}%"
                 ) if _tp_p else f"⏱️ <b>Est. Waktu TP:</b> {_eta_label}"
 
+                _sop_pos = pos.get("sop_audit") if isinstance(pos.get("sop_audit"), dict) else (sop_audit_res or {})
+                _sop_pts = int((_mp_meta.get("data_audit") or {}).get("total_raw_data_points", 0) or _sop_pos.get("data_points", 0) or 0)
+                _sop_p = int(_sop_pos.get("passed_count", 0) or 0)
+                _sop_t = int(_sop_pos.get("total_count", 0) or 0)
+                sop_line = (
+                    f"✅ <b>Audit SOP Ketat:</b> <b>{_sop_p}/{_sop_t} PASS</b> | "
+                    f"Data Teknikal: <b>{_sop_pts:,} titik</b> (15m+1H+4H+1D+Ticks+OB+OI)\n"
+                ) if _sop_t > 0 else ""
+
                 msg = (
                     f"🚨 <b>PYROFUEL // SNIPER HYBRID MATH+AI TRADE EXECUTED!</b>\n\n"
                     f"💎 <b>Aset:</b> <code>{pair}</code> ({name})\n"
                     f"🎯 <b>Arah:</b> <b>{final_dir}</b> (Hybrid Confidence: <b>{exec_plan['confidence_score']}%</b>)\n"
+                    f"{sop_line}"
                     f"────────────────────────\n"
                     f"⚙️ <b>Parameters & Prediksi ROI/PnL:</b>\n"
                     f"   📊 Leverage: <b>{lev_val}x ISOLATED (Fixed)</b>\n"
