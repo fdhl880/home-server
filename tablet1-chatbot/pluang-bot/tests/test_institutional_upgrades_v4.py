@@ -315,6 +315,191 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                 tb.RESULTS_DIR = orig_res_dir
                 tb.POSITIONS_FILE = orig_pos_file
 
+    # =========================================================================
+    # PILLAR 5: ACTIVE THESIS INVALIDATION, ZERO FAKE DATA & ANTI-STUCK GUARDS
+    # =========================================================================
+    def test_pillar5_real_quant_no_fake_oi_active_sentinel_and_anti_stuck(self):
+        import quant_factors as qf
+        import multi_agent_committee as mac
+        import auto_trader as at
+        import state_io
+        from datetime import datetime, timedelta, timezone
+        from tests.test_wp3_risk_sizing import _isolate_env, _restore_env
+
+        # 1) Quant factors: Stochastic %D is true SMA(%K), Elder Force Index differs across EMAs, funding default is neutral 0.0
+        closes = [100.0 + (i % 7) * 1.5 - (i % 3) * 0.8 + i * 0.05 for i in range(120)]
+        highs = [c + 1.2 for c in closes]
+        lows = [c - 1.1 for c in closes]
+        vols = [1000.0 + (i % 5) * 400.0 for i in range(120)]
+        f2, _ = qf.evaluate_pillar2_mean_reversion(
+            __import__("numpy").array(closes), __import__("numpy").array(highs), __import__("numpy").array(lows)
+        )
+        self.assertNotEqual(f2["stoch_std_k"], f2["stoch_std_d"], "Stochastic %D must be true SMA(%K), not fake copy of %K")
+        f3, _ = qf.evaluate_pillar3_volume(
+            __import__("numpy").array(closes), __import__("numpy").array(highs), __import__("numpy").array(lows), __import__("numpy").array(vols)
+        )
+        self.assertNotEqual(f3["force_index_1"], f3["force_index_21"], "Elder Force Index must use true EMA per period")
+        f5, _ = qf.evaluate_pillar5_derivatives_smc(
+            __import__("numpy").array(closes), __import__("numpy").array(highs), __import__("numpy").array(lows),
+            funding_data=None, open_interest_data=None, long_short_data=None,
+        )
+        self.assertEqual(f5["deriv_funding_rate_raw"], 0.0, "Missing funding must default to neutral 0.0, not fake 0.0001")
+
+        # 2) FundamentalsAgent NEVER fabricates OI = volume * 0.3
+        fund_no_oi = mac.run_fundamentals_agent("SOL-USD", {"volume_24h_usd": 500_000_000, "funding_rate": 0.0}, use_llm=False)
+        self.assertFalse(fund_no_oi["oi_available"])
+        self.assertIsNone(fund_no_oi["oi_vol_ratio"])
+
+        # 3) Active AI Sentinel executes CLOSE_INVALIDATED on Binance when thesis flips + live confirmation!
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            saved = _isolate_env(tmp)
+            try:
+                pos_open = {
+                    "id": "POS_SENTINEL_CLOSE",
+                    "symbol": "SOL-USD",
+                    "binance_pair": "SOLUSDT",
+                    "direction": "LONG",
+                    "entry_price": 150.0,
+                    "stop_loss": 147.5,
+                    "init_stop_loss": 147.5,
+                    "take_profit": 156.0,
+                    "leverage": 20,
+                    "position_size_usd": 10.0,
+                    "position_size_idr": 165000,
+                    "status": "OPEN",
+                    "exchange": "BINANCE_FUTURES",
+                    "binance_synced": True,
+                    "sl_state": "CONFIRMED",
+                    "opened_at": (datetime.now(timezone.utc) - timedelta(minutes=25)).strftime("%Y-%m-%d %H:%M:%S UTC"),
+                    "opened_ts": time.time() - 1500.0,
+                    "last_ai_eval_ts": time.time(),
+                }
+                state_io.atomic_write_json(at.POSITIONS_FILE, [pos_open], make_bak=False)
+                # Inject fresh Sentinel CLOSE_INVALIDATED verdict into _MONITOR_AI_CACHE
+                with at._MONITOR_AI_LOCK:
+                    at._MONITOR_AI_CACHE["POS_SENTINEL_CLOSE"] = {
+                        "sentinel_verdict": {
+                            "action": "CLOSE_INVALIDATED",
+                            "thesis_intact": False,
+                            "confidence_pct": 86,
+                            "reason": "Struktur 15m breakdown di bawah EMA20 + OFI/TFI jual deras",
+                        },
+                        "sentinel_verdict_ts": time.time(),
+                        "ai_evaluation": "[CLOSE_INVALIDATED] Struktur 15m breakdown",
+                        "news_ts": time.time(),
+                    }
+
+                class MockSentinelBN:
+                    def __init__(self):
+                        self.closed = False
+
+                    def get_positions(self, symbol=None):
+                        if self.closed:
+                            return []
+                        return [{
+                            "symbol": "SOLUSDT", "direction": "LONG", "position_amount": 1.33,
+                            "entry_price": 150.0, "mark_price": 148.8, "unrealized_pnl": -1.60,
+                            "liquidation_price": 142.5, "isolated_margin": 10.0, "leverage": 20,
+                        }]
+
+                    def verify_stop_loss_active(self, *a, **kw):
+                        return "CONFIRMED"
+
+                    def close_position(self, symbol, direction, quantity=None):
+                        self.closed = True
+                        return {"orderId": 7777, "status": "FILLED"}
+
+                    def cancel_all_orders(self, symbol):
+                        return {"standard": {}, "algo": {}}
+
+                    def get_open_algo_orders(self, symbol=None):
+                        return True, []
+
+                    def get_balance(self):
+                        return {"total_wallet_balance": 48.4, "available_balance": 48.4}
+
+                bn_s = MockSentinelBN()
+                with patch.object(at, "get_binance_client", return_value=bn_s), \
+                     patch.object(at, "_get_config", return_value={"sniper_75_mode": {"early_invalidation_enabled": True, "ai_sentinel_active_defense": True, "early_invalidation_max_loss_r": 0.55}}), \
+                     patch.object(at, "get_fx_info", return_value={"usd_idr": 16500}), \
+                     patch.object(at, "get_binance_24h_tickers", return_value=[]), \
+                     patch.object(at, "_fetch_live_micro_state", return_value={"ofi_20": -0.35, "tfi_5m": -0.40, "spot_perp_div": -0.5, "vpin": 0.55, "oi_quadrant": "Q3_NEW_SHORTS", "trend_15m": "BEARISH", "rsi_15m": 34.0, "sigma": 0.35, "data_live": True}), \
+                     patch("exec.thesis_monitor.IntrabarThesisMonitor.evaluate_position", return_value={"p_survive": 0.25, "should_scratch": False, "consecutive_breaches": 1}), \
+                     patch.object(at, "send_telegram") as m_tg:
+                    mon_out = at.monitor_and_update_positions()
+
+                self.assertTrue(bn_s.closed, "AI Sentinel CLOSE_INVALIDATED must execute real close on Binance!")
+                self.assertEqual(mon_out[0]["status"], "CLOSED_AI_THESIS_INVALIDATED")
+                self.assertTrue(mon_out[0].get("learning_audit", {}).get("verified"))
+                self.assertTrue(any("AI SENTINEL ACTIVE EXIT" in str(c.args[0]) for c in m_tg.call_args_list))
+
+                # 4) Anti-Stuck 12h Dead-Momentum Cut closes a 13h stagnant flat position automatically!
+                pos_stag = {
+                    "id": "POS_STAG_13H",
+                    "symbol": "ETH-USD",
+                    "binance_pair": "ETHUSDT",
+                    "direction": "LONG",
+                    "entry_price": 3000.0,
+                    "stop_loss": 2955.0,
+                    "init_stop_loss": 2955.0,
+                    "take_profit": 3100.0,
+                    "leverage": 20,
+                    "position_size_usd": 10.0,
+                    "position_size_idr": 165000,
+                    "status": "OPEN",
+                    "exchange": "BINANCE_FUTURES",
+                    "binance_synced": True,
+                    "sl_state": "CONFIRMED",
+                    "max_r_reached": 0.15,
+                    "opened_at": (datetime.now(timezone.utc) - timedelta(hours=13)).strftime("%Y-%m-%d %H:%M:%S UTC"),
+                    "opened_ts": time.time() - 13 * 3600.0,
+                    "last_ai_eval_ts": time.time(),
+                }
+                state_io.atomic_write_json(at.POSITIONS_FILE, [pos_stag], make_bak=False)
+                bn_stag = MockSentinelBN()
+                bn_stag.get_positions = lambda symbol=None: [] if bn_stag.closed else [{
+                    "symbol": "ETHUSDT", "direction": "LONG", "position_amount": 0.06,
+                    "entry_price": 3000.0, "mark_price": 3002.0, "unrealized_pnl": 0.12,
+                    "liquidation_price": 2860.0, "isolated_margin": 10.0, "leverage": 20,
+                }]
+                with patch.object(at, "get_binance_client", return_value=bn_stag), \
+                     patch.object(at, "_get_config", return_value={"sniper_75_mode": {"early_invalidation_enabled": True, "ai_sentinel_active_defense": False, "stagnant_cut_hours": 12.0}}), \
+                     patch.object(at, "get_fx_info", return_value={"usd_idr": 16500}), \
+                     patch.object(at, "get_binance_24h_tickers", return_value=[]), \
+                     patch.object(at, "_fetch_live_micro_state", return_value={"ofi_20": 0.0, "tfi_5m": 0.0, "sigma": 0.35}), \
+                     patch("exec.thesis_monitor.IntrabarThesisMonitor.evaluate_position", return_value={"p_survive": 0.55, "should_scratch": False, "consecutive_breaches": 0}), \
+                     patch.object(at, "send_telegram"):
+                    out_st = at.monitor_and_update_positions()
+                self.assertTrue(bn_stag.closed, "13h dead stagnant position must auto-cut cleanly")
+                self.assertEqual(out_st[0]["status"], "CLOSED_STAGNANT_12H")
+
+                # 5) Anti-Stuck Scanner Rotation: 3 consecutive rejects on BTCUSDT rotate fresh liquid alts ahead of BTC!
+                at._RECENT_REJECT_TS["BTCUSDT"] = time.time()
+                at._RECENT_REJECT_STREAK["BTCUSDT"] = 3
+                pool = [
+                    {"symbol": "BTC-USD", "pair": "BTCUSDT", "volume_24h_usd": 2e9, "price_change_24h_pct": 2.5, "opportunity_score": 7.0, "high_low_range_pct": 4.0},
+                    {"symbol": "LINK-USD", "pair": "LINKUSDT", "volume_24h_usd": 3e8, "price_change_24h_pct": 3.0, "opportunity_score": 6.5, "high_low_range_pct": 5.0},
+                ]
+                with patch.object(at, "_get_config", return_value={"fixed_leverage": 20, "all_in_balance_fraction": 0.95, "min_prefilter_volume_usd": 70_000_000}):
+                    picked = at._technical_pre_filter(pool, max_ai_coins=1)
+                self.assertEqual(picked[0]["pair"], "LINKUSDT", "3x rejected BTCUSDT must rotate behind fresh LINKUSDT!")
+
+                # 6) Stale Order + Orphan Algo Sweeper cleans both stale LIMIT and orphan Algo on flat symbols
+                at._LAST_STALE_ORDER_SWEEP_TS = 0.0
+                fake_flat_bn = MagicMock()
+                fake_flat_bn.get_open_orders.return_value = [{"symbol": "ADAUSDT", "orderId": 555, "type": "LIMIT", "updateTime": int((time.time() - 400) * 1000)}]
+                fake_flat_bn.get_open_algo_orders.return_value = (True, [{"symbol": "ADAUSDT", "algoId": 888, "orderType": "STOP_MARKET"}])
+                swept = at._sweep_stale_orders_on_flat(fake_flat_bn, open_pos=[], max_age_sec=300.0)
+                self.assertEqual(len(swept), 2)
+                fake_flat_bn.cancel_order.assert_called_once_with("ADAUSDT", 555)
+                fake_flat_bn.cancel_algo_order.assert_called_once_with("ADAUSDT", 888)
+            finally:
+                at._RECENT_REJECT_TS.pop("BTCUSDT", None)
+                at._RECENT_REJECT_STREAK.pop("BTCUSDT", None)
+                with at._MONITOR_AI_LOCK:
+                    at._MONITOR_AI_CACHE.pop("POS_SENTINEL_CLOSE", None)
+                _restore_env(saved)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

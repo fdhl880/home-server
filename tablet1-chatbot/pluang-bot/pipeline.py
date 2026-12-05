@@ -1128,10 +1128,10 @@ def layer1_scanning(symbol: str):
     except Exception:
         pass
 
-    # Statistical Hurst Exponent H & Variance Ratio VR(q) on deep 1,000x 15m bars (~10.4 days)
-    hurst_h = 0.54
-    vr_q = 1.05
-    vr_z = 0.45
+    # Statistical Hurst Exponent H & Variance Ratio VR(q) on deep 1,000x 15m bars (honest neutral defaults if unavailable)
+    hurst_h = 0.50
+    vr_q = 1.00
+    vr_z = 0.00
     stat_regime = str(qf_raw.get("regime", "NORMAL"))
     closes_15m = [float(x[4]) for x in kl_15m if len(x) > 4]
     highs_15m = [float(x[2]) for x in kl_15m if len(x) > 4]
@@ -1296,11 +1296,13 @@ def layer1_scanning(symbol: str):
         vol_pct_24h = 45.0
     options_info = _fetch_cached_options_surface(symbol, realized_vol_pct=vol_pct_24h)
 
-    liq_heatmap = {"nearest_long_liq_magnet": None, "nearest_short_liq_magnet": None}
+    liq_heatmap = {"nearest_long_liq_magnet": None, "nearest_short_liq_magnet": None, "oi_real_available": False}
     try:
-        if len(closes_15m) >= 12:
+        if len(closes_15m) >= 12 and len(oi_series) >= 12:
             from features.liq_heatmap import build_liquidation_heatmap
-            liq_heatmap = build_liquidation_heatmap(closes_15m[-200:], highs_15m[-200:], lows_15m[-200:], oi_series[-200:] if oi_series else [1.0] * min(200, len(closes_15m)), proposed_sl=None, direction=math_dir)
+            liq_heatmap = build_liquidation_heatmap(closes_15m[-200:], highs_15m[-200:], lows_15m[-200:], oi_series[-200:], proposed_sl=None, direction=math_dir)
+            if isinstance(liq_heatmap, dict):
+                liq_heatmap["oi_real_available"] = True
     except Exception:
         pass
 
@@ -2424,13 +2426,13 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                     reasons.append(f"BTC Macro Divergence: altcoin SHORT blocked while BTC 4h={_btc_4h:+.2f}%")
 
         liq_in = market_data.get("_liq_inputs") or {}
-        if result.get("status") == "APPROVED" and e_px > 0 and sl_px > 0 and len(liq_in.get("closes", [])) >= 12:
+        if result.get("status") == "APPROVED" and e_px > 0 and sl_px > 0 and len(liq_in.get("closes", [])) >= 12 and len(liq_in.get("oi", [])) >= 12:
             from features.liq_heatmap import build_liquidation_heatmap
             lh_check = build_liquidation_heatmap(
                 liq_in["closes"],
                 liq_in["highs"],
                 liq_in["lows"],
-                liq_in["oi"] or [1.0] * len(liq_in["closes"]),
+                liq_in["oi"],
                 proposed_sl=sl_px,
                 direction=direction,
             )
@@ -2780,10 +2782,7 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 cfg_v2 = get_trading_config()
                 sniper_cfg = cfg_v2.get("sniper_75_mode", {})
                 mp = scan_summary.get("math_proof") or market_data.get("math_proof") or {}
-                p_math_pct = float(mp.get("p_math_pct", 65.0) or 65.0)
-                _had_live_px = float(market_data.get("live_price") or 0.0) > 0 or float(market_data.get("current_price") or 0.0) > 0
-                if p_math_pct < 45.0 and not _had_live_px:
-                    p_math_pct = 52.0  # neutral fallback if market data lacked live price
+                p_math_pct = float(mp.get("p_math_pct", 50.0) or 50.0)
 
                 fc_conf = final_call.get("confidence_score")
                 p_ai_pct = float(fc_conf) if fc_conf is not None else 50.0
@@ -2981,7 +2980,7 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     pass
                 _margin_idr = float(plan_result.get("position_size_idr") or final_call.get("position_size_idr") or 0)
                 if _margin_idr <= 0:
-                    _margin_usd = round(_wallet_usd if _wallet_usd > 0 else 50.0, 2)
+                    _margin_usd = round(_wallet_usd, 2) if _wallet_usd > 0 else 0.0
                     _margin_idr = round(_margin_usd * 16500.0)
                 else:
                     _margin_usd = round(_margin_idr / 16500.0, 2)

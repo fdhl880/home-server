@@ -439,13 +439,19 @@ def evaluate_pillar2_mean_reversion(closes: np.ndarray, highs: np.ndarray, lows:
     ]
     for k_p, d_p, name in stoch_configs:
         if n >= k_p:
-            h_max = np.max(highs[-k_p:])
-            l_min = np.min(lows[-k_p:])
-            stoch_k = _safe_div((curr - l_min) * 100.0, h_max - l_min, 50.0)
+            # Compute rolling %K series over last d_p bars so %D is the true d_p-period SMA of %K (no fake %D == %K copy!)
+            k_window = []
+            start_k = max(k_p - 1, n - d_p)
+            for idx_k in range(start_k, n):
+                h_w = np.max(highs[idx_k - k_p + 1 : idx_k + 1])
+                l_w = np.min(lows[idx_k - k_p + 1 : idx_k + 1])
+                k_window.append(_safe_div((closes[idx_k] - l_w) * 100.0, h_w - l_w, 50.0))
+            stoch_k = k_window[-1] if k_window else 50.0
+            stoch_d = float(np.mean(k_window)) if k_window else stoch_k
         else:
-            stoch_k = 50.0
+            stoch_k, stoch_d = 50.0, 50.0
         factors[f"stoch_{name}_k"] = round(stoch_k, 2)
-        factors[f"stoch_{name}_d"] = round(stoch_k, 2)
+        factors[f"stoch_{name}_d"] = round(stoch_d, 2)
         factors[f"stoch_{name}_oversold"] = 1.0 if stoch_k < 20.0 else 0.0
         factors[f"stoch_{name}_overbought"] = 1.0 if stoch_k > 80.0 else 0.0
         signals.append((50.0 - stoch_k) / 50.0)
@@ -685,15 +691,17 @@ def evaluate_pillar3_volume(closes: np.ndarray, highs: np.ndarray, lows: np.ndar
         factors[f"eom_{eom_p}_bullish"] = 1.0 if eom_val > 0 else -1.0
         signals.append(1.0 if eom_val > 0 else -1.0)
 
-    # 9. Elder Force Index across 4 periods (8 factors)
+    # 9. Elder Force Index across 4 periods using true EMA(fi_p) over bar-by-bar Force Index (8 factors)
     if n > 1:
-        raw_fi = (closes[-1] - closes[-2]) * curr_vol
+        fi_series = np.zeros(n, dtype=float)
+        fi_series[1:] = (closes[1:] - closes[:-1]) * volumes[1:]
     else:
-        raw_fi = 0.0
+        fi_series = np.zeros(max(1, n), dtype=float)
     for fi_p in [1, 3, 13, 21]:
-        factors[f"force_index_{fi_p}"] = round(raw_fi / (curr_close * 100.0), 3)
-        factors[f"force_index_{fi_p}_bullish"] = 1.0 if raw_fi > 0 else -1.0
-        signals.append(1.0 if raw_fi > 0 else -1.0)
+        fi_val = float(fi_series[-1]) if fi_p == 1 else float(compute_ema_series(fi_series, min(fi_p, max(n, 2)))[-1])
+        factors[f"force_index_{fi_p}"] = round(fi_val / max(curr_close * 100.0, 1e-8), 3)
+        factors[f"force_index_{fi_p}_bullish"] = 1.0 if fi_val > 0 else -1.0
+        signals.append(1.0 if fi_val > 0 else -1.0)
 
     # Aggregate Pillar 3 Score (0 to 100)
     avg_signal = float(np.mean(signals)) if signals else 0.0
@@ -961,14 +969,14 @@ def evaluate_pillar5_derivatives_smc(
     factors["smc_in_ote_buy_zone"] = 1.0 if in_ote else 0.0
     signals.append(1.0 if in_ote else (0.5 if in_discount else -0.5))
 
-    # 6. Derivatives Funding Rate Dynamics (12 factors)
-    funding_rate = 0.0001
+    # 6. Derivatives Funding Rate Dynamics (12 factors — neutral 0.0 when unavailable, never fabricated!)
+    funding_rate = 0.0
     if funding_data and isinstance(funding_data, dict):
         fr_raw_q = funding_data.get("funding_rate_raw", funding_data.get("rate", funding_data.get("current_rate")))
         if fr_raw_q is not None:
             funding_rate = float(fr_raw_q or 0.0)
         else:
-            fr_pct_q = float(funding_data.get("funding_rate_pct", funding_data.get("funding_rate", 0.01)) or 0.0)
+            fr_pct_q = float(funding_data.get("funding_rate_pct", funding_data.get("funding_rate", 0.0)) or 0.0)
             funding_rate = (fr_pct_q / 100.0) if abs(fr_pct_q) >= 0.005 else fr_pct_q
     ann_funding = funding_rate * 3 * 365 * 100.0
     factors["deriv_funding_rate_raw"] = round(funding_rate, 6)

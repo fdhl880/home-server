@@ -4422,6 +4422,32 @@ app.post('/api/crypto-futures/execute', (req, res) => {
     }
 
     const cfgNow = getLocalTradingConfig();
+    // Enforce Hard Risk SOP Guards (Panic Lock, Circuit Breaker, Max Concurrent) on Web UI /execute!
+    const panicPath = path.join(RESULTS_DIR, 'panic_lock.json');
+    if (fs.existsSync(panicPath)) {
+        return res.status(409).json({
+            status: 'FAILED',
+            success: false,
+            error: 'PANIC_LOCK_ACTIVE: Eksekusi diblokir saat Panic Lock aktif.',
+        });
+    }
+    const breakerState = readJsonSafe(path.join(RESULTS_DIR, 'risk_breaker_state.json'), null);
+    if (breakerState && Number(breakerState.breaker_until_ts || 0) > Date.now() / 1000) {
+        return res.status(409).json({
+            status: 'FAILED',
+            success: false,
+            error: `CIRCUIT_BREAKER_ACTIVE: ${breakerState.breaker_reason || 'Entry diblokir oleh HardRiskEngine'}`,
+        });
+    }
+    const maxConcUi = Math.max(1, Number(cfgNow.max_concurrent_positions || 1));
+    const currentOpenUi = getLocalPositions().filter((p) => p && p.status === 'OPEN');
+    if (currentOpenUi.length >= maxConcUi) {
+        return res.status(409).json({
+            status: 'FAILED',
+            success: false,
+            error: `MAX_CONCURRENT_REACHED: Sudah ada ${currentOpenUi.length}/${maxConcUi} posisi aktif.`,
+        });
+    }
     const pyCode = [
         "import json, sys",
         "sys.path.insert(0, '.')",

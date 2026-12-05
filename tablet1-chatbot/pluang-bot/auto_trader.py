@@ -1023,13 +1023,13 @@ def _sync_external_transfers(bn_client, cfg: dict = None, force: bool = False) -
     return applied
 
 
-def _sweep_stale_orders_on_flat(bn_client, open_pos: list, max_age_sec: float = 600.0) -> list:
-    """Cancel orphaned resting LIMIT entry orders older than `max_age_sec` on symbols with NO open position."""
+def _sweep_stale_orders_on_flat(bn_client, open_pos: list, max_age_sec: float = 300.0) -> list:
+    """Cancel orphaned resting LIMIT entry orders (>5m) AND orphaned Algo SL/TP orders on symbols with NO open position."""
     global _LAST_STALE_ORDER_SWEEP_TS
     if bn_client is None or not hasattr(bn_client, "get_open_orders") or _is_unmocked_bf_method(bn_client, "get_open_orders"):
         return []
     now = time.time()
-    if (now - _LAST_STALE_ORDER_SWEEP_TS) < 900.0:
+    if (now - _LAST_STALE_ORDER_SWEEP_TS) < 180.0:
         return []
     _LAST_STALE_ORDER_SWEEP_TS = now
 
@@ -1041,29 +1041,50 @@ def _sweep_stale_orders_on_flat(bn_client, open_pos: list, max_age_sec: float = 
     cancelled = []
     try:
         orders = bn_client.get_open_orders()
-        if not isinstance(orders, list):
-            return []
-        for o in orders:
-            if not isinstance(o, dict):
-                continue
-            sym = str(o.get("symbol") or "").upper()
-            oid = o.get("orderId")
-            otype = str(o.get("type") or "").upper()
-            if not sym or oid is None or sym in open_pairs:
-                continue
-            if otype != "LIMIT":
-                continue
-            o_ms = int(o.get("updateTime") or o.get("time") or 0)
-            age_s = (now * 1000.0 - o_ms) / 1000.0 if o_ms > 0 else max_age_sec + 1.0
-            if age_s >= max_age_sec:
-                try:
-                    bn_client.cancel_order(sym, int(oid))
-                    cancelled.append({"symbol": sym, "order_id": oid, "age_sec": round(age_s, 1)})
-                    print(f"[STALE SWEEP] 🧹 Cancelled stale LIMIT order #{oid} on flat {sym} (age={age_s:.0f}s).", flush=True)
-                except Exception as c_exc:
-                    logger.warning("Failed cancelling stale order %s on %s: %s", oid, sym, c_exc)
+        if isinstance(orders, list):
+            for o in orders:
+                if not isinstance(o, dict):
+                    continue
+                sym = str(o.get("symbol") or "").upper()
+                oid = o.get("orderId")
+                otype = str(o.get("type") or "").upper()
+                if not sym or oid is None or sym in open_pairs:
+                    continue
+                if otype != "LIMIT":
+                    continue
+                o_ms = int(o.get("updateTime") or o.get("time") or 0)
+                age_s = (now * 1000.0 - o_ms) / 1000.0 if o_ms > 0 else max_age_sec + 1.0
+                if age_s >= max_age_sec:
+                    try:
+                        bn_client.cancel_order(sym, int(oid))
+                        cancelled.append({"symbol": sym, "order_id": oid, "age_sec": round(age_s, 1), "kind": "LIMIT"})
+                        print(f"[STALE SWEEP] 🧹 Cancelled stale LIMIT order #{oid} on flat {sym} (age={age_s:.0f}s).", flush=True)
+                    except Exception as c_exc:
+                        logger.warning("Failed cancelling stale order %s on %s: %s", oid, sym, c_exc)
     except Exception as exc:
         logger.debug("Stale order sweep notice: %s", exc)
+
+    # Also cancel orphaned conditional Algo SL/TP orders sitting on flat symbols with 0 open positions!
+    if hasattr(bn_client, "get_open_algo_orders") and hasattr(bn_client, "cancel_algo_order") and not _is_unmocked_bf_method(bn_client, "get_open_algo_orders"):
+        try:
+            chk_a = bn_client.get_open_algo_orders()
+            if isinstance(chk_a, tuple) and len(chk_a) == 2 and chk_a[0] and isinstance(chk_a[1], list):
+                for ao in chk_a[1]:
+                    if not isinstance(ao, dict):
+                        continue
+                    asym = str(ao.get("symbol") or "").upper()
+                    aid = ao.get("algoId")
+                    if not asym or aid is None or asym in open_pairs:
+                        continue
+                    try:
+                        bn_client.cancel_algo_order(asym, int(aid))
+                        cancelled.append({"symbol": asym, "algo_id": aid, "kind": "ORPHAN_ALGO"})
+                        print(f"[STALE SWEEP] 🧹 Cancelled orphan Algo order #{aid} on flat {asym}.", flush=True)
+                    except Exception as ca_exc:
+                        logger.warning("Failed cancelling orphan algo order %s on %s: %s", aid, asym, ca_exc)
+        except Exception as exc_a:
+            logger.debug("Orphan algo sweep notice: %s", exc_a)
+
     return cancelled
 
 def _is_unmocked_bf_method(bn_client, method_name: str) -> bool:
@@ -1369,24 +1390,6 @@ def record_position(signal: dict):
     same_dir_count = sum(1 for p in effective_open if str(p.get("direction", "")).upper() == dir_init)
     if same_dir_count >= max_same_dir:
         _LAST_RECORD_POSITION_REASON = f"Batas arah ({dir_init}) tercapai ({same_dir_count}/{max_same_dir})"
-        print(
-            f"[POSITION] 🛡️ Directional exposure cap reached ({same_dir_count}/{max_same_dir} {dir_init} open). Skipping {pair_init}.",
-            flush=True,
-        )
-        return None
-    if open_count >= max_concurrent:
-        print(f"[POSITION] ⚠️ Max concurrent positions ({open_count}/{max_concurrent}) reached. Skipping.", flush=True)
-        return None
-
-    max_same_dir_cfg = cfg.get("max_same_direction_positions", cfg.get("max_directional_positions"))
-    if max_same_dir_cfg is not None:
-        max_same_dir = int(max_same_dir_cfg)
-    elif live_open_list is not None:
-        max_same_dir = 1
-    else:
-        max_same_dir = max_concurrent
-    same_dir_count = sum(1 for p in effective_open if str(p.get("direction", "")).upper() == dir_init)
-    if same_dir_count >= max_same_dir:
         print(
             f"[POSITION] 🛡️ Directional exposure cap reached ({same_dir_count}/{max_same_dir} {dir_init} open). Skipping {pair_init}.",
             flush=True,
@@ -2626,17 +2629,29 @@ def _get_thesis_monitor():
 
 
 def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
-    """Compute real OFI_20, TFI_5m, spot_perp_div, and annualized sigma (20s cache)."""
+    """Compute REAL live OFI_50, TFI (500 aggTrades), VPIN, OI Quadrant, 15m Trend/RSI, spot_perp_div & sigma (20s cache)."""
     now = time.time()
     cached = _MICRO_STATE_CACHE.get(pair)
     if cached and (now - cached[0] < 20.0):
         return cached[1]
 
-    micro = {"ofi_20": 0.0, "tfi_5m": 0.0, "spot_perp_div": 0.0, "vpin": 0.35, "oi_quadrant": "NEUTRAL", "sigma": 0.35}
+    micro = {
+        "ofi_20": 0.0,
+        "tfi_5m": 0.0,
+        "spot_perp_div": 0.0,
+        "vpin": 0.0,
+        "oi_quadrant": "UNAVAILABLE",
+        "sigma": 0.35,
+        "trend_15m": "NEUTRAL",
+        "rsi_15m": 50.0,
+        "data_live": False,
+    }
+    live_sources = 0
+
     try:
-        book = bn_client.get_order_book(pair, limit=20) if bn_client and hasattr(bn_client, "get_order_book") else {}
+        book = bn_client.get_order_book(pair, limit=50) if bn_client and hasattr(bn_client, "get_order_book") else {}
         if not book:
-            r_bk = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=20", timeout=2.5, verify=True)
+            r_bk = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=50", timeout=2.5, verify=True)
             if r_bk.status_code == 200:
                 book = r_bk.json()
             elif r_bk.status_code in (418, 429):
@@ -2647,11 +2662,13 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
             ofi_res = compute_multilevel_ofi(prev_bk, book)
             _PREV_DEPTH_BOOKS[pair] = book
             micro["ofi_20"] = float(ofi_res.get("obi_weighted_20", 0.0) or 0.0)
+            micro["ofi_50"] = float(ofi_res.get("obi_depth_100", micro["ofi_20"]) or 0.0)
+            live_sources += 1
     except Exception as exc:
         logger.debug("Microstate depth fetch error for %s: %s", pair, exc)
 
     try:
-        r_ag = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit=80", timeout=2.5, verify=True)
+        r_ag = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit=500", timeout=2.5, verify=True)
         if r_ag.status_code == 200:
             trades = r_ag.json() or []
             buy_v, sell_v = 0.0, 0.0
@@ -2665,8 +2682,8 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
             if tot_v > 0:
                 tfi_val = (buy_v - sell_v) / tot_v
                 micro["tfi_5m"] = round(tfi_val, 4)
-                # Conservative VPIN proxy (80 aggTrades spans only seconds on alts; prevent false >=0.88 toxicity spikes)
-                micro["vpin"] = round(min(0.82, max(0.15, 0.25 + 0.55 * abs(tfi_val))), 4)
+                micro["vpin"] = round(min(0.96, max(0.05, abs(tfi_val))), 4)
+                live_sources += 1
         elif r_ag.status_code in (418, 429):
             logger.warning("Microstate aggTrades HTTP %s on %s", r_ag.status_code, pair)
     except Exception as exc:
@@ -2680,32 +2697,126 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
             i_p = float(pi.get("indexPrice") or 0.0)
             if m_p > 0 and i_p > 0:
                 raw_basis = (i_p - m_p) / i_p
-                # Scale basis using realistic 25 bps perp std (only >=37.5 bps dislocation hits +-1.5 sigma; prevents false basis triggers)
                 micro["spot_perp_div"] = round(max(-2.5, min(2.5, raw_basis / 0.0025)), 4)
                 micro["spot_perp_basis_raw"] = round(raw_basis, 6)
+                live_sources += 1
         elif r_pi.status_code in (418, 429):
             logger.warning("Microstate premiumIndex HTTP %s on %s", r_pi.status_code, pair)
     except Exception as exc:
         logger.debug("Microstate premiumIndex error for %s: %s", pair, exc)
 
+    kl_15 = []
+    px_delta_15 = 0.0
     try:
-        r_kl = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=5m&limit=24", timeout=2.5, verify=True)
+        r_kl = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=48", timeout=2.5, verify=True)
         if r_kl.status_code == 200:
-            kl = r_kl.json() or []
-            cl = [float(x[4]) for x in kl if len(x) > 4]
-            if len(cl) >= 6:
+            kl_15 = r_kl.json() or []
+            cl = [float(x[4]) for x in kl_15 if len(x) > 4]
+            if len(cl) >= 22:
                 import numpy as _np
+                from market_data import calculate_ema, calculate_rsi
                 rets = _np.diff(_np.log(_np.maximum(cl, 1e-8)))
-                # Annualized sigma from 5m bars (288 * 365 = 105120 bars/yr)
-                sig_ann = float(_np.std(rets)) * (105120.0 ** 0.5) if rets.size > 2 else 0.35
+                # Annualized sigma from 15m bars (96 * 365 = 35040 bars/yr)
+                sig_ann = float(_np.std(rets)) * (35040.0 ** 0.5) if rets.size > 2 else 0.35
                 micro["sigma"] = max(0.15, min(2.5, sig_ann))
+                e9_15 = float(calculate_ema(cl, 9))
+                e20_15 = float(calculate_ema(cl, 20))
+                rsi_15 = float(calculate_rsi(cl, 14))
+                micro["rsi_15m"] = round(rsi_15, 2)
+                micro["ema9_15m"] = round(e9_15, 6)
+                micro["ema20_15m"] = round(e20_15, 6)
+                if cl[-1] > e20_15 and e9_15 > e20_15:
+                    micro["trend_15m"] = "BULLISH"
+                elif cl[-1] < e20_15 and e9_15 < e20_15:
+                    micro["trend_15m"] = "BEARISH"
+                else:
+                    micro["trend_15m"] = "NEUTRAL"
+                px_delta_15 = (cl[-1] - cl[-4]) / max(1e-9, cl[-4])
+                live_sources += 1
+                # Compute real volume-clock VPIN from 48x 15m bars (can cleanly trigger >= 0.88 on genuine toxic bursts)
+                try:
+                    from features.toxicity import compute_vpin
+                    vp_real = compute_vpin(kl_15)
+                    if isinstance(vp_real, dict) and vp_real.get("vpin") is not None:
+                        micro["vpin"] = round(max(float(micro.get("vpin") or 0.0), float(vp_real["vpin"])), 4)
+                        micro["vpin_cdf"] = round(float(vp_real.get("vpin_cdf", 0.5)), 4)
+                except Exception:
+                    pass
         elif r_kl.status_code in (418, 429):
             logger.warning("Microstate klines HTTP %s on %s", r_kl.status_code, pair)
     except Exception as exc:
         logger.debug("Microstate klines error for %s: %s", pair, exc)
 
+    # Real Open Interest 4-Quadrant Classifier (Q1_NEW_LONGS / Q2_SHORT_COVERING / Q3_NEW_SHORTS / Q4_LONG_LIQ_FLUSH)
+    try:
+        r_oi = requests.get(
+            f"https://fapi.binance.com/futures/data/openInterestHist?symbol={pair}&period=15m&limit=6",
+            timeout=2.0,
+            verify=True,
+        )
+        if r_oi.status_code == 200:
+            oi_rows = r_oi.json() or []
+            oi_vals = [float(x.get("sumOpenInterestValue") or x.get("sumOpenInterest") or 0.0) for x in oi_rows if isinstance(x, dict)]
+            if len(oi_vals) >= 3 and oi_vals[-3] > 0:
+                oi_delta = (oi_vals[-1] - oi_vals[-3]) / oi_vals[-3]
+                if abs(oi_delta) >= 0.002 and abs(px_delta_15) >= 0.0015:
+                    if px_delta_15 > 0 and oi_delta > 0:
+                        micro["oi_quadrant"] = "Q1_NEW_LONGS"
+                    elif px_delta_15 > 0 and oi_delta < 0:
+                        micro["oi_quadrant"] = "Q2_SHORT_COVERING"
+                    elif px_delta_15 < 0 and oi_delta > 0:
+                        micro["oi_quadrant"] = "Q3_NEW_SHORTS"
+                    else:
+                        micro["oi_quadrant"] = "Q4_LONG_LIQ_FLUSH"
+                else:
+                    micro["oi_quadrant"] = "NEUTRAL"
+                live_sources += 1
+    except Exception as exc:
+        logger.debug("Microstate OI quadrant error for %s: %s", pair, exc)
+
+    micro["data_live"] = (live_sources >= 2)
     _MICRO_STATE_CACHE[pair] = (now, micro)
     return micro
+
+
+def _parse_sentinel_verdict(raw_response: str) -> dict:
+    """Parse AI Sentinel JSON verdict safely; falls back cleanly to HOLD on plain text or malformed output."""
+    default_out = {"action": "HOLD", "thesis_intact": True, "confidence_pct": 50, "reason": ""}
+    if not isinstance(raw_response, str) or not raw_response.strip():
+        return default_out
+    txt = raw_response.strip()
+    clean = txt
+    if "```" in clean:
+        import re as _re_s
+        clean = _re_s.sub(r"```(?:json)?", "", clean).strip()
+    parsed = None
+    try:
+        obj = json.loads(clean)
+        if isinstance(obj, dict):
+            parsed = obj
+    except Exception:
+        import re as _re_s
+        m = _re_s.search(r"\{[\s\S]*\}", clean)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict):
+                    parsed = obj
+            except Exception:
+                parsed = None
+    if not isinstance(parsed, dict):
+        return {"action": "HOLD", "thesis_intact": True, "confidence_pct": 50, "reason": txt[:220]}
+
+    act = str(parsed.get("action") or "HOLD").upper().strip()
+    if act not in ("HOLD", "TIGHTEN_SL", "TAKE_PARTIAL", "CLOSE_INVALIDATED"):
+        act = "HOLD"
+    intact = bool(parsed.get("thesis_intact", act == "HOLD"))
+    try:
+        conf = max(0, min(100, int(round(float(parsed.get("confidence_pct", 65) or 65)))))
+    except Exception:
+        conf = 65
+    reason = str(parsed.get("reason") or txt[:180]).strip()
+    return {"action": act, "thesis_intact": intact, "confidence_pct": conf, "reason": reason}
 
 
 def _sync_open_shadow_trades(ticker_map: dict):
@@ -3769,6 +3880,15 @@ def _monitor_and_update_positions_impl():
                     _pnl=pnl_pct,
                     _tp=tp,
                     _sl=sl,
+                    _r_now=float(pos.get("r_multiple_curr") or 0.0),
+                    _max_r=float(pos.get("max_r_reached") or 0.0),
+                    _ofi=float(pos.get("ofi_20_live") or 0.0),
+                    _tfi=float(pos.get("tfi_5m_live") or 0.0),
+                    _tr15=str(pos.get("trend_15m_live") or "NEUTRAL"),
+                    _rsi15=float(pos.get("rsi_15m_live") or 50.0),
+                    _oiq=str(pos.get("oi_quadrant_live") or "NEUTRAL"),
+                    _psurv=float(pos.get("p_survive_pct") or 70.0),
+                    _hrs_o=round(max(0.0, (now_ts - float(pos.get("opened_ts") or now_ts)) / 3600.0), 2),
                     _do_ai=need_ai,
                     _n_fn=_news_fn,
                     _c_fn=_ai_fn,
@@ -3790,18 +3910,33 @@ def _monitor_and_update_positions_impl():
                         try:
                             ai_review = _c_fn(
                                 prompt=(
-                                    f"Posisi futures {_pair} ({_dir} 20x) sedang aktif. "
-                                    f"Entry: ${_entry:,.4f}, Harga Sekarang: ${_cur:,.4f}, "
-                                    f"Floating PnL: {_pnl:+.2f}%. Target TP: ${_tp:,.4f}, SL: ${_sl:,.4f}. "
-                                    f"Beri evaluasi taktis singkat 1-2 kalimat (HOLD / AMBIL SEBAGIAN / TRAILING SL) dalam Bahasa Indonesia."
+                                    f"Posisi futures {_pair} ({_dir} 20x) aktif {_hrs_o:.1f} jam. "
+                                    f"Entry=${_entry:,.4f}, Harga=${_cur:,.4f}, PnL={_pnl:+.2f}% ({_r_now:+.2f}R, MaxR={_max_r:+.2f}R). "
+                                    f"TP=${_tp:,.4f}, SL=${_sl:,.4f}. "
+                                    f"Live 15m: Trend={_tr15}, RSI15m={_rsi15:.1f}, OFI={_ofi:+.2f}, TFI={_tfi:+.2f}, "
+                                    f"OI_Quad={_oiq}, P(Survive)={_psurv:.1f}%, News={out.get('news_sentiment','NEUTRAL')}. "
+                                    f"Jika tesis masih valid jawab action=HOLD. Jika tesis rusak/berbalik arah pilih TIGHTEN_SL, TAKE_PARTIAL (jika profit), "
+                                    f"atau CLOSE_INVALIDATED (hanya jika struktur & orderflow jelas berlawanan). "
+                                    f"Balas HANYA JSON: {{\"action\":\"HOLD|TIGHTEN_SL|TAKE_PARTIAL|CLOSE_INVALIDATED\","
+                                    f"\"thesis_intact\":true,\"confidence_pct\":80,\"reason\":\"1 kalimat Bahasa Indonesia\"}}"
                                 ),
-                                system_prompt="You are a 24/7 AI Risk Sentinel monitoring live crypto positions.",
-                                max_tokens=100,
-                                is_json=False,
+                                system_prompt=(
+                                    "You are an institutional 24/7 AI Risk Sentinel with live defensive execution authority on Binance Futures. "
+                                    "Never panic on minor noise; recommend CLOSE_INVALIDATED or TIGHTEN_SL only when 15m structure + orderflow clearly flip against the open thesis. Output ONLY valid JSON."
+                                ),
+                                max_tokens=150,
+                                is_json=True,
                             )
                             if ai_review:
-                                out["ai_evaluation"] = ai_review
-                                print(f"[AI MONITOR] {_pair} ({_dir} 20x): PnL {_pnl:+.2f}% -> {ai_review}", flush=True)
+                                verd = _parse_sentinel_verdict(ai_review)
+                                out["sentinel_verdict"] = verd
+                                out["sentinel_verdict_ts"] = now_local
+                                out["ai_evaluation"] = f"[{verd['action']}] {verd['reason']}" if verd.get("reason") else str(ai_review)
+                                print(
+                                    f"[AI SENTINEL] {_pair} ({_dir}): PnL {_pnl:+.2f}% ({_r_now:+.2f}R) -> "
+                                    f"{verd['action']} (intact={verd['thesis_intact']}, conf={verd['confidence_pct']}%) — {verd['reason']}",
+                                    flush=True,
+                                )
                         except Exception as a_exc:
                             logger.debug("Async monitor call_ai fallback on %s: %s", _pair, a_exc)
                             out["ai_evaluation"] = f"AI Sentinel aktif memantau: PnL {_pnl:+.2f}%, menjaga Stop Loss."
@@ -4010,6 +4145,9 @@ def _monitor_and_update_positions_impl():
             pos["orderflow_mu_drift"] = th_res.get("mu_drift")
             pos["ofi_20_live"] = micro_state.get("ofi_20")
             pos["tfi_5m_live"] = micro_state.get("tfi_5m")
+            pos["trend_15m_live"] = micro_state.get("trend_15m", "NEUTRAL")
+            pos["rsi_15m_live"] = micro_state.get("rsi_15m", 50.0)
+            pos["oi_quadrant_live"] = micro_state.get("oi_quadrant", "NEUTRAL")
 
             # Honor early_invalidation_enabled + IntrabarThesisMonitor's own min_elapsed_sec & reversal/AI approval via `should_scratch`
             should_early_exit = (
@@ -4037,13 +4175,14 @@ def _monitor_and_update_positions_impl():
                     send_telegram(
                         f"⚡ <b>[EARLY THESIS INVALIDATION] {pos.get('symbol')} Ditutup Dini</b>\n\n"
                         f"📉 R-Multiple: <b>{r_multiple_curr:+.2f}R</b> (Batas Invalidation: -{early_loss_lim:.2f}R)\n"
-                        f"🧠 P(Survive): <b>{pos['p_survive_pct']:.1f}%</b> | OFI={micro_state.get('ofi_20', 0):+.2f} | TFI={micro_state.get('tfi_5m', 0):+.2f}\n"
-                        f"🛡️ Memotong loss lebih awal sebelum menyentuh -1.0R penuh!"
+                        f"🧠 P(Survive): <b>{pos['p_survive_pct']:.1f}%</b> | OFI={micro_state.get('ofi_20', 0):+.2f} | TFI={micro_state.get('tfi_5m', 0):+.2f} | OI={micro_state.get('oi_quadrant', '-')}\n"
+                        f"🛡️ Memotong loss lebih awal sebelum menyentuh -1.0R penuh!{_format_learning_receipt_line(pos)}"
                     )
                 continue
         except Exception as tm_exc:
             logger.warning("ThesisMonitor evaluation error on %s: %s", pair, tm_exc)
             pos["p_survive_pct"] = pos.get("p_survive_pct", 78.0)
+            micro_state = {}
 
         def _sync_tp2_after_partial() -> None:
             if is_binance_pos and bn_client and tp > 0 and hasattr(bn_client, "sync_take_profit_close_position") and not _is_unmocked_bf_method(bn_client, "sync_take_profit_close_position"):
@@ -4076,6 +4215,109 @@ def _monitor_and_update_positions_impl():
             return True
 
         allow_sl_amend = (not is_binance_pos) or (str(pos.get("sl_state") or "").upper() != "UNKNOWN")
+
+        # === ACTIVE AI SENTINEL DEFENSIVE EXECUTION (WHEN OPEN THESIS IS NO LONGER "YES") ===
+        # Executes concrete on-exchange defense when AI Sentinel returns CLOSE_INVALIDATED / TIGHTEN_SL / TAKE_PARTIAL
+        # corroborated by real live 15m trend, orderflow (OFI/TFI/OI Quadrant), or stagnation duration.
+        try:
+            sentinel_active_enabled = bool(sniper_m.get("ai_sentinel_active_defense", True))
+            s_verd = cached_ai.get("sentinel_verdict") if isinstance(cached_ai, dict) else None
+            s_verd_ts = float((cached_ai or {}).get("sentinel_verdict_ts") or 0.0) if isinstance(cached_ai, dict) else 0.0
+            last_act_ts = float(pos.get("last_sentinel_action_ts") or 0.0)
+            if sentinel_active_enabled and isinstance(s_verd, dict) and s_verd_ts > last_act_ts:
+                s_act = str(s_verd.get("action") or "HOLD").upper()
+                s_conf = int(s_verd.get("confidence_pct") or 0)
+                s_intact = bool(s_verd.get("thesis_intact", True))
+                s_reason = str(s_verd.get("reason") or "Tesis posisi melemah / berbalik arah")
+                ms_live = micro_state if isinstance(micro_state, dict) else {}
+                tr15_now = str(ms_live.get("trend_15m") or pos.get("trend_15m_live") or "NEUTRAL").upper()
+                ofi_now = float(ms_live.get("ofi_20") if ms_live.get("ofi_20") is not None else (pos.get("ofi_20_live") or 0.0))
+                tfi_now = float(ms_live.get("tfi_5m") if ms_live.get("tfi_5m") is not None else (pos.get("tfi_5m_live") or 0.0))
+                oiq_now = str(ms_live.get("oi_quadrant") or pos.get("oi_quadrant_live") or "NEUTRAL").upper()
+
+                trend_flipped = (direction == "LONG" and tr15_now == "BEARISH") or (direction == "SHORT" and tr15_now == "BULLISH")
+                flow_against = (direction == "LONG" and (ofi_now <= -0.15 or tfi_now <= -0.20 or oiq_now == "Q3_NEW_SHORTS")) or (
+                    direction == "SHORT" and (ofi_now >= 0.15 or tfi_now >= 0.20 or oiq_now == "Q1_NEW_LONGS")
+                )
+
+                if s_act == "CLOSE_INVALIDATED" and (not s_intact) and s_conf >= 75 and elapsed_sec >= 300.0:
+                    corroborated = (
+                        (r_multiple_curr <= -0.35 and (trend_flipped or flow_against))
+                        or (r_multiple_curr >= 0.15 and trend_flipped and flow_against)
+                        or (elapsed_sec >= 21600.0 and r_multiple_curr < 0.20 and (trend_flipped or flow_against))
+                    )
+                    if corroborated:
+                        pos["last_sentinel_action_ts"] = s_verd_ts
+                        pos["last_sentinel_action"] = "CLOSE_INVALIDATED"
+                        closed_sent = _execute_verified_bot_close(
+                            pos,
+                            close_status="CLOSED_AI_THESIS_INVALIDATED",
+                            exit_reason="AI_THESIS_INVALIDATED_EXIT",
+                            current_price=current_price,
+                            pnl_usd=pnl_usd,
+                            pnl_idr=pnl_idr,
+                            pnl_pct=pnl_pct,
+                            bn_client=bn_client,
+                            ticker_map=ticker_map,
+                            fx_rate=fx_rate,
+                            is_binance_pos=is_binance_pos,
+                            close_reason_detail=f"AI_SENTINEL_CLOSE_INVALIDATED ({s_conf}%): {s_reason}",
+                        )
+                        if closed_sent:
+                            send_telegram(
+                                f"🛡️ <b>[AI SENTINEL ACTIVE EXIT] TESIS TIDAK LAGI VALID — POSISI DITUTUP!</b>\n\n"
+                                f"💎 <b>Aset:</b> <code>{pos.get('symbol')}</code> ({direction} {int(leverage)}x)\n"
+                                f"📊 <b>Hasil Exit:</b> {pos.get('pnl_pct', pnl_pct):+.2f}% ({r_multiple_curr:+.2f}R | ${pos.get('pnl_usd', pnl_usd):+.4f} USDT)\n"
+                                f"🔎 <b>Konfirmasi Live:</b> 15m={tr15_now}, OFI={ofi_now:+.2f}, TFI={tfi_now:+.2f}, OI={oiq_now}\n"
+                                f"🧠 <b>Keputusan AI ({s_conf}%):</b> <i>{s_reason}</i>{_format_learning_receipt_line(pos)}"
+                            )
+                            continue
+                elif s_act == "TAKE_PARTIAL" and r_multiple_curr >= 0.40 and not pos.get("tp1_partial_closed") and is_binance_pos and bn_client:
+                    pos["last_sentinel_action_ts"] = s_verd_ts
+                    pos["last_sentinel_action"] = "TAKE_PARTIAL"
+                    try:
+                        pc_sent = bn_client.partial_close_position(pair, direction, fraction=0.50)
+                        if isinstance(pc_sent, dict) and pc_sent.get("partial_closed"):
+                            pos["tp1_partial_closed"] = True
+                            pos["quantity"] = pc_sent.get("remaining_qty", pos.get("quantity"))
+                            _sync_tp2_after_partial()
+                            be_px_s = round(entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct)), 6)
+                            if allow_sl_amend and ((direction == "LONG" and be_px_s > sl) or (direction == "SHORT" and (sl <= 0 or be_px_s < sl))):
+                                _apply_exchange_sl_lock(be_px_s)
+                            send_telegram(
+                                f"💵 <b>[AI SENTINEL TAKE PARTIAL 50%] {pos.get('symbol')}</b>\n\n"
+                                f"📈 Floating: +{pnl_pct:.2f}% (+{r_multiple_curr:.2f}R) | SL dikunci @ ${sl:,.4f}\n"
+                                f"🧠 <b>Alasan AI ({s_conf}%):</b> <i>{s_reason}</i>"
+                            )
+                    except Exception as ps_exc:
+                        logger.warning("AI Sentinel TAKE_PARTIAL error on %s: %s", pair, ps_exc)
+                elif s_act == "TIGHTEN_SL" and allow_sl_amend and (not s_intact or s_conf >= 70) and sl > 0:
+                    pos["last_sentinel_action_ts"] = s_verd_ts
+                    pos["last_sentinel_action"] = "TIGHTEN_SL"
+                    if r_multiple_curr >= 0.25:
+                        tight_sl = round(entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct)), 6)
+                    else:
+                        # Tighten remaining SL distance by 35% while staying >=0.35% away from live mark (anti -2021 immediate trigger)
+                        if direction == "LONG":
+                            cand_sl = sl + 0.35 * max(0.0, current_price - sl)
+                            tight_sl = round(min(cand_sl, current_price * 0.9965), 6)
+                        else:
+                            cand_sl = sl - 0.35 * max(0.0, sl - current_price)
+                            tight_sl = round(max(cand_sl, current_price * 1.0035), 6)
+                    strictly_better = (direction == "LONG" and tight_sl > sl and tight_sl < current_price) or (
+                        direction == "SHORT" and tight_sl < sl and tight_sl > current_price
+                    )
+                    if strictly_better and _apply_exchange_sl_lock(tight_sl):
+                        send_telegram(
+                            f"🔒 <b>[AI SENTINEL TIGHTEN SL] {pos.get('symbol')}</b>\n\n"
+                            f"🛡️ SL diperketat di Binance ke <b>${tight_sl:,.4f}</b> (PnL: {pnl_pct:+.2f}% / {r_multiple_curr:+.2f}R)\n"
+                            f"🧠 <b>Alasan AI ({s_conf}%):</b> <i>{s_reason}</i>"
+                        )
+                else:
+                    pos["last_sentinel_action_ts"] = s_verd_ts
+                    pos["last_sentinel_action"] = "HOLD"
+        except Exception as sent_act_exc:
+            logger.warning("AI Sentinel defensive execution notice on %s: %s", pair, sent_act_exc)
 
         # Stage 0 (Fee-Safe Breakeven Guard): waits for +0.65R in live Sniper v3.2 (or +0.30R if tp1_trig_r <= 0.65)
         stage0_be_trig = float(sniper_m.get("stage0_be_trigger_r", 0.65 if tp1_trig_r > 0.65 else 0.30) or 0.65)
@@ -4248,7 +4490,7 @@ def _monitor_and_update_positions_impl():
         # PREDIKSI ROI (%) & PnL (USD / IDR) JIKA SENTUH TP1, TP2, DAN SL
         # ══════════════════════════════════════════════════════════════
         try:
-            _margin_usd = float(pos_usd if pos_usd > 0 else 2.96)
+            _margin_usd = float(pos_usd if pos_usd > 0 else 0.0)
             _margin_idr = float(pos_idr if pos_idr > 0 else _margin_usd * fx_rate)
             _lev = float(leverage if leverage > 0 else 20.0)
             _tp2_px = float(pos.get("take_profit_2") or tp or (entry_price * (1.024 if direction == "LONG" else 0.976)))
@@ -4460,7 +4702,37 @@ def _monitor_and_update_positions_impl():
                             f"⌛ <b>[TIMEOUT SCRATCH 72H] Posisi Stagnan Ditutup!</b>\n\n"
                             f"💎 <code>{pos.get('symbol')}</code> {direction} 20x\n"
                             f"⏱️ Terbuka <b>{_hrs_open:.0f} jam</b> di zona stagnan ({effective_pnl_pct:+.2f}%)\n"
-                            f"🔄 <i>Ditutup agar tidak terus tergerus biaya funding 8-jam.</i>"
+                            f"🔄 <i>Ditutup agar tidak terus tergerus biaya funding 8-jam.</i>{_format_learning_receipt_line(pos)}"
+                        )
+                    continue
+
+                # Rule 4 (Anti-Stuck Intraday Guard): >12 jam di zona mati [-5%, +3%], progress TP <15%, belum pernah sentuh +0.45R -> cut agar modal tidak nyangkut!
+                _stag_hrs = float((sniper_m or {}).get("stagnant_cut_hours") or 12.0)
+                if _stag_hrs > 0 and _hrs_open >= _stag_hrs and (-5.0 <= effective_pnl_pct <= 3.0) and _tp_progress < 15.0 and float(pos.get("max_r_reached") or 0.0) < 0.45:
+                    closed_stag = _execute_verified_bot_close(
+                        pos,
+                        close_status="CLOSED_STAGNANT_12H",
+                        exit_reason="CLOSED_STAGNANT_12H",
+                        current_price=current_price,
+                        pnl_usd=pnl_usd,
+                        pnl_idr=effective_pnl_idr,
+                        pnl_pct=effective_pnl_pct,
+                        bn_client=bn_client,
+                        ticker_map=ticker_map,
+                        fx_rate=fx_rate,
+                        is_binance_pos=is_binance_pos,
+                        close_reason_detail=(
+                            f"STAGNANT_{int(_stag_hrs)}H: {_hrs_open:.1f}h open, progress {_tp_progress:.1f}%, "
+                            f"Net PnL {effective_pnl_pct:+.2f}% (anti-nyangkut)"
+                        ),
+                    )
+                    if closed_stag:
+                        send_telegram(
+                            f"🧹 <b>[ANTI-STUCK {int(_stag_hrs)}H CUT] Posisi Mati/Nyangkut Ditutup!</b>\n\n"
+                            f"💎 <code>{pos.get('symbol')}</code> {direction} {int(leverage)}x\n"
+                            f"⏱️ Terbuka <b>{_hrs_open:.1f} jam</b> tanpa momentum (progress TP hanya {_tp_progress:.1f}%)\n"
+                            f"💵 Net PnL: <b>{effective_pnl_pct:+.2f}%</b> (${effective_pnl_usd:+.4f} USDT)\n"
+                            f"🔄 <i>Modal dibebaskan agar tidak nyangkut &amp; kena biaya funding berulang.</i>{_format_learning_receipt_line(pos)}"
                         )
                     continue
 
@@ -5079,7 +5351,8 @@ _TOKEN_TRACKER = {
     "last_reset": time.time(),
 }
 _RECENT_REJECT_TS = {}
-_RECENT_REJECT_COOLDOWN_SEC = 1500.0  # 25-min rotation deprioritization so scanner rotates cleanly past choppy majors
+_RECENT_REJECT_STREAK = {}
+_RECENT_REJECT_COOLDOWN_SEC = 1500.0  # 25-min base cooldown; escalates to 45-min hard rotate after 3 consecutive rejects
 
 def _estimate_tokens_this_cycle(n_coins_ai):
     """Estimasi token yang akan dipakai siklus ini."""
@@ -5248,10 +5521,24 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
         elif sym.upper() in core_symbols:
             score += 1.5
 
-        # 6. Strong rotation cooldown for recently rejected pairs so scanner covers fresh liquid setups (BTC/ETH/LINK/LTC/HYPE/AVAX)
-        rej_ts = _RECENT_REJECT_TS.get(pair_u, 0.0)
-        if rej_ts > 0 and (now_pf - rej_ts) < _RECENT_REJECT_COOLDOWN_SEC:
-            score -= 3.5
+        # 6. Anti-Stuck Progressive Rotation Cooldown (persisted in state so scanner NEVER loops the same dead majors!)
+        _st_rej_ts = state.get("recent_reject_ts") if isinstance(state.get("recent_reject_ts"), dict) else {}
+        _st_rej_sk = state.get("recent_reject_streak") if isinstance(state.get("recent_reject_streak"), dict) else {}
+        rej_ts = max(float(_RECENT_REJECT_TS.get(pair_u, 0.0) or 0.0), float(_st_rej_ts.get(pair_u, 0.0) or 0.0))
+        rej_streak = max(int(_RECENT_REJECT_STREAK.get(pair_u, 0) or 0), int(_st_rej_sk.get(pair_u, 0) or 0))
+        if rej_ts > 0:
+            age_rej = now_pf - rej_ts
+            if rej_streak >= 3 and age_rej < 2700.0:
+                # 3+ consecutive rejects -> hard demote for 45 min so fresh liquid alts/majors rotate in!
+                score -= 12.0
+            elif rej_streak == 2 and age_rej < 2100.0:
+                score -= 8.0
+            elif age_rej < _RECENT_REJECT_COOLDOWN_SEC:
+                score -= 4.5
+            else:
+                _RECENT_REJECT_STREAK.pop(pair_u, None)
+                if isinstance(_st_rej_sk, dict):
+                    _st_rej_sk.pop(pair_u, None)
 
         if score >= 2.0:
             coin["_prefilter_score"] = round(score, 3)
@@ -5594,11 +5881,16 @@ def run_full_scan_cycle():
             final_dir = com_dir if com_dir in ("LONG", "SHORT") else fc.get("direction", "LONG")
             trade_params = (com_res.get("trade_params") or {}) if com_res else {}
             
-            # Leverage 20x fixed & Sizing via RISK_FRACTIONAL di record_position
+            # Leverage mengikuti Sistem Gigi aktif (G1 20x / G2 12x / G3 8x)
             budget_allocated = trade_params.get("position_size_idr") or trade_params.get("budget_idr") or fc.get("position_size_idr", 0)
             if max_budget > 0 and budget_allocated > 0:
                 budget_allocated = min(budget_allocated, max_budget)
-            leverage_allocated = 20  # Always 20x (user mandate)
+            _active_gear_scan = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
+            leverage_allocated = int(
+                (_active_gear_scan.get("leverage") if _active_gear_scan.get("enabled") else None)
+                or cfg.get("fixed_leverage", 20)
+                or 20
+            )
 
             _ns_meta = fc.get("neuro_symbolic_3brain") or (res.get("neuro_symbolic_3brain") if isinstance(res, dict) else {}) or {}
             _mp_meta = (res.get("math_proof") if isinstance(res, dict) else None) or {}
@@ -5696,7 +5988,13 @@ def run_full_scan_cycle():
 
             # ONLY broadcast "TRADE EXECUTED" when Binance has verified order execution
             if pos and pos.get("binance_synced"):
-                _RECENT_REJECT_TS.pop(str(pair or "").upper(), None)
+                _pair_ok_u = str(pair or "").upper()
+                _RECENT_REJECT_TS.pop(_pair_ok_u, None)
+                _RECENT_REJECT_STREAK.pop(_pair_ok_u, None)
+                if isinstance(state.get("recent_reject_ts"), dict):
+                    state["recent_reject_ts"].pop(_pair_ok_u, None)
+                if isinstance(state.get("recent_reject_streak"), dict):
+                    state["recent_reject_streak"].pop(_pair_ok_u, None)
                 approved_signals.append({"symbol": sym, "pos": pos, "fc": exec_plan, "name": name})
                 order_id_str = f" (Order #{pos.get('order_id')})" if pos.get('order_id') else ""
                 exchange_status = f"✅ EXECUTED ON BINANCE FUTURES{order_id_str}"
@@ -5707,7 +6005,8 @@ def run_full_scan_cycle():
                 tp_val = float(exec_plan.get("take_profit_2") or exec_plan.get("take_profit") or tp1_val or 0)
                 sl_val = float(exec_plan.get("stop_loss") or pos.get("stop_loss") or 0)
                 ent_val = float(pos.get("entry_price") or exec_plan.get("entry_price") or 0)
-                lev_val = 20
+                lev_val = int(pos.get("leverage") or leverage_allocated or 20)
+                _tp1_r_msg = float(((cfg.get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
                 d_s = -1.0 if final_dir == "SHORT" else 1.0
                 tp1_roi = round(d_s * ((tp1_val - ent_val) / ent_val) * lev_val * 100.0, 2) if (ent_val > 0 and tp1_val > 0) else 13.2
                 tp2_roi = round(d_s * ((tp_val - ent_val) / ent_val) * lev_val * 100.0, 2) if (ent_val > 0 and tp_val > 0) else 48.0
@@ -5764,7 +6063,7 @@ def run_full_scan_cycle():
                     f"   📊 Leverage: <b>{lev_val}x ISOLATED (Fixed)</b>\n"
                     f"   💰 Modal Margin: <b>${pos_usd:.2f} USDT</b> (~Rp {pos_idr:,})\n"
                     f"   📍 Entry: ${ent_val:,.4f}\n"
-                    f"   🎯 Hit TP1 Lock (+0.55R @ ${tp1_val:,.4f}): <b>+{tp1_roi:.1f}% ROI (+Rp {tp1_pnl_idr:,})</b>\n"
+                    f"   🎯 Hit TP1 Lock (+{_tp1_r_msg:.2f}R @ ${tp1_val:,.4f}): <b>+{tp1_roi:.1f}% ROI (+Rp {tp1_pnl_idr:,})</b>\n"
                     f"   🚀 Hit Full TP2 (@ ${tp_val:,.4f}): <b>+{tp2_roi:.1f}% ROI (+Rp {tp2_pnl_idr:,})</b>\n"
                     f"   🛑 Hit Stop Loss (@ ${sl_val:,.4f}): <b>{sl_roi:.1f}% ROI (-Rp {abs(sl_pnl_idr):,})</b>\n"
                     f"────────────────────────\n"
@@ -5799,7 +6098,16 @@ def run_full_scan_cycle():
                     f"ℹ️ <b>Status:</b> Posisi <b>TIDAK DIBUKA</b> dan <b>TIDAK TERCATAT</b> di portofolio. Modal 100% aman dalam cash USDT."
                 )
         else:
-            _RECENT_REJECT_TS[str(pair or "").upper()] = time.time()
+            _pair_rj_u = str(pair or "").upper()
+            _now_rj = time.time()
+            _RECENT_REJECT_TS[_pair_rj_u] = _now_rj
+            _RECENT_REJECT_STREAK[_pair_rj_u] = int(_RECENT_REJECT_STREAK.get(_pair_rj_u, 0) or 0) + 1
+            if not isinstance(state.get("recent_reject_ts"), dict):
+                state["recent_reject_ts"] = {}
+            if not isinstance(state.get("recent_reject_streak"), dict):
+                state["recent_reject_streak"] = {}
+            state["recent_reject_ts"][_pair_rj_u] = _now_rj
+            state["recent_reject_streak"][_pair_rj_u] = _RECENT_REJECT_STREAK[_pair_rj_u]
             reason_full = reject_reason_text or (com_res.get("portfolio_manager", {}).get("decision") if com_res else fc.get("final_reason", "")) or status
             reason_short = str(reason_full)[:70]
             print(f"REJECTED {sym}: {reason_short}...", flush=True)

@@ -40,8 +40,10 @@
     "tp1_partial_close_pct": 0.50,
     "sl_lock_after_tp1_r": 0.35,
     "tp2_runner_target_r": 2.00,
-    "early_invalidation_enabled": false,
-    "early_invalidation_max_loss_r": 0.65
+    "early_invalidation_enabled": true,
+    "early_invalidation_max_loss_r": 0.55,
+    "ai_sentinel_active_defense": true,
+    "stagnant_cut_hours": 12.0
   },
   "profit_vault": {
     "enabled": true,

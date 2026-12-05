@@ -253,7 +253,15 @@ def run_sentiment_analyst(symbol: str, market_data: dict, use_llm: bool = True):
 
 def run_fundamentals_agent(symbol: str, market_data: dict, use_llm: bool = True):
     volume = float(market_data.get("volume_24h_usd", 0) or 0)
-    oi = float(market_data.get("open_interest_usd", volume * 0.3) or (volume * 0.3))
+    oi_raw = market_data.get("open_interest_usd")
+    if oi_raw is None and isinstance(market_data.get("open_interest"), dict):
+        oi_d = market_data["open_interest"]
+        oi_raw = oi_d.get("open_interest_usd")
+        if oi_raw is None and oi_d.get("open_interest"):
+            px_f = float(market_data.get("live_price") or market_data.get("current_price") or 0.0)
+            oi_raw = float(oi_d["open_interest"]) * px_f if px_f > 0 else 0.0
+    oi = float(oi_raw or 0.0)
+    oi_available = oi > 0.0
     funding_pct = _normalize_funding_pct(market_data.get("funding_rate", 0.0))
 
     if funding_pct >= 0.05:
@@ -267,13 +275,14 @@ def run_fundamentals_agent(symbol: str, market_data: dict, use_llm: bool = True)
     else:
         bias, fsig = "NEUTRAL", f"Funding seimbang ({funding_pct:+.4f}%)"
 
-    oi_vol = oi / volume if volume > 0 else 0.3
-    analysis = f"Funding {funding_pct:+.4f}% — {fsig}. OI/Vol={oi_vol:.2f}, Bias={bias}."
+    oi_vol = round(oi / volume, 3) if (oi_available and volume > 0) else None
+    oi_str = f"OI/Vol={oi_vol:.2f}" if oi_vol is not None else "OI=N/A"
+    analysis = f"Funding {funding_pct:+.4f}% — {fsig}. {oi_str}, Bias={bias}."
     if use_llm:
         try:
             prompt = (
                 f"On-Chain & Derivatives Analyst crypto futures. {symbol}: Vol=${volume/1e6:.0f}M, "
-                f"OI/Vol={oi_vol:.2f}, Funding={funding_pct:+.4f}% ({fsig}). "
+                f"{oi_str}, Funding={funding_pct:+.4f}% ({fsig}). "
                 f"Analisis derivatif 2 kalimat padat, Bahasa Indonesia."
             )
             analysis = call_ai(
@@ -291,7 +300,8 @@ def run_fundamentals_agent(symbol: str, market_data: dict, use_llm: bool = True)
         "funding_rate": funding_pct,
         "funding_rate_pct": funding_pct,
         "funding_signal": fsig,
-        "oi_vol_ratio": round(oi_vol, 3),
+        "oi_available": oi_available,
+        "oi_vol_ratio": oi_vol,
         "analysis": analysis,
     }
 
