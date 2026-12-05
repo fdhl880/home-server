@@ -57,15 +57,20 @@ THESIS_FILE = os.path.join(RESULTS_DIR, "active_thesis.json")
 
 
 def _normalize_funding_pct(raw_funding: Any) -> float:
-    """Normalize funding rate to percentage (e.g., 0.0001 decimal -> 0.01%)."""
+    """Normalize funding rate to percentage (e.g., 0.0001 decimal -> 0.01%; already-percent funding_rate_pct kept as-is!)."""
     if isinstance(raw_funding, dict):
+        # funding_rate_pct is ALREADY in percentage units (e.g. 0.004 = 0.004%) — NEVER double-multiply by 100!
         if raw_funding.get("funding_rate_pct") is not None:
             try:
-                v = float(raw_funding["funding_rate_pct"])
-                return round(v * 100.0, 4) if (0.0 < abs(v) < 0.005) else round(v, 4)
+                return round(float(raw_funding["funding_rate_pct"]), 4)
             except (TypeError, ValueError):
                 pass
-        raw_val = raw_funding.get("funding_rate_raw", raw_funding.get("funding_rate", 0.0))
+        if raw_funding.get("funding_rate_raw") is not None:
+            try:
+                return round(float(raw_funding["funding_rate_raw"]) * 100.0, 4)
+            except (TypeError, ValueError):
+                pass
+        raw_val = raw_funding.get("rate", raw_funding.get("current_rate", raw_funding.get("funding_rate", 0.0)))
     else:
         raw_val = raw_funding
     try:
@@ -484,15 +489,16 @@ def run_bear_researcher(
             risks.append("Funding sangat negatif — risiko short squeeze")
 
         btc_4h = float(r.get("btc_4h_pct", 0.0) or 0.0)
-        if dir_u == "LONG" and btc_4h <= -1.0:
-            risks.append(f"BTC 4H melemah ({btc_4h:+.2f}%) — headwind untuk LONG")
-        elif dir_u == "SHORT" and btc_4h >= 1.0:
-            risks.append(f"BTC 4H menguat ({btc_4h:+.2f}%) — headwind untuk SHORT")
+        if not str(symbol or "").upper().startswith("BTC"):
+            if dir_u == "LONG" and btc_4h <= -1.5:
+                risks.append(f"BTC 4H melemah ({btc_4h:+.2f}%) — headwind untuk LONG")
+            elif dir_u == "SHORT" and btc_4h >= 1.5:
+                risks.append(f"BTC 4H menguat ({btc_4h:+.2f}%) — headwind untuk SHORT")
 
         if float(r.get("bb_width_pct", 0) or 0) > 14:
             risks.append("Volatilitas 24h ekstrem (>14%) — risiko wick stop-hunt")
 
-        # Orthogonal Institutional Red-Team Trap Checks
+        # Orthogonal Institutional Red-Team Trap Checks (direction-aware!)
         w_div = str(r.get("whale_retail_divergence") or "")
         if dir_u == "LONG" and w_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP":
             risks.append("Whale vs Retail Trap: Top Trader SHORT sementara Retail crowded LONG")
@@ -506,15 +512,17 @@ def run_bear_researcher(
             risks.append(f"Spot-Perp Stealth Accumulation ({sp_reg}): berbahaya melawan beli spot")
 
         if r.get("spoof_wall_detected"):
-            risks.append(f"Orderbook Spoof Wall terdeteksi ({r.get('spoof_side')})")
+            sp_side = str(r.get("spoof_side") or "").upper()
+            if (dir_u == "LONG" and "BID" in sp_side) or (dir_u == "SHORT" and "ASK" in sp_side) or (sp_side in ("BOTH", "ALL")):
+                risks.append(f"Orderbook Spoof Wall terdeteksi ({sp_side})")
         if r.get("is_book_fragile"):
             risks.append("Kyle's Lambda mendeteksi orderbook tipis/fragile — risiko slippage tinggi")
         if "EXHAUSTION" in str(r.get("path_causality") or "").upper():
             risks.append("Rough Path Signature menunjukkan pola exhaustion trap")
         fr_z = float(r.get("funding_zscore_30d", 0.0) or 0.0)
-        if dir_u == "LONG" and fr_z >= 2.0:
+        if dir_u == "LONG" and fr_z >= 2.2:
             risks.append(f"Funding 30D Z-score ekstrem tinggi ({fr_z:+.2f}) — rawan long flush")
-        elif dir_u == "SHORT" and fr_z <= -2.0:
+        elif dir_u == "SHORT" and fr_z <= -2.2:
             risks.append(f"Funding 30D Z-score ekstrem negatif ({fr_z:+.2f}) — rawan short squeeze")
 
     if memory_context and ("ADVISORY_CAUTION" in memory_context or "CAUTION: poor history on this coin" in memory_context):
@@ -545,7 +553,7 @@ def run_bear_researcher(
         print(f"[Committee] RedTeamAdversary AI error: {e}", flush=True)
         argument = f"Audit Red-Team untuk {dir_u}: {'; '.join(risks[:3])}."
 
-    bear_strength = round(min(concrete_risk_count / 3.0, 1.0), 2) if concrete_risk_count > 0 else 0.25
+    bear_strength = round(min(concrete_risk_count / 4.0, 1.0), 2) if concrete_risk_count > 0 else 0.25
     return {
         "agent": "BearResearcher",
         "signal": "BEARISH" if dir_u == "LONG" else "BULLISH",
@@ -604,11 +612,11 @@ def run_trader_agent(
     net_conviction = bs - br * 0.70
 
     if proposed_direction in ("LONG", "SHORT"):
-        # Veto-only mode: NEVER flip LONG<->SHORT! Only confirm or express low conviction.
+        # Veto-only mode: NEVER flip LONG<->SHORT! Let Supreme PM LLM weigh 1-3 risks; only hard-SKIP at >=4 concrete flaws (br>=0.95) or conf<55.
         base_c = float(layer5_conf) if layer5_conf is not None else 75.0
         adj = (bs - br) * 15.0
         confidence = round(max(40.0, min(95.0, base_c + adj)), 1)
-        direction = proposed_direction if (confidence >= 55.0 and br < 0.90) else "SKIP"
+        direction = proposed_direction if (confidence >= 55.0 and br < 0.95) else "SKIP"
     else:
         confidence = round(max(35.0, min(95.0, 50.0 + net_conviction * 45.0)), 1)
         if confidence >= 50 and bs >= br:
@@ -693,7 +701,7 @@ def run_risk_officer(
         risk_pp = abs(entry_px - sl)
         reward_pp = abs(tp2 - entry_px) if tp2 > 0 else abs(tp1 - entry_px)
         actual_rrr = (reward_pp / risk_pp) if risk_pp > 1e-12 else 0.0
-        sl_ok = (min_sl_pct - 0.05) <= sl_dist_pct <= (max_sl_pct + 0.05)
+        sl_ok = (max(0.35, min_sl_pct - 0.03)) <= sl_dist_pct <= (max_sl_pct + 0.03)
         rrr_ok = actual_rrr >= (min_rrr - 0.05)
         risk_approved = bool(sl_ok and rrr_ok and direction in ("LONG", "SHORT") and confidence >= 55.0)
         budget_idr = int(src.get("position_size_idr") or 0)
@@ -832,7 +840,7 @@ def run_portfolio_manager(
                 v_str = str(parsed.get("verdict", "APPROVE")).upper().strip()
                 dec_str = str(parsed.get("decision") or "").strip()
                 flaw_str = str(parsed.get("fatal_flaw") or "").strip()
-                if v_str in ("VETO", "REJECT", "REJECTED"):
+                if v_str in ("VETO", "VETOED", "REJECT", "REJECTED"):
                     approved = False
                     fatal_flaw = flaw_str or dec_str or "Fatal trap terdeteksi oleh Sidang 9-Agent"
                     rejections.append(fatal_flaw)

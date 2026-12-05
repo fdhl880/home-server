@@ -4423,7 +4423,7 @@ app.post('/api/crypto-futures/execute', (req, res) => {
 
     const cfgNow = getLocalTradingConfig();
     // Enforce Hard Risk SOP Guards (Panic Lock, Circuit Breaker, Max Concurrent) on Web UI /execute!
-    const panicPath = path.join(RESULTS_DIR, 'panic_lock.json');
+    const panicPath = path.join(resultsDir, 'panic_lock.json');
     if (fs.existsSync(panicPath)) {
         return res.status(409).json({
             status: 'FAILED',
@@ -4431,7 +4431,7 @@ app.post('/api/crypto-futures/execute', (req, res) => {
             error: 'PANIC_LOCK_ACTIVE: Eksekusi diblokir saat Panic Lock aktif.',
         });
     }
-    const breakerState = readJsonSafe(path.join(RESULTS_DIR, 'risk_breaker_state.json'), null);
+    const breakerState = readJsonSafeSync(path.join(resultsDir, 'risk_breaker_state.json'), null);
     if (breakerState && Number(breakerState.breaker_until_ts || 0) > Date.now() / 1000) {
         return res.status(409).json({
             status: 'FAILED',
@@ -4448,6 +4448,11 @@ app.post('/api/crypto-futures/execute', (req, res) => {
             error: `MAX_CONCURRENT_REACHED: Sudah ada ${currentOpenUi.length}/${maxConcUi} posisi aktif.`,
         });
     }
+    // Resolve active Auto Gear-Shift leverage instead of hardcoding 20x
+    const gearStateUi = readJsonSafeSync(path.join(resultsDir, 'gear_state.json'), null);
+    const activeLevUi = (gearStateUi && gearStateUi.active_profile && Number(gearStateUi.active_profile.leverage) > 0)
+        ? Number(gearStateUi.active_profile.leverage)
+        : Number(cfgNow.fixed_leverage || 20);
     const pyCode = [
         "import json, sys",
         "sys.path.insert(0, '.')",
@@ -4455,28 +4460,39 @@ app.post('/api/crypto-futures/execute', (req, res) => {
         "payload = json.loads(sys.stdin.read() or '{}')",
         "client = BinanceFuturesClient()",
         "res = client.execute_full_trade(payload.get('signal') or {}, payload.get('config') or {})",
-        "print(json.dumps(res))"
+        "print('__EXEC_JSON__' + json.dumps(res))"
     ].join("\n");
     const execPayload = {
         signal: { ...signal, symbol },
         config: {
-            fixed_leverage: 20,
-            max_leverage: 20,
+            fixed_leverage: activeLevUi,
+            max_leverage: activeLevUi,
             margin_type: 'ISOLATED',
-            sizing_mode: cfgNow.sizing_mode || 'ALL_IN',
-            all_in_balance_fraction: cfgNow.all_in_balance_fraction || 0.95,
+            sizing_mode: (gearStateUi && gearStateUi.active_profile && gearStateUi.active_profile.sizing_mode) || cfgNow.sizing_mode || 'ALL_IN',
+            all_in_balance_fraction: (gearStateUi && gearStateUi.active_profile && Number(gearStateUi.active_profile.all_in_balance_fraction)) || cfgNow.all_in_balance_fraction || 0.95,
             order_type: signal.order_type || cfgNow.order_type || 'MARKET',
-            sniper_75_mode: cfgNow.sniper_75_mode || { enabled: true, min_calibrated_p_tp1: 0.76, tp1_lock_trigger_r: 0.55, sl_lock_after_tp1_r: 0.38 }
+            sniper_75_mode: cfgNow.sniper_75_mode || { enabled: true, min_calibrated_p_tp1: 0.65, tp1_lock_trigger_r: 0.90, sl_lock_after_tp1_r: 0.35 }
         }
     };
     runPythonJson(pyCode, execPayload, { timeout: 30000 }, (err, stdout) => {
         let execRes = null;
         try {
-            const match = String(stdout || '').match(/\{[\s\S]*\}/);
-            if (match) execRes = JSON.parse(match[0]);
+            const outStr = String(stdout || '');
+            const markerIdx = outStr.lastIndexOf('__EXEC_JSON__');
+            if (markerIdx !== -1) {
+                execRes = JSON.parse(outStr.slice(markerIdx + '__EXEC_JSON__'.length).trim());
+            } else {
+                const lines = outStr.trim().split(/\r?\n/).reverse();
+                for (const ln of lines) {
+                    const t = ln.trim();
+                    if (t.startsWith('{') && t.endsWith('}')) {
+                        try { execRes = JSON.parse(t); break; } catch (_) {}
+                    }
+                }
+            }
         } catch (e) {}
 
-        const isExecuted = !err && execRes && (execRes.status === 'EXECUTED' || execRes.binance_synced === true) && (execRes.order_id || (execRes.steps && execRes.steps.open_position && execRes.steps.open_position.orderId));
+        const isExecuted = !err && execRes && execRes.status !== 'SKIPPED_ALREADY_OPEN' && (execRes.status === 'EXECUTED' || execRes.binance_synced === true) && (execRes.order_id || (execRes.steps && execRes.steps.open_position && execRes.steps.open_position.orderId));
 
         if (!isExecuted) {
             const errorMsg = U.redactSecrets((execRes && (execRes.error || execRes.status)) || (err && err.message) || "Order ditolak atau gagal masuk ke Binance Futures");

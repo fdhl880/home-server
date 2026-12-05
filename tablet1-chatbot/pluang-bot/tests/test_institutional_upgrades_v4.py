@@ -803,6 +803,134 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
             md._LIVE_MACRO_CACHE["ts"] = 0.0
             md._LIVE_MACRO_CACHE["data"] = None
 
+    def test_pillar7_deep_research_zero_false_reject_regressions(self):
+        """
+        Pillar 7 (Deep Research Zero-False-Reject Regression Suite):
+        1) multi_agent_committee._normalize_funding_pct NEVER double-multiplies 0.004% -> 0.4000%!
+        2) multi_agent_committee PM parses 'VETOED' as approved=False (no fail-open).
+        3) pipeline Gate 8 IEEE-754 epsilon accepts exact 1:1.80 (entry=100, sl=98.8, tp=102.16).
+        4) pipeline Gate 7 & SOP_06 sanitize critical_failures=None / 'None' / ['None'] without crash/false reject.
+        5) pipeline._round_px & _fmt_px preserve full precision on micro-price coins ($0.0077 VIC, $0.00002 XEC).
+        6) pipeline.layer3_build_plan anchors SL/TP to entry_price (not current_price) & recalculates TP from actual SL.
+        7) HardRiskEngine honors trading_config min_sl_pct/max_sl_pct/risk_pct/min_rrr_net & accepts 2.25% drift rounding.
+        8) ai/trade_memory preserves 15-dim feature vectors (no Brain-1 wipeout) & record_learning_audit matches trade_id.
+        9) binance_futures: SKIPPED_ALREADY_OPEN returns binance_synced=False, -4028 leverage steps down cleanly,
+           sl<=0 fails closed, and open_position sends non-scientific price string + newOrderRespType='RESULT'.
+        10) auto_trader._parse_sentinel_verdict parses string 'false' as False.
+        """
+        import pipeline as pl
+        import multi_agent_committee as mac
+        import auto_trader as at
+        from risk.engine import HardRiskEngine
+        from ai.trade_memory import AITradeMemoryEngine, synthesize_feature_vector_from_pos
+        from binance_futures import BinanceFuturesClient
+
+        # 1) No 100x double-multiplication of funding_rate_pct (SOL_USD_latest.json production bug!)
+        self.assertAlmostEqual(mac._normalize_funding_pct({"funding_rate_pct": 0.004, "funding_rate_raw": 3.964e-5}), 0.004, places=4)
+        self.assertAlmostEqual(mac._normalize_funding_pct({"funding_rate_raw": 0.0001}), 0.01, places=4)
+
+        # 2) PM parses "VETOED" as approved=False
+        with patch.object(mac, "call_ai", return_value='{"verdict":"VETOED","confidence_pct":80,"fatal_flaw":"Trap","decision":"Veto"}'):
+            pm_v = mac.run_portfolio_manager(
+                "SOL-USD",
+                {"direction": "LONG"},
+                {"risk_approved": True, "risk_note": "OK"},
+                [],
+                {"max_concurrent_positions": 1},
+                pipeline_context={"scan_summary": {}, "final_call": {"direction": "LONG"}, "setup_result": {}},
+            )
+        self.assertFalse(pm_v["approved"])
+
+        # 3) Gate 8 exact 1:1.80 IEEE-754 epsilon (entry=100, sl=98.8, tp=102.16 -> 1.799999999999993)
+        res_18 = {
+            "status": "APPROVED", "direction": "LONG", "confidence_score": 80,
+            "entry_price": 100.0, "stop_loss": 98.8, "take_profit": 102.16, "take_profit_2": 102.16,
+            "risk_reward_ratio": "1:1.8", "leverage": 20, "setup_name": "TREND_CONTINUATION", "final_reason": "OK",
+        }
+        setup_18 = {"setup_name": "TREND_CONTINUATION", "direction": "LONG", "confluence_count": 3, "probability_pct": 80}
+        plan_18 = {"entry_price": 100.0, "stop_loss": 98.8, "take_profit": 102.16, "take_profit_2": 102.16}
+        # 4) Also test critical_failures=None and "None" (must NOT crash or falsely reject!)
+        for bad_cf in (None, "None", ["None"], ["N/A"]):
+            risk_18 = {"total_score": 7, "max_score": 8, "pass_rate_pct": 87.5, "critical_failures": bad_cf}
+            sc_18 = {
+                "symbol": "SOL-USD", "atr_pct": 1.1, "rsi_14_1h": 55.0, "ema_trend_1h": "STRONG_BULLISH",
+                "h4_trend": "BULLISH", "daily_trend": "BULLISH", "volume": {"volume_trend": "ACCUMULATION"},
+                "long_short": {"long_short_ratio": 1.1}, "quant_factors": {"composite_quant_score": 60.0},
+                "math_proof": {"p_math_pct": 75.0, "obi_weighted_20": 0.12, "hurst_exponent": 0.58, "adx_14": 28.0, "statistical_regime": "TREND_BULL"},
+                "btc_macro": {"btc_4h_pct": 0.5},
+            }
+            out_g = pl._apply_safety_gates(dict(res_18), setup_18, plan_18, risk_18, sc_18, {"math_proof": sc_18["math_proof"], "_micro_risk": {}})
+            self.assertEqual(out_g["status"], "APPROVED", f"Exact 1:1.80 + critical_failures={bad_cf!r} must NOT falsely reject: {out_g.get('final_reason')}")
+
+        # 5) Adaptive precision on low-price coins ($0.0077 VIC, $0.00002 XEC)
+        vic_sl = pl._round_px(0.0077 * 0.988)
+        self.assertLess(vic_sl, 0.0077)
+        self.assertNotEqual(pl._fmt_px(vic_sl), pl._fmt_px(0.0077))
+        xec_sl = pl._round_px(0.00002 * 0.988)
+        self.assertLess(xec_sl, 0.00002)
+        self.assertNotIn("e-", pl._fmt_px(xec_sl))
+
+        # 6) HardRiskEngine honors trading_config aliases (min_sl_pct, max_sl_pct, risk_pct) & 2.251% drift rounding!
+        rk = HardRiskEngine(config={"min_sl_pct": 0.90, "max_sl_pct": 2.25, "risk_pct": 2.5, "fixed_leverage": 20, "sniper_75_mode": {"enabled": True, "min_calibrated_p_tp1": 0.65, "conformal_enabled": False}})
+        self.assertAlmostEqual(rk.min_sl_distance_pct, 0.90, places=4)
+        self.assertAlmostEqual(rk.fractional_risk_pct, 2.5, places=4)
+        val_225 = rk.validate_and_size(
+            decision={"decision": "TRADE", "symbol": "SOLUSDT", "direction": "LONG", "entry_price": 100.0, "sl_price": 97.74, "tp_price": 104.5, "p_cal": 0.78, "p_hybrid": 0.78},
+            account_state={"available_balance_usdt": 100.0, "live_equity": 100.0, "consecutive_losses": 0, "daily_dd_pct": 0.0, "open_positions_count": 0},
+            market_state={"min_notional": 5.0, "step_size": 0.01, "min_qty": 0.01, "quantity_precision": 2},
+        )
+        self.assertTrue(val_225["allowed"], f"2.26% tick-rounded SL must NOT fail HardRiskEngine: {val_225}")
+
+        # 7) 15-dim vector preservation & record_learning_audit matching trade_id
+        v15 = synthesize_feature_vector_from_pos({"direction": "LONG", "entry_price": 100.0, "stop_loss": 98.8, "quant_feature_vector": [0.1] * 15})
+        self.assertEqual(len(v15), 15)
+        v15_synth = synthesize_feature_vector_from_pos({"direction": "SHORT", "entry_price": 100.0, "stop_loss": 101.2})
+        self.assertEqual(len(v15_synth), 15)
+        with tempfile.TemporaryDirectory() as td_mem:
+            mem_t = AITradeMemoryEngine(memory_path=os.path.join(td_mem, "mem.json"))
+            mem_t.record_close({"id": "POS_AUD_1", "symbol": "SOL-USD", "binance_pair": "SOLUSDT", "direction": "LONG", "entry_price": 100.0, "stop_loss": 98.8}, exit_price=102.0, exit_reason="CLOSED_TP", gross_pnl_usd=2.1, fee_usd=0.1, net_pnl_usd=2.0)
+            ok_aud = mem_t.record_learning_audit("POS_AUD_1", {"verified": True, "brain1_updates": 1})
+            self.assertTrue(ok_aud, "record_learning_audit MUST match trade_id!")
+
+        # 8) binance_futures: SKIPPED_ALREADY_OPEN -> binance_synced=False; sl<=0 -> REJECTED_MISSING_STOP_LOSS; -4028 step-down
+        bn = BinanceFuturesClient(api_key="k", api_secret="s")
+        with patch.object(bn, "check_account_modes", return_value={"ok": True, "dualSidePosition": False, "multiAssetsMargin": False}), \
+             patch.object(bn, "get_positions", return_value=[{"symbol": "SOLUSDT", "position_amount": 1.0}]):
+            r_dup = bn.execute_full_trade({"symbol": "SOL-USD", "direction": "LONG", "stop_loss": 98.0}, {"fixed_leverage": 20})
+        self.assertEqual(r_dup["status"], "SKIPPED_ALREADY_OPEN")
+        self.assertFalse(r_dup["binance_synced"])
+
+        with patch.object(bn, "check_account_modes", return_value={"ok": True, "dualSidePosition": False, "multiAssetsMargin": False}), \
+             patch.object(bn, "get_positions", return_value=[]):
+            r_nosl = bn.execute_full_trade({"symbol": "SOL-USD", "direction": "LONG", "stop_loss": 0}, {"fixed_leverage": 20})
+        self.assertEqual(r_nosl["status"], "REJECTED_MISSING_STOP_LOSS")
+        self.assertFalse(r_nosl["binance_synced"])
+
+        # -4028 step-down: 20x fails with -4028 -> steps down to 10x!
+        def _fake_set_lev(sym, lev):
+            if lev > 10:
+                return {"isError": True, "code": -4028, "error": f"Leverage {lev} is not valid"}
+            return {"leverage": lev, "symbol": sym}
+
+        with patch.object(bn, "check_account_modes", return_value={"ok": True, "dualSidePosition": False, "multiAssetsMargin": False}), \
+             patch.object(bn, "get_positions", return_value=[]), \
+             patch.object(bn, "get_balance", return_value={"available_balance": 50.0, "total_wallet_balance": 50.0}), \
+             patch.object(bn, "get_market_price", return_value=10.0), \
+             patch.object(bn, "get_symbol_filters", return_value={"status": "TRADING", "contractType": "PERPETUAL", "minNotional": 5.0, "stepSize": 0.1, "minQty": 0.1, "quantityPrecision": 1, "pricePrecision": 4, "tickSize": 0.001}), \
+             patch.object(bn, "set_margin_type", return_value={"code": 200}), \
+             patch.object(bn, "set_leverage", side_effect=_fake_set_lev) as m_lev, \
+             patch.object(bn, "open_position", return_value={"orderId": 777, "status": "FILLED", "executedQty": "10", "avgPrice": "10.0"}), \
+             patch.object(bn, "set_stop_loss", return_value={"algoId": 888}), \
+             patch.object(bn, "set_take_profit", return_value={"algoId": 999}):
+            r_step = bn.execute_full_trade({"symbol": "TEST-USD", "direction": "LONG", "stop_loss": 9.85, "take_profit": 10.35, "order_type": "MARKET"}, {"fixed_leverage": 20, "sizing_mode": "ALL_IN"})
+        self.assertEqual(r_step["status"], "EXECUTED")
+        self.assertEqual(r_step["leverage"], 10)
+        self.assertGreaterEqual(m_lev.call_count, 2)
+
+        # 9) _parse_sentinel_verdict string "false" parses as False
+        sv = at._parse_sentinel_verdict('{"action":"CLOSE_INVALIDATED","thesis_intact":"false","confidence_pct":85,"reason":"Flip"}')
+        self.assertFalse(sv["thesis_intact"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

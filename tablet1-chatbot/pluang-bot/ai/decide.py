@@ -25,7 +25,7 @@ Implements the 2-Stage AI Meta-Labeling + Neuro-Symbolic Stack:
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ai.conformal import AdaptiveConformalFilter
 from ai.episodic_memory import EpisodicMarketMemory
@@ -115,7 +115,7 @@ class AIDecisionEngine:
             return False, "REJECT_OUT_OF_CORRIDOR: Non-positive entry_price", {}
 
         # Check ATR corridor around candidate's structural SL and TP if atr_15m > 0
-        cand_sl = float(matched_cand.get("sl_price", sl))
+        cand_sl = float(matched_cand.get("sl_price") or sl)
         cand_tp = float(
             matched_cand.get("tp_price")
             or matched_cand.get("tp2_price")

@@ -190,7 +190,7 @@ def normalize_symbol_to_pair(symbol: str) -> str:
 
 # T0.7: Known minimum notional & blacklist rules for pre-AI eligibility check
 KNOWN_MIN_NOTIONAL = {
-    "BTCUSDT": 50.0,
+    "BTCUSDT": 100.0,
     "ETHUSDT": 20.0,
     "BNBUSDT": 10.0,
 }
@@ -1739,6 +1739,7 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
         # Volume Analysis
         "volume_profile": vol_profile,
         "volume_24h": sum(volumes[-24:]) if len(volumes) >= 24 else sum(volumes),
+        "volume_24h_usd": round((sum(volumes[-24:]) if len(volumes) >= 24 else sum(volumes)) * current_price, 2),
         # Futures-Specific Data
         "funding_rate": funding,
         "open_interest": open_interest,

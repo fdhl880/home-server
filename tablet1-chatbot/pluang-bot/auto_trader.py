@@ -181,9 +181,30 @@ state = {
 
 def load_state():
     global state
-    saved = read_json_safe(STATE_FILE, default=None, strict_on_corrupt=False, expected_type=dict)
-    if isinstance(saved, dict):
-        state.update(saved)
+    with get_file_lock(STATE_FILE):
+        saved = read_json_safe(STATE_FILE, default=None, strict_on_corrupt=False, expected_type=dict)
+        if isinstance(saved, dict):
+            # Merge anti-stuck cooldown dicts keeping the newest timestamp per symbol so external writes never wipe memory!
+            mem_rj_ts = dict(state.get("recent_reject_ts") or {})
+            mem_rj_sk = dict(state.get("recent_reject_streak") or {})
+            mem_sl_cd = dict(state.get("symbol_sl_cooldowns") or {})
+            state.update(saved)
+            for k_map, mem_d in (
+                ("recent_reject_ts", mem_rj_ts),
+                ("symbol_sl_cooldowns", mem_sl_cd),
+            ):
+                merged = dict(state.get(k_map) or {})
+                for sym_k, ts_v in mem_d.items():
+                    if float(ts_v or 0.0) > float(merged.get(sym_k) or 0.0):
+                        merged[sym_k] = ts_v
+                if merged:
+                    state[k_map] = merged
+            if mem_rj_sk:
+                merged_sk = dict(state.get("recent_reject_streak") or {})
+                for sym_k, sk_v in mem_rj_sk.items():
+                    if int(sk_v or 0) > int(merged_sk.get(sym_k) or 0):
+                        merged_sk[sym_k] = sk_v
+                state["recent_reject_streak"] = merged_sk
     return state
 
 def sync_control_flags_from_disk():
@@ -1445,16 +1466,21 @@ def record_position(signal: dict):
         if drift_frac > 1e-6:
             d_sign_adj = -1.0 if dir_init == "SHORT" else 1.0
             d_sl_plan = abs(entry_p - sl) / entry_p if sl > 0 else 0.0
+            # Cap re-anchored SL strictly inside max_sl_pct so tick rounding NEVER breaches HardRiskEngine!
+            max_sl_frac_lim = float(cfg.get("max_sl_pct", 2.25) or 2.25) / 100.0
+            if d_sl_plan > max_sl_frac_lim:
+                d_sl_plan = max(0.004, max_sl_frac_lim - 0.0002)
             d_tp2_plan = abs(tp2_init - entry_p) / entry_p if tp2_init > 0 else 0.0
             d_tp1_plan = abs(tp1_init - entry_p) / entry_p if tp1_init > 0 else 0.0
+            _dec_adj = 8 if live_mark < 0.01 else 6
             entry_p = live_mark
             if d_sl_plan > 0:
-                sl = round(entry_p * (1.0 - d_sign_adj * d_sl_plan), 6)
+                sl = round(entry_p * (1.0 - d_sign_adj * d_sl_plan), _dec_adj)
             if d_tp2_plan > 0:
-                tp2_init = round(entry_p * (1.0 + d_sign_adj * d_tp2_plan), 6)
+                tp2_init = round(entry_p * (1.0 + d_sign_adj * d_tp2_plan), _dec_adj)
                 tp = tp2_init
             if d_tp1_plan > 0:
-                tp1_init = round(entry_p * (1.0 + d_sign_adj * d_tp1_plan), 6)
+                tp1_init = round(entry_p * (1.0 + d_sign_adj * d_tp1_plan), _dec_adj)
             if order_type != "LIMIT" or (orig_entry_p > 0 and abs(limit_price - orig_entry_p) / orig_entry_p < 1e-4):
                 limit_price = entry_p
 
@@ -1699,7 +1725,7 @@ def record_position(signal: dict):
                 pos["order_id"] = execution_result.get("order_id")
                 pos["routing_used"] = execution_result.get("routing_used", pos["order_type"])
 
-                if is_synced or still_open:
+                if (is_synced or still_open) and exec_status != "SKIPPED_ALREADY_OPEN":
                     pos["binance_synced"] = True
                     pos["entry_price"] = float(execution_result.get("entry_price") or pos["entry_price"])
                     pos["entry_price_idr"] = convert_usd_to_idr(pos["entry_price"])
@@ -2810,7 +2836,13 @@ def _parse_sentinel_verdict(raw_response: str) -> dict:
     act = str(parsed.get("action") or "HOLD").upper().strip()
     if act not in ("HOLD", "TIGHTEN_SL", "TAKE_PARTIAL", "CLOSE_INVALIDATED"):
         act = "HOLD"
-    intact = bool(parsed.get("thesis_intact", act == "HOLD"))
+    raw_intact = parsed.get("thesis_intact", act == "HOLD")
+    if isinstance(raw_intact, bool):
+        intact = raw_intact
+    elif isinstance(raw_intact, str):
+        intact = raw_intact.strip().lower() not in ("false", "0", "no", "tidak", "none", "null", "")
+    else:
+        intact = bool(raw_intact)
     try:
         conf = max(0, min(100, int(round(float(parsed.get("confidence_pct", 65) or 65)))))
     except Exception:
@@ -3096,6 +3128,11 @@ def _fetch_exchange_close_metrics(
             if last_px > 0:
                 curr_px = last_px
             gross_pnl_from_trades = sum(float(t.get("realizedPnl", 0) or 0) for t in closing_trades)
+            close_order_id_found = last_t.get("orderId") or last_t.get("order_id")
+        else:
+            close_order_id_found = None
+    else:
+        close_order_id_found = None
 
     # Query income history for FUNDING_FEE, liquidation/ADL events, and fallback REALIZED_PNL
     income_items = []
@@ -3217,6 +3254,7 @@ def _fetch_exchange_close_metrics(
         "is_adl": is_adl,
         "used_exchange_fills": used_exchange_fills,
         "had_unpriced_commission": had_unpriced_commission,
+        "close_order_id": str(close_order_id_found) if close_order_id_found is not None else None,
     }
 
 
@@ -3382,6 +3420,8 @@ def _finalize_exchange_closed_position(
     pos["gross_pnl_usd"] = round(gross_pnl_usd, 4)
     pos["commission_usd"] = round(commission_usd, 6)
     pos["funding_usd"] = round(funding_usd, 6)
+    if metrics.get("close_order_id"):
+        pos["close_order_id"] = str(metrics["close_order_id"])
     pos["close_source"] = "EXCHANGE_SYNC"
     pos["pnl_is_estimated"] = not bool(metrics.get("used_exchange_fills"))
 
@@ -3541,6 +3581,12 @@ def _execute_verified_bot_close(
         gross_pnl_usd = float(metrics["gross_pnl_usd"])
         fee_usd = float(metrics["commission_usd"])
         funding_usd = float(metrics["funding_usd"])
+        _bot_coid = (
+            (close_res.get("orderId") if isinstance(close_res, dict) else None)
+            or metrics.get("close_order_id")
+        )
+        if _bot_coid is not None:
+            pos["close_order_id"] = str(_bot_coid)
     else:
         exit_px = float(current_price)
         gross_pnl_usd = float(pnl_usd)
@@ -4120,7 +4166,6 @@ def _monitor_and_update_positions_impl():
             )
             decide_eng = None
             if allow_ai_emg:
-                pos["last_ai_emg_ts"] = time.time()
                 try:
                     from ai.decide import AIDecisionEngine
                     decide_eng = AIDecisionEngine()
@@ -4141,6 +4186,9 @@ def _monitor_and_update_positions_impl():
                 max_r_reached=float(pos.get("max_r_reached") or 0.0),
                 decide_engine=decide_eng,
             )
+            # Only consume the 90s AI emergency cooldown when evaluate_position actually reached the emergency check (consec>=3 & elapsed>=180s)!
+            if allow_ai_emg and (th_res.get("ai_emergency_verdict") is not None or int(th_res.get("consecutive_breaches") or 0) >= 3):
+                pos["last_ai_emg_ts"] = time.time()
             pos["p_survive_pct"] = round(float(th_res.get("p_survive", 0.78)) * 100.0, 1)
             pos["orderflow_mu_drift"] = th_res.get("mu_drift")
             pos["ofi_20_live"] = micro_state.get("ofi_20")
@@ -4184,6 +4232,17 @@ def _monitor_and_update_positions_impl():
             pos["p_survive_pct"] = pos.get("p_survive_pct", 78.0)
             micro_state = {}
 
+        def _cancel_resting_tp1_maker() -> None:
+            """Cancel any resting Maker LIMIT TP1 order BEFORE market partial close so it NEVER double-closes the TP2 runner!"""
+            m_oid = pos.get("tp1_maker_order_id")
+            if is_binance_pos and bn_client and m_oid and not pos.get("tp1_maker_filled"):
+                try:
+                    if hasattr(bn_client, "cancel_order") and not _is_unmocked_bf_method(bn_client, "cancel_order"):
+                        bn_client.cancel_order(pair, m_oid)
+                    pos["tp1_maker_order_id"] = None
+                except Exception as cm_exc:
+                    logger.debug("Cancel resting TP1 maker order %s skipped on %s: %s", m_oid, pair, cm_exc)
+
         def _sync_tp2_after_partial() -> None:
             if is_binance_pos and bn_client and tp > 0 and hasattr(bn_client, "sync_take_profit_close_position") and not _is_unmocked_bf_method(bn_client, "sync_take_profit_close_position"):
                 try:
@@ -4195,6 +4254,14 @@ def _monitor_and_update_positions_impl():
 
         def _apply_exchange_sl_lock(new_sl_px: float) -> bool:
             nonlocal sl
+            # Anti -2021 Guard: NEVER submit an SL amend on or across live current_price!
+            if current_price > 0:
+                if direction == "LONG" and new_sl_px >= current_price * 0.9990:
+                    logger.debug("Skipping LONG SL lock %.6f too close to/above mark %.6f (anti -2021)", new_sl_px, current_price)
+                    return False
+                if direction == "SHORT" and new_sl_px <= current_price * 1.0010:
+                    logger.debug("Skipping SHORT SL lock %.6f too close to/below mark %.6f (anti -2021)", new_sl_px, current_price)
+                    return False
             if is_binance_pos and bn_client:
                 try:
                     amend_res = bn_client.amend_stop_loss(pair, direction, new_sl_px, old_algo_id=pos.get("sl_algo_id"))
@@ -4240,15 +4307,14 @@ def _monitor_and_update_positions_impl():
                     direction == "SHORT" and (ofi_now >= 0.15 or tfi_now >= 0.20 or oiq_now == "Q1_NEW_LONGS")
                 )
 
-                if s_act == "CLOSE_INVALIDATED" and (not s_intact) and s_conf >= 75 and elapsed_sec >= 300.0:
+                # NEVER let AI Sentinel kill an already TP1-locked winning runner (let on-exchange trailing SL protect it!)
+                if s_act == "CLOSE_INVALIDATED" and (not s_intact) and s_conf >= 75 and elapsed_sec >= 300.0 and not pos.get("tp1_profit_lock_set"):
                     corroborated = (
                         (r_multiple_curr <= -0.35 and (trend_flipped or flow_against))
-                        or (r_multiple_curr >= 0.15 and trend_flipped and flow_against)
+                        or (0.15 <= r_multiple_curr < 0.70 and trend_flipped and flow_against)
                         or (elapsed_sec >= 21600.0 and r_multiple_curr < 0.20 and (trend_flipped or flow_against))
                     )
                     if corroborated:
-                        pos["last_sentinel_action_ts"] = s_verd_ts
-                        pos["last_sentinel_action"] = "CLOSE_INVALIDATED"
                         closed_sent = _execute_verified_bot_close(
                             pos,
                             close_status="CLOSED_AI_THESIS_INVALIDATED",
@@ -4264,6 +4330,9 @@ def _monitor_and_update_positions_impl():
                             close_reason_detail=f"AI_SENTINEL_CLOSE_INVALIDATED ({s_conf}%): {s_reason}",
                         )
                         if closed_sent:
+                            # Stamp action ts ONLY after confirmed close so transient errors retry on next 8s tick!
+                            pos["last_sentinel_action_ts"] = s_verd_ts
+                            pos["last_sentinel_action"] = "CLOSE_INVALIDATED"
                             send_telegram(
                                 f"🛡️ <b>[AI SENTINEL ACTIVE EXIT] TESIS TIDAK LAGI VALID — POSISI DITUTUP!</b>\n\n"
                                 f"💎 <b>Aset:</b> <code>{pos.get('symbol')}</code> ({direction} {int(leverage)}x)\n"
@@ -4272,10 +4341,15 @@ def _monitor_and_update_positions_impl():
                                 f"🧠 <b>Keputusan AI ({s_conf}%):</b> <i>{s_reason}</i>{_format_learning_receipt_line(pos)}"
                             )
                             continue
+                    else:
+                        # Consume uncorroborated verdict immediately so a stale 4-min-old verdict NEVER fires later on a winner!
+                        pos["last_sentinel_action_ts"] = s_verd_ts
+                        pos["last_sentinel_action"] = "HOLD_UNCORROBORATED"
                 elif s_act == "TAKE_PARTIAL" and r_multiple_curr >= 0.40 and not pos.get("tp1_partial_closed") and is_binance_pos and bn_client:
                     pos["last_sentinel_action_ts"] = s_verd_ts
                     pos["last_sentinel_action"] = "TAKE_PARTIAL"
                     try:
+                        _cancel_resting_tp1_maker()
                         pc_sent = bn_client.partial_close_position(pair, direction, fraction=0.50)
                         if isinstance(pc_sent, dict) and pc_sent.get("partial_closed"):
                             pos["tp1_partial_closed"] = True
@@ -4294,8 +4368,9 @@ def _monitor_and_update_positions_impl():
                 elif s_act == "TIGHTEN_SL" and allow_sl_amend and (not s_intact or s_conf >= 70) and sl > 0:
                     pos["last_sentinel_action_ts"] = s_verd_ts
                     pos["last_sentinel_action"] = "TIGHTEN_SL"
-                    if r_multiple_curr >= 0.25:
-                        tight_sl = round(entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct)), 6)
+                    if r_multiple_curr >= 0.35:
+                        raw_be = entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct))
+                        tight_sl = round(min(raw_be, current_price * 0.9965) if direction == "LONG" else max(raw_be, current_price * 1.0035), 6)
                     else:
                         # Tighten remaining SL distance by 35% while staying >=0.35% away from live mark (anti -2021 immediate trigger)
                         if direction == "LONG":
@@ -4304,8 +4379,8 @@ def _monitor_and_update_positions_impl():
                         else:
                             cand_sl = sl - 0.35 * max(0.0, sl - current_price)
                             tight_sl = round(max(cand_sl, current_price * 1.0035), 6)
-                    strictly_better = (direction == "LONG" and tight_sl > sl and tight_sl < current_price) or (
-                        direction == "SHORT" and tight_sl < sl and tight_sl > current_price
+                    strictly_better = (direction == "LONG" and tight_sl > sl and tight_sl < current_price * 0.9990) or (
+                        direction == "SHORT" and tight_sl < sl and tight_sl > current_price * 1.0010
                     )
                     if strictly_better and _apply_exchange_sl_lock(tight_sl):
                         send_telegram(
@@ -4364,6 +4439,7 @@ def _monitor_and_update_positions_impl():
                         partial_note = f"\n💵 <b>Maker LIMIT TP1 Filled:</b> Sisa {pos.get('quantity')} Runner (0.02% Maker Fee)"
                     elif is_binance_pos and bn_client and tp1_partial_frac > 0 and not pos.get("tp1_partial_closed"):
                         try:
+                            _cancel_resting_tp1_maker()
                             pc_res = bn_client.partial_close_position(pair, direction, fraction=tp1_partial_frac)
                             pos["tp1_partial_result"] = pc_res
                             if pc_res.get("partial_closed"):
@@ -4403,6 +4479,7 @@ def _monitor_and_update_positions_impl():
                         partial_note = f"\n💵 <b>Maker LIMIT TP1 Filled:</b> Sisa {pos.get('quantity')} Runner (0.02% Maker Fee)"
                     elif is_binance_pos and bn_client and tp1_partial_frac > 0 and not pos.get("tp1_partial_closed"):
                         try:
+                            _cancel_resting_tp1_maker()
                             pc_res = bn_client.partial_close_position(pair, direction, fraction=tp1_partial_frac)
                             pos["tp1_partial_result"] = pc_res
                             if pc_res.get("partial_closed"):
@@ -4707,7 +4784,8 @@ def _monitor_and_update_positions_impl():
                     continue
 
                 # Rule 4 (Anti-Stuck Intraday Guard): >12 jam di zona mati [-5%, +3%], progress TP <15%, belum pernah sentuh +0.45R -> cut agar modal tidak nyangkut!
-                _stag_hrs = float((sniper_m or {}).get("stagnant_cut_hours") or 12.0)
+                _raw_stag = (sniper_m or {}).get("stagnant_cut_hours")
+                _stag_hrs = float(_raw_stag) if _raw_stag is not None else 12.0
                 if _stag_hrs > 0 and _hrs_open >= _stag_hrs and (-5.0 <= effective_pnl_pct <= 3.0) and _tp_progress < 15.0 and float(pos.get("max_r_reached") or 0.0) < 0.45:
                     closed_stag = _execute_verified_bot_close(
                         pos,
@@ -5424,7 +5502,7 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
             all_in_fraction=bal_frac,
             exchange_info_map=ex_info_map,
         )
-        if eligible_pool:
+        if eligible_pool or skipped_records:
             if skipped_records:
                 print(
                     f"[T0.7 MIN-NOTIONAL FILTER] Saldo ${available_balance_usdt:.2f} USDT "
@@ -5819,9 +5897,9 @@ def run_full_scan_cycle():
         l5_dir_chk = str(fc.get("direction", "NONE")).upper()
         committee_required = bool(cfg.get("committee_enabled", False))
 
-        # Cek veto komite: ZERO fail-open bypass ketika committee_enabled=True
+        # Cek veto komite: ZERO fail-open bypass ketika committee_enabled=True, dan JANGAN pernah bangkitkan trade REJECTED!
         is_trade_approved = False
-        if com_approved and com_dir in ("LONG", "SHORT") and com_dir == l5_dir_chk and com_conf >= 60:
+        if status == "APPROVED" and com_approved and com_dir in ("LONG", "SHORT") and com_dir == l5_dir_chk and float(com_conf or 0) >= 55.0:
             is_trade_approved = True
             status = "APPROVED_BY_COMMITTEE"
         elif status == "APPROVED" and (not committee_required) and (not com_res or (com_approved and com_dir == l5_dir_chk)):
@@ -5830,13 +5908,13 @@ def run_full_scan_cycle():
             print(f"[COMMITTEE FAIL-CLOSED] {sym}: committee_enabled=True tetapi hasil sidang tidak tersedia -> DIBLOKIR!", flush=True)
             status = "REJECTED_COMMITTEE_ERROR"
             reject_reason_text = "Committee fail-closed: missing 9-agent verdict"
-        elif status == "APPROVED" and com_res and (not com_approved or com_dir != l5_dir_chk):
+        elif status == "APPROVED" and com_res and (not com_approved or com_dir != l5_dir_chk or float(com_conf or 0) < 55.0):
             pm_dec = (com_res.get("portfolio_manager", {}) or {}).get("decision", "Risk veto")
             print(f"[COMMITTEE VETO] {sym}: Pipeline lolos tapi 9-Agent Committee mem-veto: {pm_dec}", flush=True)
             status = "REJECTED_BY_COMMITTEE"
             reject_reason_text = f"Committee veto: {pm_dec}"
 
-        # ZERO-BYPASS STRICT SOP CHECKLIST GATE (runs BEFORE any real Binance execution!)
+        # ZERO-BYPASS STRICT SOP CHECKLIST GATE (FAIL-CLOSED on exception; runs BEFORE any real Binance execution!)
         sop_audit_res = None
         if is_trade_approved:
             try:
@@ -5849,7 +5927,10 @@ def run_full_scan_cycle():
                     reject_reason_text = f"SOP Checklist failed: {failed_sop}"
                     print(f"[SOP ENFORCER] 🛑 {sym} diblokir sebelum eksekusi ({failed_sop})", flush=True)
             except Exception as sop_exc:
-                logger.warning("Strict SOP checklist evaluation error for %s: %s", sym, sop_exc)
+                is_trade_approved = False
+                status = "REJECTED_SOP_ERROR"
+                reject_reason_text = f"SOP Checklist error (fail-closed): {sop_exc}"
+                logger.warning("Strict SOP checklist evaluation error for %s (fail-closed): %s", sym, sop_exc)
 
         # Strategy Auto-Degradation Gate: if setup demoted to SHADOW_ONLY, block real capital
         if is_trade_approved and os.path.exists(DEGRADED_STRAT_FILE):

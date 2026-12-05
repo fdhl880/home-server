@@ -1241,12 +1241,14 @@ class BinanceFuturesClient:
                 "stage": "max_qty",
             }
         prec = int(rules.get("quantityPrecision", 3))
+        _dec_str = lambda v, d=10: f"{float(v):.{d}f}".rstrip("0").rstrip(".") if "." in f"{float(v):.{d}f}" else f"{float(v):.{d}f}"
 
         params = {
             "symbol": sym,
             "side": side,
             "type": otype,
-            "quantity": fmt_qty if prec > 0 else int(fmt_qty),
+            "quantity": (_dec_str(fmt_qty, max(prec, 8)) if (0 < fmt_qty < 1e-4) else (fmt_qty if prec > 0 else int(fmt_qty))),
+            "newOrderRespType": "RESULT",
         }
         if self.dual_side_position:
             params["positionSide"] = "LONG" if direction.upper() == "LONG" else "SHORT"
@@ -1264,7 +1266,7 @@ class BinanceFuturesClient:
             else:
                 if not limit_price or limit_price <= 0:
                     raise ValueError("Limit price required for LIMIT order without priceMatch")
-                params["price"] = str(self.format_price(sym, limit_price))
+                params["price"] = _dec_str(self.format_price(sym, limit_price), 10)
                 params["timeInForce"] = time_in_force or "GTC"
                 if params["timeInForce"] == "GTD" and good_till_date_ms:
                     params["goodTillDate"] = int(good_till_date_ms)
@@ -1278,7 +1280,7 @@ class BinanceFuturesClient:
                 params.pop("goodTillDate", None)
                 if "newClientOrderId" in params:
                     params["newClientOrderId"] = f"{str(params['newClientOrderId'])[:33]}_fb"
-                params["price"] = str(self.format_price(sym, limit_price))
+                params["price"] = _dec_str(self.format_price(sym, limit_price), 10)
                 params["timeInForce"] = "GTX"
                 res = self._request("POST", "/fapi/v1/order", params=params, signed=True)
 
@@ -1429,12 +1431,13 @@ class BinanceFuturesClient:
                 return {"isError": True, "error": (rules.get("error") if isinstance(rules, dict) else None) or f"Symbol filters unavailable for {sym}"}
             side = "SELL" if direction.upper() == "LONG" else "BUY"
             fmt_price = self.format_price(sym, trigger_price)
+            _tp_str = f"{float(fmt_price):.10f}".rstrip("0").rstrip(".")
             params = {
                 "algoType": "CONDITIONAL",
                 "symbol": sym,
                 "side": side,
                 "type": "TAKE_PROFIT_MARKET",
-                "triggerPrice": str(fmt_price),
+                "triggerPrice": _tp_str,
                 "workingType": working_type,
                 "priceProtect": "TRUE",
             }
@@ -1479,12 +1482,13 @@ class BinanceFuturesClient:
                 return {"isError": True, "error": (rules.get("error") if isinstance(rules, dict) else None) or f"Symbol filters unavailable for {sym}"}
             side = "SELL" if direction.upper() == "LONG" else "BUY"
             fmt_price = self.format_price(sym, trigger_price)
+            _sl_str = f"{float(fmt_price):.10f}".rstrip("0").rstrip(".")
             algo_params = {
                 "algoType": "CONDITIONAL",
                 "symbol": sym,
                 "side": side,
                 "type": "STOP_MARKET",
-                "triggerPrice": str(fmt_price),
+                "triggerPrice": _sl_str,
                 "workingType": working_type,
                 "priceProtect": "TRUE",
             }
@@ -2333,7 +2337,13 @@ class BinanceFuturesClient:
             return {
                 "status": "SKIPPED_ALREADY_OPEN",
                 "error": f"Position already active for {symbol}",
-                "binance_synced": True,
+                "binance_synced": False,
+            }
+        if float(signal.get("stop_loss") or 0.0) <= 0.0:
+            return {
+                "status": "REJECTED_MISSING_STOP_LOSS",
+                "error": f"Stop-Loss wajib > 0 untuk {symbol} (refusing unprotected leveraged position)",
+                "binance_synced": False,
             }
         pre_amt = 0.0
 
@@ -2441,6 +2451,19 @@ class BinanceFuturesClient:
                 l_res = self.set_leverage(symbol, leverage)
             except Exception as le:
                 l_res = {"isError": True, "error": str(le)}
+            # Graceful -4028 step-down for altcoins capped below requested leverage (e.g. max 10x/12x/15x on Binance)
+            if isinstance(l_res, dict) and l_res.get("isError"):
+                _l_code = l_res.get("code")
+                _l_err = str(l_res.get("error") or "").lower()
+                if _l_code == -4028 or ("leverage" in _l_err and ("not valid" in _l_err or "exceed" in _l_err or "invalid" in _l_err)):
+                    for _step_lev in [c for c in (15, 12, 10, 8, 5, 3) if c < leverage]:
+                        try:
+                            _try_l = self.set_leverage(symbol, _step_lev)
+                            if isinstance(_try_l, dict) and not _try_l.get("isError") and _try_l.get("leverage") is not None:
+                                l_res = _try_l
+                                break
+                        except Exception:
+                            continue
             if not isinstance(l_res, dict) or l_res.get("isError") or l_res.get("leverage") is None:
                 return {
                     "status": "REJECTED_LEVERAGE_ERROR",
@@ -2520,13 +2543,15 @@ class BinanceFuturesClient:
                 }
             pos_size_usd = round((quantity * mark_price) / effective_leverage, 4)
 
-        if (quantity * mark_price) < min_notional:
+        # Use 1.02 buffer on minNotional so LIMIT/IOC prices slightly below mark never fail with Binance -4164
+        safe_min_notional = min_notional * 1.02
+        if (quantity * mark_price) < safe_min_notional:
             bumped_qty = self._format_qty_compat(symbol, quantity + lot_step, order_type=order_type)
             bumped_margin = (bumped_qty * mark_price) / effective_leverage
             if bumped_margin <= budget_cap + 1e-6 and (max_qty_val is None or bumped_qty <= max_qty_val):
                 quantity = bumped_qty
                 pos_size_usd = round(bumped_margin, 4)
-            else:
+            elif (quantity * mark_price) < min_notional:
                 if locked_vault > 0 and bumped_margin <= (avail_usdt * 0.98) + 1e-6:
                     return {
                         "status": "REJECTED_VAULT_PROTECTED",
@@ -2808,6 +2833,16 @@ class BinanceFuturesClient:
                         )
                         execution_log["steps"]["ioc_fallback"] = ioc_res
                         ioc_filled = float(ioc_res.get("executedQty") or 0.0) if isinstance(ioc_res, dict) and not ioc_res.get("isError") else 0.0
+                        # Guard against Binance Futures ACK response returning executedQty=0 on a filled IOC order!
+                        if ioc_filled <= 0 and isinstance(ioc_res, dict) and not ioc_res.get("isError") and ioc_res.get("orderId"):
+                            try:
+                                _q_ioc = self.query_order(symbol, ioc_res["orderId"])
+                                if isinstance(_q_ioc, dict) and not _q_ioc.get("isError"):
+                                    ioc_filled = float(_q_ioc.get("executedQty") or 0.0)
+                                    if ioc_filled > 0:
+                                        ioc_res = _q_ioc
+                            except Exception:
+                                pass
                         if ioc_filled > 0:
                             av_p = float(ioc_res.get("avgPrice") or ioc_px)
                             filled_qty_total += ioc_filled
@@ -2821,19 +2856,25 @@ class BinanceFuturesClient:
 
                         if rem_qty > 0 and (rem_qty * mark_price >= min_notional) and filled_qty_total <= 0:
                             mkt_qty = self._format_qty_compat(symbol, rem_qty, order_type="MARKET")
-                            entry_may_have_been_sent = True
-                            mkt_res = self.open_position(
-                                symbol=symbol,
-                                direction=direction,
-                                quantity=mkt_qty,
-                                leverage=effective_leverage,
-                                order_type="MARKET",
-                                margin_type=margin_type,
-                                client_order_id=f"{clean_base}_mk"[:36],
-                            )
-                            execution_log["steps"]["market_fallback"] = mkt_res
-                            order_res = mkt_res
-                            routing_used = "MARKET_FALLBACK"
+                            if (mkt_qty * mark_price) < min_notional:
+                                mkt_step = float(rules.get("marketStepSize") or rules.get("stepSize", 0.001))
+                                bumped_mkt = self._format_qty_compat(symbol, mkt_qty + mkt_step, order_type="MARKET")
+                                if ((bumped_mkt * mark_price) / effective_leverage) <= budget_cap + 1e-6:
+                                    mkt_qty = bumped_mkt
+                            if (mkt_qty * mark_price) >= min_notional:
+                                entry_may_have_been_sent = True
+                                mkt_res = self.open_position(
+                                    symbol=symbol,
+                                    direction=direction,
+                                    quantity=mkt_qty,
+                                    leverage=effective_leverage,
+                                    order_type="MARKET",
+                                    margin_type=margin_type,
+                                    client_order_id=f"{clean_base}_mk"[:36],
+                                )
+                                execution_log["steps"]["market_fallback"] = mkt_res
+                                order_res = mkt_res
+                                routing_used = "MARKET_FALLBACK"
                 if filled_qty_total > 0:
                     if last_filled_order_res is not None:
                         order_res = last_filled_order_res

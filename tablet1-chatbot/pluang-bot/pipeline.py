@@ -929,9 +929,10 @@ def parse_json_from_text(text):
                     obj[k] = v
                 elif k in ("confluence_count", "probability_pct", "confidence_score", "total_score", "max_score", "pass_rate_pct", "leverage"):
                     try:
-                        digits = re.sub(r'[^0-9]', '', v)
-                        if digits:
-                            obj[k] = int(digits)
+                        # Take ONLY the first numeric token so "7/8" -> 7 (not 78!) and "72.5%" -> 72 (not 725!)
+                        nums = re.findall(r'[-+]?\d+(?:\.\d+)?', v)
+                        if nums:
+                            obj[k] = int(round(float(nums[0])))
                     except Exception:
                         pass
                 elif k in ("entry_price", "stop_loss", "take_profit", "take_profit_1", "take_profit_2", "limit_price", "position_size_idr", "sl_distance_pct", "tp_distance_pct", "max_drawdown_pct"):
@@ -942,7 +943,10 @@ def parse_json_from_text(text):
                     except Exception:
                         pass
                 elif k in ("confluences", "critical_failures"):
-                    obj[k] = [x.strip().strip('"\'') for x in v.strip('[]').split(',') if x.strip()]
+                    _items = [x.strip().strip('"\'') for x in v.strip('[]').split(',') if x.strip()]
+                    if k == "critical_failures":
+                        _items = [x for x in _items if x.upper() not in ("NONE", "NULL", "N/A", "NA", "EMPTY", "[]", "NO", "ZERO", "0", "-")]
+                    obj[k] = _items
         if obj.get("setup_name") or obj.get("direction") or obj.get("status"):
             return obj
 
@@ -1108,21 +1112,91 @@ def _fetch_oi_history(pair: str, period: str = "15m", limit: int = 200) -> list:
     return []
 
 
+def _round_px(px: float) -> float:
+    """Adaptive price rounding that NEVER collapses low-priced coins (<$0.01) into identical Entry/SL/TP."""
+    v = float(px or 0.0)
+    if v <= 0.0:
+        return 0.0
+    if v >= 100.0:
+        return round(v, 4)
+    if v >= 1.0:
+        return round(v, 5)
+    if v >= 0.01:
+        return round(v, 6)
+    if v >= 0.0001:
+        return round(v, 8)
+    return round(v, 10)
+
+
+def _fmt_px(px: float) -> str:
+    """Adaptive non-scientific price string for LLM prompts (prevents .4f truncation on <$0.08 coins!)."""
+    v = _round_px(px)
+    if v <= 0.0:
+        return "0"
+    if v >= 100.0:
+        return f"{v:.4f}".rstrip("0").rstrip(".")
+    if v >= 1.0:
+        return f"{v:.5f}".rstrip("0").rstrip(".")
+    if v >= 0.01:
+        return f"{v:.6f}".rstrip("0").rstrip(".")
+    return f"{v:.10f}".rstrip("0").rstrip(".")
+
+
+def _clean_critical_failures(raw_cf) -> list:
+    """Sanitize Layer 4 critical_failures (handles None, 'None', ['None'], '[]', PARSE_FAILURE cleanly)."""
+    if raw_cf is None:
+        return []
+    if isinstance(raw_cf, str):
+        s = raw_cf.strip().strip("[]").strip()
+        if not s or s.upper() in ("NONE", "NULL", "N/A", "NA", "NO", "ZERO", "0", "-", "EMPTY", "NONE."):
+            return []
+        items = [x.strip().strip('"\'') for x in s.split(",") if x.strip()]
+    elif isinstance(raw_cf, (list, tuple, set)):
+        items = list(raw_cf)
+    else:
+        return []
+    cleaned = []
+    for c in items:
+        if c is None:
+            continue
+        cs = str(c).strip()
+        if not cs:
+            continue
+        if cs.upper() in ("PARSE_FAILURE", "NONE", "NULL", "N/A", "NA", "NO", "ZERO", "0", "-", "EMPTY", "NONE."):
+            continue
+        cleaned.append(cs)
+    return cleaned
+
+
 def _fetch_cached_options_surface(symbol: str, realized_vol_pct: float = 45.0) -> dict:
-    """Fetch Deribit BTC/ETH DVOL, VRP, 25d skew, and dealer gamma regime with 5-minute TTL cache."""
+    """Fetch Deribit BTC/ETH DVOL & 25d skew (5-min TTL) and recompute VRP per-symbol so low-vol coins never poison altcoins."""
     curr = "ETH" if "ETH" in str(symbol).upper() else "BTC"
+    rv = float(realized_vol_pct or 45.0)
     now = time.time()
     cached = _OPTIONS_SURFACE_CACHE.get(curr)
+    base_surf = None
     if cached and (now - cached[0] < 300.0):
-        return cached[1]
-    try:
-        from features.options_surface import fetch_options_surface
-        surf = fetch_options_surface(currency=curr, realized_vol_yz_24h=float(realized_vol_pct or 45.0), timeout=2.5)
-        if isinstance(surf, dict):
-            _OPTIONS_SURFACE_CACHE[curr] = (now, surf)
-            return surf
-    except Exception as exc:
-        logger.debug("_fetch_cached_options_surface failed for %s: %s", symbol, exc)
+        base_surf = dict(cached[1])
+    else:
+        try:
+            from features.options_surface import fetch_options_surface
+            surf = fetch_options_surface(currency=curr, realized_vol_yz_24h=rv, timeout=2.5)
+            if isinstance(surf, dict):
+                _OPTIONS_SURFACE_CACHE[curr] = (now, dict(surf))
+                base_surf = dict(surf)
+        except Exception as exc:
+            logger.debug("_fetch_cached_options_surface failed for %s: %s", symbol, exc)
+    if isinstance(base_surf, dict):
+        dvol_v = base_surf.get("dvol")
+        if dvol_v is not None:
+            try:
+                dvol_f = float(dvol_v)
+                vrp_f = round(dvol_f - rv, 2)
+                base_surf["vrp"] = vrp_f
+                base_surf["vol_expansion_alert"] = bool(vrp_f >= 15.0 and dvol_f >= 65.0)
+            except Exception:
+                pass
+        return base_surf
     return {"currency": curr, "dealer_gamma_regime": "UNKNOWN", "veto_aggressive_long": False, "veto_aggressive_short": False}
 
 
@@ -1420,8 +1494,7 @@ def layer1_scanning(symbol: str):
     try:
         if agg_trades:
             from features.hawkes import HawkesCascadeTracker
-            hk = HawkesCascadeTracker()
-            last_t = None
+            parsed_tr = []
             for tr in agg_trades:
                 t_s = float(tr.get("T") or 0) / 1000.0
                 px_t = float(tr.get("p") or 0.0)
@@ -1429,17 +1502,39 @@ def layer1_scanning(symbol: str):
                 if t_s > 0 and px_t > 0 and qty_t > 0:
                     val_usd = px_t * qty_t
                     is_sell = bool(tr.get("m", False))
-                    side_t = "SELL" if is_sell else "BUY"
                     if is_sell:
                         agg_sell_usd += val_usd
                         agg_sell_base += qty_t
                     else:
                         agg_buy_usd += val_usd
                         agg_buy_base += qty_t
-                    hk.update_event(t_s, side_t, val_usd)
-                    last_t = t_s
-            if last_t is not None:
-                hawkes_info = hk.evaluate(t_sec=last_t, ofi_20=obi_20)
+                    parsed_tr.append((t_s, "SELL" if is_sell else "BUY", val_usd))
+            if parsed_tr:
+                # Filter to institutional sweep/liquidation-sized bursts (>= max($15k, 4x median trade))
+                # so normal balanced retail aggTrades on BTC/ETH/SOL NEVER falsely saturate Hawkes!
+                vals_sorted = sorted(x[2] for x in parsed_tr)
+                med_val = vals_sorted[len(vals_sorted) // 2]
+                sweep_thresh = max(15_000.0, med_val * 4.0)
+                hk = HawkesCascadeTracker(q_scale=max(25_000.0, sweep_thresh * 2.0))
+                last_t = parsed_tr[-1][0]
+                for t_s, side_t, val_usd in parsed_tr:
+                    if val_usd >= sweep_thresh:
+                        hk.update_event(t_s, side_t, val_usd)
+                # Evaluate at last_t + 0.5s (non-zero dt) & enforce true directional asymmetry!
+                raw_hk = hk.evaluate(t_sec=last_t + 0.5, ofi_20=obi_20)
+                if isinstance(raw_hk, dict):
+                    rm = float(raw_hk.get("ratio_minus", 1.0) or 1.0)
+                    rp = float(raw_hk.get("ratio_plus", 1.0) or 1.0)
+                    # Balanced high-volume activity (both sides high) is NOT a one-sided cascade!
+                    if raw_hk.get("block_long") and not (rm > 4.0 and rm > rp * 1.8):
+                        raw_hk["block_long"] = False
+                        if raw_hk.get("state") == "SELL_CASCADE_ACCELERATING":
+                            raw_hk["state"] = "BASELINE"
+                    if raw_hk.get("block_short") and not (rp > 4.0 and rp > rm * 1.8):
+                        raw_hk["block_short"] = False
+                        if raw_hk.get("state") == "BUY_CASCADE_ACCELERATING":
+                            raw_hk["state"] = "BASELINE"
+                    hawkes_info = raw_hk
     except Exception:
         pass
 
@@ -1569,8 +1664,8 @@ def layer1_scanning(symbol: str):
                 leadlag_info = {
                     "available": True,
                     "beta": round(float(_alt_gap.get("beta", 1.0) or 1.0), 3),
-                    "catchup_gap_pct": round(float(_alt_gap.get("catchup_gap_pct", _alt_gap.get("gap_pct", 0.0)) or 0.0), 4),
-                    "catchup_zscore": round(float(_alt_gap.get("catchup_zscore", _alt_gap.get("gap_zscore", 0.0)) or 0.0), 3),
+                    "catchup_gap_pct": round(float(_alt_gap.get("primary_gap", _alt_gap.get("catchup_gap_pct", 0.0)) or 0.0) * 100.0, 4),
+                    "catchup_zscore": round(float(_alt_gap.get("signal_to_noise", _alt_gap.get("catchup_zscore", 0.0)) or 0.0), 3),
                     "leader_impulse_sigma": round(float(_ll_res.get("leader_impulse_sigma", 0.0) or 0.0), 3),
                     "impulse_active": bool(_ll_res.get("impulse_active", False)),
                     "impulse_direction": str(_ll_res.get("impulse_direction") or "NONE"),
@@ -1742,8 +1837,8 @@ def layer1_scanning(symbol: str):
     _adx_14_val = float(_qf_root.get("adx_14") if _qf_root.get("adx_14") is not None else (_qf_factors_map.get("adx_14", 0.0) or 0.0))
 
     dir_sign = 1.0 if math_dir == "LONG" else -1.0
-    # Real 538-factor qscore spans ~35..65 (variance +-10 around 50); scale proportionally + ADX + orthogonal alpha
-    base_edge = min(22.0, abs(c_score - 50.0) * 1.45)
+    # Signed directional 538-factor qscore edge (NEVER reward bearish qscore on LONG or bullish qscore on SHORT!)
+    base_edge = max(-12.0, min(22.0, dir_sign * (c_score - 50.0) * 1.45))
     ofi_eff = float(spoof_info.get("obi_clean", obi_20)) if spoof_info.get("available") else obi_20
     ofi_bonus = max(-10.0, min(12.0, dir_sign * ofi_eff * 24.0))
     hurst_bonus = 7.0 if hurst_h >= 0.55 else (5.0 if hurst_h <= 0.44 else -3.0)
@@ -2294,11 +2389,11 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
     safe_sl_pct = min(_max_sl_cfg - 0.05, max(atr_pct * 1.6, max(1.10, _min_sl_cfg)))
     safe_tp_pct = max(atr_pct * 3.2, safe_sl_pct * max(_min_rrr_cfg, _tp2_r_l3), 2.0)
     if direction == "LONG":
-        sl_safe = round(current_price * (1 - safe_sl_pct / 100), 6)
-        tp_safe = round(current_price * (1 + safe_tp_pct / 100), 6)
+        sl_safe = _round_px(current_price * (1 - safe_sl_pct / 100))
+        tp_safe = _round_px(current_price * (1 + safe_tp_pct / 100))
     else:
-        sl_safe = round(current_price * (1 + safe_sl_pct / 100), 6)
-        tp_safe = round(current_price * (1 - safe_tp_pct / 100), 6)
+        sl_safe = _round_px(current_price * (1 + safe_sl_pct / 100))
+        tp_safe = _round_px(current_price * (1 - safe_tp_pct / 100))
     sl_dist_pct = abs(current_price - sl_safe) / current_price * 100 if current_price else safe_sl_pct
     tp_dist_pct = abs(tp_safe - current_price) / current_price * 100 if current_price else safe_tp_pct
 
@@ -2310,9 +2405,9 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
         "RULES (IMMUTABLE):\n"
         f"1. LEVERAGE = {_eff_lev_l3}x ISOLATED (Active {_gear_l3.get('code', 'GEAR_1_TURBO')}). NEVER change this.\n"
         f"2. DIRECTION = {direction}\n"
-        f"3. SL distance MUST be strictly between {_min_sl_cfg:.2f}% and {_max_sl_cfg:.2f}% from entry (suggested SL near {sl_safe:.6f}).\n"
-        f"4. TP2 must give RRR >= {_min_rrr_cfg:.2f} vs SL distance (TP1 profit-lock auto at +{_tp1_r_l3:.2f}R). Suggested TP2 near {tp_safe:.6f}.\n"
-        f"5. Anchor SL/TP to structural S/R: support={support1}, resistance={resist1}.\n"
+        f"3. SL distance MUST be strictly between {_min_sl_cfg:.2f}% and {_max_sl_cfg:.2f}% from entry (suggested SL near {_fmt_px(sl_safe)}).\n"
+        f"4. TP2 must give RRR >= {_min_rrr_cfg:.2f} vs SL distance (TP1 profit-lock auto at +{_tp1_r_l3:.2f}R). Suggested TP2 near {_fmt_px(tp_safe)}.\n"
+        f"5. Anchor SL/TP to structural S/R: support={_fmt_px(support1)}, resistance={_fmt_px(resist1)}.\n"
         "6. order_type: MAKER_FIRST_GTX (preferred for lower maker fee) or LIMIT near S/R.\n"
         "7. position_size_idr = 0 (auto sized by Gear Engine from live wallet).\n"
         "Output: {\"action\":\"LONG/SHORT/SKIP\",\"order_type\":\"MAKER_FIRST_GTX\","
@@ -2322,8 +2417,8 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
     )
 
     prompt = (
-        f"{symbol} @ ${current_price}, ATR {atr_pct:.2f}%, Setup: {setup_result.get('setup_name')}.\n"
-        f"SL corridor [{_min_sl_cfg:.2f}%..{_max_sl_cfg:.2f}%] (suggested {sl_safe:.6f}) | TP2 target: {tp_safe:.6f} (RRR >= 1:{_min_rrr_cfg:.2f})\n"
+        f"{symbol} @ ${_fmt_px(current_price)}, ATR {atr_pct:.2f}%, Setup: {setup_result.get('setup_name')}.\n"
+        f"SL corridor [{_min_sl_cfg:.2f}%..{_max_sl_cfg:.2f}%] (suggested {_fmt_px(sl_safe)}) | TP2 target: {_fmt_px(tp_safe)} (RRR >= 1:{_min_rrr_cfg:.2f})\n"
         f"Output ONLY JSON plan."
     )
 
@@ -2340,7 +2435,7 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
                 "stop_loss": sl_safe,
                 "take_profit": tp_safe,
                 "risk_reward_ratio": f"1:{round(tp_dist_pct / max(sl_dist_pct, 0.01), 1)}",
-                "leverage": FIXED_LEVERAGE,
+                "leverage": _eff_lev_l3,
                 "position_size_idr": 0,
                 "sl_distance_pct": sl_dist_pct,
                 "tp_distance_pct": tp_dist_pct,
@@ -2350,63 +2445,82 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
         else:
             raise
 
-    # Normalize TPs while preserving distinct TP1 Lock (+0.55R) and TP2 Runner targets
-    tp2 = float(result.get("take_profit_2") or result.get("take_profit") or 0)
-    tp1 = float(result.get("take_profit_1") or 0)
-    ent_px = float(result.get("entry_price") or current_price or 0)
-    sl_px_cur = float(result.get("stop_loss") or sl_safe or 0)
+    # Normalize & anchor ALL safety checks to actual entry_price (NEVER current_price on limit pullback entries!)
+    def _num(val, fallback=0.0):
+        try:
+            v = float(val)
+            return v if (not math.isnan(v) and not math.isinf(v)) else fallback
+        except (TypeError, ValueError):
+            return fallback
+
     dir_sign = -1.0 if direction == "SHORT" else 1.0
-    sl_delta = abs(ent_px - sl_px_cur) if (ent_px > 0 and sl_px_cur > 0) else (ent_px * 0.012)
+    ent_px = _num(result.get("entry_price"), 0.0)
+    if ent_px <= 0.0:
+        ent_px = _round_px(current_price)
+    else:
+        ent_px = _round_px(ent_px)
+    result["entry_price"] = ent_px
+
+    sl_px_cur = _num(result.get("stop_loss"), 0.0)
+    tp2 = _num(result.get("take_profit_2") or result.get("take_profit"), 0.0)
+    tp1 = _num(result.get("take_profit_1"), 0.0)
     if tp2 <= 0 and tp1 > 0:
         tp2 = tp1
-    if ent_px > 0 and tp2 > 0 and (tp1 <= 0 or abs(tp2 - tp1) < max(1e-8, ent_px * 0.0015)):
-        tp1 = round(ent_px + dir_sign * _tp1_r_l3 * sl_delta, 6)
-    result["take_profit"] = round(tp2, 6) if tp2 > 0 else 0
-    result["take_profit_1"] = round(tp1, 6) if tp1 > 0 else 0
-    result["take_profit_2"] = round(tp2, 6) if tp2 > 0 else 0
 
     if not result.get("order_type"):
         result["order_type"] = "MAKER_FIRST_GTX"
-    if result["order_type"].upper() == "LIMIT" and not result.get("limit_price"):
-        result["limit_price"] = result.get("entry_price", current_price)
-    elif result["order_type"].upper() != "LIMIT":
-        result["limit_price"] = result.get("entry_price", current_price)
+    if str(result["order_type"]).upper() == "LIMIT" and not _num(result.get("limit_price"), 0.0):
+        result["limit_price"] = ent_px
+    elif str(result["order_type"]).upper() != "LIMIT":
+        result["limit_price"] = ent_px
 
-    # ENFORCE FIXED 20x — immutable
-    result["leverage"] = FIXED_LEVERAGE
+    # Preserve active Gear leverage (G1=20x, G2=12x, G3=8x)
+    result["leverage"] = _eff_lev_l3
 
-    # SAFETY: Enforce structural SL corridor [min_sl_pct, max_sl_pct] (no paper-thin stop-hunt SLs, no liquidation SLs)
-    ai_sl = result.get("stop_loss", 0)
-    if ai_sl and current_price > 0:
-        ai_sl_pct = abs(current_price - ai_sl) / current_price * 100
-        if ai_sl_pct > _max_sl_cfg or ai_sl_pct < _min_sl_cfg:
-            print(f"[SL SAFETY] {symbol}: AI SL distance {ai_sl_pct:.2f}% outside [{_min_sl_cfg:.2f}%, {_max_sl_cfg:.2f}%] → forcing to {sl_dist_pct:.2f}%", flush=True)
-            result["stop_loss"] = sl_safe
-            result["sl_distance_pct"] = sl_dist_pct
-            # Re-align TP1/TP2 with enforced SL
-            sl_d_new = abs(current_price - sl_safe)
-            result["take_profit_1"] = round(current_price + dir_sign * _tp1_r_l3 * sl_d_new, 6)
+    # SAFETY: Enforce structural SL corridor [min_sl_pct .. max_sl_pct - 0.02] anchored strictly to ent_px + correct side!
+    if ent_px > 0:
+        sl_wrong_side = (direction == "LONG" and sl_px_cur >= ent_px) or (direction == "SHORT" and sl_px_cur <= ent_px) or (sl_px_cur <= 0)
+        ai_sl_pct = (abs(ent_px - sl_px_cur) / ent_px * 100.0) if (sl_px_cur > 0 and not sl_wrong_side) else 0.0
+        if sl_wrong_side or ai_sl_pct > (_max_sl_cfg - 0.01) or ai_sl_pct < _min_sl_cfg:
+            clamped_sl_pct = min(_max_sl_cfg - 0.05, max(_min_sl_cfg + 0.02, safe_sl_pct if sl_wrong_side else ai_sl_pct))
+            sl_px_cur = _round_px(ent_px * (1.0 - dir_sign * (clamped_sl_pct / 100.0)))
+            print(f"[SL SAFETY] {symbol}: AI SL {ai_sl_pct:.2f}% outside [{_min_sl_cfg:.2f}%, {_max_sl_cfg:.2f}%] → anchored to entry @ {_fmt_px(sl_px_cur)} ({clamped_sl_pct:.2f}%)", flush=True)
+        else:
+            sl_px_cur = _round_px(sl_px_cur)
+        result["stop_loss"] = sl_px_cur
+        result["sl_distance_pct"] = round(abs(ent_px - sl_px_cur) / ent_px * 100.0, 3)
 
-    # SAFETY: If AI returned bad TP (RRR < min_rrr)
-    ai_tp = result.get("take_profit", 0)
-    if ai_tp and current_price > 0 and result.get("stop_loss") and result["stop_loss"] != current_price:
-        sl_d_cur = abs(current_price - result["stop_loss"])
-        ai_rrr = abs(ai_tp - current_price) / sl_d_cur if sl_d_cur > 0 else 0
-        if ai_rrr < max(1.5, float(_cfg_l3.get("min_risk_reward_ratio", 1.8) or 1.8)):
-            print(f"[TP SAFETY] {symbol}: AI RRR {ai_rrr:.2f} too low → forcing TP2 to {tp_safe:.6f}", flush=True)
-            d_sgn = -1.0 if direction == "SHORT" else 1.0
-            result["take_profit"] = tp_safe
-            result["take_profit_2"] = tp_safe
-            result["take_profit_1"] = round(current_price + d_sgn * _tp1_r_l3 * sl_d_cur, 6)
+        # SAFETY: Enforce TP2 on correct side & RRR >= min_rrr using ACTUAL sl_d_cur (never stale safe_sl_pct!)
+        sl_d_cur = abs(ent_px - sl_px_cur)
+        min_rrr_req = max(1.5, _min_rrr_cfg)
+        tp_wrong_side = (direction == "LONG" and tp2 <= ent_px) or (direction == "SHORT" and tp2 >= ent_px) or (tp2 <= 0)
+        ai_rrr = (abs(tp2 - ent_px) / sl_d_cur) if (not tp_wrong_side and sl_d_cur > 1e-12) else 0.0
+        if tp_wrong_side or ai_rrr < min_rrr_req - 0.005:
+            target_r = max(min_rrr_req + 0.05, _tp2_r_l3)
+            tp2 = _round_px(ent_px + dir_sign * target_r * sl_d_cur)
+            print(f"[TP SAFETY] {symbol}: AI RRR {ai_rrr:.2f} too low → recalculated TP2 from actual SL to {_fmt_px(tp2)} (1:{target_r:.2f})", flush=True)
+        else:
+            tp2 = _round_px(tp2)
+
+        if tp1 <= 0 or abs(tp2 - tp1) < max(1e-10, ent_px * 0.0015) or (direction == "LONG" and tp1 <= ent_px) or (direction == "SHORT" and tp1 >= ent_px):
+            tp1 = _round_px(ent_px + dir_sign * _tp1_r_l3 * sl_d_cur)
+        else:
+            tp1 = _round_px(tp1)
+
+    result["take_profit"] = tp2 if tp2 > 0 else 0
+    result["take_profit_1"] = tp1 if tp1 > 0 else 0
+    result["take_profit_2"] = tp2 if tp2 > 0 else 0
 
     # Keep numeric and string risk_reward_ratio synchronized with final entry/SL/TP
-    _e_fin = float(result.get("entry_price") or current_price or 0)
-    _sl_fin = float(result.get("stop_loss") or 0)
-    _tp_fin = float(result.get("take_profit_2") or result.get("take_profit") or 0)
+    _e_fin = _num(result.get("entry_price"), current_price)
+    _sl_fin = _num(result.get("stop_loss"), 0.0)
+    _tp_fin = _num(result.get("take_profit_2") or result.get("take_profit"), 0.0)
     if _e_fin > 0 and _sl_fin > 0 and _tp_fin > 0 and abs(_e_fin - _sl_fin) > 1e-12:
         result["risk_reward_ratio"] = f"1:{round(abs(_tp_fin - _e_fin) / abs(_e_fin - _sl_fin), 2)}"
 
-    if result.get("position_size_idr") is None or result.get("position_size_idr") < 0:
+    if _num(result.get("position_size_idr"), 0.0) < 0:
+        result["position_size_idr"] = 0
+    elif result.get("position_size_idr") is None:
         result["position_size_idr"] = 0
 
     # === TP TIME PREDICTION — inject ke setiap plan ===
@@ -2479,8 +2593,8 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
 
     mem_l4 = f"\nAI_MEMORY: {memory_context}" if memory_context else ""
     prompt = (
-        f"{symbol} {direction} @ ${entry:.4f}. SL={sl:.4f}({sl_dist_pct:.2f}%), "
-        f"TP={tp:.4f}, RRR=1:{rrr_val}. RSI={rsi}, EMA={ema}, "
+        f"{symbol} {direction} @ ${_fmt_px(entry)}. SL={_fmt_px(sl)}({sl_dist_pct:.2f}%), "
+        f"TP={_fmt_px(tp)}, RRR=1:{rrr_val}. RSI={rsi}, EMA={ema}, "
         f"Vol={vol_trend}, Funding={fr_rate}%, ATR={atr_pct:.2f}%, "
         f"BTC_4H={btc_4h:+.2f}%({btc_tr}), News={news_sent}.{mem_l4}\n"
         f"Output ONLY risk JSON."
@@ -2506,11 +2620,13 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
             raise
 
     if not result.get("checks"):
+        _ts_l4 = int(float(result.get("total_score") or 0))
         result["checks"] = [
             {"name": "RISK_AUDIT_SUMMARY",
-             "status": "PASS" if result.get("total_score", 0) >= 6 else "WARN",
+             "status": "PASS" if _ts_l4 >= 6 else "WARN",
              "detail": result.get("reasoning", "Audit complete")}
         ]
+    result["critical_failures"] = _clean_critical_failures(result.get("critical_failures"))
 
     return result
 
@@ -2525,10 +2641,14 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
     cfg = get_trading_config()
     min_conf = cfg.get("min_confidence_score", 68)
     min_rrr = cfg.get("min_risk_reward_ratio", 1.8)
+    _min_sl_l5 = float(cfg.get("min_sl_pct", 0.90) or 0.90)
+    _max_sl_l5 = float(cfg.get("max_sl_pct", 2.25) or 2.25)
+    _gear_l5 = _get_active_gear_profile(cfg)
+    _eff_lev_l5 = int(_gear_l5.get("leverage") or cfg.get("fixed_leverage", FIXED_LEVERAGE) or FIXED_LEVERAGE)
 
-    entry = plan_result.get("entry_price", 0)
-    sl = plan_result.get("stop_loss", 0)
-    tp = plan_result.get("take_profit", 0)
+    entry = float(plan_result.get("entry_price") or 0)
+    sl = float(plan_result.get("stop_loss") or 0)
+    tp = float(plan_result.get("take_profit") or 0)
     direction = setup_result.get("direction", "NONE")
     prob = setup_result.get("probability_pct", 0)
     risk_score = risk_result.get("total_score", 0)
@@ -2543,30 +2663,31 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
         f"Final trading judge. Respond ONLY in JSON.\n"
         f"APPROVE if ALL: direction≠NONE, setup≠NO_CLEAR_SETUP, "
         f"confluence≥2, risk_score≥6/{risk_max}, RRR≥{min_rrr}, "
-        f"confidence≥{min_conf}%, SL distance between 0.9% and 2.25%.\n"
+        f"confidence≥{min_conf}%, SL distance between {_min_sl_l5:.2f}% and {_max_sl_l5:.2f}%.\n"
         f"AI_MEMORY is ADVISORY coaching (refine SL/conviction, NEVER reject valid SOP setups on COLD_START or small sample n<4; only reject if n>=4 shows <35% WR AND weak live edge).\n"
         f"Output: {{\"status\":\"APPROVED/REJECTED\",\"confidence_score\":{prob},"
         f"\"direction\":\"{direction}\",\"order_type\":\"MAKER_FIRST_GTX\","
-        f"\"limit_price\":{entry},\"entry_price\":{entry},"
-        f"\"take_profit\":{tp},\"stop_loss\":{sl},"
-        f"\"risk_reward_ratio\":\"1:{rrr_val}\",\"leverage\":20,"
+        f"\"limit_price\":{_fmt_px(entry)},\"entry_price\":{_fmt_px(entry)},"
+        f"\"take_profit\":{_fmt_px(tp)},\"stop_loss\":{_fmt_px(sl)},"
+        f"\"risk_reward_ratio\":\"1:{rrr_val}\",\"leverage\":{_eff_lev_l5},"
         f"\"position_size_idr\":0,\"setup_name\":\"{setup_name}\","
         f"\"risk_audit_pass_rate\":{risk_result.get('pass_rate_pct',0)},"
         f"\"final_reason\":\"brief reason\"}}"
     )
 
-    conf_cnt = int(setup_result.get("confluence_count", 0) or 0)
+    conf_cnt = int(float(setup_result.get("confluence_count") or 0))
     mp_l5 = scan_data.get("math_proof") or market_data.get("math_proof") or {}
+    _fz_l5 = float(mp_l5.get("funding_zscore_30d") or 0.0)
     ortho_l5 = (
         f" WhaleDiv={mp_l5.get('whale_retail_divergence', 'N/A')}, Taker4h={mp_l5.get('taker_ratio_4h', 'N/A')}, "
-        f"FundZ30d={mp_l5.get('funding_zscore_30d', 0.0):+.2f}, SpotPerp={mp_l5.get('spot_perp_regime', 'N/A')}, "
+        f"FundZ30d={_fz_l5:+.2f}, SpotPerp={mp_l5.get('spot_perp_regime', 'N/A')}, "
         f"Path={mp_l5.get('path_causality', 'N/A')}, Spoof={mp_l5.get('spoof_side', 'NONE')}, "
         f"Macro={mp_l5.get('live_macro_regime', 'N/A')}."
     )
     mem_block = f"\nAI Learning Memory: {memory_context}" if memory_context else ""
     prompt = (
-        f"{symbol}: {direction} @ ${entry:.4f}, SL=${sl:.4f}({sl_pct:.2f}%), "
-        f"TP=${tp:.4f}(RRR 1:{rrr_val}), Setup={setup_name}, Confluence={conf_cnt}, "
+        f"{symbol}: {direction} @ ${_fmt_px(entry)}, SL=${_fmt_px(sl)}({sl_pct:.2f}%), "
+        f"TP=${_fmt_px(tp)}(RRR 1:{rrr_val}), Setup={setup_name}, Confluence={conf_cnt}, "
         f"Confidence={prob}%, Risk {risk_score}/{risk_max}.{ortho_l5}{mem_block}\n"
         f"APPROVE or REJECT? Output ONLY JSON."
     )
@@ -2642,7 +2763,7 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
     current_min_confidence = cfg.get("min_confidence_score", 65)
     current_min_rrr = cfg.get("min_risk_reward_ratio", 1.5)
 
-    # Preserve AI-governed parameters and distinct TP1 Lock / TP2 Runner levels
+    # Preserve AI-governed parameters and distinct TP1 Lock / TP2 Runner levels (adaptive precision, never collapses <$0.01 coins!)
     tp_val2 = float(result.get("take_profit_2") or result.get("take_profit") or plan_result.get("take_profit_2") or plan_result.get("take_profit") or 0)
     tp_val1 = float(result.get("take_profit_1") or plan_result.get("take_profit_1") or 0)
     ent_g = float(result.get("entry_price") or plan_result.get("entry_price") or 0)
@@ -2650,32 +2771,42 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
     d_sgn_g = -1.0 if str(result.get("direction") or "").upper() == "SHORT" else 1.0
     sl_del_g = abs(ent_g - sl_g) if (ent_g > 0 and sl_g > 0) else (ent_g * 0.012)
     _tp1_r_g = float(((cfg.get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
-    if ent_g > 0 and tp_val2 > 0 and (tp_val1 <= 0 or abs(tp_val2 - tp_val1) < max(1e-8, ent_g * 0.0015)):
-        tp_val1 = round(ent_g + d_sgn_g * _tp1_r_g * sl_del_g, 6)
-    result["take_profit"] = round(tp_val2, 6) if tp_val2 > 0 else 0
-    result["take_profit_1"] = round(tp_val1, 6) if tp_val1 > 0 else 0
-    result["take_profit_2"] = round(tp_val2, 6) if tp_val2 > 0 else 0
+    if ent_g > 0 and tp_val2 > 0 and (tp_val1 <= 0 or abs(tp_val2 - tp_val1) < max(1e-10, ent_g * 0.0015)):
+        tp_val1 = _round_px(ent_g + d_sgn_g * _tp1_r_g * sl_del_g)
+    result["take_profit"] = _round_px(tp_val2) if tp_val2 > 0 else 0
+    result["take_profit_1"] = _round_px(tp_val1) if tp_val1 > 0 else 0
+    result["take_profit_2"] = _round_px(tp_val2) if tp_val2 > 0 else 0
     result["order_type"] = result.get("order_type") or plan_result.get("order_type", "MARKET")
     result["limit_price"] = result.get("limit_price") or plan_result.get("limit_price", result.get("entry_price", 0))
-    # ENFORCE FIXED 20x LEVERAGE — always, no exceptions
-    result["leverage"] = FIXED_LEVERAGE
+    _gear_g = _get_active_gear_profile(cfg)
+    result["leverage"] = int(_gear_g.get("leverage") or FIXED_LEVERAGE)
 
     reasons = []
 
-    # Gate 1: Confidence < min
-    conf = result.get("confidence_score", 0)
+    # Gate 1: Confidence < min (safe numeric coercion so string/None LLM values never crash)
+    try:
+        conf = float(result.get("confidence_score") or 0)
+    except (TypeError, ValueError):
+        conf = 0.0
+    result["confidence_score"] = conf
     if conf < current_min_confidence:
         result["status"] = "REJECTED"
         reasons.append(f"Confidence score {conf}% di bawah batas {current_min_confidence}%")
 
     # Gate 2: If max_budget_idr > 0 cap to it; 0 means dynamic wallet-based (no cap)
-    if current_max_budget > 0 and result.get("position_size_idr", 0) > current_max_budget:
+    try:
+        _pos_idr_g = float(result.get("position_size_idr") or 0)
+    except (TypeError, ValueError):
+        _pos_idr_g = 0.0
+    if current_max_budget > 0 and _pos_idr_g > current_max_budget:
         result["position_size_idr"] = current_max_budget
-    elif result.get("position_size_idr", 0) < 0:
+    elif _pos_idr_g < 0:
         result["position_size_idr"] = 0   # 0 triggers dynamic wallet sizing in auto_trader
+    else:
+        result["position_size_idr"] = _pos_idr_g
 
-    # Gate 3: Leverage LOCKED at 20x (user mandate)
-    result["leverage"] = FIXED_LEVERAGE
+    # Gate 3: Leverage follows active Gear profile (G1 20x / G2 12x / G3 8x)
+    result["leverage"] = int(_gear_g.get("leverage") or FIXED_LEVERAGE)
 
     # Gate 4: NO_CLEAR_SETUP or Direction NONE = REJECT
     if result.get("direction", "NONE") == "NONE" or setup_result.get("setup_name") == "NO_CLEAR_SETUP":
@@ -2688,9 +2819,9 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         reasons.append("Trading plan SKIP")
 
     # Gate 6: Risk audit must pass at least 6/max_score checks (aligned strictly with Layer 4 SOP!)
-    risk_max = int(risk_result.get("max_score", 8) or 8)
+    risk_max = int(float(risk_result.get("max_score") or 8))
     if "total_score" in risk_result and risk_result.get("total_score") is not None:
-        risk_score = int(risk_result.get("total_score") or 0)
+        risk_score = int(float(risk_result.get("total_score") or 0))
     elif "pass_rate_pct" in risk_result and risk_result.get("pass_rate_pct") is not None:
         risk_score = int(round((float(risk_result.get("pass_rate_pct") or 0.0) / 100.0) * risk_max))
     else:
@@ -2700,20 +2831,22 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         result["status"] = "REJECTED"
         reasons.append(f"Risk audit hanya lolos {risk_score}/{risk_max} (minimum ketat SOP {min_risk_pass}/{risk_max})")
 
-    # Gate 6b: Confluence count minimum 2 (real markets rarely have 3+ perfect confluences)
-    confluence_count = setup_result.get("confluence_count", 0)
+    # Gate 6b: Confluence count minimum 2 (safe int coercion)
+    try:
+        confluence_count = int(float(setup_result.get("confluence_count") or 0))
+    except (TypeError, ValueError):
+        confluence_count = 0
     if confluence_count < 2 and setup_result.get("setup_name") != "NO_CLEAR_SETUP":
         result["status"] = "REJECTED"
         reasons.append(f"Hanya {confluence_count} confluence (minimum 2)")
 
-    # Gate 7: ZERO critical risk failures allowed on 20x leveraged trades!
-    cf = risk_result.get("critical_failures", [])
-    real_cf = [c for c in cf if c and str(c).upper() != "PARSE_FAILURE"]
+    # Gate 7: ZERO critical risk failures allowed (sanitized so None / "None" / ["None"] never crashes or falsely rejects!)
+    real_cf = _clean_critical_failures(risk_result.get("critical_failures"))
     if len(real_cf) >= 1:
         result["status"] = "REJECTED"
         reasons.append(f"Terdapat {len(real_cf)} kegagalan risiko kritis (SOP toleransi = 0): {', '.join(map(str, real_cf))}")
 
-    # Gate 8: RRR check (prefer actual price geometry over possibly stale LLM string)
+    # Gate 8: RRR check with IEEE-754 float epsilon (prevents exact 1:1.80 -> 1.799999999999993 false rejection!)
     if result.get("direction", "NONE") != "NONE":
         try:
             _ent8 = float(result.get("entry_price") or plan_result.get("entry_price") or 0)
@@ -2728,7 +2861,7 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 parts = rrr_str.split(":")
                 if len(parts) == 2 and float(parts[0]) > 0:
                     rrr_val = float(parts[1]) / float(parts[0])
-            if rrr_val is not None and rrr_val < current_min_rrr:
+            if rrr_val is not None and rrr_val < (current_min_rrr - 0.005):
                 result["status"] = "REJECTED"
                 reasons.append(f"Risk-to-Reward 1:{rrr_val:.2f} di bawah rasio minimum 1:{current_min_rrr}")
         except Exception as exc:
@@ -2748,18 +2881,25 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             result["status"] = "REJECTED"
             reasons.append(f"Quant Score {c_score:.1f}/100 bullish (>58) — tidak mendukung SHORT")
 
-    # Gate 10: SL corridor [min_sl_pct .. max_sl_pct] (prevents both instant stop-hunt AND 20x liquidation!)
+    # Gate 10: SL corridor [min_sl_pct .. max_sl_pct] aligned strictly with HardRiskEngine (+0.02 tolerance, blocks zero prices!)
     min_sl = float(cfg.get("min_sl_pct", 0.90) or 0.90)
     max_sl = float(cfg.get("max_sl_pct", 2.25) or 2.25)
     try:
-        entry = float(result.get("entry_price", 0))
-        sl = float(result.get("stop_loss", 0))
-        if entry > 0 and sl > 0:
+        entry = float(result.get("entry_price") or plan_result.get("entry_price") or 0)
+        sl = float(result.get("stop_loss") or plan_result.get("stop_loss") or 0)
+        if entry > 0 and not result.get("entry_price"):
+            result["entry_price"] = entry
+        if sl > 0 and not result.get("stop_loss"):
+            result["stop_loss"] = sl
+        if result.get("direction", "NONE") in ("LONG", "SHORT") and (entry <= 0 or sl <= 0):
+            result["status"] = "REJECTED"
+            reasons.append(f"Invalid zero price levels (entry={entry}, sl={sl})")
+        elif entry > 0 and sl > 0:
             sl_dist_pct = abs(entry - sl) / entry * 100.0
-            if sl_dist_pct > max_sl + 0.05:
+            if sl_dist_pct > max_sl + 0.02:
                 result["status"] = "REJECTED"
-                reasons.append(f"SL distance {sl_dist_pct:.2f}% melebihi batas likuidasi 20x ({max_sl}%)")
-            elif sl_dist_pct < max(0.45, min_sl - 0.05):
+                reasons.append(f"SL distance {sl_dist_pct:.2f}% melebihi batas likuidasi ({max_sl}%)")
+            elif sl_dist_pct < max(0.35, min_sl - 0.02):
                 result["status"] = "REJECTED"
                 reasons.append(f"SL distance {sl_dist_pct:.2f}% terlalu sempit di bawah koridor SOP ({min_sl}%) — rawan stop-hunt")
     except Exception as exc:
@@ -2887,10 +3027,17 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             _setup_u = str(setup_result.get("setup_name") or result.get("setup_name") or "").upper()
             _stat_reg_u = str(mp.get("statistical_regime") or "NORMAL").upper()
             _adx_g = float(mp.get("adx_14") or 0.0)
-            _bb_pb = (scan_data.get("bollinger_1h") or {}).get("percent_b")
-            _bb_pb_raw = float(_bb_pb) if _bb_pb is not None else 0.50
-            # market_data.calculate_bollinger_bands emits 0..100% scale; normalize to 0..1 fraction!
-            _bb_pb_v = (_bb_pb_raw / 100.0) if abs(_bb_pb_raw) > 2.0 else _bb_pb_raw
+            _bb_dict = scan_data.get("bollinger_1h") or {}
+            _bb_u = float(_bb_dict.get("upper") or 0.0)
+            _bb_l = float(_bb_dict.get("lower") or 0.0)
+            _px_bb = float(scan_data.get("price") or e_px or 0.0)
+            if _bb_u > _bb_l > 0.0 and _px_bb > 0.0:
+                _bb_pb_v = (_px_bb - _bb_l) / (_bb_u - _bb_l)
+            else:
+                _bb_pb = _bb_dict.get("percent_b")
+                _bb_pb_raw = float(_bb_pb) if _bb_pb is not None else 0.50
+                # market_data.calculate_bollinger_bands emits 0..100% scale; normalize to 0..1 fraction!
+                _bb_pb_v = (_bb_pb_raw / 100.0) if abs(_bb_pb_raw) > 2.0 else _bb_pb_raw
 
             # 1) Do NOT chase mid-range breakouts/trend-continuation inside a proven MEAN_REVERT range
             if ("MEAN_REVERT" in _stat_reg_u or hurst_h < 0.44) and (0.0 < _adx_g < 20.0):
@@ -3032,29 +3179,30 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         mp["sl_liq_original"] = sl_px
                         mp["sl_liq_shielded_to"] = new_sl_rounded
                 elif valid_side and rec_dist_pct > max_sl_cap:
-                    # Synthetic heatmap buffer exceeds max_sl_pct: cap SL safely at max_sl_cap instead of killing valid setups
+                    # Synthetic heatmap buffer exceeds max_sl_pct: cap SL strictly inside (max_sl_cap - 0.02) so rounding NEVER exceeds HardRiskEngine!
                     d_sgn_sh = -1.0 if direction == "SHORT" else 1.0
-                    capped_sl = round(e_px * (1.0 - d_sgn_sh * (max_sl_cap / 100.0)), 6)
+                    safe_cap_pct = max(0.50, max_sl_cap - 0.02)
+                    capped_sl = _round_px(e_px * (1.0 - d_sgn_sh * (safe_cap_pct / 100.0)))
                     cap_sl_d = abs(e_px - capped_sl)
                     rrr_cap = abs(tp_px - e_px) / cap_sl_d if (tp_px > 0 and cap_sl_d > 1e-12) else current_min_rrr
                     if rrr_cap < current_min_rrr:
-                        ext_tp2_c = round(e_px + d_sgn_sh * current_min_rrr * cap_sl_d, 6)
+                        ext_tp2_c = _round_px(e_px + d_sgn_sh * (current_min_rrr + 0.02) * cap_sl_d)
                         ext_tp2_c_pct = (abs(ext_tp2_c - e_px) / e_px) * 100.0 if e_px > 0 else 999.0
                         if ext_tp2_c_pct <= 5.0 and ext_tp2_c > 0:
                             tp_px = ext_tp2_c
                             result["take_profit"] = ext_tp2_c
                             result["take_profit_2"] = ext_tp2_c
-                            rrr_cap = current_min_rrr
-                    if rrr_cap >= current_min_rrr - 1e-6:
+                            rrr_cap = abs(ext_tp2_c - e_px) / cap_sl_d if cap_sl_d > 1e-12 else current_min_rrr
+                    if rrr_cap >= current_min_rrr - 0.005:
                         result["stop_loss"] = capped_sl
-                        result["take_profit_1"] = round(e_px + d_sgn_sh * _tp1_r_g * cap_sl_d, 6)
+                        result["take_profit_1"] = _round_px(e_px + d_sgn_sh * _tp1_r_g * cap_sl_d)
                         result["risk_reward_ratio"] = f"1:{round(rrr_cap, 2)}"
                         mp["sl_liq_shielded"] = True
                         mp["sl_liq_shield_capped"] = True
                         mp["sl_liq_original"] = sl_px
                         mp["sl_liq_shielded_to"] = capped_sl
                     else:
-                        mp["sl_liq_shield_advisory"] = f"Synthetic liq cluster near ${sl_px:.4f} (safe SL {rec_dist_pct:.2f}% > cap {max_sl_cap:.2f}%)"
+                        mp["sl_liq_shield_advisory"] = f"Synthetic liq cluster near ${_fmt_px(sl_px)} (safe SL {rec_dist_pct:.2f}% > cap {max_sl_cap:.2f}%)"
     except Exception as exc:
         logger.warning("Gate 12 institutional anti-trap check error: %s", exc)
 
@@ -3145,18 +3293,21 @@ def evaluate_strict_sop_checklist(result: dict, cfg: dict = None) -> dict:
 
     # 6. Layer 4 Risk Audit >= 6/8 & ZERO Critical Failures
     if isinstance(risk, dict) and ("total_score" in risk or "pass_rate_pct" in risk or "critical_failures" in risk):
-        r_max = int(risk.get("max_score", 8) or 8)
-        r_sc = int(risk.get("total_score") or round((float(risk.get("pass_rate_pct") or 0) / 100.0) * r_max))
-        real_cf = [c for c in (risk.get("critical_failures") or []) if c and str(c).upper() != "PARSE_FAILURE"]
+        r_max = int(float(risk.get("max_score") or 8))
+        if risk.get("total_score") is not None:
+            r_sc = int(float(risk.get("total_score")))
+        else:
+            r_sc = int(round((float(risk.get("pass_rate_pct") or 0) / 100.0) * r_max))
+        real_cf = _clean_critical_failures(risk.get("critical_failures"))
         r_ok = (r_sc >= min(6, r_max)) and (len(real_cf) == 0)
         _add("SOP_06_RISK_AUDIT", r_ok, f"score={r_sc}/{r_max}, critical_failures={len(real_cf)}")
     else:
         _add("SOP_06_RISK_AUDIT", True, "layer4_risk omitted (unit mock)")
 
-    # 7. SL Corridor [min_sl_pct .. max_sl_pct] & Actual RRR >= min_rrr
+    # 7. SL Corridor [min_sl_pct .. max_sl_pct] & Actual RRR >= min_rrr (aligned 1:1 with HardRiskEngine +0.03 tolerance)
     sl_dist_pct = (abs(entry_px - sl_px) / entry_px * 100.0) if (entry_px > 0 and sl_px > 0) else 0.0
     act_rrr = (abs(tp_px - entry_px) / abs(entry_px - sl_px)) if (entry_px > 0 and sl_px > 0 and tp_px > 0 and abs(entry_px - sl_px) > 1e-12) else 0.0
-    sl_ok = (max(0.45, min_sl_pct - 0.05) <= sl_dist_pct <= (max_sl_pct + 0.05))
+    sl_ok = (max(0.35, min_sl_pct - 0.03) <= sl_dist_pct <= (max_sl_pct + 0.03))
     rrr_ok = (act_rrr >= (min_rrr - 0.05))
     _add("SOP_07_SL_AND_RRR", sl_ok and rrr_ok, f"SL={sl_dist_pct:.2f}% [{min_sl_pct:.2f}-{max_sl_pct:.2f}%], RRR=1:{act_rrr:.2f} (min 1:{min_rrr:.2f})")
 
@@ -3430,7 +3581,12 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                         from features.hmm_drift import load_conformal_filter
                         sg = load_conformal_filter(alpha_target=float(sniper_cfg.get("conformal_alpha_target", 0.18)))
                         _c_ok, _c_reason, _c_info = sg.evaluate_gate(cal_p)
-                        conformal_set = list(_c_info.get("prediction_set") or ["WIN"])
+                        # Preserve empty set [] explicitly — NEVER turn empty-set ambiguity into fake ["WIN"]!
+                        conformal_set = list(_c_info["prediction_set"]) if isinstance(_c_info, dict) and "prediction_set" in _c_info else []
+                        conformal_ok = bool(_c_ok)
+                        if not conformal_ok and final_call.get("status") == "APPROVED":
+                            final_call["status"] = "REJECTED"
+                            final_call["final_reason"] = f"{final_call.get('final_reason', '')} [CONFORMAL VETO: {_c_reason or 'AMBIGUOUS_SET'}]"
                 except Exception as conf_exc:
                     logger.warning("Conformal filter evaluation failed: %s", conf_exc)
 
@@ -3469,7 +3625,12 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     if _p_tp1_sl < fpt_min_p:
                         _veto_reasons.append(f"First-Passage P(TP1<SL) {_p_tp1_sl:.1f}% < {fpt_min_p:.0f}%")
                     _c_score_g13 = float(((scan_summary.get("quant_factors") or {}).get("composite_quant_score", 50.0)) or 50.0)
-                    if _pref_dir in ("LONG", "SHORT") and _fc_dir in ("LONG", "SHORT") and _pref_dir != _fc_dir and (abs(_obi20) > 0.12 or abs(_c_score_g13 - 50.0) >= 4.0):
+                    # Signed directional conflict: block LONG only when OFI/QScore is genuinely BEARISH (and SHORT only when BULLISH!)
+                    _signed_conflict = (
+                        (_fc_dir == "LONG" and (_obi20 < -0.12 or _c_score_g13 <= 46.0))
+                        or (_fc_dir == "SHORT" and (_obi20 > 0.12 or _c_score_g13 >= 54.0))
+                    )
+                    if _pref_dir in ("LONG", "SHORT") and _fc_dir in ("LONG", "SHORT") and _pref_dir != _fc_dir and _signed_conflict:
                         _veto_reasons.append(f"Konflik arah AI ({_fc_dir}) vs Matematika ({_pref_dir}, QScore={_c_score_g13:.1f}, OFI={_obi20:+.2f})")
                     if _veto_reasons:
                         final_call["status"] = "REJECTED"

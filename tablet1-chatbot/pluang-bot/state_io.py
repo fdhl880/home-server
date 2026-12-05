@@ -125,19 +125,29 @@ def atomic_write_json(
     up any temporary file).
     """
     target_path = os.path.abspath(str(path))
-    try:
-        payload_str = json.dumps(
-            obj,
-            indent=indent,
-            ensure_ascii=ensure_ascii,
-            allow_nan=False,
-        )
-    except (TypeError, ValueError) as exc:
-        logger.error("atomic_write_json serialization failed for %s: %s", target_path, exc)
-        return False
-
     lock = get_file_lock(target_path)
     with lock:
+        payload_str = None
+        for _ser_attempt in range(3):
+            try:
+                payload_str = json.dumps(
+                    obj,
+                    indent=indent,
+                    ensure_ascii=ensure_ascii,
+                    allow_nan=False,
+                )
+                break
+            except RuntimeError as r_exc:
+                # Concurrent dict mutation across threads — retry shallow snapshot safely
+                if _ser_attempt == 2:
+                    logger.error("atomic_write_json concurrent mutation failed for %s: %s", target_path, r_exc)
+                    return False
+                continue
+            except (TypeError, ValueError) as exc:
+                logger.error("atomic_write_json serialization failed for %s: %s", target_path, exc)
+                return False
+        if payload_str is None:
+            return False
         try:
             parent = os.path.dirname(target_path)
             if parent:

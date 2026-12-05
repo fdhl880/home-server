@@ -303,15 +303,26 @@ def format_pipeline_report(res: dict):
     return text, status
 
 def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str = None):
-    """Execute real trade on Binance Futures (20x ISOLATED)"""
-    raw_sym = symbol.upper().strip().replace("USDT", "-USD")
-    if not raw_sym.endswith("-USD"):
-        raw_sym = raw_sym + "-USD"
-    pair = raw_sym.replace("-USD", "USDT")
-    
+    """Execute real trade on Binance Futures (Gear-aware ISOLATED with full SOP + Risk Caps)"""
+    try:
+        from market_data import normalize_symbol_to_pair
+        pair = normalize_symbol_to_pair(symbol)
+    except Exception:
+        pair = symbol.upper().strip().replace("-USD", "")
+        if not pair.endswith("USDT"):
+            pair = pair + "USDT"
+    raw_sym = pair[:-4] + "-USD" if pair.endswith("USDT") else (symbol.upper().strip() + "-USD")
+
     cfg = get_trading_config()
     max_budget = cfg.get("max_budget_idr", 0)
-    leverage = 20
+    # Honor active Auto Gear-Shift leverage instead of hardcoding 20x
+    leverage = int(cfg.get("fixed_leverage", 20) or 20)
+    try:
+        g_st = read_json_safe(os.path.join(RESULTS_DIR, "gear_state.json"), default=None, strict_on_corrupt=False, expected_type=dict)
+        if isinstance(g_st, dict) and isinstance(g_st.get("active_profile"), dict) and g_st["active_profile"].get("leverage"):
+            leverage = int(g_st["active_profile"]["leverage"])
+    except Exception:
+        pass
     margin_type = cfg.get("margin_type", "ISOLATED")
     order_type = cfg.get("order_type", "MARKET")
 
@@ -359,6 +370,16 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
             answer_callback(callback_query_id, f"Posisi {pair} sudah aktif!", show_alert=False)
         send_telegram_message(chat_id, msg)
         return True
+
+    all_open_tg = [p for p in positions if isinstance(p, dict) and p.get("status") == "OPEN"]
+    max_conc_tg = max(1, int(cfg.get("max_concurrent_positions", 1) or 1))
+    if len(all_open_tg) >= max_conc_tg:
+        open_syms = ", ".join(str(p.get("binance_pair") or p.get("symbol") or "?") for p in all_open_tg)
+        msg_c = f"🛡️ <b>KAPASITAS POSISI PENUH ({len(all_open_tg)}/{max_conc_tg})!</b>\nPosisi aktif: <code>{_esc_html(open_syms)}</code>. Tutup dulu sebelum membuka <code>{pair}</code>."
+        if callback_query_id:
+            answer_callback(callback_query_id, "Diblokir: Kapasitas posisi penuh!", show_alert=True)
+        send_telegram_message(chat_id, msg_c)
+        return False
 
     # 1. Check Binance Futures Client
     bn_client = get_binance_client()
@@ -486,7 +507,7 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
             config=cfg
         )
 
-        is_synced = execution_result.get("binance_synced", False)
+        is_synced = bool(execution_result.get("binance_synced", False)) and str(execution_result.get("status", "")).upper() != "SKIPPED_ALREADY_OPEN"
 
         if is_synced:
             # Record position in active_positions.json atomically via state_io
@@ -564,9 +585,11 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
                     "trade_id": new_pos["id"],
                     "symbol": pair,
                     "direction": direction,
+                    "entry_fill": eff_entry,
                     "entry_price": eff_entry,
                     "sl_plan": new_pos["stop_loss"],
                     "tp_plan": new_pos["take_profit"],
+                    "qty": float(new_pos.get("quantity") or 0),
                     "quantity": float(new_pos.get("quantity") or 0),
                     "leverage": eff_lev,
                     "margin_usdt": eff_size_usd,
@@ -577,12 +600,6 @@ def execute_trade_with_binance(symbol: str, chat_id: int, callback_query_id: str
                 })
             except Exception as j_exc:
                 logger.debug("Journal open_trade skipped on /konfirmasi: %s", j_exc)
-
-            try:
-                from ai.trade_memory import get_trade_memory_engine
-                get_trade_memory_engine().record_open(new_pos)
-            except Exception as tm_exc:
-                logger.debug("AI trade memory record_open skipped on /konfirmasi: %s", tm_exc)
 
             if callback_query_id:
                 answer_callback(callback_query_id, f"Order {pair} berhasil dibuka di Binance Futures!", show_alert=False)
@@ -1784,7 +1801,13 @@ def handle_memory_command(chat_id):
         synced_now = 0
         if bn and hasattr(bn, "get_income_history") and hasattr(bn, "get_user_trades"):
             try:
-                synced_now = mem.sync_binance_closed_history(bn, days=14, min_interval_sec=300.0)
+                from auto_trader import _train_learners_from_binance_backfill
+                synced_now = mem.sync_binance_closed_history(
+                    bn,
+                    days=14,
+                    min_interval_sec=300.0,
+                    on_new_close_callback=_train_learners_from_binance_backfill,
+                )
             except Exception:
                 synced_now = 0
 
@@ -1993,19 +2016,26 @@ def start_bot_listener():
                             coin = parts[1].upper().strip().replace("-USD", "").replace("USDT", "")
                             threading.Thread(target=execute_trade_with_binance, args=(coin, chat_id), daemon=True).start()
                         else:
-                            # Look for latest approved signal
+                            # Look for freshest (<=15 min) approved signal sorted by newest mtime first
                             latest_approved = None
                             if os.path.exists(RESULTS_DIR):
-                                for f in os.listdir(RESULTS_DIR):
-                                    if f.endswith("_latest.json"):
-                                        try:
-                                            with open(os.path.join(RESULTS_DIR, f), "r", encoding="utf-8") as jf:
-                                                sd = json.load(jf)
-                                                if sd.get("layer5_final_call", {}).get("status") == "APPROVED":
-                                                    latest_approved = sd.get("symbol")
-                                                    break
-                                        except Exception:
-                                            pass
+                                _now_cf = time.time()
+                                _cand_files = sorted(
+                                    [os.path.join(RESULTS_DIR, f) for f in os.listdir(RESULTS_DIR) if f.endswith("_latest.json")],
+                                    key=lambda p: os.path.getmtime(p),
+                                    reverse=True,
+                                )
+                                for fpath in _cand_files:
+                                    try:
+                                        if (_now_cf - os.path.getmtime(fpath)) > 900.0:
+                                            continue
+                                        with open(fpath, "r", encoding="utf-8") as jf:
+                                            sd = json.load(jf)
+                                            if str(sd.get("layer5_final_call", {}).get("status") or "").upper() in ("APPROVED", "APPROVED_BY_COMMITTEE"):
+                                                latest_approved = sd.get("symbol")
+                                                break
+                                    except Exception:
+                                        pass
                             if latest_approved:
                                 threading.Thread(target=execute_trade_with_binance, args=(latest_approved, chat_id), daemon=True).start()
                             else:

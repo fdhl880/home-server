@@ -263,21 +263,26 @@ def evaluate_pillar1_momentum(closes: np.ndarray, highs: np.ndarray, lows: np.nd
                       for i in range(max(1, n - st_p), n)]
         atr_val = float(np.mean(recent_trs)) if recent_trs else curr * 0.02
         # Walk trailing Supertrend over the latest window so downtrends flip bearish accurately
-        start_idx = max(1, n - max(st_p * 2, 24))
-        final_upper = (highs[start_idx] + lows[start_idx]) / 2.0 + st_mult * atr_val
-        final_lower = (highs[start_idx] + lows[start_idx]) / 2.0 - st_mult * atr_val
-        st_bullish = bool(closes[start_idx] >= (highs[start_idx] + lows[start_idx]) / 2.0)
-        for i in range(start_idx + 1, n):
-            hl2_i = (highs[i] + lows[i]) / 2.0
-            bu = hl2_i + st_mult * atr_val
-            bl = hl2_i - st_mult * atr_val
-            prev_c = closes[i - 1]
-            final_upper = bu if (bu < final_upper or prev_c > final_upper) else final_upper
-            final_lower = bl if (bl > final_lower or prev_c < final_lower) else final_lower
-            if st_bullish and closes[i] < final_lower:
-                st_bullish = False
-            elif (not st_bullish) and closes[i] > final_upper:
-                st_bullish = True
+        if n <= 1:
+            st_bullish = True
+            final_upper = curr * 1.02
+            final_lower = curr * 0.98
+        else:
+            start_idx = min(n - 1, max(1, n - max(st_p * 2, 24)))
+            final_upper = (highs[start_idx] + lows[start_idx]) / 2.0 + st_mult * atr_val
+            final_lower = (highs[start_idx] + lows[start_idx]) / 2.0 - st_mult * atr_val
+            st_bullish = bool(closes[start_idx] >= (highs[start_idx] + lows[start_idx]) / 2.0)
+            for i in range(start_idx + 1, n):
+                hl2_i = (highs[i] + lows[i]) / 2.0
+                bu = hl2_i + st_mult * atr_val
+                bl = hl2_i - st_mult * atr_val
+                prev_c = closes[i - 1]
+                final_upper = bu if (bu < final_upper or prev_c > final_upper) else final_upper
+                final_lower = bl if (bl > final_lower or prev_c < final_lower) else final_lower
+                if st_bullish and closes[i] < final_lower:
+                    st_bullish = False
+                elif (not st_bullish) and closes[i] > final_upper:
+                    st_bullish = True
         active_band = final_lower if st_bullish else final_upper
         factors[f"supertrend_{st_p}_{st_mult}_state"] = 1.0 if st_bullish else -1.0
         factors[f"supertrend_{st_p}_{st_mult}_dist"] = round(((curr - active_band) / curr) * 100.0, 4) if curr > 0 else 0.0
@@ -782,13 +787,14 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
 
     # 5. Choppiness Index (CHOP) across 4 horizons (8 factors)
     for ch_p in [10, 14, 20, 30]:
-        if n >= ch_p:
-            tr_sum = sum(tr_series[-ch_p:]) if len(tr_series) >= ch_p else 1.0
-            max_h = np.max(highs[-ch_p:])
-            min_l = np.min(lows[-ch_p:])
+        if n > ch_p and len(tr_series) >= ch_p:
+            tr_sum = float(sum(tr_series[-ch_p:]))
+            max_h = float(np.max(highs[-ch_p:]))
+            min_l = float(np.min(lows[-ch_p:]))
             hl_diff = max_h - min_l
-            if hl_diff > 0:
-                chop = 100.0 * math.log10(_safe_div(tr_sum, hl_diff)) / math.log10(float(ch_p))
+            ratio_ch = _safe_div(tr_sum, hl_diff, default=0.0)
+            if hl_diff > 0 and ratio_ch > 1e-12:
+                chop = 100.0 * math.log10(ratio_ch) / math.log10(float(ch_p))
             else:
                 chop = 50.0
         else:

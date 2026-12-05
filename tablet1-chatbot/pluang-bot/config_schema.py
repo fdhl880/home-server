@@ -33,6 +33,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "min_liq_to_sl_ratio": 2.0,
     "min_confidence_score": 68,
     "min_risk_reward_ratio": 1.8,
+    "min_rrr_net": 1.45,
     "min_ev_r": 0.20,
     "max_drawdown_pct": 25.0,
     "breaker_daily_dd_pct": 15.0,

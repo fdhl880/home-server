@@ -732,7 +732,7 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
                 "math_proof": {"p_math_pct": 71.0, "hurst_exponent": 0.41, "adx_14": 15.0, "rsi_15m": 62.0},
             }
             snap = mem.record_open(pos1)
-            self.assertEqual(len(snap["quant_feature_vector"]), 12)
+            self.assertEqual(len(snap["quant_feature_vector"]), 15)
             self.assertIsNotNone(mem.lookup_open_record(pos_id="POS_MEM_1"))
 
             # 2) Record 2 losses on SOL-USD -> small sample (n=2) must stay ADVISORY (DO NOT block valid SOP!)
@@ -783,7 +783,7 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
             ing2 = mem.sync_binance_closed_history(fake_bn, days=14, min_interval_sec=0.0)
             self.assertEqual(ing1, 1)
             self.assertEqual(ing2, 0, "Duplicate Binance orderId must NEVER be double-counted")
-            self.assertEqual(len(synthesize_feature_vector_from_pos({"direction": "SHORT", "entry_price": 100.0, "stop_loss": 101.2})), 12)
+            self.assertEqual(len(synthesize_feature_vector_from_pos({"direction": "SHORT", "entry_price": 100.0, "stop_loss": 101.2})), 15)
 
             # 4) Verify _update_closed_loop_learners trains meta_ensemble even when quant_feature_vector is missing!
             orig_res = at.RESULTS_DIR

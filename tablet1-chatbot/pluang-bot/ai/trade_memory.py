@@ -41,15 +41,19 @@ DEFAULT_AI_MEMORY_PATH = os.path.join(BASE_DIR, "results", "ai_trade_memory.json
 _MEM_LOCK = threading.RLock()
 
 
-def synthesize_feature_vector_from_pos(pos: Dict[str, Any]) -> List[float]:
+def synthesize_feature_vector_from_pos(pos: Dict[str, Any], target_dim: int = 15) -> List[float]:
     """
-    Build a deterministic 12-dim normalized feature vector when an auto-imported
-    or exchange-synced position lacks `quant_feature_vector`, ensuring Brain-1
-    (TabularMetaModel), Brain-2 (EpisodicMarketMemory), and Brain-3 ALWAYS train.
+    Build a deterministic 15-dim normalized feature vector (matching pipeline.extract_quant_feature_vector)
+    when an auto-imported or exchange-synced position lacks `quant_feature_vector`, ensuring Brain-1
+    (TabularMetaModel, feature_dim=15), Brain-2 (EpisodicMarketMemory), and Brain-3 ALWAYS train
+    WITHOUT dimension-mismatch weight wipeouts!
     """
     existing = pos.get("quant_feature_vector")
     if isinstance(existing, list) and len(existing) >= 10:
-        return [round(float(x), 5) for x in existing[:12]]
+        vec_ex = [round(float(x), 5) for x in existing[:target_dim]]
+        if len(vec_ex) < target_dim:
+            vec_ex.extend([0.0] * (target_dim - len(vec_ex)))
+        return vec_ex
 
     mp = pos.get("math_proof") if isinstance(pos.get("math_proof"), dict) else {}
     dir_sign = 1.0 if str(pos.get("direction", "LONG")).upper() == "LONG" else -1.0
@@ -64,7 +68,11 @@ def synthesize_feature_vector_from_pos(pos: Dict[str, Any]) -> List[float]:
     rsi_15 = float(mp.get("rsi_15m") or 50.0)
     entry_px = float(pos.get("entry_price") or 0.0)
     sl_px = float(pos.get("init_stop_loss") or pos.get("stop_loss") or 0.0)
+    tp_px = float(pos.get("take_profit_2") or pos.get("take_profit") or 0.0)
     sl_pct = (abs(entry_px - sl_px) / entry_px * 100.0) if (entry_px > 0 and sl_px > 0) else 1.2
+    rrr_v = (abs(tp_px - entry_px) / abs(entry_px - sl_px)) if (entry_px > 0 and sl_px > 0 and tp_px > 0 and abs(entry_px - sl_px) > 1e-12) else 2.0
+    cvd_r = float(mp.get("agg_cvd_1000_ratio") or 0.0)
+    vol_ann = float(mp.get("realized_vol_ann_pct") or 55.0)
 
     vec = [
         round(max(-1.0, min(1.0, (p_math - 50.0) / 50.0)), 5),
@@ -79,8 +87,11 @@ def synthesize_feature_vector_from_pos(pos: Dict[str, Any]) -> List[float]:
         round(dir_sign, 5),
         round(max(0.0, min(1.0, sl_pct / 2.5)), 5),
         round(max(0.0, min(1.0, float(pos.get("confidence_score") or 70.0) / 100.0)), 5),
+        round(max(0.0, min(1.0, rrr_v / 4.0)), 5),
+        round(max(-1.0, min(1.0, cvd_r)), 5),
+        round(max(0.0, min(1.0, vol_ann / 150.0)), 5),
     ]
-    return vec
+    return vec[:target_dim]
 
 
 def _derive_trade_lessons(rec: Dict[str, Any]) -> List[str]:
@@ -400,7 +411,7 @@ class AITradeMemoryEngine:
             st = self._load()
             updated = False
             for row in reversed(st.get("closed_trades") or []):
-                if str(row.get("id") or "") == str(pos_id):
+                if str(row.get("trade_id") or row.get("id") or "") == str(pos_id):
                     row["learning_audit"] = learning_audit
                     updated = True
                     break

@@ -88,18 +88,33 @@ class HardRiskEngine:
                 else:
                     cfg[k] = v
 
-        # Enforce locked user mandates (M2 & M3)
+        # Enforce locked user mandates (M2 & M3) — honor explicit caller aliases before DEFAULT_RISK_CONFIG!
+        raw_cfg = config if isinstance(config, dict) else {}
         self.fixed_leverage: int = int(cfg.get("fixed_leverage", 20))
         self.margin_type: str = "ISOLATED"
         self.sizing_mode: str = str(cfg.get("sizing_mode", "ALL_IN")).upper()
         self.all_in_balance_fraction: float = float(cfg.get("all_in_balance_fraction", 0.95))
-        self.fractional_risk_pct: float = float(cfg.get("fractional_risk_pct", cfg.get("risk_pct", 5.0)))
 
-        self.min_sl_distance_pct: float = float(cfg.get("min_sl_distance_pct", cfg.get("min_sl_pct", 0.45)))
-        self.max_sl_distance_pct: float = float(cfg.get("max_sl_distance_pct", cfg.get("max_sl_pct", 2.25)))
+        _frac_risk = raw_cfg.get("fractional_risk_pct")
+        if _frac_risk is None:
+            _frac_risk = raw_cfg.get("risk_pct")
+        self.fractional_risk_pct: float = float(_frac_risk if _frac_risk is not None else DEFAULT_RISK_CONFIG["fractional_risk_pct"])
+
+        _min_sl = raw_cfg.get("min_sl_distance_pct")
+        if _min_sl is None:
+            _min_sl = raw_cfg.get("min_sl_pct")
+        self.min_sl_distance_pct: float = float(_min_sl if _min_sl is not None else DEFAULT_RISK_CONFIG["min_sl_distance_pct"])
+
+        _max_sl = raw_cfg.get("max_sl_distance_pct")
+        if _max_sl is None:
+            _max_sl = raw_cfg.get("max_sl_pct")
+        self.max_sl_distance_pct: float = float(_max_sl if _max_sl is not None else DEFAULT_RISK_CONFIG["max_sl_distance_pct"])
+
         self.min_liq_to_sl_ratio: float = float(cfg.get("min_liq_to_sl_ratio", 2.0))
         self.maintenance_margin_rate: float = float(cfg.get("maintenance_margin_rate", 0.004))
-        self.min_rrr_net: float = float(cfg.get("min_rrr_net", cfg.get("min_risk_reward_ratio", 1.60)))
+
+        _min_rrr = raw_cfg.get("min_rrr_net")
+        self.min_rrr_net: float = float(_min_rrr if _min_rrr is not None else 1.45)
         self.min_ev_r: float = float(cfg.get("min_ev_r", 0.20))
         self.max_concurrent_positions: int = int(cfg.get("max_concurrent_positions", 1))
         raw_max_dir = cfg.get("max_same_direction_positions", cfg.get("max_directional_positions"))
@@ -351,7 +366,8 @@ class HardRiskEngine:
         d_tp_frac = abs(tp_price - entry_price) / entry_price
         d_tp_pct = d_tp_frac * 100.0
 
-        if d_sl_pct < self.min_sl_distance_pct - 1e-6 or d_sl_pct > self.max_sl_distance_pct + 1e-6:
+        # Allow tiny 0.03% tick/drift rounding tolerance around [min_sl, max_sl] while liquidation ratio check below still holds hard!
+        if d_sl_pct < max(0.35, self.min_sl_distance_pct - 0.03) or d_sl_pct > self.max_sl_distance_pct + 0.03:
             return {
                 "allowed": False,
                 "reject_reason": "REJECT_SL_DISTANCE_OUT_OF_BOUNDS",
@@ -506,6 +522,16 @@ class HardRiskEngine:
         raw_qty = notional_usdt / entry_price
         steps = math.floor(raw_qty / max(1e-12, step_size) + 1e-9)
         qty = round(steps * step_size, qty_prec) if qty_prec > 0 else float(int(steps * step_size))
+
+        # Allow +1 stepSize bump if floor fell just shy of min_notional/min_qty AND bumped notional still fits inside 98% working balance!
+        max_safe_notional = working_balance * 0.98 * int(self.fixed_leverage)
+        if (qty < min_qty or (qty * entry_price) < min_notional) and step_size > 0:
+            bump_steps = max(steps + 1, math.ceil(max(min_qty, min_notional / max(1e-12, entry_price)) / step_size - 1e-9))
+            bump_qty = round(bump_steps * step_size, qty_prec) if qty_prec > 0 else float(int(bump_steps * step_size))
+            if bump_qty >= min_qty and (bump_qty * entry_price) >= min_notional and (bump_qty * entry_price) <= max_safe_notional:
+                qty = bump_qty
+                notional_usdt = qty * entry_price
+                margin_usdt = notional_usdt / max(1, int(self.fixed_leverage))
 
         if qty < min_qty or (qty * entry_price) < min_notional:
             return {
