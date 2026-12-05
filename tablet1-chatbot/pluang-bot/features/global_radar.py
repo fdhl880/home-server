@@ -164,54 +164,77 @@ def fetch_global_liquidity_radar(
 
     headers = {"User-Agent": "PyrofuelQuantBot/3.0"}
 
-    # 1. Coinbase Spot Ticker
-    try:
-        resp_cb = requests.get(
-            f"https://api.exchange.coinbase.com/products/{base_coin}-USD/ticker",
-            headers=headers,
-            timeout=timeout,
-        )
-        if resp_cb.status_code == 200:
-            cb_data = resp_cb.json()
-            if "price" in cb_data:
-                cb_price = float(cb_data["price"])
-    except Exception as exc:
-        logger.debug("Coinbase ticker fallback for %s: %s", base_coin, exc)
+    def _get_coinbase():
+        try:
+            resp_cb = requests.get(
+                f"https://api.exchange.coinbase.com/products/{base_coin}-USD/ticker",
+                headers=headers,
+                timeout=timeout,
+            )
+            if resp_cb.status_code == 200:
+                cb_data = resp_cb.json()
+                if "price" in cb_data:
+                    return float(cb_data["price"])
+        except Exception as exc:
+            logger.debug("Coinbase ticker fallback for %s: %s", base_coin, exc)
+        return None
 
-    # 2. Bybit V5 Linear Ticker (contains both openInterestValue/openInterest and fundingRate)
-    try:
-        resp_by = requests.get(
-            "https://api.bybit.com/v5/market/tickers",
-            params={"category": "linear", "symbol": sym_u},
-            headers=headers,
-            timeout=timeout,
-        )
-        if resp_by.status_code == 200:
-            by_list = resp_by.json().get("result", {}).get("list", [])
-            if by_list:
-                entry = by_list[0]
-                if "openInterest" in entry:
-                    bybit_oi = float(entry["openInterest"])
-                if "fundingRate" in entry and entry["fundingRate"] != "":
-                    bybit_funding = float(entry["fundingRate"])
-    except Exception as exc:
-        logger.debug("Bybit ticker fallback for %s: %s", sym_u, exc)
+    def _get_bybit():
+        try:
+            resp_by = requests.get(
+                "https://api.bybit.com/v5/market/tickers",
+                params={"category": "linear", "symbol": sym_u},
+                headers=headers,
+                timeout=timeout,
+            )
+            if resp_by.status_code == 200:
+                by_list = resp_by.json().get("result", {}).get("list", [])
+                if by_list:
+                    entry = by_list[0]
+                    oi_v = float(entry["openInterest"]) if "openInterest" in entry else None
+                    fr_v = float(entry["fundingRate"]) if ("fundingRate" in entry and entry["fundingRate"] != "") else None
+                    return oi_v, fr_v
+        except Exception as exc:
+            logger.debug("Bybit ticker fallback for %s: %s", sym_u, exc)
+        return None, None
 
-    # 3. OKX Swap Open Interest
+    def _get_okx():
+        try:
+            inst_id = f"{base_coin}-USDT-SWAP"
+            resp_ok = requests.get(
+                "https://www.okx.com/api/v5/public/open-interest",
+                params={"instType": "SWAP", "instId": inst_id},
+                headers=headers,
+                timeout=timeout,
+            )
+            if resp_ok.status_code == 200:
+                ok_list = resp_ok.json().get("data", [])
+                if ok_list and "oiCcy" in ok_list[0]:
+                    return float(ok_list[0]["oiCcy"])
+        except Exception as exc:
+            logger.debug("OKX OI fallback for %s: %s", base_coin, exc)
+        return None
+
+    from concurrent.futures import ThreadPoolExecutor as _GlobalTPE
+    _ex_gr = _GlobalTPE(max_workers=3)
     try:
-        inst_id = f"{base_coin}-USDT-SWAP"
-        resp_ok = requests.get(
-            "https://www.okx.com/api/v5/public/open-interest",
-            params={"instType": "SWAP", "instId": inst_id},
-            headers=headers,
-            timeout=timeout,
-        )
-        if resp_ok.status_code == 200:
-            ok_list = resp_ok.json().get("data", [])
-            if ok_list and "oiCcy" in ok_list[0]:
-                okx_oi = float(ok_list[0]["oiCcy"])
-    except Exception as exc:
-        logger.debug("OKX OI fallback for %s: %s", base_coin, exc)
+        _f_cb = _ex_gr.submit(_get_coinbase)
+        _f_by = _ex_gr.submit(_get_bybit)
+        _f_ok = _ex_gr.submit(_get_okx)
+        try:
+            cb_price = _f_cb.result(timeout=timeout + 0.5)
+        except Exception:
+            cb_price = None
+        try:
+            bybit_oi, bybit_funding = _f_by.result(timeout=timeout + 0.5)
+        except Exception:
+            bybit_oi, bybit_funding = None, None
+        try:
+            okx_oi = _f_ok.result(timeout=timeout + 0.5)
+        except Exception:
+            okx_oi = None
+    finally:
+        _ex_gr.shutdown(wait=False, cancel_futures=True)
 
     cb_metrics = compute_coinbase_premium(
         coinbase_usd_price=cb_price,

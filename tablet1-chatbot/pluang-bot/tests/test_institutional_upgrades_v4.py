@@ -760,6 +760,43 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
             self.assertIn("Spoof Wall", joined_risks)
             self.assertIn("Kyle's Lambda", joined_risks)
             self.assertIn("Funding 30D Z-score", joined_risks)
+
+            # 5) Anti-Stuck Pre-Filter Guarantee:
+            #    a) Never stalls at 0 coins even when ALL eligible coins hit 3x reject cooldown!
+            #    b) Screens full universe past index #80 when micro-caps flood top-80!
+            #    c) Honors active Gear leverage & live exchangeInfo status filter!
+            import auto_trader as at
+            now_t = time.time()
+            try:
+                at._RECENT_REJECT_TS["BTCUSDT"] = now_t - 60.0
+                at._RECENT_REJECT_STREAK["BTCUSDT"] = 3
+                at._RECENT_REJECT_TS["ETHUSDT"] = now_t - 180.0  # older reject -> rotates first!
+                at._RECENT_REJECT_STREAK["ETHUSDT"] = 3
+                all_rejected_pool = [
+                    {"symbol": "BTC-USD", "pair": "BTCUSDT", "volume_24h_usd": 2e9, "price_change_24h_pct": 2.2, "opportunity_score": 7.0, "high_low_range_pct": 4.0},
+                    {"symbol": "ETH-USD", "pair": "ETHUSDT", "volume_24h_usd": 1e9, "price_change_24h_pct": 2.5, "opportunity_score": 6.8, "high_low_range_pct": 4.2},
+                ]
+                with patch.object(at, "_get_config", return_value={"fixed_leverage": 20, "all_in_balance_fraction": 0.95, "min_prefilter_volume_usd": 70_000_000}):
+                    picked_fb = at._technical_pre_filter(all_rejected_pool, max_ai_coins=2)
+                self.assertEqual(len(picked_fb), 2, "Pre-filter MUST NEVER stall at 0 coins when all majors are in reject cooldown!")
+                self.assertEqual(picked_fb[0]["pair"], "ETHUSDT", "Least-recently-rejected coin must rotate ahead of most-recently-rejected!")
+
+                # Universe beyond #80: 90 illiquid meme micro-caps + 1 liquid LINKUSDT at index #91
+                deep_pool = [
+                    {"symbol": f"MEME{i}-USD", "pair": f"1000MEME{i}USDT", "volume_24h_usd": 1e6, "price_change_24h_pct": 25.0, "opportunity_score": 9.0, "high_low_range_pct": 30.0}
+                    for i in range(90)
+                ] + [
+                    {"symbol": "LINK-USD", "pair": "LINKUSDT", "volume_24h_usd": 250_000_000, "price_change_24h_pct": 2.8, "opportunity_score": 6.2, "high_low_range_pct": 4.5}
+                ]
+                with patch.object(at, "_get_config", return_value={"fixed_leverage": 20, "all_in_balance_fraction": 0.95, "min_prefilter_volume_usd": 70_000_000}):
+                    picked_deep = at._technical_pre_filter(deep_pool, max_ai_coins=3)
+                self.assertEqual(len(picked_deep), 1)
+                self.assertEqual(picked_deep[0]["pair"], "LINKUSDT", "Liquid coin at rank #91 must NOT be truncated by old [:80] slice!")
+            finally:
+                at._RECENT_REJECT_TS.pop("BTCUSDT", None)
+                at._RECENT_REJECT_STREAK.pop("BTCUSDT", None)
+                at._RECENT_REJECT_TS.pop("ETHUSDT", None)
+                at._RECENT_REJECT_STREAK.pop("ETHUSDT", None)
         finally:
             pl._SPOOF_TRACKERS.pop("SOLUSDT", None)
             pl._PREV_L2_BOOKS.pop("SOLUSDT", None)

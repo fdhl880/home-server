@@ -76,7 +76,10 @@ def _resolve_doh(domain: str):
     return cached["ip"] if cached else None
 
 def _custom_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
-    if isinstance(host, str) and any(kw in host.lower() for kw in ["binance", "groq", "openrouter", "telegram"]):
+    if isinstance(host, str) and any(
+        kw in host.lower()
+        for kw in ["binance", "groq", "openrouter", "telegram", "bybit", "okx", "coinbase", "hyperliquid", "deribit"]
+    ):
         ip = _resolve_doh(host)
         if ip:
             return _orig_getaddrinfo(ip, port, family, type, proto, flags)
@@ -1217,7 +1220,17 @@ def layer1_scanning(symbol: str):
     btc_closes_15m = []
     global_radar_info = {"available": False}
     hlp_info = {"available": False, "state": "UNAVAILABLE"}
-    with _TPE(max_workers=8) as _ex_l1:
+    def _safe_fut(fut, default_val, wait_sec=3.5):
+        if fut is None:
+            return default_val
+        try:
+            val = fut.result(timeout=wait_sec)
+            return val if val is not None else default_val
+        except Exception:
+            return default_val
+
+    _ex_l1 = _TPE(max_workers=8)
+    try:
         _f_bk = _ex_l1.submit(_fetch_live_l2_orderbook, symbol, 100)
         _f_15 = _ex_l1.submit(_fetch_15m_deep)
         _f_ag = _ex_l1.submit(_fetch_live_agg_trades, pair, 1000)
@@ -1226,14 +1239,16 @@ def layer1_scanning(symbol: str):
         _f_bt = _ex_l1.submit(_fetch_btc_15m_closes_cached, 100) if not pair.startswith("BTC") else None
         _f_gr = _ex_l1.submit(_fetch_cached_global_radar, pair, _live_px_l1, _oi_usd_l1, _fr_raw_pre)
         _f_hl = _ex_l1.submit(_fetch_cached_hlp_signal, pair)
-        book = _f_bk.result() or {}
-        kl_15m = _f_15.result() or []
-        agg_trades = _f_ag.result() or []
-        oi_series = _f_oi.result() or []
-        spot_kl_15m = _f_sp.result() or []
-        btc_closes_15m = (_f_bt.result() or []) if _f_bt is not None else []
-        global_radar_info = _f_gr.result() or {"available": False}
-        hlp_info = _f_hl.result() or {"available": False, "state": "UNAVAILABLE"}
+        book = _safe_fut(_f_bk, {}, 4.5)
+        kl_15m = _safe_fut(_f_15, [], 5.0)
+        agg_trades = _safe_fut(_f_ag, [], 4.5)
+        oi_series = _safe_fut(_f_oi, [], 4.5)
+        spot_kl_15m = _safe_fut(_f_sp, [], 3.5)
+        btc_closes_15m = _safe_fut(_f_bt, [], 3.5)
+        global_radar_info = _safe_fut(_f_gr, {"available": False}, 3.5)
+        hlp_info = _safe_fut(_f_hl, {"available": False, "state": "UNAVAILABLE"}, 3.0)
+    finally:
+        _ex_l1.shutdown(wait=False, cancel_futures=True)
 
     # === 28-PILLAR MATHEMATICAL & MICROSTRUCTURE PROOF ENGINE ===
     ofi_info = {"obi_weighted_20": 0.0, "obi_depth_100": 0.0, "book_levels_analyzed": 0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}

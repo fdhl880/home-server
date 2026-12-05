@@ -5354,6 +5354,23 @@ _RECENT_REJECT_TS = {}
 _RECENT_REJECT_STREAK = {}
 _RECENT_REJECT_COOLDOWN_SEC = 1500.0  # 25-min base cooldown; escalates to 45-min hard rotate after 3 consecutive rejects
 
+
+def _mark_symbol_recent_reject(pair: str) -> None:
+    """Persist reject timestamp & streak so rejected/errored/unfilled coins always rotate cleanly."""
+    pair_u = str(pair or "").upper().strip()
+    if not pair_u:
+        return
+    now_rj = time.time()
+    _RECENT_REJECT_TS[pair_u] = now_rj
+    _RECENT_REJECT_STREAK[pair_u] = int(_RECENT_REJECT_STREAK.get(pair_u, 0) or 0) + 1
+    if not isinstance(state.get("recent_reject_ts"), dict):
+        state["recent_reject_ts"] = {}
+    if not isinstance(state.get("recent_reject_streak"), dict):
+        state["recent_reject_streak"] = {}
+    state["recent_reject_ts"][pair_u] = now_rj
+    state["recent_reject_streak"][pair_u] = _RECENT_REJECT_STREAK[pair_u]
+
+
 def _estimate_tokens_this_cycle(n_coins_ai):
     """Estimasi token yang akan dipakai siklus ini."""
     tokens_per_coin = 2800  # optimized (bukan 7060 lama)
@@ -5365,36 +5382,54 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
     untuk memilih hanya koin yang benar-benar punya edge setup DAN cukup saldo margin
     sebelum memanggil AI.
 
-    Kriteria agar lolos (min 2 dari 4):
-    1. RSI ekstrem: < 32 (oversold, siap LONG) atau > 68 (overbought, siap SHORT)
-    2. Volume spike: volume 24h ratio > 1.5x rata-rata (konfirmasi partisipasi)
-    3. Momentum kuat: |perubahan 24h| > 3% (bukan sideways)
-    4. Volatilitas dalam range: 0.5% < ATR% < 5% (tidak terlalu flat atau terlalu liar)
-    5. MACD signal: histogram tidak mendekati nol
-
-    Core 10 coins (BTC, ETH, BNB, SOL, dll) SELALU masuk daftar prioritas JIKA memenuhi minNotional.
+    Anti-Stuck Guarantee:
+    - Screens the ENTIRE ranked universe (never truncates to [:80] before eligibility/volume filtering).
+    - Uses active Gear leverage + live cached Binance exchangeInfo filters in filter_eligible_symbols().
+    - Separates base quality score from reject-rotation penalty so fresh coins always rotate first
+      AND the filter can NEVER stall at 0 coins when all majors are in reject cooldown!
     """
     from market_data import get_market_indicators_fast, CRYPTO_FUTURES_WATCHLIST, filter_eligible_symbols
 
     cfg = _get_config()
-    fixed_lev = float(cfg.get("fixed_leverage", 20))
-    bal_frac = float(cfg.get("all_in_balance_fraction", 0.95))
+    active_gear_pf = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
+    eff_lev = float(
+        (active_gear_pf.get("leverage") if active_gear_pf.get("enabled") else None)
+        or cfg.get("fixed_leverage", 20)
+        or 20
+    )
+    bal_frac = float(
+        (active_gear_pf.get("all_in_balance_fraction") if active_gear_pf.get("enabled") else None)
+        or cfg.get("all_in_balance_fraction", 0.95)
+        or 0.95
+    )
 
-    # T0.7: Filter out symbols whose minNotional exceeds available_balance * 0.95 * 20
-    screen_pool = ranked_coins[:80]
+    # Pull live cached exchangeInfo filter map if available (non-blocking, zero crash offline)
+    ex_info_map = None
+    try:
+        bn_pf = get_binance_client()
+        if bn_pf is not None:
+            sc_map = getattr(bn_pf, "_symbol_cache", None)
+            if isinstance(sc_map, dict) and len(sc_map) > 0:
+                ex_info_map = sc_map
+    except Exception:
+        ex_info_map = None
+
+    # T0.7: Screen FULL ranked universe so liquid majors/mid-caps ranked #81+ are NEVER dropped by meme pumpers
+    screen_pool = list(ranked_coins or [])
     if available_balance_usdt is not None and available_balance_usdt > 0:
         eligible_pool, skipped_records = filter_eligible_symbols(
             screen_pool,
             available_balance_usdt=available_balance_usdt,
-            leverage=int(fixed_lev),
+            leverage=int(eff_lev),
             all_in_fraction=bal_frac,
+            exchange_info_map=ex_info_map,
         )
         if eligible_pool:
             if skipped_records:
                 print(
                     f"[T0.7 MIN-NOTIONAL FILTER] Saldo ${available_balance_usdt:.2f} USDT "
-                    f"(daya beli 20x: ${available_balance_usdt * bal_frac * fixed_lev:.2f}) → "
-                    f"{len(skipped_records)} koin minNotional tinggi (mis. BTCUSDT) dilewati otomatis.",
+                    f"(daya beli {int(eff_lev)}x: ${available_balance_usdt * bal_frac * eff_lev:.2f}) → "
+                    f"{len(skipped_records)} koin minNotional/status tak layak dilewati otomatis.",
                     flush=True,
                 )
             screen_pool = eligible_pool
@@ -5406,7 +5441,6 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
                                              "XRP-USD","ADA-USD","AVAX-USD",
                                              "LINK-USD","DOT-USD","UNI-USD","SUI-USD","LTC-USD"}}
     top_liquid_majors = {"BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT", "LTCUSDT"}
-    active_gear_pf = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
     gear_majors_only = bool(cfg.get("gear_majors_only") or (active_gear_pf.get("enabled") and active_gear_pf.get("majors_only")))
     min_vol_floor = max(
         float(cfg.get("min_prefilter_volume_usd", 70_000_000) or 70_000_000),
@@ -5414,6 +5448,7 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
     )
 
     candidates = []
+    cooldown_fallback = []
     now_pf = time.time()
     sl_cooldowns = state.get("symbol_sl_cooldowns") if isinstance(state.get("symbol_sl_cooldowns"), dict) else {}
 
@@ -5477,78 +5512,103 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
             funding_abs = (fr_pf_val / 100.0) if fr_pf_val >= 0.005 else fr_pf_val
 
         # Quantitative Opportunity Scoring (Major Liquidity + Clean Range + Constructive Momentum)
-        score = 0.0
+        base_score = 0.0
 
         # 1. Liquidity & Depth Proxy (institutional futures volume)
         if vol_usd >= 250_000_000:
-            score += 2.5
+            base_score += 2.5
         elif vol_usd >= 100_000_000:
-            score += 1.8
+            base_score += 1.8
         elif vol_usd >= 65_000_000:
-            score += 1.2
+            base_score += 1.2
 
         # 2. Constructive volatility / pullback vs overextended FOMO chase
         if 1.0 <= change_24h <= 6.0:
-            score += 2.0
+            base_score += 2.0
         elif 0.4 <= change_24h < 1.0:
-            score += 1.2  # Squeeze coiling candidate
+            base_score += 1.2  # Squeeze coiling candidate
         elif change_24h > 8.5:
-            score -= 2.0  # Penalize late vertical exhaustion chase
+            base_score -= 2.0  # Penalize late vertical exhaustion chase
 
         # 3. Pre-ranker opportunity composite (supports 0..10 market_data scale or normalized 0..100)
         opp_norm = (opp_score / 10.0) if opp_score > 12.0 else opp_score
         if opp_norm >= 5.8:
-            score += 2.0
+            base_score += 2.0
         elif opp_norm >= 4.5:
-            score += 1.0
+            base_score += 1.0
 
         # 3b. Intraday high-low range: reward clean 20x-tradable expansion, penalize extreme wick-trap whipsaw
         hl_range = float(coin.get("high_low_range_pct", 0) or 0)
         if 2.0 <= hl_range <= 11.5:
-            score += 1.5
+            base_score += 1.5
         elif 11.5 < hl_range <= 16.0:
-            score += 0.5
+            base_score += 0.5
         elif hl_range > 16.0:
-            score -= 2.5  # Extreme >16% intraday whipsaw blows through 20x 2.25% SL
+            base_score -= 2.5  # Extreme >16% intraday whipsaw blows through 20x 2.25% SL
 
         # 4. Crowded funding squeeze potential (>= 0.03% per 8h in decimal = 0.0003)
         if funding_abs >= 0.0003:
-            score += 1.2
+            base_score += 1.2
 
         # 5. Strong priority for Top-10 liquid majors (restores Nov 10-16 high-WR institutional universe)
         if pair_u in top_liquid_majors:
-            score += 2.5
+            base_score += 2.5
         elif sym.upper() in core_symbols:
-            score += 1.5
+            base_score += 1.5
 
         # 6. Anti-Stuck Progressive Rotation Cooldown (persisted in state so scanner NEVER loops the same dead majors!)
         _st_rej_ts = state.get("recent_reject_ts") if isinstance(state.get("recent_reject_ts"), dict) else {}
         _st_rej_sk = state.get("recent_reject_streak") if isinstance(state.get("recent_reject_streak"), dict) else {}
         rej_ts = max(float(_RECENT_REJECT_TS.get(pair_u, 0.0) or 0.0), float(_st_rej_ts.get(pair_u, 0.0) or 0.0))
         rej_streak = max(int(_RECENT_REJECT_STREAK.get(pair_u, 0) or 0), int(_st_rej_sk.get(pair_u, 0) or 0))
+        rot_penalty = 0.0
         if rej_ts > 0:
             age_rej = now_pf - rej_ts
             if rej_streak >= 3 and age_rej < 2700.0:
-                # 3+ consecutive rejects -> hard demote for 45 min so fresh liquid alts/majors rotate in!
-                score -= 12.0
+                rot_penalty = 12.0
             elif rej_streak == 2 and age_rej < 2100.0:
-                score -= 8.0
+                rot_penalty = 8.0
             elif age_rej < _RECENT_REJECT_COOLDOWN_SEC:
-                score -= 4.5
+                rot_penalty = 4.5
             else:
                 _RECENT_REJECT_STREAK.pop(pair_u, None)
                 if isinstance(_st_rej_sk, dict):
                     _st_rej_sk.pop(pair_u, None)
 
-        if score >= 2.0:
+        score = base_score - rot_penalty
+        if base_score >= 2.0 and score >= 2.0:
             coin["_prefilter_score"] = round(score, 3)
             candidates.append((score, opp_norm, coin))
+        elif base_score >= 1.5:
+            # Eligible quality coin currently under reject-rotation cooldown -> keep for least-recently-scanned backfill
+            # so the scanner can NEVER stall at 0 coins in Gear 3 majors_only or quiet markets!
+            coin["_prefilter_score"] = round(score, 3)
+            cooldown_fallback.append((rej_ts, -base_score, -opp_norm, coin))
 
     candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
     final = [c for _, _, c in candidates[:max_ai_coins]]
 
+    if len(final) < max_ai_coins and cooldown_fallback:
+        cooldown_fallback.sort(key=lambda x: (x[0], x[1], x[2]))
+        seen_fin = {str(c.get("pair") or "").upper() for c in final}
+        needed = max_ai_coins - len(final)
+        backfilled = 0
+        for _, _, _, fb_coin in cooldown_fallback:
+            p_fb = str(fb_coin.get("pair") or "").upper()
+            if p_fb and p_fb not in seen_fin:
+                final.append(fb_coin)
+                seen_fin.add(p_fb)
+                backfilled += 1
+                if backfilled >= needed:
+                    break
+        if backfilled > 0:
+            print(
+                f"[PRE-FILTER ANTI-STUCK] +{backfilled} koin eligible (least-recently-rejected) dirotasi kembali agar saringan tidak pernah macet 0 koin.",
+                flush=True,
+            )
+
     print(
-        f"[PRE-FILTER] {len(screen_pool)} koin eligible di-screen -> {len(final)} setup berkualitas lolos (tanpa paksa flat-core) -> AI pipeline",
+        f"[PRE-FILTER] {len(screen_pool)} koin eligible di-screen -> {len(final)} setup berkualitas lolos (rotasi anti-stuck aktif) -> AI pipeline",
         flush=True,
     )
     return final
@@ -5660,11 +5720,14 @@ def run_full_scan_cycle():
         if sideways_coins and avail_for_scan is not None and float(avail_for_scan or 0) > 0:
             try:
                 from market_data import filter_eligible_symbols
+                _ag_sw = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
+                _lev_sw = int(float((_ag_sw.get("leverage") if _ag_sw.get("enabled") else None) or cfg.get("fixed_leverage", 20) or 20))
+                _frac_sw = float((_ag_sw.get("all_in_balance_fraction") if _ag_sw.get("enabled") else None) or cfg.get("all_in_balance_fraction", 0.95) or 0.95)
                 sideways_coins, _ = filter_eligible_symbols(
                     sideways_coins,
                     available_balance_usdt=float(avail_for_scan),
-                    leverage=int(float(cfg.get("fixed_leverage", 20))),
-                    all_in_fraction=float(cfg.get("all_in_balance_fraction", 0.95)),
+                    leverage=_lev_sw,
+                    all_in_fraction=_frac_sw,
                 )
             except Exception as sw_filt_exc:
                 logger.debug("Sideways minNotional filter skipped: %s", sw_filt_exc)
@@ -5740,6 +5803,7 @@ def run_full_scan_cycle():
         print(f"\n[SCAN {idx}/{len(scan_list)}] ▶ Memproses koin: {pair_disp} ({item.get('name', pair_disp)})", flush=True)
         item, sym, pair, name, tier, res, com_res = _scan_one(item)
         if not res or "error" in res:
+            _mark_symbol_recent_reject(pair or pair_disp)
             continue
 
         fc = res.get("layer5_final_call", {})
@@ -6087,27 +6151,19 @@ def run_full_scan_cycle():
                     break
             else:
                 # Setup passed 5 layers and committee, but could not be filled on Binance (e.g. margin/notional cap)
+                _mark_symbol_recent_reject(pair)
                 fail_detail = _LAST_RECORD_POSITION_REASON or "Saldo margin tidak mencukupi atau bursa menolak order."
                 print(f"[EXEC NOT FILLED] {sym}: Konsensus lolos tapi order tidak masuk Binance Futures ({fail_detail}). Tidak tercatat di portofolio.", flush=True)
                 state["signals_rejected_count"] += 1
                 _record_rejection_telemetry(pair, "EXEC_NOT_FILLED", f"Approved setup failed exchange execution: {fail_detail}", gate="EXEC_RISK_GUARD")
                 send_telegram(
                     f"⚠️ <b>KONSENSUS APPROVED TAPI TIDAK DAPAT MASUK BINANCE</b>\n\n"
-                    f"💎 <b>Aset:</b> <code>{pair}</code> ({final_dir} 20x)\n"
+                    f"💎 <b>Aset:</b> <code>{pair}</code> ({final_dir} {leverage_allocated}x)\n"
                     f"🛡️ <b>Keterangan:</b> {fail_detail}\n"
                     f"ℹ️ <b>Status:</b> Posisi <b>TIDAK DIBUKA</b> dan <b>TIDAK TERCATAT</b> di portofolio. Modal 100% aman dalam cash USDT."
                 )
         else:
-            _pair_rj_u = str(pair or "").upper()
-            _now_rj = time.time()
-            _RECENT_REJECT_TS[_pair_rj_u] = _now_rj
-            _RECENT_REJECT_STREAK[_pair_rj_u] = int(_RECENT_REJECT_STREAK.get(_pair_rj_u, 0) or 0) + 1
-            if not isinstance(state.get("recent_reject_ts"), dict):
-                state["recent_reject_ts"] = {}
-            if not isinstance(state.get("recent_reject_streak"), dict):
-                state["recent_reject_streak"] = {}
-            state["recent_reject_ts"][_pair_rj_u] = _now_rj
-            state["recent_reject_streak"][_pair_rj_u] = _RECENT_REJECT_STREAK[_pair_rj_u]
+            _mark_symbol_recent_reject(pair)
             reason_full = reject_reason_text or (com_res.get("portfolio_manager", {}).get("decision") if com_res else fc.get("final_reason", "")) or status
             reason_short = str(reason_full)[:70]
             print(f"REJECTED {sym}: {reason_short}...", flush=True)
