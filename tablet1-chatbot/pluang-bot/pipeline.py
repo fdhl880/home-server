@@ -2549,6 +2549,52 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
 # ===========================================================================
 # LAPISAN 4: CHIEF RISK OFFICER (Professional Risk Management)
 # ===========================================================================
+def _partition_layer4_critical_failures(
+    raw_cf,
+    total_score: int,
+    recommendation: str,
+    risk_verdict: str,
+) -> tuple:
+    """
+    Separate TRUE fatal risk violations from soft/advisory LLM notes when Layer 4
+    explicitly scored >=6/8 and recommended PROCEED.
+    Fail-closed by default: unknown strings or any fatal keyword ALWAYS stay in critical_failures.
+    """
+    cleaned = _clean_critical_failures(raw_cf)
+    if not cleaned:
+        return [], []
+    rec_u = str(recommendation or "").upper().strip()
+    verd_u = str(risk_verdict or "").upper().strip()
+    if rec_u != "PROCEED" or int(total_score or 0) < 6 or verd_u in ("HIGH_RISK", "EXTREME_RISK", "CRITICAL", "REJECT", "VETO"):
+        return cleaned, []
+
+    fatal_kw = (
+        "rrr", "risk-reward", "risk/reward", "reward", "stop loss", "stop-loss",
+        "sl ", "sl_", "sl=", "sl>", "sl<", "liquidat", "funding", "btc",
+        "macro shock", "news shock", "extreme news", "hack", "exploit", "bankrupt",
+        "trap", "spoof", "toxic", "cascade", "counter-trend", "counter trend",
+        "wrong side", "invert", "drawdown", "leverage", "unverified", "invalid",
+        "zero price", "parse_failure", "unsafe", "extreme rsi", "manipulat", "delist",
+    )
+    soft_kw = (
+        "low_interest", "low interest", "low volume", "volume low", "volume ",
+        "quiet", "thin session", "cold_start", "cold start", "small sample",
+        "ai_memory", "ai memory", "memory", "neutral news", "no news",
+        "mild rsi", "moderate", "advisory", "minor", "borderline", "slightly",
+    )
+    crit_out = []
+    warn_out = []
+    for item in cleaned:
+        low = f" {str(item).lower()} "
+        if any(k in low for k in fatal_kw):
+            crit_out.append(item)
+        elif any(k in low for k in soft_kw):
+            warn_out.append(item)
+        else:
+            crit_out.append(item)
+    return crit_out, warn_out
+
+
 def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_result: dict, market_data: dict, memory_context: str = ""):
     """Risk check — synchronized with active SL corridor, RRR, BTC 4H macro & AI trade memory."""
     _cfg_l4 = get_trading_config()
@@ -2585,8 +2631,13 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
         f"Checks: (1) RRR>={_min_rrr_l4:.2f}, (2) RSI not extreme against direction, (3) Volume not LOW_INTEREST, "
         "(4) EMA/Regime compatible with setup, (5) Funding rate abs <0.03%, (6) BTC 4H macro not strongly fighting altcoin, "
         f"(7) SL distance within {_min_sl_l4:.2f}%-{_max_sl_l4:.2f}%, (8) News not extreme shock & AI_MEMORY advisory check (PASS if COLD_START or small sample n<4; only fail if n>=4 shows <35% WR AND weak confluence).\n"
+        "CRITICAL_FAILURES RULE (STRICT): Put ONLY TRUE FATAL flaws in \"critical_failures\" "
+        f"(RRR<{_min_rrr_l4:.2f}, SL outside {_min_sl_l4:.2f}%-{_max_sl_l4:.2f}%, funding abs>=0.05% fighting trade, "
+        "BTC 4H >=1.6% strongly fighting altcoin, extreme news shock/hack, or severe trap). "
+        "Minor/soft misses (e.g. quiet-session Volume LOW_INTEREST, mild RSI, neutral news, COLD_START memory) reduce total_score (e.g. 7/8 or 6/8) and go in \"advisory_warnings\" — NEVER in \"critical_failures\"! "
+        "If recommendation is PROCEED (>=6/8) with no fatal flaw, \"critical_failures\" MUST be [].\n"
         "Output: {\"total_score\":7,\"max_score\":8,\"pass_rate_pct\":87,"
-        "\"critical_failures\":[],\"max_drawdown_pct\":2.0,"
+        "\"critical_failures\":[],\"advisory_warnings\":[],\"max_drawdown_pct\":2.0,"
         "\"risk_verdict\":\"LOW_RISK\",\"recommendation\":\"PROCEED\","
         "\"reasoning\":\"brief\"}"
     )
@@ -2618,6 +2669,19 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
             }
         else:
             raise
+
+    if isinstance(result, dict):
+        _ts_norm = int(float(result.get("total_score") or 0))
+        _crit_clean, _soft_warns = _partition_layer4_critical_failures(
+            result.get("critical_failures"),
+            total_score=_ts_norm,
+            recommendation=str(result.get("recommendation") or ""),
+            risk_verdict=str(result.get("risk_verdict") or ""),
+        )
+        result["critical_failures"] = _crit_clean
+        if _soft_warns:
+            existing_w = result.get("advisory_warnings") if isinstance(result.get("advisory_warnings"), list) else []
+            result["advisory_warnings"] = existing_w + [w for w in _soft_warns if w not in existing_w]
 
     if not result.get("checks"):
         _ts_l4 = int(float(result.get("total_score") or 0))
@@ -2734,11 +2798,11 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
         sl_del_f = abs(ent_f - sl_f) if (ent_f > 0 and sl_f > 0) else (ent_f * 0.012)
         tp_val1 = float(result.get("take_profit_1") or plan_result.get("take_profit_1") or 0)
         _tp1_r_l5 = float(((cfg.get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
-        if ent_f > 0 and tp_val2 > 0 and (tp_val1 <= 0 or abs(tp_val2 - tp_val1) < max(1e-8, ent_f * 0.0015)):
-            tp_val1 = round(ent_f + d_sgn_f * _tp1_r_l5 * sl_del_f, 6)
-        result["take_profit"] = round(tp_val2, 6) if tp_val2 > 0 else 0
-        result["take_profit_1"] = round(tp_val1, 6) if tp_val1 > 0 else 0
-        result["take_profit_2"] = round(tp_val2, 6) if tp_val2 > 0 else 0
+        if ent_f > 0 and tp_val2 > 0 and (tp_val1 <= 0 or abs(tp_val2 - tp_val1) < max(1e-10, ent_f * 0.0015)):
+            tp_val1 = _round_px(ent_f + d_sgn_f * _tp1_r_l5 * sl_del_f)
+        result["take_profit"] = _round_px(tp_val2) if tp_val2 > 0 else 0
+        result["take_profit_1"] = _round_px(tp_val1) if tp_val1 > 0 else 0
+        result["take_profit_2"] = _round_px(tp_val2) if tp_val2 > 0 else 0
         if not result.get("order_type"):
             result["order_type"] = plan_result.get("order_type", "MARKET")
         if not result.get("limit_price"):
@@ -3153,27 +3217,27 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 rec_dist_pct = (abs(e_px - rec_sl) / e_px) * 100.0 if rec_sl > 0 else 999.0
                 max_sl_cap = float(cfg.get("max_sl_pct", 2.5))
                 if valid_side and rec_dist_pct <= max_sl_cap:
-                    new_sl_rounded = round(rec_sl, 6)
+                    new_sl_rounded = _round_px(rec_sl)
                     new_sl_d = abs(e_px - new_sl_rounded)
                     d_sgn_sh = -1.0 if direction == "SHORT" else 1.0
                     rrr_after = abs(tp_px - e_px) / new_sl_d if (tp_px > 0 and new_sl_d > 1e-12) else current_min_rrr
                     if rrr_after < current_min_rrr:
                         # Proportionally extend TP2 to preserve min RRR when SL Shield shifts SL outside stop-hunt magnet
-                        ext_tp2 = round(e_px + d_sgn_sh * current_min_rrr * new_sl_d, 6)
+                        ext_tp2 = _round_px(e_px + d_sgn_sh * current_min_rrr * new_sl_d)
                         ext_tp2_pct = (abs(ext_tp2 - e_px) / e_px) * 100.0 if e_px > 0 else 999.0
                         if ext_tp2_pct <= 5.0 and ext_tp2 > 0:
                             tp_px = ext_tp2
                             result["take_profit"] = ext_tp2
                             result["take_profit_2"] = ext_tp2
                             rrr_after = current_min_rrr
-                    if rrr_after < current_min_rrr - 1e-6:
+                    if rrr_after < current_min_rrr - 0.005:
                         result["status"] = "REJECTED"
                         reasons.append(
-                            f"SL Shield widened SL to ${new_sl_rounded:.4f} dropping RRR to 1:{rrr_after:.2f} < 1:{current_min_rrr}"
+                            f"SL Shield widened SL to ${_fmt_px(new_sl_rounded)} dropping RRR to 1:{rrr_after:.2f} < 1:{current_min_rrr}"
                         )
                     else:
                         result["stop_loss"] = new_sl_rounded
-                        result["take_profit_1"] = round(e_px + d_sgn_sh * _tp1_r_g * new_sl_d, 6)
+                        result["take_profit_1"] = _round_px(e_px + d_sgn_sh * _tp1_r_g * new_sl_d)
                         result["risk_reward_ratio"] = f"1:{round(rrr_after, 2)}"
                         mp["sl_liq_shielded"] = True
                         mp["sl_liq_original"] = sl_px
@@ -3273,13 +3337,22 @@ def evaluate_strict_sop_checklist(result: dict, cfg: dict = None) -> dict:
         f"{direction} {setup_name} (confluence={conf_cnt_raw if conf_cnt_raw is not None else 'n/a'})",
     )
 
-    # 4. Quantitative Math & Confidence Alignment
+    # 4. Quantitative Math & Confidence Alignment (harmonized with Gate 13 min_hybrid_pct so P_Math=62 + P_AI=74 is never falsely killed!)
     p_math_raw = mp.get("p_math_pct")
     math_ok = (float(p_math_raw) >= min_math) if p_math_raw is not None else True
+    min_hyb = min(min_conf, float(sniper_cfg.get("min_hybrid_pct", 64.0) or 64.0))
+    if fc.get("ai_score_pct") is not None and fc.get("hybrid_score_pct") is not None:
+        ai_sc_v = float(fc.get("ai_score_pct") or 0.0)
+        hyb_sc_v = float(fc.get("hybrid_score_pct") or 0.0)
+        conf_sop_ok = (ai_sc_v >= min_conf) and (hyb_sc_v >= min_hyb)
+        conf_sop_detail = f"AI={ai_sc_v:.1f}% (min {min_conf:.0f}%), S_Hybrid={hyb_sc_v:.1f}% (min {min_hyb:.0f}%), P_Math={p_math_raw if p_math_raw is not None else 'n/a'}%"
+    else:
+        conf_sop_ok = (conf_val >= min_conf)
+        conf_sop_detail = f"conf={conf_val:.1f}% (min {min_conf:.0f}%), P_Math={p_math_raw if p_math_raw is not None else 'n/a'}%"
     _add(
         "SOP_04_MATH_CONFIDENCE",
-        (conf_val >= min_conf) and math_ok,
-        f"conf={conf_val:.1f}% (min {min_conf:.0f}%), P_Math={p_math_raw if p_math_raw is not None else 'n/a'}%",
+        conf_sop_ok and math_ok,
+        conf_sop_detail,
     )
 
     # 5. Strict Price Level Geometry
@@ -3616,11 +3689,12 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     _obi20 = float(mp.get("obi_weighted_20", 0.0) or 0.0)
                     sniper_min_math = float(sniper_cfg.get("min_math_pct", 58.0) or 58.0)
                     min_conf_gate = float(cfg_v2.get("min_confidence_score", 68.0) or 68.0)
+                    sniper_min_hybrid = min(min_conf_gate, float(sniper_cfg.get("min_hybrid_pct", 64.0) or 64.0))
                     _veto_reasons = []
                     if p_math_pct < sniper_min_math:
                         _veto_reasons.append(f"P_Math {p_math_pct:.1f}% < {sniper_min_math:.0f}% (bukti matematika belum cukup kuat)")
-                    if s_hybrid_pct < min_conf_gate:
-                        _veto_reasons.append(f"S_Hybrid {s_hybrid_pct:.1f}% < {min_conf_gate:.0f}% (kolaborasi Math+AI di bawah ambang Sniper)")
+                    if s_hybrid_pct < sniper_min_hybrid:
+                        _veto_reasons.append(f"S_Hybrid {s_hybrid_pct:.1f}% < {sniper_min_hybrid:.0f}% (kolaborasi Math+AI di bawah ambang Sniper)")
                     fpt_min_p = float(sniper_cfg.get("min_first_passage_pct", 58.0) or 58.0)
                     if _p_tp1_sl < fpt_min_p:
                         _veto_reasons.append(f"First-Passage P(TP1<SL) {_p_tp1_sl:.1f}% < {fpt_min_p:.0f}%")

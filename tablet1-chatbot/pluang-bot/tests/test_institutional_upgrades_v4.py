@@ -931,6 +931,81 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         sv = at._parse_sentinel_verdict('{"action":"CLOSE_INVALIDATED","thesis_intact":"false","confidence_pct":85,"reason":"Flip"}')
         self.assertFalse(sv["thesis_intact"])
 
+        # 10) Layer 4 critical_failures vs advisory_warnings partitioner (soft quiet-session note vs fatal risk!)
+        c_soft, w_soft = pl._partition_layer4_critical_failures(
+            ["Volume LOW_INTEREST", "AI_MEMORY COLD_START"],
+            total_score=7,
+            recommendation="PROCEED",
+            risk_verdict="LOW_RISK",
+        )
+        self.assertEqual(c_soft, [], "Soft notes on 7/8 PROCEED must move to advisory_warnings")
+        self.assertEqual(len(w_soft), 2)
+
+        c_fatal, w_fatal = pl._partition_layer4_critical_failures(
+            ["RRR below 1.8", "BTC 4H dump -2.1%", "Volume LOW_INTEREST"],
+            total_score=7,
+            recommendation="PROCEED",
+            risk_verdict="LOW_RISK",
+        )
+        self.assertEqual(len(c_fatal), 2, "True fatal failures MUST remain in critical_failures (SOP toleransi = 0)")
+        self.assertEqual(len(w_fatal), 1)
+
+        c_low, _ = pl._partition_layer4_critical_failures(
+            ["Volume LOW_INTEREST"],
+            total_score=5,
+            recommendation="REJECT",
+            risk_verdict="HIGH_RISK",
+        )
+        self.assertEqual(len(c_low), 1, "When Layer 4 REJECTs (<6/8), NEVER demote any failure")
+
+        # 11) SOP_04_MATH_CONFIDENCE harmonized with min_hybrid_pct (P_Math=62 + P_AI=74 -> S_Hybrid=67.4 PASSES, 58+68=62.5 FAILS)
+        sop_pass = pl.evaluate_strict_sop_checklist(
+            {
+                "status": "APPROVED",
+                "math_proof": {"p_math_pct": 62.0},
+                "layer2_setup": {"setup_name": "EMA_PULLBACK_ENTRY", "direction": "LONG", "confluence_count": 3},
+                "layer3_plan": {"entry_price": 100.0, "stop_loss": 98.5, "take_profit": 103.0},
+                "layer4_risk": {"total_score": 7, "max_score": 8, "critical_failures": []},
+                "layer5_final_call": {
+                    "status": "APPROVED",
+                    "direction": "LONG",
+                    "confidence_score": 67,
+                    "ai_score_pct": 74.0,
+                    "hybrid_score_pct": 67.4,
+                    "entry_price": 100.0,
+                    "stop_loss": 98.5,
+                    "take_profit": 103.0,
+                },
+                "committee": {"approved": True, "direction": "LONG"},
+            },
+            cfg={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25, "committee_enabled": True, "sniper_75_mode": {"min_math_pct": 58.0, "min_hybrid_pct": 64.0}},
+        )
+        self.assertTrue(sop_pass["all_passed"], f"A+ setup (P_Math=62, P_AI=74, S_Hybrid=67.4) must PASS SOP: {sop_pass}")
+
+        sop_weak = pl.evaluate_strict_sop_checklist(
+            {
+                "status": "APPROVED",
+                "math_proof": {"p_math_pct": 58.0},
+                "layer2_setup": {"setup_name": "EMA_PULLBACK_ENTRY", "direction": "LONG", "confluence_count": 2},
+                "layer3_plan": {"entry_price": 100.0, "stop_loss": 98.5, "take_profit": 103.0},
+                "layer4_risk": {"total_score": 7, "max_score": 8, "critical_failures": []},
+                "layer5_final_call": {
+                    "status": "APPROVED",
+                    "direction": "LONG",
+                    "confidence_score": 63,
+                    "ai_score_pct": 68.0,
+                    "hybrid_score_pct": 62.5,
+                    "entry_price": 100.0,
+                    "stop_loss": 98.5,
+                    "take_profit": 103.0,
+                },
+                "committee": {"approved": True, "direction": "LONG"},
+            },
+            cfg={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25, "committee_enabled": True, "sniper_75_mode": {"min_math_pct": 58.0, "min_hybrid_pct": 64.0}},
+        )
+        self.assertFalse(sop_weak["all_passed"], "Borderline S_Hybrid=62.5 < 64.0 must STILL be blocked by SOP_04")
+        self.assertIn("SOP_04_MATH_CONFIDENCE", sop_weak["failed_codes"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

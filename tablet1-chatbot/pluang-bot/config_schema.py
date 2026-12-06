@@ -54,6 +54,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "conformal_enabled": False,
         "min_calibrated_p_tp1": 0.65,
         "min_math_pct": 58.0,
+        "min_hybrid_pct": 64.0,
         "min_first_passage_pct": 58.0,
         "require_singleton_win": False,
         "conformal_alpha_target": 0.18,
@@ -317,6 +318,13 @@ def validate_trading_config(
         sn["min_math_pct"] = _check_number(
             sn["min_math_pct"],
             "sniper_75_mode.min_math_pct",
+            min_val=10.0,
+            max_val=100.0,
+        )
+    if "min_hybrid_pct" in sn:
+        sn["min_hybrid_pct"] = _check_number(
+            sn["min_hybrid_pct"],
+            "sniper_75_mode.min_hybrid_pct",
             min_val=10.0,
             max_val=100.0,
         )
