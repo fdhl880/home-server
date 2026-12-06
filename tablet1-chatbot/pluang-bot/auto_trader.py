@@ -5415,6 +5415,35 @@ def detect_market_regime(ranked_coins: list) -> dict:
     }
 
 
+_TOP_LIQUID_MAJORS = frozenset({
+    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+    "ADAUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT", "LTCUSDT",
+})
+_HIGH_BETA_MEME_BLACKLIST = frozenset({
+    "PUMPUSDT", "FARTCOINUSDT", "MOODENGUSDT", "TRUMPUSDT", "MELANIAUSDT",
+    "WIFUSDT", "PENGUUSDT", "MEMEUSDT", "BOMEUSDT", "NEIROUSDT", "TURBOUSDT",
+    "DOGSUSDT", "HMSTRUSDT", "CATIUSDT", "PNUTUSDT", "ACTUSDT", "GOATUSDT",
+    "POPCATUSDT", "BRETTUSDT", "BANUSDT", "HIPPOUSDT", "SPXUSDT", "VINEUSDT",
+    "PIPPINUSDT", "BULLAUSDT", "PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "SHIBUSDT",
+    "NOTUSDT", "MYROUSDT", "MEWUSDT", "SLERFUSDT", "DEGENUSDT", "CHILLGUYUSDT",
+    "AI16ZUSDT", "TRBUSDT", "OMUSDT", "VOXELUSDT", "ALPACAUSDT",
+})
+
+
+def _is_blocked_high_beta_pair(pair_u: str, last_price: float, is_major_liq: bool, eff_lev: float = 20.0) -> bool:
+    """Shared high-leverage meme/hype/sub-cent contract shield used by BOTH pre-filter AND sideways scanner."""
+    if not pair_u:
+        return True
+    if pair_u.startswith("1000") or pair_u.startswith("1000000"):
+        return True
+    if float(eff_lev or 20.0) >= 15.0:
+        if pair_u in _HIGH_BETA_MEME_BLACKLIST:
+            return True
+        if (not is_major_liq) and 0.0 < float(last_price or 0.0) < 0.01:
+            return True
+    return False
+
+
 def run_sideways_market_scanner(ranked_coins: list) -> list:
     """
     STRATEGI KHUSUS PASAR SIDEWAYS:
@@ -5426,18 +5455,35 @@ def run_sideways_market_scanner(ranked_coins: list) -> list:
     2. BOLLINGER SQUEEZE: BB width sempit + akan breakout → entry awal
 
     Max 5 koin dikembalikan untuk AI pipeline tambahan.
+    Enforces identical meme/hype/sub-cent, Gear 3 majors-only, and liquidity floors as `_technical_pre_filter`.
     """
+    cfg_sw = _get_config()
+    ag_sw = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
+    eff_lev_sw = float((ag_sw.get("leverage") if ag_sw.get("enabled") else None) or cfg_sw.get("fixed_leverage", 20) or 20)
+    gear_majors_sw = bool(cfg_sw.get("gear_majors_only") or (ag_sw.get("enabled") and ag_sw.get("majors_only")))
+    min_vol_sw = max(
+        float(cfg_sw.get("min_prefilter_volume_usd", 70_000_000) or 70_000_000),
+        float(ag_sw.get("min_prefilter_volume_usd") or 0.0) if ag_sw.get("enabled") else 0.0,
+    )
     sideways_opps = []
 
     for coin in ranked_coins[:100]:
         pair = coin.get("pair", "")
-        change = abs(coin.get("price_change_24h_pct", 0))
-        vol    = coin.get("volume_24h_usd", 0)
+        pair_u = str(pair or "").upper()
+        change = abs(float(coin.get("price_change_24h_pct", 0) or 0))
+        vol    = float(coin.get("volume_24h_usd", 0) or 0)
+        last_px_sw = float(coin.get("last_price", 0) or 0)
+        is_major_sw = pair_u in _TOP_LIQUID_MAJORS
 
-        # Fokus pada koin yang benar-benar sideways
+        if gear_majors_sw and not is_major_sw:
+            continue
+        if _is_blocked_high_beta_pair(pair_u, last_px_sw, is_major_sw, eff_lev=eff_lev_sw):
+            continue
+
+        # Fokus pada koin yang benar-benar sideways & liquid
         if change > 3.0:
             continue
-        if vol < 30_000_000:  # min $30M volume untuk likuiditas
+        if (not is_major_sw) and vol < min_vol_sw:
             continue
 
         score = 0
@@ -5601,16 +5647,7 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
                     c["symbol"].upper() in {"BTC-USD","ETH-USD","BNB-USD","SOL-USD",
                                              "XRP-USD","ADA-USD","AVAX-USD",
                                              "LINK-USD","DOT-USD","UNI-USD","SUI-USD","LTC-USD"}}
-    top_liquid_majors = {"BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT", "LTCUSDT"}
-    high_beta_meme_blacklist = {
-        "PUMPUSDT", "FARTCOINUSDT", "MOODENGUSDT", "TRUMPUSDT", "MELANIAUSDT",
-        "WIFUSDT", "PENGUUSDT", "MEMEUSDT", "BOMEUSDT", "NEIROUSDT", "TURBOUSDT",
-        "DOGSUSDT", "HMSTRUSDT", "CATIUSDT", "PNUTUSDT", "ACTUSDT", "GOATUSDT",
-        "POPCATUSDT", "BRETTUSDT", "BANUSDT", "HIPPOUSDT", "SPXUSDT", "VINEUSDT",
-        "PIPPINUSDT", "BULLAUSDT", "PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "SHIBUSDT",
-        "NOTUSDT", "MYROUSDT", "MEWUSDT", "SLERFUSDT", "DEGENUSDT", "CHILLGUYUSDT",
-        "AI16ZUSDT", "TRBUSDT", "OMUSDT", "VOXELUSDT", "ALPACAUSDT",
-    }
+    top_liquid_majors = _TOP_LIQUID_MAJORS
     gear_majors_only = bool(cfg.get("gear_majors_only") or (active_gear_pf.get("enabled") and active_gear_pf.get("majors_only")))
     min_vol_floor = max(
         float(cfg.get("min_prefilter_volume_usd", 70_000_000) or 70_000_000),
@@ -5646,12 +5683,7 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
         is_major_liq = (pair_u in top_liquid_majors) or (sym.upper() in core_symbols)
 
         # Block ultra-volatile 1000x/meme/hype/sub-cent contracts on high-leverage (20x ALL-IN)
-        if pair_u.startswith("1000") or pair_u.startswith("1000000") or (
-            eff_lev >= 15.0 and (
-                pair_u in high_beta_meme_blacklist
-                or (not is_major_liq and 0.0 < last_px_pf < 0.01)
-            )
-        ):
+        if _is_blocked_high_beta_pair(pair_u, last_px_pf, is_major_liq, eff_lev=eff_lev):
             _record_rejection_telemetry(
                 pair_u or sym,
                 "MEME_HIGH_BETA_BLOCKED",

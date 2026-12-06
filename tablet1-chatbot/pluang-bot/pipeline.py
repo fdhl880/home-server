@@ -970,14 +970,38 @@ def _ai_json(prompt: str, system: str, max_tokens: int, temperature: float, labe
     raise AIUnavailable(f"{label}: AI output is not valid JSON after retry: {last!r}")
 
 
+_FAPI_PUBLIC_HOSTS = (
+    "https://fapi.binance.com",
+    "https://fapi1.binance.com",
+    "https://fapi2.binance.com",
+    "https://fapi4.binance.com",
+)
+
+
+def _fetch_binance_fapi_json(path_and_query: str, timeout: float = 3.5):
+    """Fetch public Binance Futures JSON with multi-host failover (fapi/fapi1/fapi2/fapi4, verify=True)."""
+    last_exc = None
+    for host in _FAPI_PUBLIC_HOSTS:
+        try:
+            r = requests.get(f"{host}{path_and_query}", timeout=timeout, verify=True)
+            if r.status_code == 200:
+                return r.json()
+        except Exception as exc:
+            last_exc = exc
+            continue
+    if last_exc is not None:
+        raise last_exc
+    return None
+
+
 def _fetch_live_l2_orderbook(symbol: str, limit: int = 100) -> dict:
     """Fetch 100-level L2 Order Book from Binance Futures for deep OFI & institutional wall analysis."""
     try:
         from market_data import normalize_symbol_to_pair
         pair = normalize_symbol_to_pair(symbol)
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit={int(limit)}", timeout=3.5, verify=True)
-        if r.status_code == 200:
-            return r.json()
+        data = _fetch_binance_fapi_json(f"/fapi/v1/depth?symbol={pair}&limit={int(limit)}", timeout=3.5)
+        if isinstance(data, dict):
+            return data
     except Exception as exc:
         logger.warning("_fetch_live_l2_orderbook failed for %s: %s", symbol, exc)
     return {}
@@ -998,18 +1022,12 @@ def _fetch_btc_15m_closes_cached(limit: int = 100) -> list:
     if (now - float(_BTC_15M_CACHE.get("ts") or 0.0)) < 45.0 and len(_BTC_15M_CACHE.get("closes") or []) >= 30:
         return list(_BTC_15M_CACHE["closes"])
     try:
-        r = requests.get(
-            f"https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit={int(limit)}",
-            timeout=3.0,
-            verify=True,
-        )
-        if r.status_code == 200:
-            rows = r.json() or []
-            closes = [float(x[4]) for x in rows if isinstance(x, (list, tuple)) and len(x) > 4]
-            if len(closes) >= 20:
-                _BTC_15M_CACHE["ts"] = now
-                _BTC_15M_CACHE["closes"] = closes
-                return list(closes)
+        rows = _fetch_binance_fapi_json(f"/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit={int(limit)}", timeout=3.0) or []
+        closes = [float(x[4]) for x in rows if isinstance(x, (list, tuple)) and len(x) > 4]
+        if len(closes) >= 20:
+            _BTC_15M_CACHE["ts"] = now
+            _BTC_15M_CACHE["closes"] = closes
+            return list(closes)
     except Exception as exc:
         logger.debug("_fetch_btc_15m_closes_cached failed: %s", exc)
     return list(_BTC_15M_CACHE.get("closes") or [])
@@ -1089,10 +1107,8 @@ def _fetch_cached_hlp_signal(pair: str) -> dict:
 def _fetch_live_agg_trades(pair: str, limit: int = 1000) -> list:
     """Fetch up to 1,000 recent aggregated futures trades for deep Hawkes cascade & CVD tracking."""
     try:
-        r = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit={int(limit)}", timeout=3.5, verify=True)
-        if r.status_code == 200:
-            data = r.json()
-            return data if isinstance(data, list) else []
+        data = _fetch_binance_fapi_json(f"/fapi/v1/aggTrades?symbol={pair}&limit={int(limit)}", timeout=3.5)
+        return data if isinstance(data, list) else []
     except Exception as exc:
         logger.warning("_fetch_live_agg_trades failed for %s: %s", pair, exc)
     return []
@@ -1101,15 +1117,12 @@ def _fetch_live_agg_trades(pair: str, limit: int = 1000) -> list:
 def _fetch_oi_history(pair: str, period: str = "15m", limit: int = 200) -> list:
     """Fetch 200x 15m Open Interest bars (~50h) for deep liquidation magnet & HMM estimation."""
     try:
-        r = requests.get(
-            f"https://fapi.binance.com/futures/data/openInterestHist?symbol={pair}&period={period}&limit={int(limit)}",
+        rows = _fetch_binance_fapi_json(
+            f"/futures/data/openInterestHist?symbol={pair}&period={period}&limit={int(limit)}",
             timeout=3.5,
-            verify=True,
         )
-        if r.status_code == 200:
-            rows = r.json()
-            if isinstance(rows, list):
-                return [float(row.get("sumOpenInterestValue") or row.get("sumOpenInterest") or 0.0) for row in rows]
+        if isinstance(rows, list):
+            return [float(row.get("sumOpenInterestValue") or row.get("sumOpenInterest") or 0.0) for row in rows]
     except Exception as exc:
         logger.warning("_fetch_oi_history failed for %s: %s", pair, exc)
     return []
@@ -1338,9 +1351,8 @@ def layer1_scanning(symbol: str):
     # + 120x 15m Spot klines + 100x 15m BTC leader klines + Global Cross-Exchange Radar + Hyperliquid HLP Vault)
     def _fetch_15m_deep():
         try:
-            kr = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=1000", timeout=4.0, verify=True)
-            if kr.status_code == 200:
-                return kr.json() or []
+            rows = _fetch_binance_fapi_json(f"/fapi/v1/klines?symbol={pair}&interval=15m&limit=1000", timeout=4.0)
+            return rows if isinstance(rows, list) else []
         except Exception as exc:
             logger.warning("15m deep klines fetch failed for %s: %s", symbol, exc)
         return []
@@ -2148,9 +2160,8 @@ def _get_btc_macro_context() -> dict:
         "btc_ema9_lt_ema20": False,
     }
     try:
-        r_b = requests.get("https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=26", timeout=2.0, verify=True)
-        if r_b.status_code == 200:
-            kl_b = r_b.json() or []
+        kl_b = _fetch_binance_fapi_json("/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=26", timeout=2.5)
+        if isinstance(kl_b, list) and kl_b:
             cl_b = [float(x[4]) for x in kl_b if len(x) > 4]
             if len(cl_b) >= 6 and cl_b[-5] > 0:
                 chg_1h = round((cl_b[-1] - cl_b[-2]) / cl_b[-2] * 100.0, 2) if (len(cl_b) >= 2 and cl_b[-2] > 0) else 0.0

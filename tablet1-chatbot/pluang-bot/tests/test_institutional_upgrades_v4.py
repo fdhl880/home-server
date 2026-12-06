@@ -1197,6 +1197,32 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
             self.assertNotIn("PUMPUSDT", picked_pairs, "PUMPUSDT must be blocked on 20x ALL-IN")
             self.assertNotIn("SHITCOINUSDT", picked_pairs, "Sub-cent non-major contract must be blocked on 20x ALL-IN")
             self.assertIn("SOLUSDT", picked_pairs, "Liquid major SOLUSDT must pass pre-filter")
+
+            # 5b) Sideways scanner must ALSO block PUMPUSDT, 1000PEPEUSDT, and sub-cent coins!
+            sw_picked = at.run_sideways_market_scanner([
+                {"pair": "PUMPUSDT", "last_price": 0.0022, "price_change_24h_pct": 0.4, "volume_24h_usd": 200_000_000, "funding_rate_raw": 0.0005},
+                {"pair": "1000PEPEUSDT", "last_price": 0.012, "price_change_24h_pct": 0.4, "volume_24h_usd": 300_000_000, "funding_rate_raw": 0.0005},
+                {"pair": "SOLUSDT", "last_price": 62.0, "price_change_24h_pct": 0.4, "volume_24h_usd": 900_000_000, "funding_rate_raw": 0.0005},
+            ])
+            sw_pairs = [c["pair"] for c in sw_picked]
+            self.assertNotIn("PUMPUSDT", sw_pairs)
+            self.assertNotIn("1000PEPEUSDT", sw_pairs)
+            self.assertIn("SOLUSDT", sw_pairs)
+
+            # 5c) pipeline._fetch_binance_fapi_json fails over from fapi.binance.com -> fapi1.binance.com when primary errors
+            calls_hosts = []
+            def _fake_get(url, **kw):
+                calls_hosts.append(url)
+                if "://fapi.binance.com" in url:
+                    raise ConnectionError("ISP blocked primary host")
+                m = MagicMock(status_code=200)
+                m.json.return_value = [{"ok": True}]
+                return m
+            with patch("pipeline.requests.get", side_effect=_fake_get):
+                fo_res = pl._fetch_binance_fapi_json("/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=26", timeout=1.0)
+            self.assertEqual(fo_res, [{"ok": True}])
+            self.assertGreaterEqual(len(calls_hosts), 2)
+            self.assertIn("fapi1.binance.com", calls_hosts[1])
         finally:
             at.state.clear()
             at.state.update(orig_st_pf)
