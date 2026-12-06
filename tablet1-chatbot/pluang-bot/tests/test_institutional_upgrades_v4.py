@@ -1015,6 +1015,51 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         self.assertFalse(sop_weak["all_passed"], "Borderline S_Hybrid=62.5 < 65.0 must STILL be blocked by SOP_04")
         self.assertIn("SOP_04_MATH_CONFIDENCE", sop_weak["failed_codes"])
 
+        # 12) Live-Data Audit Regressions: MTF Regime reconciliation, HLP wrapper unwrap, VPIN calm-flow CDF, Options matched-expiry skew & per-symbol cache
+        self.assertEqual(pl._reconcile_mtf_regime("CHOP_NO_TRADE", 53.4, "STRONG_BEARISH", "STRONG_BEARISH", "BEARISH"), "TREND_BEAR")
+        self.assertEqual(pl._reconcile_mtf_regime("TREND_BULL", 65.1, "STRONG_BEARISH", "STRONG_BEARISH", "BEARISH"), "TREND_BEAR")
+        self.assertEqual(pl._reconcile_mtf_regime("CHOP_NO_TRADE", 16.0, "STRONG_BEARISH", "STRONG_BEARISH", "BEARISH"), "CHOP_NO_TRADE")
+
+        from features.hyperliquid_radar import parse_hlp_clearinghouse_state
+        hlp_wrapped = {
+            "status": "OK",
+            "raw": {"assetPositions": [{"position": {"coin": "BTC", "szi": "-10.5", "entryPx": "45000", "positionValue": "472500"}}]},
+        }
+        hlp_parsed = parse_hlp_clearinghouse_state(hlp_wrapped)
+        self.assertIn("BTC", hlp_parsed)
+        self.assertLess(hlp_parsed["BTC"]["signed_notional_usd"], 0.0)
+
+        from features.toxicity import compute_vpin
+        # Calm 15m balanced flow (~3% imbalance) MUST NOT trigger is_toxic_regime=True!
+        calm_bars = [(515.0, 485.0) if i % 2 == 0 else (490.0, 510.0) for i in range(30)]
+        vp_calm = compute_vpin(calm_bars, adv_24h=50_000.0)
+        self.assertFalse(vp_calm["is_toxic_regime"], f"Calm 3% VPIN must NOT flag is_toxic_regime: {vp_calm}")
+        self.assertLess(vp_calm["vpin_cdf"], 0.90)
+
+        from features.options_surface import fetch_options_surface
+        # Matched-expiry skew must NOT let 5 far-dated low-IV calls distort near-term matched skew!
+        dvol_r = MagicMock(status_code=200)
+        dvol_r.json.return_value = {"result": {"data": [[1, 80, 82, 79, 80.0]]}}
+        eapi_r = MagicMock(status_code=200)
+        eapi_r.json.return_value = [
+            {"symbol": "BTC-261225-50000-C", "markIV": "0.85", "delta": "0.25"},
+            {"symbol": "BTC-261225-40000-P", "markIV": "1.00", "delta": "-0.25"},
+            {"symbol": "BTC-270924-70000-C", "markIV": "0.60", "delta": "0.25"},
+            {"symbol": "BTC-270924-75000-C", "markIV": "0.58", "delta": "0.22"},
+            {"symbol": "BTC-270924-80000-C", "markIV": "0.55", "delta": "0.20"},
+        ]
+        with patch("features.options_surface.requests.get", side_effect=[dvol_r, eapi_r]):
+            opt_matched = fetch_options_surface("BTC", realized_vol_yz_24h=60.0)
+        self.assertAlmostEqual(opt_matched["skew_25d"], -15.0, places=2, msg=f"Matched-expiry skew must be -15.0, got {opt_matched}")
+
+        # Per-symbol options cache must recompute realized_vol_yz_24h and vrp_percentile!
+        pl._OPTIONS_SURFACE_CACHE["BTC"] = (time.time(), {"status": "OK", "dvol": 90.0, "realized_vol_yz_24h": 110.0, "vrp": -20.0, "vrp_percentile": 0.5, "skew_25d": -10.0})
+        surf_bnb = pl._fetch_cached_options_surface("BNB-USD", realized_vol_pct=70.0)
+        self.assertAlmostEqual(surf_bnb["realized_vol_yz_24h"], 70.0, places=2)
+        self.assertAlmostEqual(surf_bnb["vrp"], 20.0, places=2)
+        self.assertGreater(surf_bnb["vrp_percentile"], 90.0)
+        self.assertTrue(surf_bnb["vol_expansion_alert"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -56,6 +56,13 @@ def parse_hlp_clearinghouse_state(raw_payload: Optional[Dict[str, Any]]) -> Dict
     if not raw_payload or not isinstance(raw_payload, dict):
         return {}
 
+    # Unwrap fetch_hlp_vault_state() wrapper dict {"status": "OK", "raw": {...}, "positions": {...}}
+    if "assetPositions" not in raw_payload:
+        if isinstance(raw_payload.get("raw"), dict) and "assetPositions" in raw_payload["raw"]:
+            raw_payload = raw_payload["raw"]
+        elif isinstance(raw_payload.get("positions"), dict) and raw_payload["positions"]:
+            return {str(k).upper(): dict(v) for k, v in raw_payload["positions"].items() if isinstance(v, dict)}
+
     asset_positions = raw_payload.get("assetPositions", [])
     if not isinstance(asset_positions, list):
         return {}
@@ -268,6 +275,7 @@ def fetch_hlp_vault_state(
             json={"type": "clearinghouseState", "user": vault_address},
             headers={"Content-Type": "application/json", "User-Agent": "PyrofuelQuantBot/3.0"},
             timeout=timeout,
+            verify=True,
         )
         if resp.status_code == 200:
             raw = resp.json()
@@ -279,7 +287,46 @@ def fetch_hlp_vault_state(
                 "raw": raw,
             }
     except Exception as exc:
-        logger.debug("Hyperliquid HLP Vault fetch fallback: %s", exc)
+        logger.debug("Hyperliquid HLP Vault direct fetch fallback: %s", exc)
+        # Indonesian ISP DoH fallback (strict TLS + SNI)
+        try:
+            from features.global_radar import _doh_resolve
+            import http.client
+            import json as _json
+            import ssl
+            ip = _doh_resolve("api.hyperliquid.xyz")
+            if ip:
+                ctx = ssl.create_default_context()
+                conn = http.client.HTTPSConnection(ip, 443, timeout=timeout, context=ctx)
+                conn.sock = ctx.wrap_socket(
+                    http.client.socket.create_connection((ip, 443), timeout=timeout),
+                    server_hostname="api.hyperliquid.xyz",
+                )
+                body = _json.dumps({"type": "clearinghouseState", "user": vault_address}).encode("utf-8")
+                conn.request(
+                    "POST",
+                    "/info",
+                    body=body,
+                    headers={
+                        "Host": "api.hyperliquid.xyz",
+                        "Content-Type": "application/json",
+                        "User-Agent": "PyrofuelQuantBot/3.0",
+                    },
+                )
+                r2 = conn.getresponse()
+                if r2.status == 200:
+                    raw = _json.loads(r2.read().decode("utf-8", errors="ignore"))
+                    conn.close()
+                    positions = parse_hlp_clearinghouse_state(raw)
+                    return {
+                        "status": "OK",
+                        "vault_address": vault_address,
+                        "positions": positions,
+                        "raw": raw,
+                    }
+                conn.close()
+        except Exception as doh_exc:
+            logger.debug("Hyperliquid HLP Vault DoH fallback failed: %s", doh_exc)
 
     return {
         "status": "OFFLINE_FALLBACK",

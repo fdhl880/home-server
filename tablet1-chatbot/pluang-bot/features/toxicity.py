@@ -141,7 +141,11 @@ class VPINTracker:
         elif len(hist) > 0:
             emp_cdf = float(np.mean(hist < vpin_val))
             ref_cdf = float(np.mean(ref_grid <= vpin_val + 1e-12))
-            return float(np.clip(max(emp_cdf, ref_cdf), 0.0, 1.0))
+            # For genuinely high VPIN (>=0.40), preserve max(emp, ref) so constant-toxic streams still alert;
+            # for calm balanced flow (<0.40, e.g. 0.03 on 15m klines), blend with ref_cdf so tight noise never hits 0.96!
+            if vpin_val >= 0.40:
+                return float(np.clip(max(emp_cdf, ref_cdf), 0.0, 1.0))
+            return float(np.clip(0.35 * emp_cdf + 0.65 * ref_cdf, 0.0, 1.0))
         else:
             return float(np.clip(np.mean(ref_grid <= vpin_val + 1e-12), 0.0, 1.0))
 
@@ -150,7 +154,7 @@ class VPINTracker:
         signed_flow = self._compute_signed_flow()
         vpin_cdf = self._compute_cdf(vpin_val)
 
-        toxic_flow = bool(vpin_cdf >= self.toxicity_cdf_threshold or vpin_val >= 0.75)
+        toxic_flow = bool((vpin_cdf >= self.toxicity_cdf_threshold and vpin_val >= 0.15) or vpin_val >= 0.75)
 
         # Adverse-selection rules (Section 10.2 #1):
         # If order flow is toxic and net selling (signed_flow < 0), block passive Maker LONG (`GTX`).

@@ -162,8 +162,11 @@ def fetch_options_surface(
             if resp_eapi.status_code == 200:
                 marks = resp_eapi.json()
                 if isinstance(marks, list):
-                    c_ivs = []
-                    p_ivs = []
+                    # Group 25-delta Calls & Puts by matching expiry (e.g. BTC-261225) so far-dated low-IV
+                    # calls NEVER distort the median against near-term high-IV puts!
+                    by_exp: Dict[str, Dict[str, list]] = {}
+                    c_ivs_all = []
+                    p_ivs_all = []
                     for item in marks:
                         sym = str(item.get("symbol", ""))
                         if not sym.startswith(f"{curr}-"):
@@ -171,13 +174,26 @@ def fetch_options_surface(
                         iv = float(item.get("markIV", 0.0)) * 100.0
                         delta = abs(float(item.get("delta", 0.0)))
                         if 0.18 <= delta <= 0.32 and iv > 0:
+                            parts = sym.split("-")
+                            exp_key = parts[1] if len(parts) >= 4 else "DEFAULT"
+                            bucket = by_exp.setdefault(exp_key, {"C": [], "P": []})
                             if sym.endswith("-C"):
-                                c_ivs.append(iv)
+                                bucket["C"].append(iv)
+                                c_ivs_all.append(iv)
                             elif sym.endswith("-P"):
-                                p_ivs.append(iv)
-                    if c_ivs and p_ivs:
-                        call_iv = float(np.median(c_ivs))
-                        put_iv = float(np.median(p_ivs))
+                                bucket["P"].append(iv)
+                                p_ivs_all.append(iv)
+                    matched_exps = sorted(k for k, v in by_exp.items() if v["C"] and v["P"])
+                    if matched_exps:
+                        # Prefer up to 3 nearest matched expiries for actionable short/medium-term skew
+                        near_exps = matched_exps[:3]
+                        call_iv = float(np.mean([float(np.median(by_exp[e]["C"])) for e in near_exps]))
+                        put_iv = float(np.mean([float(np.median(by_exp[e]["P"])) for e in near_exps]))
+                        if dvol_val is None:
+                            dvol_val = 0.5 * (call_iv + put_iv)
+                    elif c_ivs_all and p_ivs_all:
+                        call_iv = float(np.median(c_ivs_all))
+                        put_iv = float(np.median(p_ivs_all))
                         if dvol_val is None:
                             dvol_val = 0.5 * (call_iv + put_iv)
         except Exception as exc:

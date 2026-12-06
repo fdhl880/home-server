@@ -1070,13 +1070,16 @@ def _fetch_cached_hlp_signal(pair: str) -> dict:
         if (now - float(_HLP_CACHE.get("ts") or 0.0)) >= 45.0:
             raw = fetch_hlp_vault_state(timeout=2.5)
             _HLP_CACHE["ts"] = now
-            if isinstance(raw, dict) and raw:
-                tracker.ingest_clearinghouse_state(raw, now_ms=int(now * 1000))
-                _HLP_CACHE["ok"] = True
+            if isinstance(raw, dict) and raw.get("status") == "OK":
+                payload_in = raw.get("raw") if isinstance(raw.get("raw"), dict) else raw
+                parsed_hlp = tracker.ingest_clearinghouse_state(payload_in, now_ms=int(now * 1000))
+                if parsed_hlp:
+                    _HLP_CACHE["ok"] = True
         if _HLP_CACHE.get("ok"):
             sig = tracker.get_coin_signal(pair)
             if isinstance(sig, dict):
-                sig["available"] = True
+                is_live = (sig.get("status") != "OFFLINE_FALLBACK") and (sig.get("state") != "NEUTRAL_OFFLINE")
+                sig["available"] = is_live
                 return sig
     except Exception as exc:
         logger.debug("_fetch_cached_hlp_signal failed for %s: %s", pair, exc)
@@ -1168,6 +1171,48 @@ def _clean_critical_failures(raw_cf) -> list:
     return cleaned
 
 
+def _reconcile_mtf_regime(
+    stat_regime: str,
+    adx_1h: float,
+    ema_1h: str,
+    h4_trend: str = "",
+    daily_trend: str = "",
+) -> str:
+    """
+    Reconcile 15m statistical regime with 1H ADX & aligned 1H/4H/1D structural trends so:
+      1. Strong 1H trends (ADX >= 28 with aligned 4H/1D, or ADX >= 35) are NEVER mislabeled CHOP_NO_TRADE.
+      2. A brief 15m dead-cat bounce inside an all-aligned 1H+4H+1D bear crash (ADX >= 30) is NEVER
+         mislabeled TREND_BULL (and vice versa for bull pullbacks).
+      3. Genuine low-ADX chop (ADX < 28) stays CHOP_NO_TRADE untouched.
+    """
+    reg = str(stat_regime or "NORMAL").upper().strip()
+    adx = float(adx_1h or 0.0)
+    e1 = str(ema_1h or "").upper()
+    h4 = str(h4_trend or "").upper()
+    d1 = str(daily_trend or "").upper()
+
+    is_1h_bull = "BULL" in e1
+    is_1h_bear = "BEAR" in e1
+    is_h4_bull = "BULL" in h4
+    is_h4_bear = "BEAR" in h4
+    is_d1_bull = "BULL" in d1
+    is_d1_bear = "BEAR" in d1
+
+    if reg == "CHOP_NO_TRADE" and adx >= 28.0:
+        if is_1h_bull and (is_h4_bull or is_d1_bull or adx >= 35.0):
+            return "TREND_BULL"
+        if is_1h_bear and (is_h4_bear or is_d1_bear or adx >= 35.0):
+            return "TREND_BEAR"
+
+    if adx >= 30.0:
+        if reg == "TREND_BULL" and is_1h_bear and is_h4_bear and is_d1_bear:
+            return "TREND_BEAR"
+        if reg == "TREND_BEAR" and is_1h_bull and is_h4_bull and is_d1_bull:
+            return "TREND_BULL"
+
+    return reg
+
+
 def _fetch_cached_options_surface(symbol: str, realized_vol_pct: float = 45.0) -> dict:
     """Fetch Deribit BTC/ETH DVOL & 25d skew (5-min TTL) and recompute VRP per-symbol so low-vol coins never poison altcoins."""
     curr = "ETH" if "ETH" in str(symbol).upper() else "BTC"
@@ -1192,8 +1237,19 @@ def _fetch_cached_options_surface(symbol: str, realized_vol_pct: float = 45.0) -
             try:
                 dvol_f = float(dvol_v)
                 vrp_f = round(dvol_f - rv, 2)
+                vrp_pct_f = round(max(0.0, min(100.0, 50.0 + 3.5 * vrp_f)), 2)
+                skew_f = float(base_surf.get("skew_25d") or 0.0)
+                vol_exp = bool(vrp_f >= 15.0 and dvol_f >= 65.0)
+                base_surf["realized_vol_yz_24h"] = round(rv, 2)
                 base_surf["vrp"] = vrp_f
-                base_surf["vol_expansion_alert"] = bool(vrp_f >= 15.0 and dvol_f >= 65.0)
+                base_surf["vrp_percentile"] = vrp_pct_f
+                base_surf["vol_expansion_alert"] = vol_exp
+                if vol_exp and abs(skew_f) >= 4.0:
+                    base_surf["dealer_gamma_regime"] = "NEGATIVE_GAMMA_TREND_ACCELERATION"
+                elif vrp_f < -3.0 and abs(skew_f) < 2.5:
+                    base_surf["dealer_gamma_regime"] = "POSITIVE_GAMMA_PINNING"
+                else:
+                    base_surf["dealer_gamma_regime"] = "NEUTRAL"
             except Exception:
                 pass
         return base_surf
@@ -1458,6 +1514,16 @@ def layer1_scanning(symbol: str):
         funding_raw = 0.0
         funding_pct = 0.0
 
+    # Reconcile 15m statistical regime with 1H ADX & aligned 1H/4H/1D structural trend
+    # so strong 1H trends (ADX 40-65) are NEVER mislabeled CHOP_NO_TRADE or inverted by a 15m dead-cat bounce!
+    _qf_root = data_1h.get("quant_factors") or {}
+    _qf_factors_map = _qf_root.get("factors") or _qf_root.get("sample_factors") or {}
+    _adx_14_val = float(_qf_root.get("adx_14") if _qf_root.get("adx_14") is not None else (_qf_factors_map.get("adx_14", 0.0) or 0.0))
+    _ema_1h_rec = str(data_1h.get("ema_trend", "NEUTRAL")).upper()
+    _h4_tr_rec = str(data_4h.get("trend", "NEUTRAL") if isinstance(data_4h, dict) else "NEUTRAL").upper()
+    _d1_tr_rec = str(data_1d.get("trend", "NEUTRAL") if isinstance(data_1d, dict) else "NEUTRAL").upper()
+    stat_regime = _reconcile_mtf_regime(stat_regime, _adx_14_val, _ema_1h_rec, _h4_tr_rec, _d1_tr_rec)
+
     # Directional Math Edge calculation (align with regime/EMA when qscore is near neutral 47..53)
     _stat_u_dir = str(stat_regime or "").upper()
     if "BULL" in ema_1h and "BULL" in daily_tr:
@@ -1653,9 +1719,20 @@ def layer1_scanning(symbol: str):
         if not pair.startswith("BTC") and len(btc_closes_15m) >= 25 and len(closes_15m) >= 25:
             from features.cross_asset_leadlag import compute_cross_asset_leadlag
             _n_ll = min(len(btc_closes_15m), len(closes_15m), 96)
+            _btc_seg = btc_closes_15m[-_n_ll:]
+            _btc_rets = [(_btc_seg[i] - _btc_seg[i - 1]) / max(_btc_seg[i - 1], 1e-12) for i in range(1, len(_btc_seg))]
+            _btc_ret_z_eff = 0.0
+            if len(_btc_rets) >= 8:
+                _mu_b = sum(_btc_rets[:-4]) / max(1, len(_btc_rets) - 4)
+                _var_b = sum((x - _mu_b) ** 2 for x in _btc_rets[:-4]) / max(1, len(_btc_rets) - 4)
+                _sd_b = max(math.sqrt(_var_b), 1e-5)
+                _z1 = (_btc_rets[-1] - _mu_b) / _sd_b
+                _z4 = (sum(_btc_rets[-4:]) - 4.0 * _mu_b) / (2.0 * _sd_b)
+                _btc_ret_z_eff = _z4 if abs(_z4) >= abs(_z1) else _z1
             _ll_res = compute_cross_asset_leadlag(
-                btc_closes_15m[-_n_ll:],
+                _btc_seg,
                 {pair: closes_15m[-_n_ll:]},
+                btc_micro={"btc_return_z": _btc_ret_z_eff},
                 alt_micro_dict={pair: {"obi_20": obi_20}},
                 window=min(60, _n_ll - 1),
             )
@@ -1831,10 +1908,6 @@ def layer1_scanning(symbol: str):
         "total_quant_factors_mtf": _total_mtf_factors,
         "meets_institutional_depth": _total_raw_pts >= 1500,
     }
-
-    _qf_root = data_1h.get("quant_factors") or {}
-    _qf_factors_map = _qf_root.get("factors") or _qf_root.get("sample_factors") or {}
-    _adx_14_val = float(_qf_root.get("adx_14") if _qf_root.get("adx_14") is not None else (_qf_factors_map.get("adx_14", 0.0) or 0.0))
 
     dir_sign = 1.0 if math_dir == "LONG" else -1.0
     # Signed directional 538-factor qscore edge (NEVER reward bearish qscore on LONG or bullish qscore on SHORT!)
