@@ -1635,6 +1635,8 @@ def handle_reset_breaker_command(chat_id):
             rk.current_equity = float(live_eq)
             rk.daily_start_equity = float(live_eq)
         rk.resume_circuit_breaker()
+        rk._last_loss_ts = 0.0
+        rk._daily_start_ts_ms = int(time.time() * 1000)
         save_hard_risk_engine(rk)
         eq_str = f"${live_eq:.4f} USDT" if live_eq is not None else "tetap"
         send_telegram_message(

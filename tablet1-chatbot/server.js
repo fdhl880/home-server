@@ -5015,6 +5015,8 @@ app.post('/api/crypto-futures/risk-breaker/resume', (req, res) => {
             breaker_until_ts: 0,
             breaker_active: false,
             breaker_reason: null,
+            last_loss_ts: 0,
+            daily_start_ts_ms: Date.now(),
             daily_start_equity: eqNow > 0 ? eqNow : (cur.daily_start_equity || 0),
             daily_dd_pct: 0,
             updated_at: new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC',

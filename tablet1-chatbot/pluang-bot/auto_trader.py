@@ -638,6 +638,8 @@ def load_hard_risk_engine(cfg: dict = None, current_equity: float = None):
 
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     daily_trades = 0
+    daily_start_ts_ms = 0
+    last_loss_ts = 0.0
     with get_file_lock(RISK_BREAKER_FILE):
         try:
             saved = read_json_safe(
@@ -650,9 +652,11 @@ def load_hard_risk_engine(cfg: dict = None, current_equity: float = None):
                 eng.consecutive_losses = int(saved.get("consecutive_losses", 0))
                 eng.breaker_until_ts = float(saved.get("breaker_until_ts", 0.0))
                 eng.breaker_reason = saved.get("breaker_reason")
+                last_loss_ts = float(saved.get("last_loss_ts", 0.0) or 0.0)
                 if saved.get("daily_date") == today_str:
                     daily_trades = int(saved.get("daily_trades_count", 0))
                     eng.daily_start_equity = float(saved.get("daily_start_equity", 0.0))
+                    daily_start_ts_ms = int(saved.get("daily_start_ts_ms", 0) or 0)
                 eng.current_equity = float(saved.get("current_equity", 0.0))
         except CorruptedStateError as cse:
             print(f"[RISK BREAKER] ❌ {RISK_BREAKER_FILE} corrupt without valid .bak ({cse}) — failing closed.", flush=True)
@@ -663,10 +667,14 @@ def load_hard_risk_engine(cfg: dict = None, current_equity: float = None):
         eq_val = max(0.0, float(current_equity))
         if eq_val > 0 and eng.daily_start_equity <= 0:
             eng.daily_start_equity = eq_val
+            if daily_start_ts_ms <= 0:
+                daily_start_ts_ms = int(time.time() * 1000)
         if eq_val > 0 or eng.daily_start_equity > 0:
             eng.current_equity = eq_val
     eng._daily_date = today_str
     eng._daily_trades_count = daily_trades
+    eng._daily_start_ts_ms = daily_start_ts_ms
+    eng._last_loss_ts = last_loss_ts
     return eng
 
 
@@ -681,11 +689,29 @@ def save_hard_risk_engine(eng, daily_trades_delta: int = 0) -> dict:
         cnt = int(getattr(eng, "_daily_trades_count", 0)) if curr_date == today_str else 0
         if daily_trades_delta:
             disk = read_json_safe(RISK_BREAKER_FILE, default=None, strict_on_corrupt=False, expected_type=dict)
-            if isinstance(disk, dict) and disk.get("daily_date") == today_str:
-                cnt = max(cnt, int(disk.get("daily_trades_count", 0)))
+            if isinstance(disk, dict):
+                if disk.get("daily_date") == today_str:
+                    cnt = max(cnt, int(disk.get("daily_trades_count", 0)))
+                    disk_dse = float(disk.get("daily_start_equity", 0.0) or 0.0)
+                    if disk_dse > 0 and eng.daily_start_equity <= 0:
+                        eng.daily_start_equity = disk_dse
+                    disk_dts = int(disk.get("daily_start_ts_ms", 0) or 0)
+                    if disk_dts > 0 and int(getattr(eng, "_daily_start_ts_ms", 0) or 0) <= 0:
+                        eng._daily_start_ts_ms = disk_dts
+                # Never let a stale entry-path save clobber a concurrently tripped circuit breaker!
+                disk_until = float(disk.get("breaker_until_ts", 0.0) or 0.0)
+                if disk_until > float(getattr(eng, "breaker_until_ts", 0.0) or 0.0):
+                    eng.breaker_until_ts = disk_until
+                    eng.breaker_reason = disk.get("breaker_reason") or eng.breaker_reason
+                    eng.consecutive_losses = max(int(eng.consecutive_losses), int(disk.get("consecutive_losses", 0) or 0))
+                disk_ll = float(disk.get("last_loss_ts", 0.0) or 0.0)
+                if disk_ll > float(getattr(eng, "_last_loss_ts", 0.0) or 0.0):
+                    eng._last_loss_ts = disk_ll
         cnt = max(0, cnt + int(daily_trades_delta))
         eng._daily_date = today_str
         eng._daily_trades_count = cnt
+        if eng.daily_start_equity > 0 and int(getattr(eng, "_daily_start_ts_ms", 0) or 0) <= 0:
+            eng._daily_start_ts_ms = int(time.time() * 1000)
 
         max_daily = int(_get_config().get("max_daily_trades", 10) or 10)
         daily_dd_pct = 0.0
@@ -702,6 +728,8 @@ def save_hard_risk_engine(eng, daily_trades_delta: int = 0) -> dict:
             "breaker_active": bool(eng.is_circuit_breaker_active()),
             "breaker_reason": eng.breaker_reason,
             "daily_date": today_str,
+            "daily_start_ts_ms": int(getattr(eng, "_daily_start_ts_ms", 0) or 0),
+            "last_loss_ts": round(float(getattr(eng, "_last_loss_ts", 0.0) or 0.0), 2),
             "daily_trades_count": cnt,
             "max_daily_trades": max_daily,
             "daily_start_equity": round(float(eng.daily_start_equity), 4),
@@ -1022,7 +1050,22 @@ def _sync_external_transfers(bn_client, cfg: dict = None, force: bool = False) -
             continue
         try:
             eng = load_hard_risk_engine(cfg_t)
-            tr_res = eng.record_transfer(delta_usdt=delta, note=f"AUTO_BINANCE_TRANSFER_{tid}")
+            # CRITICAL FIX: Prior-UTC-day transfers (or transfers before today's daily_start_ts_ms anchor)
+            # are ALREADY reflected in today's starting wallet balance! Subtracting yesterday's withdrawal
+            # from today's daily_start_equity caused Daily DD to read 0% and disabled the 15% circuit breaker!
+            today_00_ms = int(
+                datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000
+            )
+            daily_anchor_ms = int(getattr(eng, "_daily_start_ts_ms", 0) or 0)
+            within_90d = (t_ms > 0) and (abs(now * 1000.0 - t_ms) <= 90.0 * 86400_000.0)
+            is_prior_day_recent = within_90d and (t_ms < today_00_ms)
+            is_before_today_anchor = within_90d and (daily_anchor_ms > 0) and (t_ms < daily_anchor_ms - 5000)
+            adjust_daily = not (is_prior_day_recent or is_before_today_anchor)
+            tr_res = eng.record_transfer(
+                delta_usdt=delta,
+                note=f"AUTO_BINANCE_TRANSFER_{tid}",
+                adjust_daily_start=adjust_daily,
+            )
             save_hard_risk_engine(eng)
             seen_ids.add(tid)
             new_max_ms = max(new_max_ms, t_ms)
@@ -1264,13 +1307,21 @@ def record_position(signal: dict):
     dir_init = str(signal.get("direction", "LONG")).upper().strip()
     pair_init = str(signal.get("binance_pair") or signal.get("symbol", "").replace("-USD", "USDT")).upper()
 
-    # 1b. Hard Risk Circuit Breaker & Max Daily Trades check
+    # 1b. Hard Risk Circuit Breaker, Global Post-Loss Cooldown & Max Daily Trades check
     risk_eng = load_hard_risk_engine(cfg)
     max_daily_trades = int(cfg.get("max_daily_trades", 10) or 10)
     if risk_eng.is_circuit_breaker_active():
         _LAST_RECORD_POSITION_REASON = f"Circuit Breaker aktif ({risk_eng.breaker_reason})"
         print(f"[RISK BREAKER] 🛑 Circuit Breaker active ({risk_eng.breaker_reason}). Entry blocked.", flush=True)
         return None
+    _post_loss_min = float(cfg.get("global_post_loss_cooldown_min", 20.0) if cfg.get("global_post_loss_cooldown_min") is not None else 20.0)
+    _last_loss_ts_e = float(getattr(risk_eng, "_last_loss_ts", 0.0) or 0.0)
+    if _post_loss_min > 0 and _last_loss_ts_e > 0:
+        _rem_pl = (_last_loss_ts_e + _post_loss_min * 60.0) - time.time()
+        if _rem_pl > 0:
+            _LAST_RECORD_POSITION_REASON = f"Global Post-Loss Cooldown aktif ({int((_rem_pl + 59) // 60)}m tersisa)"
+            print(f"[RISK BREAKER] 🧊 Global Post-Loss Cooldown active ({_rem_pl / 60.0:.1f}m left). Entry blocked.", flush=True)
+            return None
     if getattr(risk_eng, "_daily_trades_count", 0) >= max_daily_trades:
         _LAST_RECORD_POSITION_REASON = f"Batas trading harian tercapai ({risk_eng._daily_trades_count}/{max_daily_trades})"
         print(f"[RISK BREAKER] 🛑 Daily trade limit reached ({risk_eng._daily_trades_count}/{max_daily_trades}). Entry blocked.", flush=True)
@@ -1965,14 +2016,24 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
     if "risk_engine" not in done_steps:
         try:
             eq_now = state.get("binance_wallet_balance_usdt")
-            eng = load_hard_risk_engine(cfg, current_equity=float(eq_now) if eq_now else None)
-            res_brk = eng.record_trade_result(net_pnl_usdt=float(net_usd), new_equity=float(eq_now) if eq_now else None)
+            eq_val = float(eq_now) if eq_now else None
+            # Load WITHOUT passing post-loss current_equity so record_trade_result() anchors daily_start_equity to pre-trade equity!
+            eng = load_hard_risk_engine(cfg, current_equity=None)
+            res_brk = eng.record_trade_result(
+                net_pnl_usdt=float(net_usd),
+                new_equity=eq_val,
+                anchor_pre_trade_equity=True,
+            )
+            if float(net_usd) < 0.0:
+                eng._last_loss_ts = time.time()
+            elif float(net_usd) > 0.0:
+                eng._last_loss_ts = 0.0
             save_hard_risk_engine(eng)
             if res_brk.get("breaker_active"):
                 send_telegram(
                     f"🛑 <b>[HARD RISK BREAKER TRIPPED]</b>\n\n"
                     f"⚠️ Alasan: <code>{res_brk.get('breaker_reason')}</code>\n"
-                    f"📉 Loss Beruntun: {res_brk.get('consecutive_losses')} | Daily DD: {res_brk.get('daily_dd_pct')}%\n"
+                    f"📉 Loss Beruntun: {res_brk.get('consecutive_losses')} | Daily DD: {res_brk.get('daily_dd_pct'):.2f}%\n"
                     f"❄️ Entry baru dikunci otomatis selama {cfg.get('breaker_cooldown_hours', 12)} jam untuk proteksi ekuitas."
                 )
             _mark_done("risk_engine")
@@ -4372,18 +4433,29 @@ def _monitor_and_update_positions_impl():
                     if r_multiple_curr >= 0.35:
                         raw_be = entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct))
                         tight_sl = round(min(raw_be, current_price * 0.9965) if direction == "LONG" else max(raw_be, current_price * 1.0035), 6)
-                    else:
-                        # Tighten remaining SL distance by 35% while staying >=0.35% away from live mark (anti -2021 immediate trigger)
+                        can_tighten = True
+                    elif not pos.get("sentinel_pre_be_tightened"):
+                        # Pre-BE tighten: allowed AT MOST ONCE and NEVER choked tighter than min_sl_pct (>=0.90%) from entry!
+                        min_sl_floor_frac = max(0.0090, float(cfg_mon.get("min_sl_pct", 0.90) or 0.90) / 100.0)
                         if direction == "LONG":
                             cand_sl = sl + 0.35 * max(0.0, current_price - sl)
-                            tight_sl = round(min(cand_sl, current_price * 0.9965), 6)
+                            floor_sl = entry_price * (1.0 - min_sl_floor_frac)
+                            tight_sl = round(min(cand_sl, current_price * 0.9965, floor_sl), 6)
                         else:
                             cand_sl = sl - 0.35 * max(0.0, sl - current_price)
-                            tight_sl = round(max(cand_sl, current_price * 1.0035), 6)
-                    strictly_better = (direction == "LONG" and tight_sl > sl and tight_sl < current_price * 0.9990) or (
-                        direction == "SHORT" and tight_sl < sl and tight_sl > current_price * 1.0010
+                            floor_sl = entry_price * (1.0 + min_sl_floor_frac)
+                            tight_sl = round(max(cand_sl, current_price * 1.0035, floor_sl), 6)
+                        can_tighten = True
+                    else:
+                        tight_sl = sl
+                        can_tighten = False
+                    strictly_better = can_tighten and (
+                        (direction == "LONG" and tight_sl > sl and tight_sl < current_price * 0.9990)
+                        or (direction == "SHORT" and tight_sl < sl and tight_sl > current_price * 1.0010)
                     )
                     if strictly_better and _apply_exchange_sl_lock(tight_sl):
+                        if r_multiple_curr < 0.35:
+                            pos["sentinel_pre_be_tightened"] = True
                         send_telegram(
                             f"🔒 <b>[AI SENTINEL TIGHTEN SL] {pos.get('symbol')}</b>\n\n"
                             f"🛡️ SL diperketat di Binance ke <b>${tight_sl:,.4f}</b> (PnL: {pnl_pct:+.2f}% / {r_multiple_curr:+.2f}R)\n"
@@ -5161,7 +5233,17 @@ def _check_wallet_and_position_guard_impl():
                 if was_tripped:
                     print("[RISK BREAKER] Cooldown selesai — loss counter direset 0/2. Scanner siap kembali.", flush=True)
                     send_telegram("✅ <b>[RISK BREAKER COOLDOWN SELESAI]</b>\n\nCooldown 12 jam selesai — loss counter direset <code>0/2</code>. Bot otomatis lanjut mencari setup baru.")
-                if getattr(r_eng, "_daily_trades_count", 0) >= max_dt:
+                _post_loss_min_g = float(cfg_g.get("global_post_loss_cooldown_min", 20.0) if cfg_g.get("global_post_loss_cooldown_min") is not None else 20.0)
+                _last_loss_ts_g = float(getattr(r_eng, "_last_loss_ts", 0.0) or 0.0)
+                if _post_loss_min_g > 0 and _last_loss_ts_g > 0:
+                    _rem_pl_g = (_last_loss_ts_g + _post_loss_min_g * 60.0) - time.time()
+                    if _rem_pl_g > 0:
+                        should_pause = True
+                        reason = (
+                            f"GLOBAL POST-LOSS COOLDOWN AKTIF ({int((_rem_pl_g + 59) // 60)}m tersisa) — "
+                            f"jeda anti-revenge setelah trade rugi agar tidak mengejar ombak lawan arah."
+                        )
+                if not should_pause and getattr(r_eng, "_daily_trades_count", 0) >= max_dt:
                     should_pause = True
                     reason = f"BATAS TRADE HARIAN TERCAPAI ({r_eng._daily_trades_count}/{max_dt}) — berhenti sampai 00:00 UTC."
         except Exception as exc:
@@ -5520,6 +5602,15 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
                                              "XRP-USD","ADA-USD","AVAX-USD",
                                              "LINK-USD","DOT-USD","UNI-USD","SUI-USD","LTC-USD"}}
     top_liquid_majors = {"BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT", "LTCUSDT"}
+    high_beta_meme_blacklist = {
+        "PUMPUSDT", "FARTCOINUSDT", "MOODENGUSDT", "TRUMPUSDT", "MELANIAUSDT",
+        "WIFUSDT", "PENGUUSDT", "MEMEUSDT", "BOMEUSDT", "NEIROUSDT", "TURBOUSDT",
+        "DOGSUSDT", "HMSTRUSDT", "CATIUSDT", "PNUTUSDT", "ACTUSDT", "GOATUSDT",
+        "POPCATUSDT", "BRETTUSDT", "BANUSDT", "HIPPOUSDT", "SPXUSDT", "VINEUSDT",
+        "PIPPINUSDT", "BULLAUSDT", "PEPEUSDT", "BONKUSDT", "FLOKIUSDT", "SHIBUSDT",
+        "NOTUSDT", "MYROUSDT", "MEWUSDT", "SLERFUSDT", "DEGENUSDT", "CHILLGUYUSDT",
+        "AI16ZUSDT", "TRBUSDT", "OMUSDT", "VOXELUSDT", "ALPACAUSDT",
+    }
     gear_majors_only = bool(cfg.get("gear_majors_only") or (active_gear_pf.get("enabled") and active_gear_pf.get("majors_only")))
     min_vol_floor = max(
         float(cfg.get("min_prefilter_volume_usd", 70_000_000) or 70_000_000),
@@ -5548,20 +5639,26 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
             )
             continue
 
-        # Block ultra-volatile 1000x meme contracts on 20x ALL-IN (e.g. 1000PEPE, 1000SHIB, 1000BONK)
-        if pair_u.startswith("1000") or pair_u.startswith("1000000"):
-            _record_rejection_telemetry(
-                pair_u or sym,
-                "MEME_1000X_BLOCKED",
-                f"{pair_u} blocked on 20x ALL-IN (extreme meme wick volatility)",
-                gate="LIQUIDITY_GUARD",
-            )
-            continue
-
         change_24h = abs(float(coin.get("price_change_24h_pct", 0) or 0))
         vol_usd = float(coin.get("volume_24h_usd", 0) or 0)
         opp_score = float(coin.get("opportunity_score", 0) or 0)
+        last_px_pf = float(coin.get("last_price", 0) or 0)
         is_major_liq = (pair_u in top_liquid_majors) or (sym.upper() in core_symbols)
+
+        # Block ultra-volatile 1000x/meme/hype/sub-cent contracts on high-leverage (20x ALL-IN)
+        if pair_u.startswith("1000") or pair_u.startswith("1000000") or (
+            eff_lev >= 15.0 and (
+                pair_u in high_beta_meme_blacklist
+                or (not is_major_liq and 0.0 < last_px_pf < 0.01)
+            )
+        ):
+            _record_rejection_telemetry(
+                pair_u or sym,
+                "MEME_HIGH_BETA_BLOCKED",
+                f"{pair_u} blocked on {int(eff_lev)}x ALL-IN (meme/hype/sub-cent wick volatility)",
+                gate="LIQUIDITY_GUARD",
+            )
+            continue
 
         # Gear 3 FORTRESS (>= $6,000): restrict strictly to Top-10 institutional liquid majors
         if gear_majors_only and pair_u not in top_liquid_majors:
@@ -5961,30 +6058,44 @@ def run_full_scan_cycle():
             except Exception as gate_exc:
                 logger.warning("Failed evaluating strategy gate for %s: %s", sym, gate_exc)
 
-        # BIDIRECTIONAL BTC GUARD (Blueprint T3.1):
-        # 1. Batalkan sinyal LONG altcoin jika BTC sedang dump tajam
-        # 2. Batalkan sinyal SHORT altcoin jika BTC sedang pump tajam (anti short-squeeze)
+        # BIDIRECTIONAL MULTI-HORIZON BTC GUARD (Blueprint T3.1 + Intraday Reversal Shield):
+        # 1. Batalkan sinyal LONG altcoin jika BTC sedang dump intraday (1H/4H/12H/EMA/RSI)
+        # 2. Batalkan sinyal SHORT altcoin jika BTC sedang bull rally/reversal intraday (anti short-squeeze!)
         candidate_dir = com_dir if com_dir in ("LONG", "SHORT") else fc.get("direction", "NONE")
         if is_trade_approved and candidate_dir in ("LONG", "SHORT") and sym not in ("BTC-USD", "BTCUSDT"):
             try:
                 from market_data import get_market_indicators_fast
                 btc_data = get_market_indicators_fast("BTCUSDT")
                 if isinstance(btc_data, dict):
-                    btc_rsi = float(btc_data.get("rsi_14") or 50.0)
+                    btc_rsi = float(btc_data.get("rsi_14") if btc_data.get("rsi_14") is not None else 50.0)
                     btc_p = float(btc_data.get("current_price") or 0.0)
                     btc_e20 = float(btc_data.get("ema_20") or 0.0)
                     btc_e9 = float(btc_data.get("ema_9") or 0.0)
+                    btc_chg1h = float(btc_data.get("change_1h_pct") or 0.0)
                     btc_chg4h = float(btc_data.get("change_4h_pct") or 0.0)
-                    if candidate_dir == "LONG" and (btc_rsi < 40.0 or (btc_p < btc_e20 and btc_e9 < btc_e20 and btc_chg4h < -1.5)):
+                    btc_chg12h = float(btc_data.get("change_12h_pct") or 0.0)
+                    btc_ema_bear = (btc_p > 0 and btc_e20 > 0 and btc_p < btc_e20 and btc_e9 < btc_e20)
+                    btc_ema_bull = (btc_p > 0 and btc_e20 > 0 and btc_p > btc_e20 and btc_e9 > btc_e20)
+                    if candidate_dir == "LONG" and (
+                        btc_rsi < 40.0
+                        or btc_chg1h <= -0.75
+                        or btc_chg4h <= -1.0
+                        or (btc_ema_bear and (btc_chg12h <= -2.0 or btc_chg4h <= -0.60))
+                    ):
                         is_trade_approved = False
                         status = "REJECTED_BTC_DUMP"
-                        reject_reason_text = f"BTC Guard LONG veto (RSI={btc_rsi:.1f}, 4h={btc_chg4h:+.2f}%)"
-                        print(f"[BTC GUARD] 🛡️ Altcoin LONG di {sym} DIBATALKAN: BTC sedang dump (RSI: {btc_rsi:.1f}, 4h: {btc_chg4h:+.2f}%)", flush=True)
-                    elif candidate_dir == "SHORT" and (btc_rsi > 62.0 or (btc_p > btc_e20 and btc_e9 > btc_e20 and btc_chg4h > 1.5)):
+                        reject_reason_text = f"BTC Guard LONG veto (RSI={btc_rsi:.1f}, 1h={btc_chg1h:+.2f}%, 4h={btc_chg4h:+.2f}%, 12h={btc_chg12h:+.2f}%)"
+                        print(f"[BTC GUARD] 🛡️ Altcoin LONG di {sym} DIBATALKAN: BTC sedang dump (RSI: {btc_rsi:.1f}, 1h: {btc_chg1h:+.2f}%, 4h: {btc_chg4h:+.2f}%, 12h: {btc_chg12h:+.2f}%)", flush=True)
+                    elif candidate_dir == "SHORT" and (
+                        btc_rsi > 60.0
+                        or btc_chg1h >= 0.75
+                        or btc_chg4h >= 1.0
+                        or (btc_ema_bull and (btc_chg12h >= 2.0 or btc_chg4h >= 0.60))
+                    ):
                         is_trade_approved = False
                         status = "REJECTED_BTC_PUMP"
-                        reject_reason_text = f"BTC Guard SHORT veto (RSI={btc_rsi:.1f}, 4h={btc_chg4h:+.2f}%)"
-                        print(f"[BTC GUARD] 🛡️ Altcoin SHORT di {sym} DIBATALKAN: BTC sedang pump kuat (RSI: {btc_rsi:.1f}, 4h: {btc_chg4h:+.2f}%)", flush=True)
+                        reject_reason_text = f"BTC Guard SHORT veto (RSI={btc_rsi:.1f}, 1h={btc_chg1h:+.2f}%, 4h={btc_chg4h:+.2f}%, 12h={btc_chg12h:+.2f}%)"
+                        print(f"[BTC GUARD] 🛡️ Altcoin SHORT di {sym} DIBATALKAN: BTC sedang rally/reversal (RSI: {btc_rsi:.1f}, 1h: {btc_chg1h:+.2f}%, 4h: {btc_chg4h:+.2f}%, 12h: {btc_chg12h:+.2f}%)", flush=True)
             except Exception as btc_err:
                 print(f"[BTC GUARD] ⚠️ Error evaluating BTC trend: {btc_err}", flush=True)
 

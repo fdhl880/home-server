@@ -139,7 +139,11 @@ class HardRiskEngine:
         self.breaker_reason: Optional[str] = None
 
     def record_trade_result(
-        self, net_pnl_usdt: float, new_equity: Optional[float] = None, now_ts: Optional[float] = None
+        self,
+        net_pnl_usdt: float,
+        new_equity: Optional[float] = None,
+        now_ts: Optional[float] = None,
+        anchor_pre_trade_equity: bool = False,
     ) -> Dict[str, Any]:
         """
         Update consecutive loss counter, daily drawdown, and ProfitRatchetVault after a trade closes.
@@ -155,7 +159,10 @@ class HardRiskEngine:
         if new_equity is not None:
             eq = float(new_equity)
             if self.daily_start_equity <= 0:
-                self.daily_start_equity = eq
+                if anchor_pre_trade_equity and eq > 0 and float(net_pnl_usdt) < 0:
+                    self.daily_start_equity = max(eq, eq - float(net_pnl_usdt))
+                else:
+                    self.daily_start_equity = eq
             self.current_equity = eq
             vault_res = self.vault.update_equity(eq)
 
@@ -260,14 +267,17 @@ class HardRiskEngine:
         delta_usdt: float,
         note: str = "",
         from_vault: bool = False,
+        adjust_daily_start: bool = True,
     ) -> Dict[str, Any]:
         """
         Adjust vault & daily equity baselines on external deposits/withdrawals (C-13)
         so external transfers do not falsely ratchet HWM or trigger fake daily DD.
+        When `adjust_daily_start=False` (e.g. syncing a prior-day transfer already reflected
+        in today's starting balance), vault HWM is updated without shifting today's daily DD anchor.
         """
         delta = float(delta_usdt)
         vault_res = self.vault.record_transfer(delta_usdt=delta, note=note, from_vault=from_vault)
-        if vault_res.get("recorded"):
+        if vault_res.get("recorded") and adjust_daily_start:
             if self.daily_start_equity > 0.0:
                 self.daily_start_equity = max(0.0, self.daily_start_equity + delta)
             if self.current_equity > 0.0 or delta > 0.0:
@@ -276,6 +286,7 @@ class HardRiskEngine:
             "vault_transfer": vault_res,
             "daily_start_equity": self.daily_start_equity,
             "current_equity": self.current_equity,
+            "adjusted_daily_start": bool(vault_res.get("recorded") and adjust_daily_start),
         }
 
     def estimate_liquidation_price(self, entry_price: float, direction: str) -> float:

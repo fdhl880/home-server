@@ -1177,19 +1177,25 @@ def _reconcile_mtf_regime(
     ema_1h: str,
     h4_trend: str = "",
     daily_trend: str = "",
+    rsi_15m: float = 50.0,
+    dist_ema20_atr_15m: float = 0.0,
 ) -> str:
     """
     Reconcile 15m statistical regime with 1H ADX & aligned 1H/4H/1D structural trends so:
       1. Strong 1H trends (ADX >= 28 with aligned 4H/1D, or ADX >= 35) are NEVER mislabeled CHOP_NO_TRADE.
       2. A brief 15m dead-cat bounce inside an all-aligned 1H+4H+1D bear crash (ADX >= 30) is NEVER
-         mislabeled TREND_BULL (and vice versa for bull pullbacks).
-      3. Genuine low-ADX chop (ADX < 28) stays CHOP_NO_TRADE untouched.
+         mislabeled TREND_BULL — UNLESS 15m has already flipped into an active intraday bull breakout
+         (RSI_15m >= 58 & +0.40 ATR above EMA20), preventing shorting into a live intraday reversal!
+      3. Symmetrically preserves active 15m breakdowns (RSI_15m <= 42 & -0.40 ATR below EMA20).
+      4. Genuine low-ADX chop (ADX < 28) stays CHOP_NO_TRADE untouched.
     """
     reg = str(stat_regime or "NORMAL").upper().strip()
     adx = float(adx_1h or 0.0)
     e1 = str(ema_1h or "").upper()
     h4 = str(h4_trend or "").upper()
     d1 = str(daily_trend or "").upper()
+    r15 = float(rsi_15m if rsi_15m is not None else 50.0)
+    d15 = float(dist_ema20_atr_15m if dist_ema20_atr_15m is not None else 0.0)
 
     is_1h_bull = "BULL" in e1
     is_1h_bear = "BEAR" in e1
@@ -1198,16 +1204,19 @@ def _reconcile_mtf_regime(
     is_d1_bull = "BULL" in d1
     is_d1_bear = "BEAR" in d1
 
+    active_15m_bull_breakout = (r15 >= 58.0 and d15 >= 0.40)
+    active_15m_bear_breakdown = (r15 <= 42.0 and d15 <= -0.40)
+
     if reg == "CHOP_NO_TRADE" and adx >= 28.0:
-        if is_1h_bull and (is_h4_bull or is_d1_bull or adx >= 35.0):
+        if is_1h_bull and (is_h4_bull or is_d1_bull or adx >= 35.0) and not active_15m_bear_breakdown:
             return "TREND_BULL"
-        if is_1h_bear and (is_h4_bear or is_d1_bear or adx >= 35.0):
+        if is_1h_bear and (is_h4_bear or is_d1_bear or adx >= 35.0) and not active_15m_bull_breakout:
             return "TREND_BEAR"
 
     if adx >= 30.0:
-        if reg == "TREND_BULL" and is_1h_bear and is_h4_bear and is_d1_bear:
+        if reg == "TREND_BULL" and is_1h_bear and is_h4_bear and is_d1_bear and not active_15m_bull_breakout:
             return "TREND_BEAR"
-        if reg == "TREND_BEAR" and is_1h_bull and is_h4_bull and is_d1_bull:
+        if reg == "TREND_BEAR" and is_1h_bull and is_h4_bull and is_d1_bull and not active_15m_bear_breakdown:
             return "TREND_BULL"
 
     return reg
@@ -1522,7 +1531,15 @@ def layer1_scanning(symbol: str):
     _ema_1h_rec = str(data_1h.get("ema_trend", "NEUTRAL")).upper()
     _h4_tr_rec = str(data_4h.get("trend", "NEUTRAL") if isinstance(data_4h, dict) else "NEUTRAL").upper()
     _d1_tr_rec = str(data_1d.get("trend", "NEUTRAL") if isinstance(data_1d, dict) else "NEUTRAL").upper()
-    stat_regime = _reconcile_mtf_regime(stat_regime, _adx_14_val, _ema_1h_rec, _h4_tr_rec, _d1_tr_rec)
+    stat_regime = _reconcile_mtf_regime(
+        stat_regime,
+        _adx_14_val,
+        _ema_1h_rec,
+        _h4_tr_rec,
+        _d1_tr_rec,
+        rsi_15m=float(micro_15m.get("rsi_15m", 50.0) or 50.0),
+        dist_ema20_atr_15m=float(micro_15m.get("dist_ema20_atr_15m", 0.0) or 0.0),
+    )
 
     # Directional Math Edge calculation (align with regime/EMA when qscore is near neutral 47..53)
     _stat_u_dir = str(stat_regime or "").upper()
@@ -2115,23 +2132,55 @@ _BTC_MACRO_CACHE = {"ts": 0.0, "data": {}}
 
 
 def _get_btc_macro_context() -> dict:
-    """Cached 60s BTC 1h/4h macro anchor so Layer 2 & Gate 12 know live market leader direction."""
+    """Cached 60s BTC 1h/4h/12h macro anchor so Layer 2, Layer 4 & Gate 12 know live market leader intraday direction."""
     now = time.time()
     if (now - float(_BTC_MACRO_CACHE.get("ts") or 0.0)) < 60.0 and _BTC_MACRO_CACHE.get("data"):
         return dict(_BTC_MACRO_CACHE["data"])
-    out = {"btc_1h_trend": "UNKNOWN", "btc_4h_pct": 0.0, "btc_rsi_1h": 50.0}
+    out = {
+        "btc_1h_trend": "UNKNOWN",
+        "btc_1h_pct": 0.0,
+        "btc_4h_pct": 0.0,
+        "btc_12h_pct": 0.0,
+        "btc_rsi_1h": 50.0,
+        "btc_above_ema20": False,
+        "btc_below_ema20": False,
+        "btc_ema9_gt_ema20": False,
+        "btc_ema9_lt_ema20": False,
+    }
     try:
         r_b = requests.get("https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=26", timeout=2.0, verify=True)
         if r_b.status_code == 200:
             kl_b = r_b.json() or []
             cl_b = [float(x[4]) for x in kl_b if len(x) > 4]
             if len(cl_b) >= 6 and cl_b[-5] > 0:
+                chg_1h = round((cl_b[-1] - cl_b[-2]) / cl_b[-2] * 100.0, 2) if (len(cl_b) >= 2 and cl_b[-2] > 0) else 0.0
                 chg_4h = round((cl_b[-1] - cl_b[-5]) / cl_b[-5] * 100.0, 2)
+                chg_12h = round((cl_b[-1] - cl_b[-13]) / cl_b[-13] * 100.0, 2) if (len(cl_b) >= 13 and cl_b[-13] > 0) else chg_4h
                 from market_data import calculate_ema, calculate_rsi
-                ema_b = float(calculate_ema(cl_b, 20))
+                ema9_b = float(calculate_ema(cl_b, 9))
+                ema20_b = float(calculate_ema(cl_b, 20))
                 rsi_b = float(calculate_rsi(cl_b, 14))
-                tr_b = "BULLISH" if (cl_b[-1] > ema_b and chg_4h >= 0.4) else ("BEARISH" if (cl_b[-1] < ema_b and chg_4h <= -0.4) else "NEUTRAL")
-                out = {"btc_1h_trend": tr_b, "btc_4h_pct": chg_4h, "btc_rsi_1h": round(rsi_b, 1)}
+                above_20 = bool(ema20_b > 0 and cl_b[-1] > ema20_b)
+                below_20 = bool(ema20_b > 0 and cl_b[-1] < ema20_b)
+                e9_gt_20 = bool(ema20_b > 0 and ema9_b > ema20_b)
+                e9_lt_20 = bool(ema20_b > 0 and ema9_b < ema20_b)
+                if (above_20 and (chg_4h >= 0.4 or chg_1h >= 0.5 or (e9_gt_20 and chg_12h >= 1.5))):
+                    tr_b = "BULLISH"
+                elif (below_20 and (chg_4h <= -0.4 or chg_1h <= -0.5 or (e9_lt_20 and chg_12h <= -1.5))):
+                    tr_b = "BEARISH"
+                else:
+                    tr_b = "NEUTRAL"
+                out = {
+                    "btc_1h_trend": tr_b,
+                    "btc_1h_pct": chg_1h,
+                    "btc_4h_pct": chg_4h,
+                    "btc_12h_pct": chg_12h,
+                    "btc_rsi_1h": round(rsi_b, 1),
+                    "btc_above_ema20": above_20,
+                    "btc_below_ema20": below_20,
+                    "btc_ema9_gt_ema20": e9_gt_20,
+                    "btc_ema9_lt_ema20": e9_lt_20,
+                }
                 _BTC_MACRO_CACHE["ts"] = now
                 _BTC_MACRO_CACHE["data"] = out
     except Exception:
@@ -2192,7 +2241,9 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "daily_rsi": scan_data.get("daily_rsi"),
         "daily_trend": scan_data.get("daily_trend"),
         "btc_trend": btc_ctx.get("btc_1h_trend"),
+        "btc_1h_pct": btc_ctx.get("btc_1h_pct"),
         "btc_4h_pct": btc_ctx.get("btc_4h_pct"),
+        "btc_12h_pct": btc_ctx.get("btc_12h_pct"),
         "qscore": (scan_data.get("quant_factors") or {}).get("composite_quant_score"),
         "mtf_q": scan_data.get("mtf_quant_matrix"),
         "whale_ratio": mp.get("whale_position_ratio"),
@@ -2688,7 +2739,9 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
     news_sent = (scan_data.get("news_macro") or {}).get("market_sentiment", "NEUTRAL")
     btc_m = scan_data.get("btc_macro") or {}
     btc_tr = btc_m.get("btc_1h_trend", "UNKNOWN")
+    btc_1h = float(btc_m.get("btc_1h_pct", 0.0) or 0.0)
     btc_4h = float(btc_m.get("btc_4h_pct", 0.0) or 0.0)
+    btc_12h = float(btc_m.get("btc_12h_pct", 0.0) or 0.0)
 
     # Pre-compute RRR
     if entry and sl and tp and abs(entry - sl) > 0:
@@ -2720,7 +2773,7 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
         f"{symbol} {direction} @ ${_fmt_px(entry)}. SL={_fmt_px(sl)}({sl_dist_pct:.2f}%), "
         f"TP={_fmt_px(tp)}, RRR=1:{rrr_val}. RSI={rsi}, EMA={ema}, "
         f"Vol={vol_trend}, Funding={fr_rate}%, ATR={atr_pct:.2f}%, "
-        f"BTC_4H={btc_4h:+.2f}%({btc_tr}), News={news_sent}.{mem_l4}\n"
+        f"BTC_1H={btc_1h:+.2f}%, BTC_4H={btc_4h:+.2f}%, BTC_12H={btc_12h:+.2f}%({btc_tr}), News={news_sent}.{mem_l4}\n"
         f"Output ONLY risk JSON."
     )
 
@@ -3142,7 +3195,8 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             result["status"] = "REJECTED"
             reasons.append(f"HMM Cascade Transition Prob={hmm.get('p_transition_to_cascade')} too high ({hmm.get('current_state')})")
 
-        # Feature #3: 15m Micro-Timing Exhaustion Chase Guard (blocks market-buying top of vertical 15m spikes)
+        # Feature #3: 15m Micro-Timing Exhaustion Chase & Counter-Surge Guard
+        # Blocks (a) chasing vertical exhaustion spikes AND (b) entering directly against an active 15m breakout/squeeze!
         micro_15m = market_data.get("_micro_15m") or {}
         if result.get("status") == "APPROVED" and micro_15m.get("available"):
             rsi_15 = float(micro_15m.get("rsi_15m", 50.0) or 50.0)
@@ -3156,6 +3210,16 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 result["status"] = "REJECTED"
                 reasons.append(
                     f"15m Micro-Timing Exhaustion Chase SHORT (RSI15m={rsi_15:.1f} < 24 & {dist_atr_15:.2f}x ATR below EMA20)"
+                )
+            elif direction == "SHORT" and rsi_15 >= 60.0 and dist_atr_15 >= 0.45 and not (rsi_1h > 72.0 and "BEARISH" in liq_sw):
+                result["status"] = "REJECTED"
+                reasons.append(
+                    f"15m Micro-Timing Counter-Surge SHORT blocked (15m actively rallying: RSI15m={rsi_15:.1f} >= 60 & +{dist_atr_15:.2f}x ATR above EMA20)"
+                )
+            elif direction == "LONG" and rsi_15 <= 40.0 and dist_atr_15 <= -0.45 and not (rsi_1h < 28.0 and "BULLISH" in liq_sw):
+                result["status"] = "REJECTED"
+                reasons.append(
+                    f"15m Micro-Timing Counter-Dump LONG blocked (15m actively dumping: RSI15m={rsi_15:.1f} <= 40 & {dist_atr_15:.2f}x ATR below EMA20)"
                 )
 
         # Gate 12d: Smart Regime-to-Strategy Compatibility (blocks strategy-regime mismatch & dead mid-range chop,
@@ -3206,17 +3270,43 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                     f"Dead-zone random-walk chop (H={hurst_h:.2f}, ADX={_adx_g:.1f}, RSI={rsi_1h:.1f}, BB%B={_bb_pb_v:.2f})"
                 )
 
-            # 4) BTC Macro Divergence Guard for altcoins (prevent fighting decisive BTC 4h impulse >1.6%)
+            # 4) Multi-Horizon BTC Macro Divergence Guard for altcoins
+            # Blocks fighting active BTC intraday bull reversals / bear selloffs (1H, 4H, 12H, EMA9/EMA20, RSI)
             _btc_m = scan_data.get("btc_macro") or {}
+            _btc_1h = float(_btc_m.get("btc_1h_pct") or 0.0)
             _btc_4h = float(_btc_m.get("btc_4h_pct") or 0.0)
+            _btc_12h = float(_btc_m.get("btc_12h_pct") or 0.0)
+            _btc_rsi = float(_btc_m.get("btc_rsi_1h", 50.0) if _btc_m.get("btc_rsi_1h") is not None else 50.0)
+            _btc_above_20 = bool(_btc_m.get("btc_above_ema20", False))
+            _btc_below_20 = bool(_btc_m.get("btc_below_ema20", False))
+            _btc_e9_gt_20 = bool(_btc_m.get("btc_ema9_gt_ema20", False))
+            _btc_e9_lt_20 = bool(_btc_m.get("btc_ema9_lt_ema20", False))
             _sym_g = str(scan_data.get("symbol") or "").upper()
             if result.get("status") == "APPROVED" and not _sym_g.startswith("BTC"):
-                if direction == "LONG" and _btc_4h <= -1.6 and rsi_1h > 30.0:
+                _btc_bear_impulse = (
+                    _btc_4h <= -1.0
+                    or _btc_1h <= -0.75
+                    or _btc_rsi < 40.0
+                    or (_btc_below_20 and _btc_e9_lt_20 and (_btc_12h <= -2.0 or _btc_4h <= -0.60))
+                )
+                _btc_bull_impulse = (
+                    _btc_4h >= 1.0
+                    or _btc_1h >= 0.75
+                    or _btc_rsi > 60.0
+                    or (_btc_above_20 and _btc_e9_gt_20 and (_btc_12h >= 2.0 or _btc_4h >= 0.60))
+                )
+                if direction == "LONG" and _btc_bear_impulse and rsi_1h > 28.0:
                     result["status"] = "REJECTED"
-                    reasons.append(f"BTC Macro Divergence: altcoin LONG blocked while BTC 4h={_btc_4h:+.2f}%")
-                elif direction == "SHORT" and _btc_4h >= 1.6 and rsi_1h < 70.0:
+                    reasons.append(
+                        f"BTC Macro Divergence: altcoin LONG blocked during BTC selloff "
+                        f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                    )
+                elif direction == "SHORT" and _btc_bull_impulse and rsi_1h < 72.0:
                     result["status"] = "REJECTED"
-                    reasons.append(f"BTC Macro Divergence: altcoin SHORT blocked while BTC 4h={_btc_4h:+.2f}%")
+                    reasons.append(
+                        f"BTC Macro Divergence: altcoin SHORT blocked during BTC bull rally "
+                        f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                    )
 
         # Gate 12e: Orthogonal Institutional Alpha Anti-Trap Vetoes (fires ONLY on live corroborated traps!)
         if result.get("status") == "APPROVED":

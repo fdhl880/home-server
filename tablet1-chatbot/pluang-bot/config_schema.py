@@ -40,6 +40,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "circuit_breaker_consecutive_losses": 2,
     "breaker_consecutive_losses": 2,
     "breaker_cooldown_hours": 12,
+    "global_post_loss_cooldown_min": 20,
     "post_sl_symbol_cooldown_hours": 4.0,
     "post_tp_symbol_cooldown_hours": 2.0,
     "prefer_maker_entries": True,
@@ -266,6 +267,10 @@ def validate_trading_config(
     merged["breaker_cooldown_hours"] = _check_number(
         merged["breaker_cooldown_hours"], "breaker_cooldown_hours", min_val=1.0, max_val=168.0
     )
+    if "global_post_loss_cooldown_min" in merged and merged["global_post_loss_cooldown_min"] is not None:
+        merged["global_post_loss_cooldown_min"] = _check_number(
+            merged["global_post_loss_cooldown_min"], "global_post_loss_cooldown_min", min_val=0.0, max_val=240.0
+        )
     merged["max_concurrent_positions"] = _check_number(
         merged["max_concurrent_positions"], "max_concurrent_positions", min_val=1, max_val=20, integer_only=True
     )

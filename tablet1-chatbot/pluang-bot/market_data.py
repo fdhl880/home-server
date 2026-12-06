@@ -1627,8 +1627,12 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
     # === PRICE CHANGES ===
     last_24 = closes[-24:] if len(closes) >= 24 else closes
     change_24h = round(((current_price - last_24[0]) / last_24[0]) * 100, 2) if last_24[0] else 0
+    last_12 = closes[-12:] if len(closes) >= 12 else closes
+    change_12h = round(((current_price - last_12[0]) / last_12[0]) * 100, 2) if last_12[0] else 0
     last_4h = closes[-4:] if len(closes) >= 4 else closes
     change_4h = round(((current_price - last_4h[0]) / last_4h[0]) * 100, 2) if last_4h[0] else 0
+    prev_1h = closes[-2] if len(closes) >= 2 else closes[0]
+    change_1h = round(((current_price - prev_1h) / prev_1h) * 100, 2) if prev_1h else 0
     high_24h = max(highs[-24:]) if len(highs) >= 24 else max(highs) if highs else current_price
     low_24h = min(lows[-24:]) if len(lows) >= 24 else min(lows) if lows else current_price
 
@@ -1710,7 +1714,9 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
         "live_price": round(current_price, 6),
         "closed_candle_price": round(closes[-1], 6),
         "current_price_idr": price_idr,
+        "change_1h_pct": change_1h,
         "change_4h_pct": change_4h,
+        "change_12h_pct": change_12h,
         "change_24h_pct": change_24h,
         "high_24h": round(high_24h, 6),
         "low_24h": round(low_24h, 6),
@@ -1824,8 +1830,12 @@ def get_market_indicators(symbol="BTC-USD", _skip_fast=False):
         # === PRICE CHANGES ===
         last_24 = closes[-24:] if len(closes) >= 24 else closes
         change_24h = round(((current_price - last_24[0]) / last_24[0]) * 100, 2)
+        last_12 = closes[-12:] if len(closes) >= 12 else closes
+        change_12h = round(((current_price - last_12[0]) / last_12[0]) * 100, 2) if last_12[0] else 0
         last_4h = closes[-4:] if len(closes) >= 4 else closes
         change_4h = round(((current_price - last_4h[0]) / last_4h[0]) * 100, 2)
+        prev_1h = closes[-2] if len(closes) >= 2 else closes[0]
+        change_1h = round(((current_price - prev_1h) / prev_1h) * 100, 2) if prev_1h else 0
         high_24h = max(highs[-24:]) if len(highs) >= 24 else max(highs) if highs else current_price
         low_24h = min(lows[-24:]) if len(lows) >= 24 else min(lows) if lows else current_price
 
@@ -1855,7 +1865,9 @@ def get_market_indicators(symbol="BTC-USD", _skip_fast=False):
             "currency": meta.get("currency", "USD"),
             "current_price": round(current_price, 2),
             "current_price_idr": convert_usd_to_idr(current_price),
+            "change_1h_pct": change_1h,
             "change_4h_pct": change_4h,
+            "change_12h_pct": change_12h,
             "change_24h_pct": change_24h,
             "high_24h": round(high_24h, 2),
             "low_24h": round(low_24h, 2),

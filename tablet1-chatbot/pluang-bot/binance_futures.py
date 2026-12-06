@@ -2723,7 +2723,15 @@ class BinanceFuturesClient:
                         )
                         if not opt.get("allowed_passive_maker", True):
                             break
-                        chase_px = float(opt.get("optimal_limit_price") or chase_px)
+                        opt_px = float(opt.get("optimal_limit_price") or chase_px)
+                        # Cap passive Maker GTX offset to at most 1 tick behind top-of-book so orders actually fill Maker (0.02%)
+                        # instead of sitting 4-7 ticks deep and falling back to 0.05% Taker every time!
+                        if direction == "LONG":
+                            chase_px = max(opt_px, bb_px - tick_sz)
+                            chase_px = min(chase_px, bb_px)
+                        else:
+                            chase_px = min(opt_px, ba_px + tick_sz)
+                            chase_px = max(chase_px, ba_px)
 
                     chase_px = self.format_price(symbol, chase_px)
                     cycle_qty = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
@@ -2750,7 +2758,7 @@ class BinanceFuturesClient:
                     if oid:
                         term_status = None
                         for _poll in range(3):
-                            time.sleep(0.4)
+                            time.sleep(0.85)
                             qo = self.query_order(symbol, oid)
                             if isinstance(qo, dict) and not qo.get("isError"):
                                 order_res = qo

@@ -1060,6 +1060,207 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         self.assertGreater(surf_bnb["vrp_percentile"], 90.0)
         self.assertTrue(surf_bnb["vol_expansion_alert"])
 
+    def test_13_forensic_dec6_loss_prevention_guards(self):
+        """Regression suite for all 6 verified live-loss holes from Dec 6 forensic post-mortem."""
+        import auto_trader as at
+        import pipeline as pl
+        import risk.vault as rv
+        from datetime import datetime, timezone, timedelta
+
+        # 1) Prior-day -$3.50 transfer must NEVER reduce today's daily_start_equity ($10.10 -> $6.60 bug!)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            orig_brk = at.RISK_BREAKER_FILE
+            orig_ts = at._LAST_TRANSFER_SYNC_TS
+            orig_state = dict(at.state)
+            orig_vault = rv.DEFAULT_VAULT_STATE_PATH
+            orig_res = at.RESULTS_DIR
+            try:
+                at.RESULTS_DIR = tmp
+                rv.DEFAULT_VAULT_STATE_PATH = os.path.join(tmp, "vault_state.json")
+                at.RISK_BREAKER_FILE = os.path.join(tmp, "risk_breaker_state.json")
+                at._LAST_TRANSFER_SYNC_TS = 0.0
+                at.state["processed_transfer_ids"] = []
+                at.state["transfer_sync_bootstrapped"] = True
+                at.state["last_transfer_sync_ms"] = int((datetime.now(timezone.utc) - timedelta(days=2)).timestamp() * 1000)
+
+                eng = at.load_hard_risk_engine(current_equity=10.10)
+                at.save_hard_risk_engine(eng)
+
+                yesterday_ms = int((datetime.now(timezone.utc) - timedelta(days=1)).timestamp() * 1000)
+                bn = MagicMock()
+                bn.get_income_history.return_value = [
+                    {"tranId": "TX_YEST_350", "incomeType": "TRANSFER", "income": "-3.50", "asset": "USDT", "time": yesterday_ms},
+                ]
+                with patch.object(at, "save_state"), patch.object(at, "send_telegram"):
+                    at._sync_external_transfers(bn, {}, force=True)
+
+                eng_after = at.load_hard_risk_engine()
+                self.assertAlmostEqual(
+                    eng_after.daily_start_equity,
+                    10.10,
+                    places=2,
+                    msg="Yesterday's -$3.50 withdrawal must NOT shrink today's $10.10 daily_start_equity!",
+                )
+                # Now a -$2.566 loss on $10.10 MUST trip DAILY_DRAWDOWN (25.4% >= 15%) immediately!
+                res_dd = eng_after.record_trade_result(net_pnl_usdt=-2.566, new_equity=7.534, anchor_pre_trade_equity=True)
+                self.assertTrue(res_dd["breaker_active"])
+                self.assertIn("DAILY_DRAWDOWN", str(res_dd["breaker_reason"]))
+            finally:
+                at.RESULTS_DIR = orig_res
+                rv.DEFAULT_VAULT_STATE_PATH = orig_vault
+                at.RISK_BREAKER_FILE = orig_brk
+                at._LAST_TRANSFER_SYNC_TS = orig_ts
+                at.state.clear()
+                at.state.update(orig_state)
+
+        # 2) Pre-trade equity anchor prevents erasing a first-trade -25.4% loss when risk_breaker_state.json is empty
+        from risk.engine import HardRiskEngine
+        fresh_eng = HardRiskEngine(config={"breaker_daily_dd_pct": 15.0, "breaker_consecutive_losses": 2})
+        res_first = fresh_eng.record_trade_result(net_pnl_usdt=-2.566, new_equity=7.534, anchor_pre_trade_equity=True)
+        self.assertAlmostEqual(fresh_eng.daily_start_equity, 10.10, places=2)
+        self.assertTrue(res_first["breaker_active"])
+
+        # 3) Global Post-Loss Cooldown (20m) blocks instant 38-second revenge entry after a small single loss
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            orig_brk = at.RISK_BREAKER_FILE
+            orig_pos = at.POSITIONS_FILE
+            orig_res = at.RESULTS_DIR
+            orig_vault = rv.DEFAULT_VAULT_STATE_PATH
+            try:
+                at.RESULTS_DIR = tmp
+                rv.DEFAULT_VAULT_STATE_PATH = os.path.join(tmp, "vault_state.json")
+                at.RISK_BREAKER_FILE = os.path.join(tmp, "risk_breaker_state.json")
+                at.POSITIONS_FILE = os.path.join(tmp, "active_positions.json")
+                eng_cd = at.load_hard_risk_engine({"global_post_loss_cooldown_min": 20}, current_equity=10.0)
+                eng_cd.record_trade_result(net_pnl_usdt=-0.50, new_equity=9.50, anchor_pre_trade_equity=True)
+                eng_cd._last_loss_ts = time.time()
+                at.save_hard_risk_engine(eng_cd)
+
+                with patch.object(at, "_get_config", return_value={
+                    "max_leverage": 20, "fixed_leverage": 20, "margin_type": "ISOLATED",
+                    "sizing_mode": "ALL_IN", "global_post_loss_cooldown_min": 20,
+                    "breaker_daily_dd_pct": 15.0, "breaker_consecutive_losses": 2,
+                }):
+                    res_rec = at.record_position({"symbol": "LTC-USD", "binance_pair": "LTCUSDT", "direction": "SHORT", "entry_price": 33.0, "stop_loss": 33.5, "take_profit": 31.8})
+                self.assertIsNone(res_rec, "record_position must block entry during 20m Global Post-Loss Cooldown")
+                self.assertIn("Post-Loss Cooldown", at._LAST_RECORD_POSITION_REASON)
+            finally:
+                at.RESULTS_DIR = orig_res
+                rv.DEFAULT_VAULT_STATE_PATH = orig_vault
+                at.RISK_BREAKER_FILE = orig_brk
+                at.POSITIONS_FILE = orig_pos
+
+        # 4) Multi-Horizon BTC Intraday Reversal Guard & 15m Counter-Surge Guard block altcoin SHORT during BTC bull reversal
+        self.assertEqual(
+            pl._reconcile_mtf_regime("TREND_BULL", 50.0, "STRONG_BEARISH", "STRONG_BEARISH", "BEARISH", rsi_15m=62.0, dist_ema20_atr_15m=0.55),
+            "TREND_BULL",
+            "Active 15m bull breakout must NOT be forcibly relabeled TREND_BEAR!",
+        )
+        base_scan = {
+            "symbol": "ADA-USD", "price": 0.122, "rsi_14_1h": 45.0, "ema_trend_1h": "STRONG_BEARISH",
+            "h4_trend": "BEARISH", "daily_trend": "BEARISH", "atr_pct": 0.8,
+            "bollinger_1h": {"upper": 0.126, "lower": 0.118, "percent_b": 50.0},
+            "math_proof": {"obi_weighted_20": -0.05, "hurst_exponent": 0.58, "adx_14": 32.0, "statistical_regime": "TREND_BEAR", "p_math_pct": 66.0},
+            "quant_factors": {"composite_quant_score": 44.0},
+            "btc_macro": {"btc_1h_trend": "BULLISH", "btc_1h_pct": 0.90, "btc_4h_pct": 0.85, "btc_12h_pct": 2.8, "btc_rsi_1h": 57.0, "btc_above_ema20": True, "btc_ema9_gt_ema20": True},
+        }
+        base_setup = {"setup_name": "TREND_CONTINUATION", "direction": "SHORT", "confluence_count": 3}
+        base_plan = {"action": "SHORT", "entry_price": 0.122, "stop_loss": 0.124, "take_profit": 0.117, "risk_reward_ratio": "1:2.5"}
+        base_risk = {"total_score": 7, "max_score": 8, "critical_failures": []}
+        base_call = {"status": "APPROVED", "direction": "SHORT", "confidence_score": 74, "entry_price": 0.122, "stop_loss": 0.124, "take_profit": 0.117, "risk_reward_ratio": "1:2.5"}
+        with patch.object(pl, "get_trading_config", return_value={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25}):
+            g_btc = pl._apply_safety_gates(dict(base_call), base_setup, base_plan, base_risk, base_scan, {})
+        self.assertEqual(g_btc["status"], "REJECTED", f"Altcoin SHORT must be blocked during +0.9% BTC 1H surge: {g_btc}")
+        self.assertIn("BTC Macro Divergence", str(g_btc.get("final_reason", "")))
+
+        # 4b) 15m Counter-Surge Guard blocks SHORT into an active coin 15m rally even when BTC is flat
+        flat_btc_scan = dict(base_scan, btc_macro={"btc_1h_trend": "NEUTRAL", "btc_1h_pct": 0.1, "btc_4h_pct": 0.1, "btc_12h_pct": 0.2, "btc_rsi_1h": 50.0})
+        with patch.object(pl, "get_trading_config", return_value={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25}):
+            g_15m = pl._apply_safety_gates(dict(base_call), base_setup, base_plan, base_risk, flat_btc_scan, {"_micro_15m": {"available": True, "rsi_15m": 63.0, "dist_ema20_atr_15m": 0.60}})
+        self.assertEqual(g_15m["status"], "REJECTED", f"SHORT during 15m rally must be rejected: {g_15m}")
+        self.assertIn("Counter-Surge SHORT", str(g_15m.get("final_reason", "")))
+
+        # 5) _technical_pre_filter blocks PUMPUSDT & sub-cent micro-price non-majors on 20x ALL-IN while keeping liquid majors
+        ranked_mock = [
+            {"pair": "PUMPUSDT", "symbol": "PUMP-USD", "last_price": 0.00221, "price_change_24h_pct": 4.2, "volume_24h_usd": 200_000_000, "opportunity_score": 8.0, "high_low_range_pct": 7.0},
+            {"pair": "SHITCOINUSDT", "symbol": "SHITCOIN-USD", "last_price": 0.0045, "price_change_24h_pct": 3.5, "volume_24h_usd": 180_000_000, "opportunity_score": 7.5, "high_low_range_pct": 6.0},
+            {"pair": "SOLUSDT", "symbol": "SOL-USD", "last_price": 62.0, "price_change_24h_pct": 3.2, "volume_24h_usd": 900_000_000, "opportunity_score": 7.0, "high_low_range_pct": 5.5},
+        ]
+        orig_st_pf = dict(at.state)
+        try:
+            at.state["symbol_sl_cooldowns"] = {}
+            at.state["recent_reject_ts"] = {}
+            at.state["active_gear"] = {"enabled": True, "gear": 1, "leverage": 20, "all_in_balance_fraction": 0.95, "min_prefilter_volume_usd": 120_000_000}
+            with patch.object(at, "get_binance_client", return_value=None):
+                picked = at._technical_pre_filter(ranked_mock, max_ai_coins=5, available_balance_usdt=10.0)
+            picked_pairs = [c["pair"] for c in picked]
+            self.assertNotIn("PUMPUSDT", picked_pairs, "PUMPUSDT must be blocked on 20x ALL-IN")
+            self.assertNotIn("SHITCOINUSDT", picked_pairs, "Sub-cent non-major contract must be blocked on 20x ALL-IN")
+            self.assertIn("SOLUSDT", picked_pairs, "Liquid major SOLUSDT must pass pre-filter")
+        finally:
+            at.state.clear()
+            at.state.update(orig_st_pf)
+
+        # 6) AI Sentinel TIGHTEN_SL pre-BE enforces >= 0.90% floor from entry and fires at most once pre-BE
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            orig_pos_f = at.POSITIONS_FILE
+            orig_res_d = at.RESULTS_DIR
+            orig_cache = dict(at._MONITOR_AI_CACHE)
+            try:
+                at.RESULTS_DIR = tmp
+                at.POSITIONS_FILE = os.path.join(tmp, "active_positions.json")
+                pos_s = {
+                    "id": "POS_LINK_TIGHTEN",
+                    "symbol": "LINK-USD",
+                    "binance_pair": "LINKUSDT",
+                    "direction": "SHORT",
+                    "entry_price": 10.0,
+                    "stop_loss": 10.12,       # 1.20% above entry
+                    "init_stop_loss": 10.12,
+                    "take_profit": 9.70,
+                    "leverage": 20,
+                    "position_size_usd": 5.0,
+                    "position_size_idr": 82500,
+                    "status": "OPEN",
+                    "exchange": "BINANCE_FUTURES",
+                    "binance_synced": True,
+                    "sl_state": "CONFIRMED",
+                    "sl_algo_id": 777,
+                    "opened_ts": time.time() - 600,
+                }
+                at._save_positions_merged([pos_s])
+                amended_sl_prices = []
+                bn_m = MagicMock()
+                bn_m.get_positions.return_value = [{
+                    "symbol": "LINKUSDT", "direction": "SHORT", "position_amount": -10.0,
+                    "entry_price": 10.0, "mark_price": 10.02, "unrealized_pnl": -0.20, "leverage": 20,
+                }]
+                bn_m.verify_stop_loss_active.return_value = "CONFIRMED"
+                bn_m.amend_stop_loss.side_effect = lambda pair, direction, px, **kw: (amended_sl_prices.append(px) or {"status": "AMENDED", "new_algo_id": 778})
+
+                at._MONITOR_AI_CACHE["POS_LINK_TIGHTEN"] = {
+                    "sentinel_verdict": {"action": "TIGHTEN_SL", "thesis_intact": False, "confidence_pct": 80, "reason": "bounce"},
+                    "sentinel_verdict_ts": time.time(),
+                }
+                with patch.object(at, "get_binance_client", return_value=bn_m), \
+                     patch.object(at, "get_binance_24h_tickers", return_value=[{"symbol": "LINKUSDT", "lastPrice": "10.02"}]), \
+                     patch.object(at, "_fetch_live_micro_state", return_value={"trend_15m": "NEUTRAL", "ofi_20": 0.0, "tfi_5m": 0.0}), \
+                     patch.object(at, "send_telegram"), \
+                     patch.object(at, "_sync_open_shadow_trades"), \
+                     patch.object(at, "_retry_pending_learners"):
+                    at.monitor_and_update_positions()
+                    # Trigger a second TIGHTEN_SL verdict pre-BE -> MUST NOT tighten a second time!
+                    at._MONITOR_AI_CACHE["POS_LINK_TIGHTEN"]["sentinel_verdict_ts"] = time.time() + 10.0
+                    at.monitor_and_update_positions()
+
+                self.assertEqual(len(amended_sl_prices), 1, f"Pre-BE TIGHTEN_SL must fire at most ONCE, got {amended_sl_prices}")
+                self.assertGreaterEqual(amended_sl_prices[0], 10.09, f"Pre-BE SHORT SL must respect >=0.90% floor (>=10.09), got {amended_sl_prices[0]}")
+            finally:
+                at.POSITIONS_FILE = orig_pos_f
+                at.RESULTS_DIR = orig_res_d
+                at._MONITOR_AI_CACHE.clear()
+                at._MONITOR_AI_CACHE.update(orig_cache)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

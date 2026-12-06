@@ -18,6 +18,7 @@
   "breaker_daily_dd_pct": 15.0,
   "circuit_breaker_consecutive_losses": 2,
   "breaker_cooldown_hours": 12,
+  "global_post_loss_cooldown_min": 20,
   "post_sl_symbol_cooldown_hours": 4.0,
   "post_tp_symbol_cooldown_hours": 2.0,
   "prefer_maker_entries": true,
@@ -83,7 +84,7 @@
         "risk_pct": 5.0,
         "vault_lock_fraction": 0.35,
         "majors_only": false,
-        "min_prefilter_volume_usd": 120000000
+        "min_prefilter_volume_usd": 70000000
       },
       {
         "gear": 3,
