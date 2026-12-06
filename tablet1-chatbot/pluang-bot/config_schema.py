@@ -54,7 +54,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "conformal_enabled": False,
         "min_calibrated_p_tp1": 0.65,
         "min_math_pct": 58.0,
-        "min_hybrid_pct": 64.0,
+        "min_hybrid_pct": 65.0,
         "min_first_passage_pct": 58.0,
         "require_singleton_win": False,
         "conformal_alpha_target": 0.18,

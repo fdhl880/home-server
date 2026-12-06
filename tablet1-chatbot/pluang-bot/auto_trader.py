@@ -1629,7 +1629,8 @@ def record_position(signal: dict):
     sl_dist_init = abs(entry_px_init - sl) / entry_px_init if (entry_px_init > 0 and sl > 0) else 0.012
     tp1_r_init = float(((cfg.get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
     if tp1_init <= 0 and entry_px_init > 0:
-        tp1_init = round(entry_px_init * (1.0 + d_sign_init * tp1_r_init * sl_dist_init), 6)
+        _tp1_dec = 8 if entry_px_init < 0.01 else 6
+        tp1_init = round(entry_px_init * (1.0 + d_sign_init * tp1_r_init * sl_dist_init), _tp1_dec)
     tp2_init = float(tp2_init or tp or tp1_init)
 
     # Stamp 10th SOP check (live exchange risk guard verified!) onto sop_audit before persisting position

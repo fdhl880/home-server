@@ -3340,7 +3340,7 @@ def evaluate_strict_sop_checklist(result: dict, cfg: dict = None) -> dict:
     # 4. Quantitative Math & Confidence Alignment (harmonized with Gate 13 min_hybrid_pct so P_Math=62 + P_AI=74 is never falsely killed!)
     p_math_raw = mp.get("p_math_pct")
     math_ok = (float(p_math_raw) >= min_math) if p_math_raw is not None else True
-    min_hyb = min(min_conf, float(sniper_cfg.get("min_hybrid_pct", 64.0) or 64.0))
+    min_hyb = min(min_conf, float(sniper_cfg.get("min_hybrid_pct", 65.0) or 65.0))
     if fc.get("ai_score_pct") is not None and fc.get("hybrid_score_pct") is not None:
         ai_sc_v = float(fc.get("ai_score_pct") or 0.0)
         hyb_sc_v = float(fc.get("hybrid_score_pct") or 0.0)
@@ -3689,7 +3689,7 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     _obi20 = float(mp.get("obi_weighted_20", 0.0) or 0.0)
                     sniper_min_math = float(sniper_cfg.get("min_math_pct", 58.0) or 58.0)
                     min_conf_gate = float(cfg_v2.get("min_confidence_score", 68.0) or 68.0)
-                    sniper_min_hybrid = min(min_conf_gate, float(sniper_cfg.get("min_hybrid_pct", 64.0) or 64.0))
+                    sniper_min_hybrid = min(min_conf_gate, float(sniper_cfg.get("min_hybrid_pct", 65.0) or 65.0))
                     _veto_reasons = []
                     if p_math_pct < sniper_min_math:
                         _veto_reasons.append(f"P_Math {p_math_pct:.1f}% < {sniper_min_math:.0f}% (bukti matematika belum cukup kuat)")

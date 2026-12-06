@@ -978,9 +978,18 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                 },
                 "committee": {"approved": True, "direction": "LONG"},
             },
-            cfg={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25, "committee_enabled": True, "sniper_75_mode": {"min_math_pct": 58.0, "min_hybrid_pct": 64.0}},
+            cfg={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25, "committee_enabled": True, "sniper_75_mode": {"min_math_pct": 58.0, "min_hybrid_pct": 65.0}},
         )
         self.assertTrue(sop_pass["all_passed"], f"A+ setup (P_Math=62, P_AI=74, S_Hybrid=67.4) must PASS SOP: {sop_pass}")
+
+        # Verify 1:1 parity between min_hybrid_pct (65.0%) and HardRiskEngine min_calibrated_p_tp1 (0.65)!
+        rk_par = HardRiskEngine(config={"min_sl_pct": 0.90, "max_sl_pct": 2.25, "fixed_leverage": 20, "sniper_75_mode": {"enabled": True, "min_calibrated_p_tp1": 0.65, "conformal_enabled": False}})
+        val_par = rk_par.validate_and_size(
+            decision={"decision": "TRADE", "symbol": "SOLUSDT", "direction": "LONG", "entry_price": 100.0, "sl_price": 99.10, "tp_price": 101.62, "p_cal": 0.65, "p_hybrid": 0.65, "p_tp1": 0.65},
+            account_state={"available_balance_usdt": 20.0, "live_equity": 20.0, "consecutive_losses": 0, "daily_dd_pct": 0.0, "open_positions_count": 0},
+            market_state={"min_notional": 5.0, "step_size": 0.01, "min_qty": 0.01, "quantity_precision": 2},
+        )
+        self.assertTrue(val_par["allowed"], f"Exact boundary (SL=0.90%, RRR=1.80, S_Hybrid=65.0%) MUST pass HardRiskEngine 1:1: {val_par}")
 
         sop_weak = pl.evaluate_strict_sop_checklist(
             {
@@ -1001,9 +1010,9 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                 },
                 "committee": {"approved": True, "direction": "LONG"},
             },
-            cfg={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25, "committee_enabled": True, "sniper_75_mode": {"min_math_pct": 58.0, "min_hybrid_pct": 64.0}},
+            cfg={"min_confidence_score": 68, "min_risk_reward_ratio": 1.8, "min_sl_pct": 0.90, "max_sl_pct": 2.25, "committee_enabled": True, "sniper_75_mode": {"min_math_pct": 58.0, "min_hybrid_pct": 65.0}},
         )
-        self.assertFalse(sop_weak["all_passed"], "Borderline S_Hybrid=62.5 < 64.0 must STILL be blocked by SOP_04")
+        self.assertFalse(sop_weak["all_passed"], "Borderline S_Hybrid=62.5 < 65.0 must STILL be blocked by SOP_04")
         self.assertIn("SOP_04_MATH_CONFIDENCE", sop_weak["failed_codes"])
 
 
