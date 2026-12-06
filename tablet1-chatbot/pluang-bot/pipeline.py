@@ -2107,6 +2107,7 @@ def layer1_scanning(symbol: str):
         "levels": data_1h.get("levels"),
         "volume": data_1h.get("volume_profile"),
         "funding_rate": data_1h.get("funding_rate"),
+        "open_interest": data_1h.get("open_interest"),
         "long_short": data_1h.get("long_short_ratio"),
         "top_traders": top_traders,
         "whale_retail_divergence": whale_div,
@@ -3178,7 +3179,7 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         _opt_panic = (
             _opt_gamma == "NEGATIVE_GAMMA_TREND_ACCELERATION"
             or bool(opt.get("vol_expansion_alert"))
-            or abs(_opt_skew) >= 12.0
+            or abs(_opt_skew) >= 28.0
         )
         if direction == "LONG" and opt.get("veto_aggressive_long") and _opt_panic:
             result["status"] = "REJECTED"

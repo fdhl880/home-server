@@ -19,16 +19,30 @@ NEWS_CACHE = {
 }
 
 BULLISH_KEYWORDS = [
-    "etf", "inflow", "surge", "rally", "breakout", "ath", "all-time high", "bull", "buying",
-    "accumulat", "soar", "gain", "jump", "approval", "adoption", "invest", "pump",
-    "positive", "green", "climb", "expansion", "support", "record high"
+    "etf", "inflow", "inflows", "surge", "surges", "rally", "rallies", "breakout", "ath", "all-time high",
+    "bull", "bullish", "buying", "accumulation", "accumulating", "soar", "soars", "gain", "gains", "jump",
+    "approval", "approved", "adoption", "upgrade", "launch", "launches", "record high", "rebound", "recovery",
 ]
 
 BEARISH_KEYWORDS = [
-    "crash", "plunge", "dump", "ban", "hack", "exploit", "outflow", "bear", "lawsuit",
-    "sec", "subpoena", "fraud", "investigation", "bankrupt", "drop", "sink", "selloff",
-    "liquidat", "down", "slump", "fear", "warning", "breach", "shutdown", "recession"
+    "crash", "crashes", "plunge", "plunges", "dump", "dumps", "ban", "banned", "hack", "hacked", "exploit",
+    "exploited", "outflow", "outflows", "bear", "bearish", "lawsuit", "sec", "subpoena", "fraud",
+    "investigation", "bankrupt", "bankruptcy", "selloff", "sell-off", "liquidation", "liquidations",
+    "slump", "breach", "recession", "insolvency", "delist", "delisted",
 ]
+
+CRYPTO_RELEVANCE_KEYWORDS = (
+    "bitcoin", "btc", "ethereum", "eth", "crypto", "cryptocurrency", "solana", "sol", "binance",
+    "coinbase", "defi", "token", "altcoin", "blockchain", "stablecoin", "usdt", "usdc", "tether",
+    "etf", "fed", "fomc", "cpi", "inflation", "sec", "cftc", "futures", "exchange", "wallet",
+    "whale", "liquidation", "xrp", "ripple", "bnb", "doge", "sui", "ada", "cardano", "hyperliquid",
+    "web3", "staking", "onchain", "on-chain", "memecoin", "miner", "mining", "microstrategy", "strategy",
+)
+
+_BULL_PATTERNS = [re.compile(r"\b" + re.escape(kw) + r"\b") for kw in BULLISH_KEYWORDS]
+_BEAR_PATTERNS = [re.compile(r"\b" + re.escape(kw) + r"\b") for kw in BEARISH_KEYWORDS]
+_CRYPTO_REL_RE = re.compile(r"\b(?:" + "|".join(re.escape(k) for k in CRYPTO_RELEVANCE_KEYWORDS) + r")\b")
+_BREAKING_SHOCK_RE = re.compile(r"\b(?:sec|ban|banned|hack|hacked|exploit|crash|bankrupt|bankruptcy|insolvency)\b")
 
 def fetch_crypto_news(limit_per_source=5):
     """Fetch real-time headlines from premier crypto news sources."""
@@ -82,17 +96,22 @@ def fetch_crypto_news(limit_per_source=5):
 
         for art in all_articles:
             txt = (art["title"] + " " + art["snippet"]).lower()
-            b_cnt = sum(1 for kw in BULLISH_KEYWORDS if kw in txt)
-            br_cnt = sum(1 for kw in BEARISH_KEYWORDS if kw in txt)
+            is_crypto_rel = bool(_CRYPTO_REL_RE.search(txt))
+            art["crypto_relevant"] = is_crypto_rel
+            if not is_crypto_rel:
+                art["sentiment"] = "NEUTRAL"
+                continue
+            b_cnt = sum(1 for pat in _BULL_PATTERNS if pat.search(txt))
+            br_cnt = sum(1 for pat in _BEAR_PATTERNS if pat.search(txt))
             bull_hits += b_cnt
             bear_hits += br_cnt
-            
+
             art["sentiment"] = "BULLISH" if b_cnt > br_cnt else ("BEARISH" if br_cnt > b_cnt else "NEUTRAL")
-            if "sec" in txt or "ban" in txt or "hack" in txt or "crash" in txt:
+            if _BREAKING_SHOCK_RE.search(art["title"].lower()):
                 breaking_alert = art["title"]
 
-        total = bull_hits + bear_hits
-        score = round((bull_hits / total * 100), 1) if total > 0 else 50.0
+        # Bayesian-damped sentiment score so 1-2 noisy headlines cannot slam score to 0 or 100
+        score = round(((bull_hits + 2.0) / (bull_hits + bear_hits + 4.0)) * 100.0, 1)
         
         if score >= 60:
             m_sentiment = "BULLISH"

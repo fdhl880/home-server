@@ -1223,6 +1223,42 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
             self.assertEqual(fo_res, [{"ok": True}])
             self.assertGreaterEqual(len(calls_hosts), 2)
             self.assertIn("fapi1.binance.com", calls_hosts[1])
+
+            # 5d) Hyperliquid HLP aggregates child strategy vaults when parent vault has 0 positions
+            from features import hyperliquid_radar as hlr
+            hlr._HLP_CHILD_CACHE["ts"] = 0.0
+            def _fake_hl_post(payload, timeout=2.5):
+                if payload.get("type") == "clearinghouseState" and payload.get("user") == hlr.HLP_VAULT_ADDRESS:
+                    return {"assetPositions": []}
+                if payload.get("type") == "vaultDetails":
+                    return {"relationship": {"type": "parent", "data": {"childAddresses": ["0xchild1", "0xchild2"]}}}
+                if payload.get("user") == "0xchild1":
+                    return {"assetPositions": [{"position": {"coin": "SOL", "szi": "100", "entryPx": "60", "positionValue": "6000", "unrealizedPnl": "50"}}]}
+                if payload.get("user") == "0xchild2":
+                    return {"assetPositions": [{"position": {"coin": "SOL", "szi": "50", "entryPx": "60", "positionValue": "3000", "unrealizedPnl": "25"}}]}
+                return None
+            with patch.object(hlr, "_post_hyperliquid_info", side_effect=_fake_hl_post):
+                hlp_agg = hlr.fetch_hlp_vault_state(timeout=1.0)
+            self.assertEqual(hlp_agg["status"], "OK")
+            self.assertIn("SOL", hlp_agg["positions"])
+            self.assertAlmostEqual(hlp_agg["positions"]["SOL"]["signed_notional_usd"], 9000.0, places=2)
+
+            # 5e) News Sentinel word-boundary + crypto-relevance prevents "security"/"Meta ban"/"AI hack" false BEARISH alerts
+            import news_sentinel as ns
+            fake_rss = (
+                b"<rss><channel>"
+                b"<item><title>Binance announces post-quantum upgrade for blockchain security</title><description>Upgrade improves security.</description></item>"
+                b"<item><title>Meta has cut 1.5M teen accounts following Australia social media ban</title><description>Social media policy.</description></item>"
+                b"<item><title>If an AI Helps Hack Your Company, Who Pays?</title><description>Enterprise AI policy.</description></item>"
+                b"</channel></rss>"
+            )
+            ns.NEWS_CACHE["last_fetched"] = 0
+            ns.NEWS_CACHE["articles"] = []
+            ns.NEWS_CACHE["breaking_alert"] = None
+            with patch("news_sentinel.requests.get", return_value=MagicMock(status_code=200, content=fake_rss)):
+                ns_sum = ns.get_news_sentiment_summary()
+            self.assertIsNone(ns_sum["breaking_alert"], f"Non-crypto/substring headlines must NOT trigger breaking_alert: {ns_sum}")
+            self.assertGreaterEqual(ns_sum["sentiment_score"], 50.0, f"Positive Binance upgrade must NOT score BEARISH: {ns_sum}")
         finally:
             at.state.clear()
             at.state.update(orig_st_pf)

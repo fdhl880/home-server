@@ -185,8 +185,20 @@ def fetch_options_surface(
                                 p_ivs_all.append(iv)
                     matched_exps = sorted(k for k, v in by_exp.items() if v["C"] and v["P"])
                     if matched_exps:
-                        # Prefer up to 3 nearest matched expiries for actionable short/medium-term skew
-                        near_exps = matched_exps[:3]
+                        # Prefer medium-term 5-45 DTE expiries so 0DTE/1DTE gamma blowups don't distort DVOL/skew!
+                        from datetime import datetime, timezone
+                        now_utc = datetime.now(timezone.utc)
+                        med_exps = []
+                        for ek in matched_exps:
+                            if len(ek) == 6 and ek.isdigit():
+                                try:
+                                    exp_dt = datetime.strptime(ek, "%y%m%d").replace(tzinfo=timezone.utc)
+                                    dte = (exp_dt - now_utc).total_seconds() / 86400.0
+                                    if 4.0 <= dte <= 45.0:
+                                        med_exps.append(ek)
+                                except ValueError:
+                                    pass
+                        near_exps = med_exps[:3] if med_exps else matched_exps[:3]
                         call_iv = float(np.mean([float(np.median(by_exp[e]["C"])) for e in near_exps]))
                         put_iv = float(np.mean([float(np.median(by_exp[e]["P"])) for e in near_exps]))
                         if dvol_val is None:

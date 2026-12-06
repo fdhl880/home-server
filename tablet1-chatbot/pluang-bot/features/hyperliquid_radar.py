@@ -29,6 +29,108 @@ logger = logging.getLogger(__name__)
 
 HLP_VAULT_ADDRESS: str = "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"
 HYPERLIQUID_INFO_URL: str = "https://api.hyperliquid.xyz/info"
+_HLP_CHILD_CACHE: Dict[str, Any] = {"ts": 0.0, "vault": "", "children": []}
+
+
+def _post_hyperliquid_info(payload: Dict[str, Any], timeout: float = 2.5) -> Optional[Dict[str, Any]]:
+    """POST to Hyperliquid /info with Indonesian ISP DoH fallback (strict TLS + SNI)."""
+    try:
+        resp = requests.post(
+            HYPERLIQUID_INFO_URL,
+            json=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "PyrofuelQuantBot/3.0"},
+            timeout=timeout,
+            verify=True,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            return data if isinstance(data, dict) else None
+    except Exception as exc:
+        logger.debug("Hyperliquid direct POST fallback: %s", exc)
+        try:
+            from features.global_radar import _doh_resolve
+            import http.client
+            import json as _json
+            import ssl
+            ip = _doh_resolve("api.hyperliquid.xyz")
+            if ip:
+                ctx = ssl.create_default_context()
+                conn = http.client.HTTPSConnection(ip, 443, timeout=timeout, context=ctx)
+                conn.sock = ctx.wrap_socket(
+                    http.client.socket.create_connection((ip, 443), timeout=timeout),
+                    server_hostname="api.hyperliquid.xyz",
+                )
+                body = _json.dumps(payload).encode("utf-8")
+                conn.request(
+                    "POST",
+                    "/info",
+                    body=body,
+                    headers={
+                        "Host": "api.hyperliquid.xyz",
+                        "Content-Type": "application/json",
+                        "User-Agent": "PyrofuelQuantBot/3.0",
+                    },
+                )
+                r2 = conn.getresponse()
+                if r2.status == 200:
+                    data = _json.loads(r2.read().decode("utf-8", errors="ignore"))
+                    conn.close()
+                    return data if isinstance(data, dict) else None
+                conn.close()
+        except Exception as doh_exc:
+            logger.debug("Hyperliquid DoH POST fallback failed: %s", doh_exc)
+    return None
+
+
+def _get_hlp_child_addresses(vault_address: str, timeout: float = 2.5) -> List[str]:
+    """Discover active child strategy vaults under the HLP parent vault (1-hour cache)."""
+    now = time.time()
+    if (
+        _HLP_CHILD_CACHE.get("vault") == vault_address
+        and _HLP_CHILD_CACHE.get("children")
+        and (now - float(_HLP_CHILD_CACHE.get("ts") or 0.0)) < 3600.0
+    ):
+        return list(_HLP_CHILD_CACHE["children"])
+    details = _post_hyperliquid_info({"type": "vaultDetails", "vaultAddress": vault_address}, timeout=timeout)
+    if isinstance(details, dict):
+        rel = details.get("relationship")
+        if isinstance(rel, dict):
+            children = (rel.get("data") or {}).get("childAddresses") or []
+            if isinstance(children, list) and children:
+                clean = [str(c).strip() for c in children if isinstance(c, str) and c.strip()]
+                _HLP_CHILD_CACHE["ts"] = now
+                _HLP_CHILD_CACHE["vault"] = vault_address
+                _HLP_CHILD_CACHE["children"] = clean
+                return list(clean)
+    return []
+
+
+def _merge_hlp_position_maps(maps: Sequence[Dict[str, Dict[str, float]]]) -> Dict[str, Dict[str, float]]:
+    """Aggregate signed perp inventory across multiple HLP child strategy vaults per coin."""
+    merged: Dict[str, Dict[str, float]] = {}
+    for pos_map in maps:
+        if not isinstance(pos_map, dict):
+            continue
+        for coin, info in pos_map.items():
+            if not isinstance(info, dict):
+                continue
+            cur = merged.get(coin)
+            if cur is None:
+                merged[coin] = {
+                    "szi": float(info.get("szi", 0.0) or 0.0),
+                    "entry_px": float(info.get("entry_px", 0.0) or 0.0),
+                    "abs_notional_usd": float(info.get("abs_notional_usd", 0.0) or 0.0),
+                    "signed_notional_usd": float(info.get("signed_notional_usd", 0.0) or 0.0),
+                    "unrealized_pnl": float(info.get("unrealized_pnl", 0.0) or 0.0),
+                }
+            else:
+                cur["szi"] += float(info.get("szi", 0.0) or 0.0)
+                cur["signed_notional_usd"] += float(info.get("signed_notional_usd", 0.0) or 0.0)
+                cur["abs_notional_usd"] = abs(cur["signed_notional_usd"])
+                cur["unrealized_pnl"] += float(info.get("unrealized_pnl", 0.0) or 0.0)
+                if cur["entry_px"] <= 0.0:
+                    cur["entry_px"] = float(info.get("entry_px", 0.0) or 0.0)
+    return merged
 
 
 def _normalize_coin_name(symbol_or_coin: str) -> str:
@@ -267,66 +369,59 @@ def fetch_hlp_vault_state(
 ) -> Dict[str, Any]:
     """
     Query Hyperliquid On-Chain Info API (`POST https://api.hyperliquid.xyz/info`) for HLP Vault
-    `clearinghouseState`. Never raises on network failure — returns safe offline fallback.
+    `clearinghouseState`. Automatically resolves and aggregates child strategy vaults when the
+    parent vault delegates its positions (`relationship.data.childAddresses`).
+    Never raises on network failure — returns safe offline fallback.
     """
-    try:
-        resp = requests.post(
-            HYPERLIQUID_INFO_URL,
-            json={"type": "clearinghouseState", "user": vault_address},
-            headers={"Content-Type": "application/json", "User-Agent": "PyrofuelQuantBot/3.0"},
-            timeout=timeout,
-            verify=True,
-        )
-        if resp.status_code == 200:
-            raw = resp.json()
-            positions = parse_hlp_clearinghouse_state(raw)
-            return {
-                "status": "OK",
-                "vault_address": vault_address,
-                "positions": positions,
-                "raw": raw,
-            }
-    except Exception as exc:
-        logger.debug("Hyperliquid HLP Vault direct fetch fallback: %s", exc)
-        # Indonesian ISP DoH fallback (strict TLS + SNI)
-        try:
-            from features.global_radar import _doh_resolve
-            import http.client
-            import json as _json
-            import ssl
-            ip = _doh_resolve("api.hyperliquid.xyz")
-            if ip:
-                ctx = ssl.create_default_context()
-                conn = http.client.HTTPSConnection(ip, 443, timeout=timeout, context=ctx)
-                conn.sock = ctx.wrap_socket(
-                    http.client.socket.create_connection((ip, 443), timeout=timeout),
-                    server_hostname="api.hyperliquid.xyz",
-                )
-                body = _json.dumps({"type": "clearinghouseState", "user": vault_address}).encode("utf-8")
-                conn.request(
-                    "POST",
-                    "/info",
-                    body=body,
-                    headers={
-                        "Host": "api.hyperliquid.xyz",
-                        "Content-Type": "application/json",
-                        "User-Agent": "PyrofuelQuantBot/3.0",
-                    },
-                )
-                r2 = conn.getresponse()
-                if r2.status == 200:
-                    raw = _json.loads(r2.read().decode("utf-8", errors="ignore"))
-                    conn.close()
-                    positions = parse_hlp_clearinghouse_state(raw)
-                    return {
-                        "status": "OK",
-                        "vault_address": vault_address,
-                        "positions": positions,
-                        "raw": raw,
+    raw = _post_hyperliquid_info({"type": "clearinghouseState", "user": vault_address}, timeout=timeout)
+    if isinstance(raw, dict):
+        positions = parse_hlp_clearinghouse_state(raw)
+        if not positions:
+            # Parent HLP vault delegates capital to child strategy vaults (Strategy A/B/Liquidator)
+            children = _get_hlp_child_addresses(vault_address, timeout=timeout)
+            if children:
+                from concurrent.futures import ThreadPoolExecutor
+                child_maps: List[Dict[str, Dict[str, float]]] = []
+                ex = ThreadPoolExecutor(max_workers=min(4, len(children)))
+                try:
+                    futs = [
+                        ex.submit(_post_hyperliquid_info, {"type": "clearinghouseState", "user": ch}, timeout)
+                        for ch in children
+                    ]
+                    for f in futs:
+                        try:
+                            ch_raw = f.result(timeout=timeout + 1.0)
+                            if isinstance(ch_raw, dict):
+                                pm = parse_hlp_clearinghouse_state(ch_raw)
+                                if pm:
+                                    child_maps.append(pm)
+                        except Exception:
+                            continue
+                finally:
+                    ex.shutdown(wait=False, cancel_futures=True)
+                if child_maps:
+                    positions = _merge_hlp_position_maps(child_maps)
+                    raw = {
+                        "assetPositions": [
+                            {
+                                "position": {
+                                    "coin": c,
+                                    "szi": str(v["szi"]),
+                                    "entryPx": str(v["entry_px"]),
+                                    "positionValue": str(v["abs_notional_usd"]),
+                                    "unrealizedPnl": str(v["unrealized_pnl"]),
+                                }
+                            }
+                            for c, v in positions.items()
+                        ],
+                        "aggregated_child_vaults": len(child_maps),
                     }
-                conn.close()
-        except Exception as doh_exc:
-            logger.debug("Hyperliquid HLP Vault DoH fallback failed: %s", doh_exc)
+        return {
+            "status": "OK",
+            "vault_address": vault_address,
+            "positions": positions,
+            "raw": raw,
+        }
 
     return {
         "status": "OFFLINE_FALLBACK",
