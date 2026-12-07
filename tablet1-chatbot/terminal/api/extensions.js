@@ -80,10 +80,9 @@ function buildWarrenBuffettPlan(monthlyIncomeRaw = 1000000) {
 }
 
 const DEFAULT_ACCOUNTS = [
-  { id: 'ACC-OPS', name: 'Operating Bank Account', institution: 'Primary Bank (IDR)', type: 'CASH', openingBalanceIdr: 0, note: 'Daily operating & monthly allowance account' },
-  { id: 'ACC-EMG', name: 'Emergency Reserve Vault', institution: 'Liquid Cash / Money Market', type: 'RESERVE', openingBalanceIdr: 0, note: '6-month margin of safety buffer' },
-  { id: 'ACC-INV', name: 'Productive Investment Reserve', institution: 'Long-Term Capital Vault', type: 'INVESTMENT', openingBalanceIdr: 0, note: 'Non-leverage compounding capital' },
-  { id: 'ACC-WALLET', name: 'Cash & E-Wallet Pocket', institution: 'QRIS / Cash on Hand', type: 'CASH', openingBalanceIdr: 0, note: 'Daily meals & transport wallet' }
+  { id: 'ACC-OPS', name: 'Dompet Harian', institution: 'Uang Makan & Transport (IDR)', type: 'CASH', openingBalanceIdr: 0, note: 'Saldo harian untuk makan, transport, dan jajan' },
+  { id: 'ACC-EMG', name: 'Tabungan Darurat', institution: 'Bank Terpisah / Bank Digital (IDR)', type: 'RESERVE', openingBalanceIdr: 0, note: 'Perisai darurat target Rp 2.000.000 (cair 24/7)' },
+  { id: 'ACC-INV', name: 'Akun Pluang (Investasi)', institution: 'Pluang (VOO / BTC Spot / Emas)', type: 'INVESTMENT', openingBalanceIdr: 0, note: 'Modal investasi jangka panjang non-leverage' }
 ];
 
 const _DEFAULT_WB = buildWarrenBuffettPlan(1000000);
@@ -99,41 +98,13 @@ const DEFAULT_FINANCE = {
   liabilities: [],
   recurringBills: [],
   goals: [
-    { id: 'GOAL-10M', name: 'Milestone I: First Rp 10.000.000', targetIdr: 10000000, savedIdr: 516000, deadline: '2028-11-30', category: 'MILESTONE', autoIntegrate: true },
-    { id: 'GOAL-100M', name: 'Milestone II: First Rp 100.000.000', targetIdr: 100000000, savedIdr: 516000, deadline: '2031-11-30', category: 'MILESTONE', autoIntegrate: true },
-    { id: 'GOAL-1B', name: 'Milestone III: First Rp 1.000.000.000 (1 Miliar)', targetIdr: 1000000000, savedIdr: 516000, deadline: '2036-11-30', category: 'MILESTONE', autoIntegrate: true },
-    { id: 'GOAL-EMERGENCY', name: 'Emergency Margin of Safety (6 Months Operating)', targetIdr: 3600000, savedIdr: 150000, deadline: '2027-11-30', category: 'SAFETY' },
-    { id: 'GOAL-INVEST', name: 'Productive Investment Capital Reserve', targetIdr: 6000000, savedIdr: 226000, deadline: '2028-11-30', category: 'INVEST' }
+    { id: 'GOAL-EMERGENCY', name: 'Dana Darurat Aman (Target Rp 2 Juta)', targetIdr: 2000000, savedIdr: 0, deadline: '2027-06-30', category: 'SAFETY' },
+    { id: 'GOAL-10M', name: 'Milestone I: Rp 10.000.000 Pertama', targetIdr: 10000000, savedIdr: 0, deadline: '2028-11-30', category: 'MILESTONE', autoIntegrate: true },
+    { id: 'GOAL-100M', name: 'Milestone II: Rp 100.000.000 Pertama', targetIdr: 100000000, savedIdr: 0, deadline: '2031-11-30', category: 'MILESTONE', autoIntegrate: true },
+    { id: 'GOAL-1B', name: 'Milestone III: Rp 1.000.000.000 (1 Miliar)', targetIdr: 1000000000, savedIdr: 0, deadline: '2036-11-30', category: 'MILESTONE', autoIntegrate: true },
+    { id: 'GOAL-INVEST', name: 'Akun Pluang (Investasi Produktif)', targetIdr: 6000000, savedIdr: 0, deadline: '2028-11-30', category: 'INVEST' }
   ],
-  transactions: [
-    {
-      id: 'TX-INIT-INV',
-      ts: 1795526402000,
-      date: '2026-11-24',
-      type: 'SAVINGS',
-      category: 'Productive Investment Capital',
-      amountIdr: 226000,
-      note: 'Warren Buffett Surplus Lock — Productive Non-Leverage Reserve'
-    },
-    {
-      id: 'TX-INIT-EMG',
-      ts: 1795526401000,
-      date: '2026-11-24',
-      type: 'SAVINGS',
-      category: 'Emergency Margin of Safety',
-      amountIdr: 150000,
-      note: 'Warren Buffett Emergency Margin of Safety (15% Cash Buffer)'
-    },
-    {
-      id: 'TX-INIT-BAL',
-      ts: 1795526400000,
-      date: '2026-11-24',
-      type: 'INCOME',
-      category: 'Monthly Fixed Allowance',
-      amountIdr: 516000,
-      note: 'Opening Bank Account Balance (Operating Cash Remaining: Rp 140.000 for 7 days)'
-    }
-  ]
+  transactions: []
 };
 
 function normBotFilePrefix(sym) {
@@ -861,7 +832,10 @@ function mountTerminalExtensions(app, deps) {
         const isEmg = /emergency|darurat|safety/i.test(cat);
         const srcAcc = tx.accountId || defaultOpsId;
         const dstAcc = tx.toAccountId || (isEmg ? defaultEmgId : defaultInvId);
-        if (srcAcc !== dstAcc) {
+        if (tx.directDeposit === true || srcAcc === dstAcc) {
+          // Direct deposit into savings/emergency vault (never drives Dompet Harian negative!)
+          creditAcc(dstAcc, +amt);
+        } else {
           creditAcc(srcAcc, -amt);
           creditAcc(dstAcc, +amt);
         }
@@ -932,9 +906,13 @@ function mountTerminalExtensions(app, deps) {
       ? Number(liveFxIdr)
       : ((typeof getUsdIdr === 'function' && Number(getUsdIdr()) > 10000) ? Number(getUsdIdr()) : (agg.DEFAULT_USD_IDR || 18218));
     const botWalletIdr = Math.round(botWalletUsd * fxIdr);
-    const openingBalExtra = accountList.reduce((s, a) => s + Number(a.openingBalanceIdr || 0), 0);
-    const netCashIdr = totalIncomeAll - totalExpenseAll - totalSavingsAll;
-    const bankTotalIdr = Math.max(0, netCashIdr) + totalSavingsAll + openingBalExtra;
+    const accountsWithBal = accountList.map(a => ({
+      ...a,
+      balanceIdr: Math.round(acctBalances.get(a.id) || 0)
+    }));
+    // Strict double-entry invariant: bankTotalIdr ALWAYS equals exact sum of real account balances (zero phantom money!)
+    const bankTotalIdr = accountsWithBal.reduce((s, a) => s + a.balanceIdr, 0);
+    const netCashIdr = accountsWithBal.filter(a => a.type === 'CASH').reduce((s, a) => s + a.balanceIdr, 0);
 
     // External Assets & Liabilities (Balance Sheet)
     const extAssets = Array.isArray(fin.assets) ? fin.assets : [];
@@ -946,10 +924,6 @@ function mountTerminalExtensions(app, deps) {
     const totalLiabilitiesIdr = liabilities.reduce((s, l) => s + Math.max(0, Number(l.principalIdr || 0)), 0);
     const monthlyDebtServiceIdr = liabilities.reduce((s, l) => s + Math.max(0, Number(l.monthlyPaymentIdr || 0)), 0);
 
-    const accountsWithBal = accountList.map(a => ({
-      ...a,
-      balanceIdr: Math.round(acctBalances.get(a.id) || 0)
-    }));
     const liveAccounts = [
       ...accountsWithBal,
       {
@@ -1168,11 +1142,16 @@ function mountTerminalExtensions(app, deps) {
       }
     ];
 
-    // Keep autoIntegrate goals synced with live integrated wealth
+    // Keep goals synced cleanly with real vault balances & integrated wealth
     for (const g of (fin.goals || [])) {
-      if (g && (g.autoIntegrate || g.id === 'GOAL-10M' || g.id === 'GOAL-100M' || g.id === 'GOAL-1B')) {
+      if (!g) continue;
+      if (g.autoIntegrate || g.id === 'GOAL-10M' || g.id === 'GOAL-100M' || g.id === 'GOAL-1B') {
         g.savedIdr = totalIntegratedWealthIdr;
         g.autoIntegrate = true;
+      } else if (g.id === 'GOAL-EMERGENCY') {
+        g.savedIdr = emergencyFundIdr;
+      } else if (g.id === 'GOAL-INVEST') {
+        g.savedIdr = investmentVaultIdr;
       }
     }
 
@@ -1523,6 +1502,27 @@ function mountTerminalExtensions(app, deps) {
     const wibToday = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? String(b.date) : wibToday;
 
+    // Smart SAVINGS funding guard: NEVER drive Dompet Harian (ACC-OPS) into negative!
+    // If source pocket doesn't have enough cash (or explicit directDeposit), credit destination vault directly.
+    let directDeposit = Boolean(b.directDeposit);
+    let finalAccountId = accountId;
+    if (type === 'SAVINGS') {
+      const isEmg = /emergency|darurat|safety/i.test(category);
+      const dstId = toAccountId || (isEmg ? 'ACC-EMG' : 'ACC-INV');
+      toAccountId = validAccIds.has(dstId) ? dstId : accountId;
+      if (!directDeposit && finalAccountId !== toAccountId) {
+        const preSummary = computeFinanceSummary(fin);
+        const srcRow = ((preSummary.familyOffice && preSummary.familyOffice.accounts) || []).find(a => a.id === finalAccountId);
+        const srcBal = srcRow ? Number(srcRow.balanceIdr || 0) : 0;
+        if (srcBal < amountIdr) {
+          directDeposit = true;
+          finalAccountId = toAccountId;
+        }
+      } else if (finalAccountId === toAccountId) {
+        directDeposit = true;
+      }
+    }
+
     const tx = {
       id: 'TX-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex'),
       ts: Date.now(),
@@ -1530,8 +1530,9 @@ function mountTerminalExtensions(app, deps) {
       type,
       category,
       amountIdr,
-      accountId,
+      accountId: finalAccountId,
       ...(toAccountId ? { toAccountId } : {}),
+      ...(directDeposit ? { directDeposit: true } : {}),
       note
     };
     fin.transactions.unshift(tx);
@@ -1559,7 +1560,60 @@ function mountTerminalExtensions(app, deps) {
         url: '/?w=BTCUSDT:FIN,BTCUSDT:BOT,BTCUSDT:GP,BTCUSDT:TOP&win=1'
       }).catch(() => {});
     }
-    res.json({ ok: true, tx, data: { ...fin, summary } });
+    res.json({ ok: true, tx, fundingMode: directDeposit ? 'DIRECT_DEPOSIT' : 'FROM_OPERATING', data: { ...fin, summary } });
+  });
+
+  // Set exact real-world balance for a specific pocket (Dompet Harian / Tabungan Darurat / Akun Pluang)
+  app.post('/api/finance/set-balance', async (req, res) => {
+    const b = req.body || {};
+    const accId = String(b.accountId || '').trim();
+    const targetBal = Math.round(Number(b.balanceIdr));
+    if (!accId || !Number.isFinite(targetBal) || targetBal < 0 || targetBal > 1e13) {
+      return res.status(400).json({ ok: false, error: 'Valid accountId and non-negative balanceIdr required' });
+    }
+    const fin = loadFinance();
+    const acc = (fin.accounts || []).find(a => a && a.id === accId);
+    if (!acc) return res.status(404).json({ ok: false, error: `Account "${accId}" not found` });
+
+    const pre = computeFinanceSummary(fin);
+    const curRow = ((pre.familyOffice && pre.familyOffice.accounts) || []).find(a => a.id === accId);
+    const curBal = curRow ? Number(curRow.balanceIdr || 0) : 0;
+    const delta = targetBal - curBal;
+    acc.openingBalanceIdr = Math.round(Number(acc.openingBalanceIdr || 0) + delta);
+    try {
+      saveFinance(fin);
+      const liveFx = await resolveLiveFxIdr();
+      res.json({
+        ok: true,
+        accountId: accId,
+        accountName: acc.name,
+        previousBalanceIdr: curBal,
+        balanceIdr: targetBal,
+        data: { ...fin, summary: computeFinanceSummary(fin, liveFx) }
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Failed setting account balance' });
+    }
+  });
+
+  // Clean Reset to Fresh 3-Pocket Ledger (Dompet Harian, Tabungan Darurat, Akun Pluang)
+  app.post('/api/finance/reset', async (req, res) => {
+    const b = req.body || {};
+    const opsBal = Math.max(0, Math.round(Number(b.operatingIdr || 0) || 0));
+    const emgBal = Math.max(0, Math.round(Number(b.emergencyIdr || 0) || 0));
+    const invBal = Math.max(0, Math.round(Number(b.investIdr || 0) || 0));
+    const fresh = JSON.parse(JSON.stringify(DEFAULT_FINANCE));
+    const findAcc = id => fresh.accounts.find(a => a.id === id);
+    if (findAcc('ACC-OPS')) findAcc('ACC-OPS').openingBalanceIdr = opsBal;
+    if (findAcc('ACC-EMG')) findAcc('ACC-EMG').openingBalanceIdr = emgBal;
+    if (findAcc('ACC-INV')) findAcc('ACC-INV').openingBalanceIdr = invBal;
+    try {
+      saveFinance(fresh);
+      const liveFx = await resolveLiveFxIdr();
+      res.json({ ok: true, reset: true, data: { ...fresh, summary: computeFinanceSummary(fresh, liveFx) } });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Failed resetting personal finance ledger' });
+    }
   });
 
   app.delete('/api/finance/tx/:id', (req, res) => {

@@ -2340,22 +2340,43 @@ export function mountFIN(body, ctx) {
         ) : null
       ));
 
-      // Multi-Account Vaults Table + Add Account
+      // Multi-Account Vaults Table + Sync Real Balance + Clean 3-Pocket Reset
       const accCard = h('div', { class: 'xcard' },
-        h('div', { class: 'xsec-hd' }, h('span', { text: `MULTI-ACCOUNT TREASURY & VAULTS (${accounts.length} ACCOUNTS)` }), h('span', { class: 'am', text: 'USE TRANSFER IN CFO DESK TO MOVE FUNDS' })),
+        h('div', { class: 'xsec-hd' },
+          h('span', { text: `KANTONG KEUANGAN (${accounts.length} AKUN)` }),
+          h('div', { style: 'display:flex;gap:6px;align-items:center' },
+            h('button', { style: 'font-size:10px;color:#ffb000;border-color:#ffb00088', text: 'RESET BERSIH (3 KANTONG)', onclick: async () => {
+              if (!window.confirm('Reset semua transaksi lama ke Rp 0 dengan 3 kantong bersih (Dompet Harian, Tabungan Darurat, Akun Pluang)?')) return;
+              const r = await apiFetch('/api/finance/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) }, 10000);
+              const j = await r.json();
+              if (r.ok && j.ok) { finData = j.data; statusNote = 'Catatan keuangan direset bersih ke 3 kantong (Rp 0). Klik SET SALDO untuk samakan dengan bank asli.'; renderBody(); }
+            } })
+          )
+        ),
         h('table', { class: 't' },
-          h('thead', null, h('tr', null, ['Account / Vault', 'Type', 'Institution', 'Balance (IDR)', 'Notes', ''].map(x => h('th', { text: x })))),
+          h('thead', null, h('tr', null, ['Kantong / Akun', 'Tipe', 'Keterangan', 'Saldo (IDR)', 'Catatan', 'Aksi'].map(x => h('th', { text: x })))),
           h('tbody', null, accounts.map(a => h('tr', null,
             h('td', { class: 'l am sym', text: a.name }),
             h('td', { class: 'l lb', text: a.type }),
             h('td', { class: 'l', text: a.institution || '-' }),
             h('td', { class: (a.balanceIdr >= 0 ? 'up' : 'dn') + ' sym', text: fmtIdr(a.balanceIdr) }),
             h('td', { class: 'l mu', text: a.note || '-' }),
-            h('td', null, (!a.readOnly && a.id !== 'ACC-OPS') ? h('button', { style: 'font-size:10px;color:#ff5a52', text: 'DEL', onclick: async () => {
-              const r = await apiFetch(`/api/finance/account/${encodeURIComponent(a.id)}`, { method: 'DELETE' }, 10000);
-              const j = await r.json();
-              if (r.ok && j.ok) { finData = j.data; renderBody(); }
-            } }) : h('span', { class: 'mu', style: 'font-size:9.5px', text: a.readOnly ? 'LIVE' : 'CORE' }))
+            h('td', null, !a.readOnly ? h('div', { style: 'display:flex;gap:4px;justify-content:flex-end' },
+              h('button', { style: 'font-size:10px;color:#00d26a;border-color:#00d26a88', text: 'SET SALDO', onclick: async () => {
+                const raw = window.prompt(`Masukkan saldo ASLI saat ini untuk "${a.name}" (Rupiah, angka saja):`, String(Math.max(0, a.balanceIdr || 0)));
+                if (raw === null) return;
+                const val = Math.round(Number(String(raw).replace(/[^\d]/g, '')));
+                if (!Number.isFinite(val) || val < 0) return;
+                const r = await apiFetch('/api/finance/set-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId: a.id, balanceIdr: val }) }, 10000);
+                const j = await r.json();
+                if (r.ok && j.ok) { finData = j.data; statusNote = `Saldo "${a.name}" disamakan ke ${fmtIdr(val)}.`; renderBody(); }
+              } }),
+              (a.id !== 'ACC-OPS' && a.id !== 'ACC-EMG' && a.id !== 'ACC-INV') ? h('button', { style: 'font-size:10px;color:#ff5a52', text: 'DEL', onclick: async () => {
+                const r = await apiFetch(`/api/finance/account/${encodeURIComponent(a.id)}`, { method: 'DELETE' }, 10000);
+                const j = await r.json();
+                if (r.ok && j.ok) { finData = j.data; renderBody(); }
+              } }) : null
+            ) : h('span', { class: 'mu', style: 'font-size:9.5px', text: 'LIVE' }))
           )))
         )
       );

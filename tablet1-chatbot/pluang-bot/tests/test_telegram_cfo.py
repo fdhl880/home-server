@@ -113,6 +113,28 @@ class TestTelegramCfoParser(unittest.TestCase):
         self.assertIn("VOO", msg)
         self.assertIn("FOMC Rate Decision", msg)
 
+    def test_reset_and_set_balance_commands(self):
+        r1 = cfo.parse_finance_chat("/reset_uang")
+        self.assertEqual(r1["action"], "RESET_FINANCE")
+        r2 = cfo.parse_finance_chat("/reset_uang 269rb")
+        self.assertEqual(r2["action"], "RESET_FINANCE")
+        self.assertEqual(r2["emergencyIdr"], 269000)
+
+        s1 = cfo.parse_finance_chat("/set_darurat 269rb")
+        self.assertEqual(s1["action"], "SET_BALANCE")
+        self.assertEqual(s1["accountId"], "ACC-EMG")
+        self.assertEqual(s1["balanceIdr"], 269000)
+
+        s2 = cfo.parse_finance_chat("/set_harian 0")
+        self.assertEqual(s2["action"], "SET_BALANCE")
+        self.assertEqual(s2["accountId"], "ACC-OPS")
+        self.assertEqual(s2["balanceIdr"], 0)
+
+        s3 = cfo.parse_finance_chat("saldo pluang 0")
+        self.assertEqual(s3["action"], "SET_BALANCE")
+        self.assertEqual(s3["accountId"], "ACC-INV")
+        self.assertEqual(s3["balanceIdr"], 0)
+
     def test_does_not_hijack_crypto_commands(self):
         self.assertIsNone(cfo.parse_finance_chat("/btc"))
         self.assertIsNone(cfo.parse_finance_chat("/scan sol"))

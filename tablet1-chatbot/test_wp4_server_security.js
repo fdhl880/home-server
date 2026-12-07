@@ -826,6 +826,50 @@ async function run() {
             assert.strictEqual(t4.stage.code, 'STAGE_4_WALL_STREET_4');
             assert.strictEqual(t4.pillars.length, 4);
             assert.ok(t4.pillars.some(p => p.id === 'PLUANG_SGOV'));
+
+            // Accounting Integrity: clean reset + direct savings NEVER drives Dompet Harian negative + set-balance exact
+            const rst = await rawHttpRequest(port, {
+                method: 'POST',
+                reqPath: '/api/finance/reset',
+                headers: { 'Content-Type': 'application/json', 'X-Dash-Token': testToken },
+                body: JSON.stringify({ confirm: true })
+            });
+            assert.strictEqual(rst.status, 200);
+            assert.strictEqual(rst.json.data.summary.bankTotalIdr, 0);
+
+            // Simulate user typing "nabung 269rb darurat" when Dompet Harian is Rp 0 -> MUST NOT go negative!
+            const sav = await rawHttpRequest(port, {
+                method: 'POST',
+                reqPath: '/api/finance/tx',
+                headers: { 'Content-Type': 'application/json', 'X-Dash-Token': testToken },
+                body: JSON.stringify({
+                    type: 'SAVINGS',
+                    amountIdr: 269000,
+                    category: 'Emergency Margin of Safety',
+                    accountId: 'ACC-OPS',
+                    toAccountId: 'ACC-EMG',
+                    note: 'nabung 269rb darurat'
+                })
+            });
+            assert.strictEqual(sav.status, 200);
+            assert.strictEqual(sav.json.fundingMode, 'DIRECT_DEPOSIT');
+            const accs = sav.json.data.summary.familyOffice.accounts;
+            const opsA = accs.find(a => a.id === 'ACC-OPS');
+            const emgA = accs.find(a => a.id === 'ACC-EMG');
+            assert.strictEqual(opsA.balanceIdr, 0, 'Dompet Harian must NEVER go negative on direct savings');
+            assert.strictEqual(emgA.balanceIdr, 269000, 'Tabungan Darurat must equal exact Rp 269.000');
+            assert.strictEqual(sav.json.data.summary.bankTotalIdr, 269000, 'bankTotalIdr must equal exact sum of accounts');
+
+            // /api/finance/set-balance syncs exact balance cleanly
+            const setB = await rawHttpRequest(port, {
+                method: 'POST',
+                reqPath: '/api/finance/set-balance',
+                headers: { 'Content-Type': 'application/json', 'X-Dash-Token': testToken },
+                body: JSON.stringify({ accountId: 'ACC-EMG', balanceIdr: 269000 })
+            });
+            assert.strictEqual(setB.status, 200);
+            assert.strictEqual(setB.json.balanceIdr, 269000);
+            assert.strictEqual(setB.json.data.summary.familyOffice.balanceSheet.emergencyFundIdr, 269000);
         });
     } finally {
         await closeServer(srv, ctx);

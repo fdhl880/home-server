@@ -185,14 +185,32 @@ def infer_expense_category(text):
     return "Other Operating"
 
 
+def _parse_idr_allow_zero(raw_text):
+    amt = parse_idr_amount(raw_text)
+    if amt is not None:
+        return amt
+    if re.search(r"\b0\b", str(raw_text or "")):
+        return 0
+    return None
+
+
+def _fmt_pockets_block(fin_data):
+    fo = ((fin_data or {}).get("summary") or {}).get("familyOffice") or {}
+    accounts = fo.get("accounts") or []
+    lines = []
+    for a in accounts:
+        bal = _fmt_idr(a.get("balanceIdr", 0))
+        extra = f" (${a.get('balanceUsd', 0):.2f})" if a.get("balanceUsd") is not None else ""
+        lines.append(f"  • <b>{_esc(a.get('name'))}:</b> {bal}{extra}")
+    return "\n".join(lines)
+
+
 def _resolve_vault_target(text):
     low = str(text or "").lower()
     if any(w in low for w in ("darurat", "emergency", "emg", "cadangan", "aman")):
         return "ACC-EMG"
-    if any(w in low for w in ("invest", "saham", "emas", "rdpu", "tabung", "nabung", "inv")):
+    if any(w in low for w in ("pluang", "invest", "saham", "emas", "voo", "btc", "tabung", "nabung", "inv")):
         return "ACC-INV"
-    if any(w in low for w in ("dompet", "ewallet", "e-wallet", "gopay", "ovo", "dana", "shopeepay", "qris", "cash", "tunai")):
-        return "ACC-WALLET"
     return "ACC-OPS"
 
 
@@ -221,6 +239,26 @@ def parse_finance_chat(msg_text):
         return {"action": "PDF"}
     if low in ("/email_cfo", "/kirim_email_cfo"):
         return {"action": "EMAIL_PDF"}
+    if low in ("/reset_uang", "/reset_keuangan", "/mulai_ulang_uang"):
+        return {"action": "RESET_FINANCE"}
+    if low.startswith("/reset_uang ") or low.startswith("/reset_keuangan "):
+        amt = _parse_idr_allow_zero(raw)
+        return {"action": "RESET_FINANCE", "emergencyIdr": amt or 0}
+    if low.startswith("/set_darurat"):
+        amt = _parse_idr_allow_zero(raw)
+        if amt is None:
+            return {"action": "NEED_AMOUNT", "hint": "Contoh: <code>/set_darurat 269rb</code> atau <code>/set_darurat 0</code>"}
+        return {"action": "SET_BALANCE", "accountId": "ACC-EMG", "balanceIdr": amt, "label": "Tabungan Darurat"}
+    if low.startswith("/set_harian") or low.startswith("/set_dompet"):
+        amt = _parse_idr_allow_zero(raw)
+        if amt is None:
+            return {"action": "NEED_AMOUNT", "hint": "Contoh: <code>/set_harian 150rb</code> atau <code>/set_harian 0</code>"}
+        return {"action": "SET_BALANCE", "accountId": "ACC-OPS", "balanceIdr": amt, "label": "Dompet Harian"}
+    if low.startswith("/set_pluang") or low.startswith("/set_invest"):
+        amt = _parse_idr_allow_zero(raw)
+        if amt is None:
+            return {"action": "NEED_AMOUNT", "hint": "Contoh: <code>/set_pluang 500rb</code> atau <code>/set_pluang 0</code>"}
+        return {"action": "SET_BALANCE", "accountId": "ACC-INV", "balanceIdr": amt, "label": "Akun Pluang (Investasi)"}
     if low in ("/undo", "/batal_tx"):
         return {"action": "UNDO"}
     if low in ("/tagihan", "/bills"):
@@ -307,6 +345,20 @@ def parse_finance_chat(msg_text):
         return {"action": "PDF"}
     if any(p in low for p in ("email laporan", "kirim email keuangan", "email cfo")):
         return {"action": "EMAIL_PDF"}
+    if any(p in low for p in ("reset uang", "reset keuangan", "mulai ulang uang", "mulai ulang keuangan", "hapus semua keuangan")):
+        return {"action": "RESET_FINANCE"}
+    if re.search(r"\b(saldo darurat|set darurat|daruratku|uang darurat)\b", low):
+        amt = _parse_idr_allow_zero(raw)
+        if amt is not None:
+            return {"action": "SET_BALANCE", "accountId": "ACC-EMG", "balanceIdr": amt, "label": "Tabungan Darurat"}
+    if re.search(r"\b(saldo harian|set harian|saldo dompet|dompetku|uang harian)\b", low):
+        amt = _parse_idr_allow_zero(raw)
+        if amt is not None:
+            return {"action": "SET_BALANCE", "accountId": "ACC-OPS", "balanceIdr": amt, "label": "Dompet Harian"}
+    if re.search(r"\b(saldo pluang|set pluang|pluangku|saldo invest)\b", low):
+        amt = _parse_idr_allow_zero(raw)
+        if amt is not None:
+            return {"action": "SET_BALANCE", "accountId": "ACC-INV", "balanceIdr": amt, "label": "Akun Pluang (Investasi)"}
     if any(p in low for p in ("batal transaksi", "batalkan transaksi", "hapus transaksi terakhir", "undo keuangan")):
         return {"action": "UNDO"}
     if any(p in low for p in ("cek tagihan", "daftar tagihan", "tagihan bulan ini")):
@@ -490,28 +542,24 @@ def format_summary_message(fin_data):
     top_dir = team[0].get("directive", "-") if team else "-"
     cro_dir = team[2].get("directive", "-") if len(team) >= 3 else "-"
 
+    emg_idr = int(bs.get("emergencyFundIdr", 0) or 0)
+    emg_pct = min(100.0, round((emg_idr / 2_000_000) * 100.0, 1)) if emg_idr > 0 else 0.0
+
     return (
-        f"🏛️ <b>BLOOMBERG FAMILY OFFICE — TIM KEUANGAN PRIBADI</b>\n"
+        f"🏛️ <b>CATATAN KEUANGAN PRIBADI (3 KANTONG)</b>\n"
         f"────────────────────────\n"
-        f"🏅 <b>Health Grade:</b> <b>{_esc(grade)}</b> ({score}/100) | <b>Disiplin:</b> {s.get('disciplineScore', 100)}/100\n"
-        f"💎 <b>True Net Worth:</b> <b>{_fmt_idr(nw)}</b>\n"
-        f"   <i>(Aset {_fmt_idr(bs.get('totalAssetsIdr', nw))} − Hutang {_fmt_idr(bs.get('totalLiabilitiesIdr', 0))})</i>\n"
-        f"🛡️ <b>Emergency Runway:</b> <b>{runway:.1f} bulan</b> (Target ≥ 6.0 bln)\n"
+        f"💎 <b>Total Kekayaan Bersih:</b> <b>{_fmt_idr(nw)}</b>\n"
+        f"🛡️ <b>Target Darurat Rp 2 Juta:</b> <b>{_fmt_idr(emg_idr)} / Rp 2.000.000</b> ({emg_pct}%)\n"
         f"────────────────────────\n"
-        f"💵 <b>Jatah Hari Ini:</b> {_fmt_idr(s.get('remainingTodayIdr', 0))} sisa "
-        f"<i>(Terpakai {_fmt_idr(s.get('todayExpense', 0))} / {_fmt_idr(s.get('dailyLimitIdr', 20000))})</i>\n"
-        f"🧭 <b>Batas Aman Harian:</b> <b>{_fmt_idr(s.get('dynamicSafeDailyIdr', 0))}/hari</b> "
-        f"<i>({s.get('remainingDays', 1)} hari tersisa)</i>\n"
-        f"📆 <b>Bulan Ini:</b> Keluar {_fmt_idr(s.get('monthExpense', 0))} / {_fmt_idr(s.get('monthlyBudgetIdr', 600000))} "
-        f"| Tabung: {s.get('savingsRatePct', 0)}%\n"
-        f"────────────────────────\n"
-        f"🏦 <b>Saldo Rekening &amp; Vault:</b>\n"
+        f"🏦 <b>Saldo Tiap Kantong:</b>\n"
         + "\n".join(acc_lines)
         + "\n────────────────────────\n"
-        f"👔 <b>Arahan CFO:</b> <i>{_esc(top_dir)}</i>\n"
-        f"🛡️ <b>Arahan Risk Officer:</b> <i>{_esc(cro_dir)}</i>\n\n"
-        f"<i>Ketik santai aja: <code>makan 15rb</code>, <code>bensin 20k</code>, <code>nabung 100rb</code>, "
-        f"<code>boleh beli sepatu 250rb ga?</code>, atau <code>/panduan</code>.</i>"
+        f"💵 <b>Jatah Hari Ini:</b> {_fmt_idr(s.get('remainingTodayIdr', 0))} sisa "
+        f"<i>(Terpakai {_fmt_idr(s.get('todayExpense', 0))} / {_fmt_idr(s.get('dailyLimitIdr', 20000))})</i>\n"
+        f"📆 <b>Keluar Bulan Ini:</b> {_fmt_idr(s.get('monthExpense', 0))} / {_fmt_idr(s.get('monthlyBudgetIdr', 600000))}\n"
+        f"────────────────────────\n"
+        f"<i>Samakan saldo real: <code>/set_darurat 269rb</code>, <code>/set_harian 150rb</code>, <code>/set_pluang 0</code>\n"
+        f"Mau mulai nol bersih? Ketik <code>/reset_uang</code> | Arah investasi: <code>/alokasi</code></i>"
     )
 
 
@@ -541,12 +589,14 @@ def format_guide_message():
         "• <code>boleh beli headset 200rb bulan ini ga?</code>\n"
         "• <code>apakah modal futures aku aman?</code>\n"
         "• <code>strategi tercepat tembus 10 juta?</code>\n\n"
-        "<b>6️⃣ Cek Saldo, PDF &amp; Undo Salah Ketik:</b>\n"
-        "• <code>/uang</code> — Ringkasan lengkap + saldo tiap rekening\n"
-        "• <code>/alokasi</code> atau <code>/alokasi 1jt</code> — Arah investasi live (Teknikal + Fundamental + Monte Carlo)\n"
-        "• <code>/pdf</code> — Kirim laporan PDF resmi langsung ke chat ini\n"
-        "• <code>/email_cfo</code> — Kirim laporan PDF ke email kamu\n"
-        "• <code>/undo</code> — Batalkan transaksi terakhir jika salah ketik"
+        "<b>6️⃣ Samakan Saldo Real, Reset, &amp; Laporan:</b>\n"
+        "• <code>/reset_uang</code> — Bersihkan data lama ke Rp 0 (3 kantong jelas)\n"
+        "• <code>/set_darurat 269rb</code> — Atur saldo Tabungan Darurat persis sesuai bank\n"
+        "• <code>/set_harian 150rb</code> — Atur saldo Dompet Harian\n"
+        "• <code>/set_pluang 0</code> — Atur saldo Akun Pluang\n"
+        "• <code>/uang</code> — Ringkasan saldo 3 kantong\n"
+        "• <code>/alokasi</code> atau <code>/alokasi kalem</code> — Arah investasi Pluang live\n"
+        "• <code>/pdf</code> — Kirim laporan PDF | <code>/undo</code> — Batalkan transaksi terakhir"
     )
 
 
@@ -623,11 +673,20 @@ def handle_finance_action(intent, chat_id, send_msg_fn, tele_api_base):
                 f"💡 <i>Mau langsung dibagi otomatis ala Warren Buffett 40/60? Ketik <code>/buffett {intent['amount']}</code></i>"
             )
         elif t == "SAVINGS":
+            fmode = data.get("fundingMode", "FROM_OPERATING")
+            emg_now = int(bs.get("emergencyFundIdr", 0) or 0)
+            emg_pct = min(100.0, round((emg_now / 2_000_000) * 100.0, 1)) if emg_now > 0 else 0.0
+            mode_note = (
+                "Langsung masuk kantong tabungan (Dompet Harian tidak dipotong jadi minus)"
+                if fmode == "DIRECT_DEPOSIT"
+                else "Dipindah bersih dari Dompet Harian ➔ Kantong Tabungan"
+            )
             msg = (
-                f"🏦 <b>TABUNGAN / KUNCI MODAL TERCATAT</b>\n"
-                f"• Nominal: <b>+{_fmt_idr(intent['amount'])}</b> ({_esc(intent.get('category'))})\n"
-                f"• Dana Darurat Vault: <b>{_fmt_idr(bs.get('emergencyFundIdr', 0))}</b> | Invest Vault: <b>{_fmt_idr(bs.get('investmentVaultIdr', 0))}</b>\n"
-                f"• Emergency Runway: <b>{float((fo.get('ratios') or {}).get('emergencyRunwayMonths', 0)):.1f} bulan</b>"
+                f"🏦 <b>TABUNGAN TERCATAT (+{_fmt_idr(intent['amount'])})</b>\n"
+                f"• Status: <i>{mode_note}</i>\n"
+                f"• Progress Darurat Rp 2 Juta: <b>{_fmt_idr(emg_now)} / Rp 2.000.000</b> ({emg_pct}%)\n"
+                f"────────────────────────\n"
+                f"🏦 <b>Saldo Sekarang:</b>\n{_fmt_pockets_block(fin)}"
             )
         else:
             rem_today = int(s.get("remainingTodayIdr", 0) or 0)
@@ -832,6 +891,53 @@ def handle_finance_action(intent, chat_id, send_msg_fn, tele_api_base):
             f"• File: <code>{_esc(data.get('filename', 'PDF'))}</code>\n"
             f"• Tujuan: <code>{_esc(entry.get('to', '-'))}</code>\n"
             f"• Status: <i>{_esc(entry.get('status', 'SENT'))}</i>",
+        )
+        return
+
+    if act == "SET_BALANCE":
+        code, data, _ = cfo_api("POST", "/api/finance/set-balance", {
+            "accountId": intent["accountId"],
+            "balanceIdr": intent["balanceIdr"],
+        })
+        if code != 200 or not data.get("ok"):
+            send_msg_fn(chat_id, f"❌ Gagal mengatur saldo: <code>{_esc(data.get('error', f'HTTP {code}'))}</code>")
+            return
+        fin = data.get("data") or {}
+        send_msg_fn(
+            chat_id,
+            f"✅ <b>SALDO DISAMAKAN DENGAN REKENING ASLI</b>\n"
+            f"• Kantong: <b>{_esc(data.get('accountName') or intent.get('label'))}</b>\n"
+            f"• Saldo Baru: <b>{_fmt_idr(data.get('balanceIdr', intent['balanceIdr']))}</b>\n"
+            f"────────────────────────\n"
+            f"🏦 <b>Saldo Semua Kantong:</b>\n{_fmt_pockets_block(fin)}",
+            reply_markup=_cfo_keyboard(),
+        )
+        return
+
+    if act == "RESET_FINANCE":
+        emg_init = int(intent.get("emergencyIdr") or 0)
+        code, data, _ = cfo_api("POST", "/api/finance/reset", {"confirm": True, "emergencyIdr": emg_init})
+        if code != 200 or not data.get("ok"):
+            send_msg_fn(chat_id, f"❌ Gagal mereset catatan keuangan: <code>{_esc(data.get('error', f'HTTP {code}'))}</code>")
+            return
+        fin = data.get("data") or {}
+        extra_done = (
+            f"🛡️ <b>Tabungan Darurat langsung diset ke {_fmt_idr(emg_init)}</b> (target Rp 2.000.000)\n"
+            if emg_init > 0
+            else ""
+        )
+        send_msg_fn(
+            chat_id,
+            f"🧹 <b>CATATAN KEUANGAN DIRESET BERSIH (3 KANTONG JELAS)</b>\n"
+            f"────────────────────────\n"
+            f"{extra_done}"
+            f"🏦 <b>Saldo Sekarang:</b>\n{_fmt_pockets_block(fin)}\n"
+            f"────────────────────────\n"
+            f"<i>Ubah saldo kantong kapan saja:</i>\n"
+            f"• <code>/set_darurat 269rb</code> (Tabungan Darurat di bank)\n"
+            f"• <code>/set_harian 0</code> (Dompet Harian)\n"
+            f"• <code>/set_pluang 0</code> (Akun Pluang)",
+            reply_markup=_cfo_keyboard(),
         )
         return
 
