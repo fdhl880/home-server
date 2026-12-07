@@ -210,10 +210,11 @@ def parse_finance_chat(msg_text):
     if low in ("/uang", "/fin", "/keuangan", "/neraca", "/budget", "/dompet"):
         return {"action": "SUMMARY"}
     if low in ("/alokasi", "/invest_plan", "/arah_investasi", "/portofolio", "/rekomendasi_invest"):
-        return {"action": "ALLOCATOR"}
+        return {"action": "ALLOCATOR", "style": "BALANCED"}
     if low.startswith("/alokasi "):
         amt = parse_idr_amount(raw)
-        return {"action": "ALLOCATOR", "amount": amt}
+        style = "CALM" if any(w in low for w in ("kalem", "calm", "emas", "aman")) else "BALANCED"
+        return {"action": "ALLOCATOR", "amount": amt, "style": style}
     if low in ("/panduan", "/cara", "/cara_pakai", "/carapakai", "/guide", "/help_uang"):
         return {"action": "GUIDE"}
     if low in ("/pdf", "/cfo_pdf", "/pdf_keuangan", "/laporan_keuangan", "/laporan"):
@@ -407,6 +408,7 @@ def format_allocator_message(alloc):
     pillars = alloc.get("pillars") or []
     mcs = alloc.get("monteCarlo") or {}
     evs = alloc.get("upcomingMacroEvents") or []
+    is_prev = bool(stg.get("isPreviewInvestment", False))
 
     p_lines = []
     for p in pillars:
@@ -421,8 +423,8 @@ def format_allocator_message(alloc):
     if mc5:
         real5 = mc5.get("real") or {}
         mc_line = (
-            f"\n🎲 <b>Monte Carlo 5 Thn (Daya Beli Riil pasca-inflasi {mcs.get('inflationAnnualPct', 3.2)}%):</b>\n"
-            f"  • Pesimis (P10): {_fmt_idr(real5.get('p10Idr', 0))} | <b>Median (P50): {_fmt_idr(real5.get('p50Idr', 0))}</b> | Optimis (P90): {_fmt_idr(real5.get('p90Idr', 0))}"
+            f"\n🎲 <b>Proyeksi 5 Thn (Daya Beli Riil pasca-inflasi {mcs.get('inflationAnnualPct', 3.2)}%):</b>\n"
+            f"  • Pesimis: {_fmt_idr(real5.get('p10Idr', 0))} | <b>Median: {_fmt_idr(real5.get('p50Idr', 0))}</b> | Optimis: {_fmt_idr(real5.get('p90Idr', 0))}"
         )
 
     ev_line = ""
@@ -430,21 +432,39 @@ def format_allocator_message(alloc):
         ev0 = evs[0]
         ev_line = f"\n⏰ <b>Radar Makro:</b> {_esc(ev0.get('name'))} ({ev0.get('hoursToEvent', 0):+.1f} jam)"
 
+    emg_fund = stg.get("emergencyFundIdr", 0)
+    emg_floor = stg.get("emergencyFloorIdr", 2000000)
+    emg_pct = stg.get("emergencyFloorPct", 0)
+    emg_eta = stg.get("monthsToEmergencyFloor", 0)
+
+    if is_prev:
+        stage_block = (
+            f"🛡️ <b>{_esc(stg.get('label', 'Tahap 1 — Dana Darurat Rp 2 Juta'))}</b>\n"
+            f"   • Progress Bank Darurat: <b>{_fmt_idr(emg_fund)} / {_fmt_idr(emg_floor)}</b> ({emg_pct}%)\n"
+            f"   • Fokus Sekarang: <b>100% ({_fmt_idr(stg.get('emergencyMonthlyIdr', 0))}/bln)</b> ke Rekening Bank/Bank Digital IDR terpisah (~{emg_eta} bln lagi penuh!)\n"
+            f"────────────────────────\n"
+            f"🔮 <b>Preview Tahap 2 di Pluang (Aktif Setelah Darurat Rp 2 Juta Penuh):</b>\n"
+        )
+    else:
+        stage_block = (
+            f"🚀 <b>{_esc(stg.get('label', 'Tahap 2 — Investasi Pluang'))}</b>\n"
+            f"   • Perisai Darurat: <b>{_fmt_idr(emg_fund)}</b> ✅ Aman (&gt;= Rp 2 Juta)\n"
+            f"   • Dana Investasi Aktif: <b>{_fmt_idr(stg.get('investMonthlyIdr', 0))}/bln</b> (100% ke Pluang)\n"
+            f"────────────────────────\n"
+            f"📊 <b>Rencana Beli di Pluang ({len(pillars)} Aset Fokus):</b>\n"
+        )
+
     return (
-        f"🧭 <b>SMART CAPITAL ALLOCATOR — ARAH INVESTASI LIVE</b>\n"
+        f"🧭 <b>PLUANG-NATIVE CAPITAL PLAN — SISTEM GIGI INVESTASI</b>\n"
         f"────────────────────────\n"
-        f"🌍 <b>Rezim Makro:</b> <b>{_esc(mc.get('title', 'LIVE'))}</b>\n"
+        f"🌍 <b>Makro Live:</b> <b>{_esc(mc.get('title', 'LIVE'))}</b>\n"
         f"   DXY <code>{mc.get('dxy', '-')}</code> | US10Y <code>{mc.get('us10yPct', '-')}%</code> | "
-        f"USD/IDR <code>Rp {int(round(float(mc.get('usdIdr', 0) or 0))):,}</code> | BI <code>{mc.get('biRatePct', 6.0)}%</code>\n"
-        f"🛡️ <b>Tahap Modal:</b> {_esc(stg.get('label', '-'))}\n"
-        f"   • Darurat ({stg.get('emergencySharePct', 0)}%): <b>{_fmt_idr(stg.get('emergencyMonthlyIdr', 0))}/bln</b>\n"
-        f"   • Investasi ({stg.get('investSharePct', 0)}%): <b>{_fmt_idr(stg.get('investMonthlyIdr', 0))}/bln</b>\n"
-        f"────────────────────────\n"
-        f"📊 <b>Alokasi 5 Pilar (Teknikal + Fundamental):</b>\n"
+        f"USD/IDR <code>Rp {int(round(float(mc.get('usdIdr', 0) or 0))):,}</code>\n"
+        + stage_block
         + "\n".join(p_lines)
         + mc_line
         + ev_line
-        + "\n\n<i>Tip: ketik <code>/alokasi 1jt</code> untuk simulasi nominal bulanan lain.</i>"
+        + "\n\n<i>Tip: ketik <code>/alokasi 500rb</code> atau <code>/alokasi kalem</code> (mode VOO + Emas tanpa kripto).</i>"
     )
 
 
@@ -552,7 +572,13 @@ def handle_finance_action(intent, chat_id, send_msg_fn, tele_api_base):
 
     if act == "ALLOCATOR":
         amt = intent.get("amount")
-        qs = f"?monthlyInvestIdr={int(amt)}" if amt and int(amt) >= 50000 else ""
+        style = intent.get("style") or "BALANCED"
+        params = []
+        if amt and int(amt) >= 50000:
+            params.append(f"monthlyInvestIdr={int(amt)}")
+        if style == "CALM":
+            params.append("style=CALM")
+        qs = ("?" + "&".join(params)) if params else ""
         code, data, _ = cfo_api("GET", f"/api/finance/allocator{qs}", timeout=20)
         if code != 200 or not data.get("ok"):
             send_msg_fn(chat_id, f"❌ Gagal memuat Smart Capital Allocator: <code>{_esc(data.get('error', f'HTTP {code}'))}</code>")

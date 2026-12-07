@@ -1,23 +1,37 @@
 'use strict';
 /**
  * ===========================================================================
- * BLOOMBERG SINGLE FAMILY OFFICE — SMART CAPITAL ALLOCATOR & MONTE CARLO ENGINE
+ * BLOOMBERG SINGLE FAMILY OFFICE — PLUANG-NATIVE TIERED CAPITAL ALLOCATOR
  * ===========================================================================
- * Transforms FIN <GO> from a static 40/60 tracker into a live institutional
- * Wealth-Tech Allocation Engine driven by real-time Macro, Technical, and
- * Fundamental metrics:
- *  - Stage-Aware Capital Split (Runway <3m Fortress -> 3-6m Balanced -> >=6m Compound)
- *  - Live Macro Regime Detection (DXY, US10Y, USD/IDR, BI Rate / SBN 10Y)
- *  - 5-Pillar Multi-Asset Scoring (SBN/RDPU, US Equities, Gold, IDX Blue-Chips, Crypto Spot)
- *  - Technical + Valuation Entry Timing Signals (SEROK BERTAHAP / DCA RUTIN / WAIT PULLBACK)
- *  - 500-Path Log-Normal Monte Carlo (Nominal & Inflation-Adjusted Real IDR: P10 / P50 / P90)
- *  - Upcoming High-Impact Macro Calendar (FOMC / US CPI) & Futures Risk-Cap Drift Audit
+ * Practical, institutional, zero-micro-splitting wealth roadmap tailored for
+ * Indonesian Pluang + Bank IDR investors:
+ *
+ *  - TAHAP 1 (Emergency Fund < Rp 2.000.000):
+ *      100% savings -> Separate Bank / Digital Bank IDR until Rp 2.000.000 is
+ *      secured (zero market risk, 24/7 liquid), while displaying a live Preview
+ *      of Stage 2 Pluang targets (VOO + BTC Spot or VOO + Emas).
+ *
+ *  - TAHAP 2 — GIGI 1 INVESTASI (Emergency >= Rp 2 Juta, Net Worth < Rp 10 Juta):
+ *      Focused 2-Asset Buffett + Pluang plan (NO 5-way micro-splitting!):
+ *        • BALANCED: VOO (S&P 500 ETF, 70-80%) + BTC Spot Pluang (20-30%)
+ *        • CALM:     VOO (S&P 500 ETF, 75%)    + Emas Digital Pluang (25%)
+ *
+ *  - TAHAP 3 — GIGI 2 INVESTASI (Rp 10 Juta <= Net Worth < Rp 100 Juta):
+ *      3-Asset Pluang Hybrid: VOO (S&P 500) + Emas Digital Pluang + BTC Spot (or SGOV)
+ *
+ *  - TAHAP 4 — GIGI 3 FORTRESS (Net Worth >= Rp 100 Juta):
+ *      Full 4-Pillar Wall Street Pluang-Native:
+ *        SGOV (US 0-3M T-Bills) + VOO/QQQ + Emas Digital Pluang + BTC/ETH Spot
+ *
+ * Backed by live Yahoo Finance technicals, macro regime detection, 500-path
+ * inflation-adjusted Monte Carlo simulation, and FOMC/CPI macro event radar.
  * ===========================================================================
  */
 
 const yahooP = require('./providers/yahoo');
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const EMERGENCY_FLOOR_IDR = 2_000_000; // User-defined Rp 2 Juta safe shield before investing
 let _marketCache = { ts: 0, data: null };
 
 // Official 2026-2027 high-impact US macro events (aligned with features/macro_calendar.py)
@@ -38,20 +52,12 @@ const MACRO_EVENTS_UTC = [
   { id: 'FOMC-2027-12', name: 'FOMC Rate Decision (Dec 2027)', impact: 'CRITICAL', utc: '2027-12-08T19:00:00Z' },
 ];
 
-// Macro & Indonesian fixed-income reference baselines (updated with live Yahoo FX/Yields)
 const MACRO_BENCHMARKS = {
   biRatePct: 6.0,
-  sbn10yYieldPct: 7.88,
-  sbnRetailYieldPct: 6.85,
-  rdpuYieldPct: 5.8,
+  sgovYieldPct: 4.0,
+  bankDigitalIdrYieldPct: 4.0,
   idInflationPct: 3.2,
   spxForwardPe: 17.6,
-  bbcaPe: 11.8,
-  bbcaPbv: 2.4,
-  bbcaDivPct: 5.7,
-  bbriPe: 7.8,
-  bbriPbv: 1.3,
-  bbriDivPct: 10.5,
 };
 
 function computeTechStats(candles) {
@@ -69,7 +75,6 @@ function computeTechStats(candles) {
   const sma200 = sma(200);
   const high52w = Math.max(...closes.slice(-Math.min(252, n)));
 
-  // 14-day RSI
   const period = Math.min(14, n - 1);
   let gains = 0, losses = 0;
   for (let i = n - period; i < n; i++) {
@@ -81,7 +86,6 @@ function computeTechStats(candles) {
   const avgL = losses / period;
   const rsi14 = avgL === 0 ? 100 : (100 - 100 / (1 + avgG / avgL));
 
-  // 30d annualized volatility
   const vLen = Math.min(30, n - 1);
   const rets = [];
   for (let i = n - vLen; i < n; i++) {
@@ -124,14 +128,13 @@ async function fetchLiveMultiAssetSnapshot({ testMode = false, force = false } =
     source: testMode ? 'TEST_BASELINE' : 'FALLBACK_BASELINE',
     ts: now,
     symbols: {
+      'VOO': { price: 670.5, ret1m: -5.0, ret3m: -5.4, ret1y: 6.3, vsSma50Pct: -3.5, vsSma200Pct: -1.0, dd52wPct: -6.7, rsi14: 40.5, vol30AnnPct: 26.8, live: false },
       '^GSPC': { price: 7297, ret1m: -5.1, ret3m: -5.5, ret1y: 6.2, vsSma50Pct: -3.5, vsSma200Pct: -1.0, dd52wPct: -6.7, rsi14: 40.3, vol30AnnPct: 27.1, live: false },
       'QQQ': { price: 654.4, ret1m: -5.4, ret3m: -9.0, ret1y: 4.6, vsSma50Pct: -6.3, vsSma200Pct: -4.5, dd52wPct: -13.9, rsi14: 43.6, vol30AnnPct: 41.9, live: false },
+      'SGOV': { price: 100.45, ret1m: 0.3, ret3m: 1.0, ret1y: 4.0, vsSma50Pct: 0.0, vsSma200Pct: 0.0, dd52wPct: -0.2, rsi14: 52.0, vol30AnnPct: 0.5, live: false },
       'GC=F': { price: 3785.2, ret1m: -8.0, ret3m: -14.7, ret1y: -10.3, vsSma50Pct: -4.7, vsSma200Pct: -13.5, dd52wPct: -28.8, rsi14: 46.4, vol30AnnPct: 32.0, live: false },
       'BTC-USD': { price: 47147, ret1m: -27.3, ret3m: -45.0, ret1y: -47.8, vsSma50Pct: -31.1, vsSma200Pct: -33.2, dd52wPct: -51.4, rsi14: 22.2, vol30AnnPct: 66.1, live: false },
       'ETH-USD': { price: 1466.5, ret1m: -19.4, ret3m: -45.9, ret1y: -52.1, vsSma50Pct: -25.6, vsSma200Pct: -29.3, dd52wPct: -56.3, rsi14: 29.1, vol30AnnPct: 64.3, live: false },
-      '^JKSE': { price: 5358, ret1m: 6.1, ret3m: -19.8, ret1y: -38.5, vsSma50Pct: -1.5, vsSma200Pct: -16.4, dd52wPct: -41.3, rsi14: 53.8, vol30AnnPct: 23.7, live: false },
-      'BBCA.JK': { price: 6050, ret1m: 16.3, ret3m: -7.3, ret1y: -27.1, vsSma50Pct: 8.0, vsSma200Pct: -2.4, dd52wPct: -27.1, rsi14: 67.2, vol30AnnPct: 42.0, live: false },
-      'BBRI.JK': { price: 3080, ret1m: 9.6, ret3m: -9.9, ret1y: -16.1, vsSma50Pct: 3.4, vsSma200Pct: -2.3, dd52wPct: -22.4, rsi14: 47.5, vol30AnnPct: 31.9, live: false },
       'DX-Y.NYB': { price: 104.63, ret1m: 3.0, ret3m: 5.9, ret1y: 5.6, vsSma50Pct: 1.9, vsSma200Pct: 4.3, dd52wPct: -0.4, rsi14: 65.5, vol30AnnPct: 5.2, live: false },
       '^TNX': { price: 5.02, ret1m: 2.6, ret3m: 5.0, ret1y: 22.2, vsSma50Pct: -0.9, vsSma200Pct: 8.2, dd52wPct: -5.4, rsi14: 39.5, vol30AnnPct: 19.2, live: false },
       'USDIDR=X': { price: 18385, ret1m: 5.2, ret3m: 4.5, ret1y: 10.2, vsSma50Pct: 2.4, vsSma200Pct: 4.1, dd52wPct: -0.1, rsi14: 60.2, vol30AnnPct: 32.2, live: false },
@@ -188,7 +191,6 @@ function getUpcomingMacroEvents(nowMs = Date.now()) {
   return out.sort((a, b) => a.hoursToEvent - b.hoursToEvent).slice(0, 4);
 }
 
-// Deterministic fast PRNG (Mulberry32) so Monte Carlo percentiles stay smooth across UI refreshes
 function makeRng(seed) {
   let a = seed >>> 0;
   return function () {
@@ -203,7 +205,7 @@ function runMonteCarloWealth({
   initialWealthIdr = 0,
   monthlyContribIdr = 400000,
   expectedAnnualReturn = 0.11,
-  annualVolatility = 0.14,
+  annualVolatility = 0.16,
   inflationAnnual = 0.032,
   horizonsYears = [1, 3, 5, 10],
   paths = 500,
@@ -217,7 +219,6 @@ function runMonteCarloWealth({
   const sigM = annualVolatility * Math.sqrt(dt);
   const rng = makeRng(20261207);
 
-  // Sample Box-Muller normals cleanly
   const randNorm = () => {
     const u1 = Math.max(1e-9, rng());
     const u2 = rng();
@@ -276,19 +277,26 @@ function runMonteCarloWealth({
   };
 }
 
-function buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr = null, nowMs = Date.now() }) {
+function buildSmartCapitalAllocation({
+  summary,
+  marketSnap,
+  monthlyOverrideIdr = null,
+  style = 'BALANCED', // 'BALANCED' (VOO + BTC Spot) | 'CALM' (VOO + Emas Pluang)
+  emergencyFloorOverrideIdr = null,
+  nowMs = Date.now(),
+}) {
+  const modeStyle = String(style || 'BALANCED').toUpperCase() === 'CALM' ? 'CALM' : 'BALANCED';
   const syms = (marketSnap && marketSnap.symbols) || {};
-  const dxy = syms['DX-Y.NYB'] || { price: 104.5, ret3m: 5.0, vsSma200Pct: 4.0, rsi14: 60 };
-  const tnx = syms['^TNX'] || { price: 4.9, ret1y: 15.0, vsSma200Pct: 6.0, rsi14: 50 };
-  const usdidr = syms['USDIDR=X'] || { price: 18300, ret1y: 9.0, vsSma200Pct: 3.5, rsi14: 58 };
-  const spx = syms['^GSPC'] || { price: 7297, ret3m: -5.5, ret1y: 6.2, vsSma50Pct: -3.5, vsSma200Pct: -1.0, dd52wPct: -6.7, rsi14: 40.3, vol30AnnPct: 27.1 };
-  const qqq = syms['QQQ'] || { price: 654, ret3m: -9.0, ret1y: 4.6, vsSma50Pct: -6.3, vsSma200Pct: -4.5, dd52wPct: -13.9, rsi14: 43.6, vol30AnnPct: 41.9 };
-  const gold = syms['GC=F'] || { price: 3785, ret3m: -14.7, ret1y: -10.3, vsSma50Pct: -4.7, vsSma200Pct: -13.5, dd52wPct: -28.8, rsi14: 46.4, vol30AnnPct: 32.0 };
-  const ihsg = syms['^JKSE'] || { price: 5358, ret1m: 6.1, ret3m: -19.8, ret1y: -38.5, vsSma50Pct: -1.5, vsSma200Pct: -16.4, dd52wPct: -41.3, rsi14: 53.8, vol30AnnPct: 23.7 };
-  const bbca = syms['BBCA.JK'] || { price: 6050, ret1m: 16.3, ret3m: -7.3, ret1y: -27.1, vsSma50Pct: 8.0, vsSma200Pct: -2.4, dd52wPct: -27.1, rsi14: 67.2, vol30AnnPct: 42.0 };
-  const bbri = syms['BBRI.JK'] || { price: 3080, ret1m: 9.6, ret3m: -9.9, ret1y: -16.1, vsSma50Pct: 3.4, vsSma200Pct: -2.3, dd52wPct: -22.4, rsi14: 47.5, vol30AnnPct: 31.9 };
+  const dxy = syms['DX-Y.NYB'] || { price: 104.63, ret3m: 5.9, vsSma200Pct: 4.3, rsi14: 65.5 };
+  const tnx = syms['^TNX'] || { price: 5.02, ret1y: 22.2, vsSma200Pct: 8.2, rsi14: 39.5 };
+  const usdidr = syms['USDIDR=X'] || { price: 18385, ret1y: 10.2, vsSma200Pct: 4.1, rsi14: 60.2 };
+  const voo = syms['VOO'] || syms['^GSPC'] || { price: 670.5, ret3m: -5.4, ret1y: 6.3, vsSma50Pct: -3.5, vsSma200Pct: -1.0, dd52wPct: -6.7, rsi14: 40.5, vol30AnnPct: 26.8 };
+  const spx = syms['^GSPC'] || voo;
+  const qqq = syms['QQQ'] || { price: 654.4, ret3m: -9.0, ret1y: 4.6, vsSma50Pct: -6.3, vsSma200Pct: -4.5, dd52wPct: -13.9, rsi14: 43.6, vol30AnnPct: 41.9 };
+  const sgov = syms['SGOV'] || { price: 100.45, ret3m: 1.0, ret1y: 4.0, vsSma50Pct: 0.0, vsSma200Pct: 0.0, dd52wPct: -0.2, rsi14: 52.0, vol30AnnPct: 0.5 };
+  const gold = syms['GC=F'] || { price: 3785.2, ret3m: -14.7, ret1y: -10.3, vsSma50Pct: -4.7, vsSma200Pct: -13.5, dd52wPct: -28.8, rsi14: 46.4, vol30AnnPct: 32.0 };
   const btc = syms['BTC-USD'] || { price: 47147, ret1m: -27.3, ret3m: -45.0, ret1y: -47.8, vsSma50Pct: -31.1, vsSma200Pct: -33.2, dd52wPct: -51.4, rsi14: 22.2, vol30AnnPct: 66.1 };
-  const eth = syms['ETH-USD'] || { price: 1466, ret1m: -19.4, ret3m: -45.9, ret1y: -52.1, vsSma50Pct: -25.6, vsSma200Pct: -29.3, dd52wPct: -56.3, rsi14: 29.1, vol30AnnPct: 64.3 };
+  const eth = syms['ETH-USD'] || { price: 1466.5, ret1m: -19.4, ret3m: -45.9, ret1y: -52.1, vsSma50Pct: -25.6, vsSma200Pct: -29.3, dd52wPct: -56.3, rsi14: 29.1, vol30AnnPct: 64.3 };
 
   // 1. Live Macro Regime Classification
   const highRates = tnx.price >= 4.50;
@@ -297,186 +305,203 @@ function buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr =
 
   let macroRegime = 'NEUTRAL_GROWTH';
   let macroTitle = 'Balanced Global Expansion';
-  let macroSummaryId = 'Kondisi suku bunga dan dolar relatif seimbang — fokus DCA core berimbang lintas saham global, obligasi, dan emas.';
+  let macroSummaryId = 'Kondisi suku bunga dan dolar relatif seimbang — cicil rutin aset core di Pluang sesuai jadwal bulanan.';
   if (highRates && strongUsd) {
     macroRegime = 'HAWKISH_STRONG_USD';
     macroTitle = 'Higher-for-Longer + Strong USD (Risk-Off)';
-    macroSummaryId = `US10Y di ${tnx.price}% & DXY kuat (${dxy.price}), sementara USD/IDR di Rp ${Math.round(usdidr.price).toLocaleString('id-ID')} (${usdidr.ret1y >= 0 ? '+' : ''}${usdidr.ret1y}% YoY) dan BI Rate ${MACRO_BENCHMARKS.biRatePct}%. Prioritaskan yield tinggi SBN/RDPU + hedge USD (S&P 500 & Emas), dan serok pelan aset diskon pasca volatilitas FOMC.`;
+    macroSummaryId = `US10Y di ${tnx.price}% & DXY kuat (${dxy.price}), sementara USD/IDR di Rp ${Math.round(usdidr.price).toLocaleString('id-ID')} (${usdidr.ret1y >= 0 ? '+' : ''}${usdidr.ret1y}% YoY). Aset USD di Pluang (VOO / SGOV / Emas) otomatis melindungi daya beli Rupiahmu, dan BTC diskon ${btc.dd52wPct}% (RSI ${btc.rsi14}).`;
   } else if (!highRates && !strongUsd) {
     macroRegime = 'RISK_ON_EASING';
     macroTitle = 'Monetary Easing / Risk-On Liquidity';
-    macroSummaryId = `Tekanan suku bunga & DXY mereda (${tnx.price}% / ${dxy.price}) — tingkatkan porsi ekuitas pertumbuhan (S&P 500 / QQQ), saham IDX, dan Spot BTC secara terukur.`;
+    macroSummaryId = `Tekanan suku bunga & DXY mereda (${tnx.price}% / ${dxy.price}) — lingkungan sangat mendukung pertumbuhan VOO (S&P 500) dan Spot BTC di Pluang.`;
   } else if (idrWeak) {
     macroRegime = 'IDR_DEPRECIATION_HEDGE';
-    macroTitle = 'IDR FX Pressure — Multi-Currency Defense';
-    macroSummaryId = `Rupiah tertekan di Rp ${Math.round(usdidr.price).toLocaleString('id-ID')} (${usdidr.ret1y >= 0 ? '+' : ''}${usdidr.ret1y}% YoY) — wajib lindung nilai sebagian modal ke aset berbasis USD (S&P 500 & Emas) di samping yield SBN.`;
+    macroTitle = 'IDR FX Pressure — USD Asset Hedge';
+    macroSummaryId = `Rupiah tertekan di Rp ${Math.round(usdidr.price).toLocaleString('id-ID')} (${usdidr.ret1y >= 0 ? '+' : ''}${usdidr.ret1y}% YoY) — menabung di VOO / SGOV / Emas Pluang menjaga nilai tabunganmu dalam Dolar AS.`;
   }
 
-  // 2. Stage-Aware Capital Split based on Personal Emergency Runway
+  // 2. Emergency-First Rp 2 Juta + Capital-Tiered "Sistem Gigi Investasi"
   const fo = (summary && summary.familyOffice) || {};
   const bs = fo.balanceSheet || {};
   const ratios = fo.ratios || {};
+  const emergencyFundIdr = Math.max(0, Number(bs.emergencyFundIdr || 0));
   const runwayMo = Number(ratios.emergencyRunwayMonths || 0);
-  const emergencyGapIdr = Number(bs.emergencyGapIdr || 0);
-  const trueNetWorthIdr = Number(bs.trueNetWorthIdr || (summary && summary.totalIntegratedWealthIdr) || 0);
+  const trueNetWorthIdr = Math.max(0, Number(bs.trueNetWorthIdr || (summary && summary.totalIntegratedWealthIdr) || 0));
   const futuresRiskPct = Number(ratios.riskCapitalPct || 0);
+
+  const emergencyFloorIdr = Math.max(500_000, Math.round(Number(emergencyFloorOverrideIdr) || EMERGENCY_FLOOR_IDR));
+  const emergencyFloorGapIdr = Math.max(0, emergencyFloorIdr - emergencyFundIdr);
+  const emergencyFloorPct = Math.min(100, +((emergencyFundIdr / emergencyFloorIdr) * 100).toFixed(1));
 
   const defaultMonthlySave = Number((summary && summary.buffettPlan && summary.buffettPlan.payYourselfFirstIdr) || 400000);
   const monthlyCapitalIdr = Math.max(50000, Math.round(Number(monthlyOverrideIdr) || defaultMonthlySave));
+  const monthsToEmergencyFloor = emergencyFloorGapIdr > 0 ? Math.ceil(emergencyFloorGapIdr / monthlyCapitalIdr) : 0;
 
-  let stageCode, stageLabel, emergencySharePct, investSharePct, stageRuleId;
-  if (runwayMo < 3.0) {
-    stageCode = 'STAGE_1_FORTRESS_BUILD';
-    stageLabel = 'Stage 1 — Bangun Benteng Darurat (<3 Bln Runway)';
-    emergencySharePct = 65;
-    investSharePct = 35;
-    stageRuleId = `Runway darurat baru ${runwayMo.toFixed(1)} bulan (gap Rp ${Math.round(emergencyGapIdr).toLocaleString('id-ID')}). Kunci 65% tabungan bulanan ke RDPU/Dana Darurat sampai tembus >=3 bulan, sisanya 35% mulai DCA produktif.`;
-  } else if (runwayMo < 6.0) {
-    stageCode = 'STAGE_2_BALANCED_BUILD';
-    stageLabel = 'Stage 2 — Transisi Seimbang (3–6 Bln Runway)';
-    emergencySharePct = 40;
-    investSharePct = 60;
-    stageRuleId = `Runway ${runwayMo.toFixed(1)} bulan sudah cukup aman; arahkan 40% untuk menuntaskan Dana Darurat 6 bulan dan 60% langsung ke portofolio investasi produktif.`;
+  let stageCode, stageLabel, tierNum, emergencySharePct, investSharePct, stageRuleId, isPreviewInvestment = false;
+  if (emergencyFundIdr < emergencyFloorIdr) {
+    stageCode = 'STAGE_1_EMERGENCY_FIRST';
+    stageLabel = `Tahap 1 — Kumpulkan Dana Darurat Rp ${(emergencyFloorIdr / 1e6).toFixed(0)} Juta Dulu`;
+    tierNum = 1;
+    emergencySharePct = 100;
+    investSharePct = 0;
+    isPreviewInvestment = true;
+    stageRuleId = `Dana Darurat di Bank baru Rp ${Math.round(emergencyFundIdr).toLocaleString('id-ID')} (${emergencyFloorPct}% dari target Rp ${emergencyFloorIdr.toLocaleString('id-ID')}, kurang Rp ${Math.round(emergencyFloorGapIdr).toLocaleString('id-ID')}). Fokus 100% tabungan bulanan (Rp ${monthlyCapitalIdr.toLocaleString('id-ID')}/bln) ke Rekening Bank / Bank Digital IDR terpisah dulu (~${monthsToEmergencyFloor} bulan lagi tembus Rp 2 Juta)! Setelah penuh, otomatis lanjut ke Tahap 2 di Pluang.`;
+  } else if (trueNetWorthIdr < 10_000_000) {
+    stageCode = 'STAGE_2_PLUANG_CORE_2';
+    stageLabel = 'Tahap 2 (Gigi 1) — Fokus 2 Aset di Pluang (< Rp 10 Juta)';
+    tierNum = 2;
+    emergencySharePct = 0;
+    investSharePct = 100;
+    stageRuleId = `Perisai Dana Darurat Rp ${Math.round(emergencyFundIdr).toLocaleString('id-ID')} sudah aman! 100% tabungan bulanan langsung masuk Pluang ke 2 aset fokus saja (anti pecah receh, ala Warren Buffett + Pluang).`;
+  } else if (trueNetWorthIdr < 100_000_000) {
+    stageCode = 'STAGE_3_PLUANG_HYBRID_3';
+    stageLabel = 'Tahap 3 (Gigi 2) — Hybrid 3 Aset Pluang (Rp 10Jt – 100Jt)';
+    tierNum = 3;
+    emergencySharePct = 0;
+    investSharePct = 100;
+    stageRuleId = `Kekayaan bersih sudah tembus Rp 10 Juta+! Naik ke Gigi 2 (3 Aset di Pluang): VOO (S&P 500) + Emas Digital Pluang + ${modeStyle === 'CALM' ? 'SGOV (US T-Bills)' : 'BTC Spot'}.`;
   } else {
-    stageCode = 'STAGE_3_FULL_COMPOUNDING';
-    stageLabel = 'Stage 3 — Full Wealth Compounding (>=6 Bln Runway)';
-    emergencySharePct = 10;
-    investSharePct = 90;
-    stageRuleId = `Dana Darurat sudah kokoh (${runwayMo.toFixed(1)} bulan >= 6 bln). 90% tabungan bulanan langsung dipacu penuh ke portofolio compounding, 10% sebagai kas peluang (dry powder).`;
+    stageCode = 'STAGE_4_WALL_STREET_4';
+    stageLabel = 'Tahap 4 (Gigi 3) — Full Wall Street Pluang-Native (>= Rp 100Jt)';
+    tierNum = 4;
+    emergencySharePct = 0;
+    investSharePct = 100;
+    stageRuleId = 'Kekayaan bersih >= Rp 100 Juta! Masuk Gigi 3 Benteng Wall Street (4 Pilar Pluang-Native): SGOV (US T-Bills) + VOO/QQQ + Emas Digital + Spot BTC/ETH.';
   }
 
   const emergencyMonthlyIdr = Math.round(monthlyCapitalIdr * emergencySharePct / 100);
   const investMonthlyIdr = Math.max(0, monthlyCapitalIdr - emergencyMonthlyIdr);
+  // In Stage 1 (Emergency-First), preview monthly Rp for Stage 2 uses full monthlyCapitalIdr so user sees exact post-2M numbers
+  const basisForPillarsIdr = isPreviewInvestment ? monthlyCapitalIdr : investMonthlyIdr;
 
-  // 3. Regime-Adaptive 5-Pillar Target Weights (sums strictly to 100%)
-  let wFixed = 30, wUs = 25, wGold = 15, wIdx = 18, wCrypto = 12;
-  if (macroRegime === 'HAWKISH_STRONG_USD') {
-    wFixed = 35; wUs = 25; wGold = 15; wIdx = 15; wCrypto = 10;
-  } else if (macroRegime === 'RISK_ON_EASING') {
-    wFixed = 20; wUs = 30; wGold = 12; wIdx = 20; wCrypto = 18;
-  } else if (macroRegime === 'IDR_DEPRECIATION_HEDGE') {
-    wFixed = 30; wUs = 28; wGold = 20; wIdx = 12; wCrypto = 10;
-  }
-
-  // Upcoming Macro Events
   const upcomingEvents = getUpcomingMacroEvents(nowMs);
   const hasImminentFomc = upcomingEvents.some(e => e.imminent && e.impact === 'CRITICAL');
 
-  // Helper for Technical + Fundamental Scoring & Action Badge
-  const usAction = spx.rsi14 <= 45 && spx.dd52wPct <= -5
+  // Action Signals
+  const vooAction = spx.rsi14 <= 45 && spx.dd52wPct <= -5
     ? { badge: 'DCA CORE RUTIN', tone: 'ok' }
     : spx.rsi14 >= 68
       ? { badge: 'WAIT PULLBACK', tone: 'warn' }
-      : { badge: 'DCA NORMAL', tone: 'ok' };
+      : { badge: 'DCA BULANAN', tone: 'ok' };
 
   const goldAction = gold.dd52wPct <= -15 && gold.rsi14 <= 52
-    ? { badge: hasImminentFomc ? 'CICIL PASCA-FOMC' : 'SEROK BERTAHAP', tone: 'ok' }
+    ? { badge: hasImminentFomc ? 'CICIL PASCA-FOMC' : 'CICIL BERTAHAP', tone: 'ok' }
     : gold.rsi14 >= 70
       ? { badge: 'TAHAN / HOLD', tone: 'warn' }
       : { badge: 'DCA HEDGE', tone: 'ok' };
 
-  const idxEntryNote = bbca.rsi14 >= 65
-    ? `BBRI (RSI ${bbri.rsi14}) lebih dekat zona beli; BBCA (RSI ${bbca.rsi14}) tunggu pullback sehat.`
-    : `BBCA (RSI ${bbca.rsi14}) & BBRI (RSI ${bbri.rsi14}) keduanya di area akumulasi value.`;
-  const idxAction = (bbri.rsi14 <= 52 || ihsg.dd52wPct <= -20)
-    ? { badge: 'SEROK VALUE + DIVIDEN', tone: 'ok' }
-    : { badge: 'DCA SELEKTIF', tone: 'warn' };
-
-  const cryptoAction = btc.rsi14 <= 30 && btc.dd52wPct <= -35
-    ? { badge: hasImminentFomc ? 'DCA PELAN PASCA-FOMC' : 'DCA DEEP OVERSOLD', tone: 'warn' }
+  const btcAction = btc.rsi14 <= 30 && btc.dd52wPct <= -35
+    ? { badge: hasImminentFomc ? 'CICIL PASCA-FOMC' : 'DISKON EKSTREM (SPOT)', tone: 'warn' }
     : btc.rsi14 >= 72
-      ? { badge: 'JANGAN KEJAR / TP', tone: 'no' }
-      : { badge: 'DCA KECIL SPOT', tone: 'ok' };
+      ? { badge: 'JANGAN KEJAR / KURANGI', tone: 'no' }
+      : { badge: 'DCA SPOT SANTAI', tone: 'ok' };
 
-  const pillars = [
-    {
-      id: 'FIXED_INCOME_ID',
-      name: 'RDPU & SBN Ritel (SBR / ST / ORI)',
-      instruments: 'Bibit RDPU, SBR014/ST, ORI',
-      targetPct: wFixed,
-      monthlyIdr: Math.round(investMonthlyIdr * wFixed / 100),
-      expectedReturnPct: 6.5,
-      volPct: 1.5,
-      actionBadge: 'PRIORITAS #1 (BENTENG)',
-      actionTone: 'ok',
-      priceLabel: `Yield ~${MACRO_BENCHMARKS.rdpuYieldPct}–${MACRO_BENCHMARKS.sbnRetailYieldPct}%`,
-      techMetrics: { ret3m: 1.6, ret1y: 6.5, vsSma200Pct: 0.0, dd52wPct: 0.0, rsi14: 50.0, vol30AnnPct: 1.2 },
-      fundamentalNote: `BI Rate ${MACRO_BENCHMARKS.biRatePct}% & SBN 10Y ${MACRO_BENCHMARKS.sbn10yYieldPct}% (pajak kupon SBN 10%, dijamin negara). Yield bebas-stres terbaik + dry powder serok koreksi.`,
-      technicalNote: 'Volatilitas mendekati nol — jangkar stabilitas portofolio saat DXY & suku bunga tinggi.',
-    },
-    {
-      id: 'US_EQUITIES',
-      name: 'Indeks Saham US (S&P 500 + QQQ)',
-      instruments: 'VOO / SPY (75%) + QQQ (25%)',
-      targetPct: wUs,
-      monthlyIdr: Math.round(investMonthlyIdr * wUs / 100),
-      expectedReturnPct: 11.5,
-      volPct: Math.min(28, Math.max(15, spx.vol30AnnPct * 0.75)),
-      actionBadge: usAction.badge,
-      actionTone: usAction.tone,
-      priceLabel: `SPX ${spx.price.toLocaleString('en-US')} | QQQ $${qqq.price}`,
-      techMetrics: spx,
-      fundamentalNote: `Forward P/E S&P 500 terkompresi ke ~${MACRO_BENCHMARKS.spxForwardPe}x (di bawah rata-rata 5th 19.7x) dengan proyeksi EPS +15% + lindung nilai otomatis USD (USD/IDR Rp ${Math.round(usdidr.price).toLocaleString('id-ID')}).`,
-      technicalNote: `SPX pullback sehat ${spx.dd52wPct}% dari 52w high, dekat MA200 (${spx.vsSma200Pct >= 0 ? '+' : ''}${spx.vsSma200Pct}%), RSI14 ${spx.rsi14}.`,
-    },
-    {
-      id: 'GOLD',
-      name: 'Emas (XAU / Antam / Emas Digital)',
-      instruments: 'Emas Fisik Antam / Pegadaian / PAXG',
-      targetPct: wGold,
-      monthlyIdr: Math.round(investMonthlyIdr * wGold / 100),
-      expectedReturnPct: 9.0,
-      volPct: Math.min(22, Math.max(12, gold.vol30AnnPct * 0.65)),
-      actionBadge: goldAction.badge,
-      actionTone: goldAction.tone,
-      priceLabel: `XAU $${gold.price.toLocaleString('en-US')}/oz`,
-      techMetrics: gold,
-      fundamentalNote: `Tertekan jangka pendek oleh US10Y ${tnx.price}% & DXY ${dxy.price}, namun jangka menengah-panjang menjadi hedge utama terhadap depresiasi Rupiah (${usdidr.ret1y >= 0 ? '+' : ''}${usdidr.ret1y}% YoY).`,
-      technicalNote: `Diskon ${gold.dd52wPct}% dari 52w high (${gold.vsSma200Pct}% vs MA200, RSI14 ${gold.rsi14}) — cicil bertahap, bukan all-in sekaligus.`,
-    },
-    {
-      id: 'IDX_BLUECHIP',
-      name: 'Saham Blue-Chip Dividen IDX',
-      instruments: 'BBCA & BBRI (Big Banks Value)',
-      targetPct: wIdx,
-      monthlyIdr: Math.round(investMonthlyIdr * wIdx / 100),
-      expectedReturnPct: 12.5,
-      volPct: Math.min(28, Math.max(16, ihsg.vol30AnnPct)),
-      actionBadge: idxAction.badge,
-      actionTone: idxAction.tone,
-      priceLabel: `BBCA Rp ${Math.round(bbca.price).toLocaleString('id-ID')} | BBRI Rp ${Math.round(bbri.price).toLocaleString('id-ID')}`,
-      techMetrics: bbri,
-      fundamentalNote: `Valuasi historis murah: BBCA PER ${MACRO_BENCHMARKS.bbcaPe}x / PBV ${MACRO_BENCHMARKS.bbcaPbv}x (Div ~${MACRO_BENCHMARKS.bbcaDivPct}%); BBRI PER ${MACRO_BENCHMARKS.bbriPe}x / PBV ${MACRO_BENCHMARKS.bbriPbv}x (Div ~${MACRO_BENCHMARKS.bbriDivPct}%).`,
-      technicalNote: `IHSG ${ihsg.price.toLocaleString('en-US')} (${ihsg.ret1m >= 0 ? '+' : ''}${ihsg.ret1m}% 1M rebound awal). ${idxEntryNote}`,
-    },
-    {
-      id: 'CRYPTO_SPOT',
-      name: 'Kripto Spot Non-Leverage (80% BTC / 20% ETH)',
-      instruments: 'Spot BTC & ETH ONLY (Zero Leverage)',
-      targetPct: wCrypto,
-      monthlyIdr: Math.round(investMonthlyIdr * wCrypto / 100),
-      expectedReturnPct: 18.0,
-      volPct: Math.min(65, Math.max(40, btc.vol30AnnPct)),
-      actionBadge: cryptoAction.badge,
-      actionTone: cryptoAction.tone,
-      priceLabel: `BTC $${Math.round(btc.price).toLocaleString('en-US')} | ETH $${Math.round(eth.price).toLocaleString('en-US')}`,
-      techMetrics: btc,
-      fundamentalNote: 'Pisahkan total dari modal trading Futures! Hanya untuk akumulasi jangka panjang 2–4 tahun tanpa risiko likuidasi.',
-      technicalNote: `BTC turun ${btc.dd52wPct}% dari 52w high (${btc.vsSma200Pct}% vs MA200) dengan RSI Daily ${btc.rsi14} (zona ekstrem oversold — cicil pelan, jangan tangkap pisau all-in).`,
-    },
-  ];
+  const mkVoo = (pct) => ({
+    id: 'PLUANG_VOO',
+    name: 'VOO — ETF S&P 500 (Pluang Saham AS)',
+    instruments: 'Pluang: VOO atau SPY (beli fraksional)',
+    targetPct: pct,
+    monthlyIdr: Math.round(basisForPillarsIdr * pct / 100),
+    expectedReturnPct: 11.5,
+    volPct: Math.min(26, Math.max(15, voo.vol30AnnPct * 0.72)),
+    actionBadge: isPreviewInvestment ? `PREVIEW TAHAP 2 • ${vooAction.badge}` : vooAction.badge,
+    actionTone: vooAction.tone,
+    priceLabel: `VOO $${voo.price.toLocaleString('en-US')} (SPX ${spx.price.toLocaleString('en-US')})`,
+    techMetrics: spx,
+    fundamentalNote: `Resep asli Warren Buffett: 1 klik langsung punya 500 perusahaan terbesar AS (Forward P/E ~${MACRO_BENCHMARKS.spxForwardPe}x, di bawah rata-rata 5th 19.7x) + otomatis lindung nilai USD (Rp ${Math.round(usdidr.price).toLocaleString('id-ID')}).`,
+    technicalNote: `Pullback sehat ${spx.dd52wPct}% dari 52w high, dekat MA200 (${spx.vsSma200Pct >= 0 ? '+' : ''}${spx.vsSma200Pct}%), RSI14 ${spx.rsi14}.`,
+  });
 
-  // Fix rounding residual on first pillar so IDR totals match investMonthlyIdr exactly
-  const sumPillarIdr = pillars.reduce((s, p) => s + p.monthlyIdr, 0);
-  if (pillars.length && investMonthlyIdr > 0 && sumPillarIdr !== investMonthlyIdr) {
-    pillars[0].monthlyIdr += (investMonthlyIdr - sumPillarIdr);
+  const mkBtc = (pct) => ({
+    id: 'PLUANG_BTC_SPOT',
+    name: 'BTC Spot — Non-Leverage (Pluang Kripto)',
+    instruments: 'Pluang Kripto: BTC Spot ONLY (Nol Leverage)',
+    targetPct: pct,
+    monthlyIdr: Math.round(basisForPillarsIdr * pct / 100),
+    expectedReturnPct: 18.0,
+    volPct: Math.min(62, Math.max(40, btc.vol30AnnPct)),
+    actionBadge: isPreviewInvestment ? `PREVIEW TAHAP 2 • ${btcAction.badge}` : btcAction.badge,
+    actionTone: btcAction.tone,
+    priceLabel: `BTC $${Math.round(btc.price).toLocaleString('en-US')}`,
+    techMetrics: btc,
+    fundamentalNote: 'Akselerator pertumbuhan jangka panjang 2–4 tahun. Pisahkan total dari modal trading Futures — uang dingin tanpa risiko likuidasi.',
+    technicalNote: `Diskon ${btc.dd52wPct}% dari 52w high (${btc.vsSma200Pct}% vs MA200), RSI Daily ${btc.rsi14} — cicil santai tiap bulan, jangan all-in sekaligus.`,
+  });
+
+  const mkGold = (pct) => ({
+    id: 'PLUANG_GOLD',
+    name: 'Emas Digital (Pluang Emas)',
+    instruments: 'Pluang: Emas Digital Fisik (Bappebti)',
+    targetPct: pct,
+    monthlyIdr: Math.round(basisForPillarsIdr * pct / 100),
+    expectedReturnPct: 9.0,
+    volPct: Math.min(20, Math.max(12, gold.vol30AnnPct * 0.60)),
+    actionBadge: isPreviewInvestment ? `PREVIEW TAHAP 2 • ${goldAction.badge}` : goldAction.badge,
+    actionTone: goldAction.tone,
+    priceLabel: `XAU $${gold.price.toLocaleString('en-US')}/oz`,
+    techMetrics: gold,
+    fundamentalNote: `Penahan volatilitas yang lebih kalem dari saham/kripto + pelindung nilai langsung terhadap pelemahan Rupiah (${usdidr.ret1y >= 0 ? '+' : ''}${usdidr.ret1y}% YoY).`,
+    technicalNote: `Diskon ${gold.dd52wPct}% dari 52w high (${gold.vsSma200Pct}% vs MA200), RSI14 ${gold.rsi14}.`,
+  });
+
+  const mkSgov = (pct) => ({
+    id: 'PLUANG_SGOV',
+    name: 'SGOV — US 0-3M T-Bills ETF (Pengganti RDPU di Pluang)',
+    instruments: 'Pluang Saham AS: SGOV (atau SHV / BIL)',
+    targetPct: pct,
+    monthlyIdr: Math.round(basisForPillarsIdr * pct / 100),
+    expectedReturnPct: 6.5, // ~4.0% USD yield + long-run IDR drift
+    volPct: 5.5,
+    actionBadge: 'KAS AMAN USD (~4%/THN)',
+    actionTone: 'ok',
+    priceLabel: `SGOV $${sgov.price} (Yield ~${MACRO_BENCHMARKS.sgovYieldPct}% USD/thn)`,
+    techMetrics: sgov,
+    fundamentalNote: 'Instrumen surat utang Pemerintah AS 0–3 bulan — persis tempat Warren Buffett memarkir kas Berkshire Hathaway. Harga nyaris datar, bagi dividen bulanan dalam USD.',
+    technicalNote: 'Volatilitas harga USD mendekati 0% — jangkar likuiditas & amunisi serok saat pasar saham/kripto diskon.',
+  });
+
+  // Build exact Tiered Pillars (NO 5-way micro-splitting!)
+  let pillars = [];
+  if (tierNum <= 2) {
+    // Stage 1 (Preview) & Stage 2 (Gigi 1 < Rp 10 Juta): Focused 2 Assets on Pluang!
+    if (modeStyle === 'CALM') {
+      pillars = [mkVoo(75), mkGold(25)];
+    } else {
+      const btcPct = btc.rsi14 >= 72 ? 20 : 30;
+      pillars = [mkVoo(100 - btcPct), mkBtc(btcPct)];
+    }
+  } else if (tierNum === 3) {
+    // Stage 3 (Gigi 2: Rp 10 Juta - Rp 100 Juta): Focused 3 Assets on Pluang!
+    if (modeStyle === 'CALM') {
+      pillars = [mkVoo(55), mkGold(25), mkSgov(20)];
+    } else {
+      pillars = [mkVoo(55), mkGold(25), mkBtc(20)];
+    }
+  } else {
+    // Stage 4 (Gigi 3: >= Rp 100 Juta): Full 4-Pillar Wall Street Pluang-Native!
+    if (modeStyle === 'CALM') {
+      pillars = [mkSgov(35), mkVoo(40), mkGold(25)];
+    } else {
+      const btcObj = mkBtc(15);
+      btcObj.name = 'BTC & ETH Spot 80/20 (Pluang Kripto)';
+      btcObj.priceLabel = `BTC $${Math.round(btc.price).toLocaleString('en-US')} | ETH $${Math.round(eth.price).toLocaleString('en-US')}`;
+      const vooObj = mkVoo(35);
+      vooObj.name = 'VOO (75%) + QQQ (25%) — Pluang Saham AS';
+      vooObj.priceLabel = `VOO $${voo.price} | QQQ $${qqq.price}`;
+      pillars = [mkSgov(30), vooObj, mkGold(20), btcObj];
+    }
   }
 
-  // 4. Blended Portfolio Expected Return & Volatility (diversified correlation discount 0.72)
+  // Exact IDR rounding fix
+  const sumPillarIdr = pillars.reduce((s, p) => s + p.monthlyIdr, 0);
+  if (pillars.length && basisForPillarsIdr > 0 && sumPillarIdr !== basisForPillarsIdr) {
+    pillars[0].monthlyIdr += (basisForPillarsIdr - sumPillarIdr);
+  }
+
+  // Blended portfolio return & volatility (reflects Stage 2+ investment mix for 1-10Y compounding)
   const blendedReturn = pillars.reduce((s, p) => s + (p.targetPct / 100) * (p.expectedReturnPct / 100), 0);
   const weightedVar = pillars.reduce((s, p) => s + Math.pow((p.targetPct / 100) * (p.volPct / 100), 2), 0);
-  // Add realistic cross-asset covariance buffer so portfolio vol sits ~11-16%
-  const blendedVol = Math.max(0.06, Math.sqrt(weightedVar) * 1.45);
+  const blendedVol = Math.max(0.08, Math.sqrt(weightedVar) * 1.25);
 
   const monteCarlo = runMonteCarloWealth({
     initialWealthIdr: Math.max(0, trueNetWorthIdr),
@@ -488,20 +513,25 @@ function buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr =
     paths: 500,
   });
 
-  // 5. Portfolio Drift & Futures Risk-Cap Alerts
   const driftAlerts = [];
-  if (emergencyGapIdr > 0) {
+  if (emergencyFundIdr < emergencyFloorIdr) {
     driftAlerts.push({
-      severity: runwayMo < 3 ? 'CRITICAL' : 'WARN',
-      title: 'Emergency Runway Belum 6 Bulan',
-      detail: `Runway saat ini ${runwayMo.toFixed(1)} bln (kekurangan Rp ${Math.round(emergencyGapIdr).toLocaleString('id-ID')}). Rutekan Rp ${emergencyMonthlyIdr.toLocaleString('id-ID')}/bln (${emergencySharePct}%) ke RDPU/Dana Darurat dulu.`,
+      severity: 'WARN',
+      title: `Prioritas #1: Tuntaskan Dana Darurat Rp ${(emergencyFloorIdr / 1e6).toFixed(0)} Juta Dulu`,
+      detail: `Terkumpul Rp ${Math.round(emergencyFundIdr).toLocaleString('id-ID')} (${emergencyFloorPct}%), kurang Rp ${Math.round(emergencyFloorGapIdr).toLocaleString('id-ID')} (~${monthsToEmergencyFloor} bulan lagi pada Rp ${monthlyCapitalIdr.toLocaleString('id-ID')}/bln). Simpan di Rekening Bank / Bank Digital IDR terpisah (bunga ~${MACRO_BENCHMARKS.bankDigitalIdrYieldPct}%/thn, cair 24/7).`,
+    });
+  } else {
+    driftAlerts.push({
+      severity: 'OK',
+      title: `Perisai Dana Darurat Aman (Rp ${Math.round(emergencyFundIdr).toLocaleString('id-ID')})`,
+      detail: 'Dana Darurat sudah memenuhi target minimum Rp 2 Juta. 100% tabungan bulanan sekarang aman dialirkan penuh ke Pluang!',
     });
   }
   if (futuresRiskPct > 10.0) {
     driftAlerts.push({
       severity: futuresRiskPct > 30 ? 'CRITICAL' : 'WARN',
-      title: 'Batas Aman Modal Futures (>10% Net Worth)',
-      detail: `Eksposur Binance Futures saat ini ${futuresRiskPct.toFixed(1)}% dari Total Aset (batas sehat Family Office: <= 10%). Aktifkan Auto-Sweep Profit Vault ke Binance Spot & alirkan profit ke SBN/S&P 500.`,
+      title: 'Batas Aman Modal Bot Futures (>10% Net Worth)',
+      detail: `Eksposur Binance Futures saat ini ${futuresRiskPct.toFixed(1)}% dari Total Aset (batas sehat: <= 10%). Jangan pernah pakai Dana Darurat Rp 2 Juta untuk top-up Futures.`,
     });
   }
   if (hasImminentFomc) {
@@ -509,19 +539,14 @@ function buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr =
     driftAlerts.push({
       severity: 'WARN',
       title: `Event Risiko Makro Dekat: ${ev.name}`,
-      detail: `Rilis dalam ~${ev.hoursToEvent} jam (${ev.utc}). Pecah eksekusi beli aset berisiko (Emas/Saham US/BTC Spot) menjadi 2–3 termin setelah volatilitas FOMC mereda.`,
-    });
-  }
-  if (!driftAlerts.length) {
-    driftAlerts.push({
-      severity: 'OK',
-      title: 'Struktur Kapital Sehat & Terdiversifikasi',
-      detail: 'Runway darurat dan batas risiko Futures berada dalam koridor aman Family Office. Lanjutkan DCA terjadwal & rebalancing tiap 3 bulan.',
+      detail: `Rilis dalam ~${ev.hoursToEvent} jam (${ev.utc}). Jika baru akan membeli VOO / BTC Spot di Pluang, lebih tenang tunggu 1–2 hari setelah volatilitas FOMC mereda.`,
     });
   }
 
   return {
     generatedAt: new Date(nowMs).toISOString(),
+    platform: 'PLUANG_NATIVE',
+    style: modeStyle,
     marketSource: marketSnap ? marketSnap.source : 'BASELINE',
     liveSymbolsCount: marketSnap ? (marketSnap.liveSymbolsCount || 0) : 0,
     macro: {
@@ -534,19 +559,26 @@ function buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr =
       usdIdr: Math.round(usdidr.price),
       usdIdr1yPct: usdidr.ret1y,
       biRatePct: MACRO_BENCHMARKS.biRatePct,
-      sbn10yYieldPct: MACRO_BENCHMARKS.sbn10yYieldPct,
+      sgovYieldPct: MACRO_BENCHMARKS.sgovYieldPct,
       inflationIdPct: MACRO_BENCHMARKS.idInflationPct,
     },
     stage: {
       code: stageCode,
+      tier: tierNum,
       label: stageLabel,
+      isPreviewInvestment,
       runwayMonths: runwayMo,
-      emergencyGapIdr: Math.round(emergencyGapIdr),
+      emergencyFundIdr: Math.round(emergencyFundIdr),
+      emergencyFloorIdr,
+      emergencyFloorGapIdr: Math.round(emergencyFloorGapIdr),
+      emergencyFloorPct,
+      monthsToEmergencyFloor,
       monthlyCapitalIdr,
       emergencySharePct,
       investSharePct,
       emergencyMonthlyIdr,
       investMonthlyIdr,
+      previewMonthlyInvestIdr: basisForPillarsIdr,
       ruleId: stageRuleId,
     },
     pillars,
@@ -562,6 +594,7 @@ function buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr =
 }
 
 module.exports = {
+  EMERGENCY_FLOOR_IDR,
   MACRO_EVENTS_UTC,
   MACRO_BENCHMARKS,
   computeTechStats,

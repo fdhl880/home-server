@@ -1648,6 +1648,7 @@ export function mountFIN(body, ctx) {
   let allocData = null;
   let allocLoading = false;
   let allocMonthlyOverride = '';
+  let allocStyle = 'BALANCED'; // 'BALANCED' (VOO + BTC Spot) | 'CALM' (VOO + Emas Pluang)
   let historyFilter = 'ALL';
   let statusNote = '';
   let cfoMemo = null;
@@ -1655,13 +1656,16 @@ export function mountFIN(body, ctx) {
   let cfoQueryDraft = '';
   let unmounted = false;
 
-  async function loadAllocator({ force = false, monthlyInvestIdr = '' } = {}) {
+  async function loadAllocator({ force = false, monthlyInvestIdr = '', style = '' } = {}) {
     allocLoading = true;
+    if (style) allocStyle = style;
     renderBody();
     try {
       const qs = new URLSearchParams();
       if (force) qs.set('refresh', '1');
-      if (monthlyInvestIdr && Number(monthlyInvestIdr) >= 50000) qs.set('monthlyInvestIdr', String(Math.round(Number(monthlyInvestIdr))));
+      if (allocStyle) qs.set('style', allocStyle);
+      const effAmt = monthlyInvestIdr || allocMonthlyOverride;
+      if (effAmt && Number(effAmt) >= 50000) qs.set('monthlyInvestIdr', String(Math.round(Number(effAmt))));
       const qstr = qs.toString() ? `?${qs.toString()}` : '';
       const r = await apiFetch(`/api/finance/allocator${qstr}`, { cache: 'no-store' }, 20000);
       if (unmounted) return;
@@ -2195,7 +2199,7 @@ export function mountFIN(body, ctx) {
 
       sc.append(h('div', { class: 'xcard xcard-hi', style: 'margin-bottom:8px' },
         h('div', { class: 'xsec-hd' },
-          h('span', { text: `SMART CAPITAL ALLOCATOR // ${mc.title || mc.regime || 'LIVE MACRO'}` }),
+          h('span', { text: `PLUANG-NATIVE CAPITAL PLAN // ${mc.title || mc.regime || 'LIVE MACRO'}` }),
           h('span', { class: 'up', text: `${allocData.marketSource || 'LIVE'} (${allocData.liveSymbolsCount || 0} FEEDS)` })
         ),
         h('div', { style: 'padding:8px;font-size:11px;line-height:1.5;color:#dce4ee' },
@@ -2203,32 +2207,45 @@ export function mountFIN(body, ctx) {
             h('span', { style: 'color:#ffb000', text: `DXY: ${mc.dxy ?? '-'}` }),
             h('span', { style: 'color:#ff7b72', text: `US10Y: ${mc.us10yPct ?? '-'}%` }),
             h('span', { style: 'color:#5aa9ff', text: `USD/IDR: Rp ${Math.round(mc.usdIdr || 0).toLocaleString('id-ID')} (${mc.usdIdr1yPct >= 0 ? '+' : ''}${mc.usdIdr1yPct ?? 0}% 1Y)` }),
-            h('span', { style: 'color:#00d26a', text: `BI Rate: ${mc.biRatePct ?? 6}% | SBN 10Y: ${mc.sbn10yYieldPct ?? 7.88}%` }),
+            h('span', { style: 'color:#00d26a', text: `SGOV US T-Bills: ~${mc.sgovYieldPct ?? 4.0}% USD/thn` }),
             h('span', { style: 'color:#9aa0a6', text: `Inflasi ID: ~${mc.inflationIdPct ?? 3.2}%` })
           ),
           h('div', { style: 'color:#c9d1d9;margin-bottom:8px', text: mc.summaryId || '' }),
           h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-            h('span', { class: 'lbl', text: 'MODAL TABUNG/INVEST BULANAN (IDR):' }),
+            h('span', { class: 'lbl', text: 'TABUNGAN BULANAN (IDR):' }),
             capInp,
-            h('button', { class: 'on', style: 'background:#00d26a;color:#000;border-color:#00d26a;font-weight:700', text: 'HITUNG ALOKASI', onclick: () => { allocMonthlyOverride = capInp.value; loadAllocator({ monthlyInvestIdr: capInp.value }); } }),
-            h('button', { style: 'color:#00e5ff;border-color:#00e5ff88', text: allocLoading ? 'REFRESHING...' : 'REFRESH LIVE DATA', onclick: () => loadAllocator({ force: true, monthlyInvestIdr: capInp.value }) })
+            h('button', { class: 'on', style: 'background:#00d26a;color:#000;border-color:#00d26a;font-weight:700', text: 'HITUNG', onclick: () => { allocMonthlyOverride = capInp.value; loadAllocator({ monthlyInvestIdr: capInp.value }); } }),
+            h('button', { class: allocStyle === 'BALANCED' ? 'on' : '', text: 'SEIMBANG (VOO + BTC)', onclick: () => { allocMonthlyOverride = capInp.value; loadAllocator({ monthlyInvestIdr: capInp.value, style: 'BALANCED' }); } }),
+            h('button', { class: allocStyle === 'CALM' ? 'on' : '', text: 'KALEM (VOO + EMAS)', onclick: () => { allocMonthlyOverride = capInp.value; loadAllocator({ monthlyInvestIdr: capInp.value, style: 'CALM' }); } }),
+            h('button', { style: 'color:#00e5ff;border-color:#00e5ff88', text: allocLoading ? 'REFRESHING...' : 'REFRESH LIVE', onclick: () => loadAllocator({ force: true, monthlyInvestIdr: capInp.value }) })
           )
         )
       ));
 
-      // Stage-Aware Split Banner
-      sc.append(h('div', { class: 'xcard', style: 'margin-bottom:8px;border-left:3px solid #00e5ff' },
+      // Emergency-First Rp 2 Juta Shield Progress + Stage-Aware Banner
+      const emgPct = Math.min(100, Math.max(0, Number(stg.emergencyFloorPct || 0)));
+      const emgDone = !stg.isPreviewInvestment;
+      sc.append(h('div', { class: 'xcard', style: `margin-bottom:8px;border-left:3px solid ${emgDone ? '#00d26a' : '#ffb000'}` },
         h('div', { class: 'xsec-hd' },
-          h('span', { style: 'color:#00e5ff', text: `STAGE-AWARE CAPITAL ROUTING: ${stg.label || stg.code || ''}` }),
-          h('span', { class: 'am', text: `DARURAT ${stg.emergencySharePct || 0}% (${fmtIdr(stg.emergencyMonthlyIdr || 0)}) | INVEST ${stg.investSharePct || 0}% (${fmtIdr(stg.investMonthlyIdr || 0)})` })
+          h('span', { style: `color:${emgDone ? '#00d26a' : '#ffb000'}`, text: `SISTEM GIGI INVESTASI: ${stg.label || stg.code || ''}` }),
+          h('span', { class: emgDone ? 'up' : 'am', text: emgDone ? `DARURAT AMAN (${fmtIdr(stg.emergencyFundIdr || 0)}) -> 100% KE PLUANG (${fmtIdr(stg.investMonthlyIdr || 0)}/bln)` : `DARURAT ${emgPct}% (${fmtIdr(stg.emergencyFundIdr || 0)} / ${fmtIdr(stg.emergencyFloorIdr || 2000000)}) — ETA ~${stg.monthsToEmergencyFloor || 0} BLN` })
         ),
-        h('div', { style: 'padding:6px 8px;font-size:11px;color:#dce4ee', text: stg.ruleId || '' })
+        h('div', { style: 'padding:6px 8px;font-size:11px;color:#dce4ee' },
+          h('div', { style: 'height:8px;background:#161d29;border:1px solid #263042;margin-bottom:6px;overflow:hidden' },
+            h('div', { style: `height:100%;width:${emgPct}%;background:${emgDone ? '#00d26a' : '#ffb000'};transition:width 0.3s` })
+          ),
+          h('div', { text: stg.ruleId || '' })
+        )
       ));
 
-      // 5-Pillar Live Multi-Asset Technical & Fundamental Matrix
+      // Focused Pluang-Native Matrix (2 Pillars <10M, 3 Pillars 10-100M, 4 Pillars 100M+)
+      const pHeaderNote = stg.isPreviewInvestment
+        ? `PREVIEW TAHAP 2 DI PLUANG (AKTIF OTOMATIS SETELAH DANA DARURAT TEMBUS ${fmtIdr(stg.emergencyFloorIdr || 2000000)})`
+        : `ALOKASI AKTIF DI PLUANG (${pillars.length} ASET FOKUS — ${fmtIdr(stg.investMonthlyIdr || 0)}/BLN)`;
+      sc.append(h('div', { style: 'font-size:10.5px;font-weight:700;color:#00e5ff;margin:4px 0 4px 2px', text: pHeaderNote }));
       const pTbl = h('table', { class: 't', style: 'margin-bottom:8px' },
         h('thead', null, h('tr', null, [
-          'Kelas Aset & Instrumen', 'Harga / Yield Live', 'Target %', 'Alokasi / Bln', 'Sinyal Aksi', 'Analisis Teknikal & Fundamental'
+          'Aset Pluang', 'Harga Live', 'Porsi %', stg.isPreviewInvestment ? 'Estimasi/Bln (Tahap 2)' : 'Beli/Bln (Pluang)', 'Sinyal', 'Alasan Teknikal & Fundamental'
         ].map(x => h('th', { text: x })))),
         h('tbody', null, pillars.map(p => {
           const pillCls = p.actionTone === 'ok' ? 'ok' : (p.actionTone === 'no' ? 'no' : 'warn');

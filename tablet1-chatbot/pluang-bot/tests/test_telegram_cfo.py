@@ -74,9 +74,14 @@ class TestTelegramCfoParser(unittest.TestCase):
     def test_alokasi_command_and_natural_language(self):
         a1 = cfo.parse_finance_chat("/alokasi")
         self.assertEqual(a1["action"], "ALLOCATOR")
+        self.assertEqual(a1["style"], "BALANCED")
         a2 = cfo.parse_finance_chat("/alokasi 1.5jt")
         self.assertEqual(a2["action"], "ALLOCATOR")
         self.assertEqual(a2["amount"], 1500000)
+        a_calm = cfo.parse_finance_chat("/alokasi kalem 500rb")
+        self.assertEqual(a_calm["action"], "ALLOCATOR")
+        self.assertEqual(a_calm["style"], "CALM")
+        self.assertEqual(a_calm["amount"], 500000)
         a3 = cfo.parse_finance_chat("arah investasi bulan ini")
         self.assertEqual(a3["action"], "ALLOCATOR")
         a4 = cfo.parse_finance_chat("invest kemana 500rb")
@@ -84,16 +89,28 @@ class TestTelegramCfoParser(unittest.TestCase):
         self.assertEqual(a4["amount"], 500000)
 
         sample_alloc = {
-            "macro": {"title": "Higher-for-Longer", "dxy": 104.6, "us10yPct": 5.02, "usdIdr": 18385, "biRatePct": 6.0},
-            "stage": {"label": "Stage 1", "emergencySharePct": 65, "investSharePct": 35, "emergencyMonthlyIdr": 260000, "investMonthlyIdr": 140000},
-            "pillars": [{"name": "RDPU & SBN", "targetPct": 35, "monthlyIdr": 49000, "actionBadge": "PRIORITAS #1", "priceLabel": "Yield 6.5%", "technicalNote": "Stabil"}],
+            "macro": {"title": "Higher-for-Longer", "dxy": 104.6, "us10yPct": 5.02, "usdIdr": 18385},
+            "stage": {
+                "label": "Tahap 1 — Kumpulkan Dana Darurat Rp 2 Juta Dulu",
+                "isPreviewInvestment": True,
+                "emergencyFundIdr": 150000,
+                "emergencyFloorIdr": 2000000,
+                "emergencyFloorPct": 7.5,
+                "monthsToEmergencyFloor": 5,
+                "emergencyMonthlyIdr": 400000,
+                "investMonthlyIdr": 0,
+            },
+            "pillars": [
+                {"name": "VOO — ETF S&P 500 (Pluang)", "targetPct": 70, "monthlyIdr": 280000, "actionBadge": "PREVIEW TAHAP 2", "priceLabel": "VOO $670", "technicalNote": "Stabil"},
+                {"name": "BTC Spot (Pluang)", "targetPct": 30, "monthlyIdr": 120000, "actionBadge": "PREVIEW TAHAP 2", "priceLabel": "BTC $47,147", "technicalNote": "Diskon -51%"},
+            ],
             "monteCarlo": {"inflationAnnualPct": 3.2, "projections": [{"years": 5, "real": {"p10Idr": 20000000, "p50Idr": 27000000, "p90Idr": 35000000}}]},
             "upcomingMacroEvents": [{"name": "FOMC Rate Decision", "hoursToEvent": 48.0}],
         }
         msg = cfo.format_allocator_message(sample_alloc)
-        self.assertIn("SMART CAPITAL ALLOCATOR", msg)
-        self.assertIn("RDPU &amp; SBN", msg)
-        self.assertIn("Monte Carlo 5 Thn", msg)
+        self.assertIn("PLUANG-NATIVE CAPITAL PLAN", msg)
+        self.assertIn("Progress Bank Darurat", msg)
+        self.assertIn("VOO", msg)
         self.assertIn("FOMC Rate Decision", msg)
 
     def test_does_not_hijack_crypto_commands(self):

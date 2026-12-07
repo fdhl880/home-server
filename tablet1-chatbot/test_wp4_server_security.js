@@ -778,30 +778,54 @@ async function run() {
             assert.strictEqual(txBad.status, 400);
         });
 
-        await test('FIN Smart Capital Allocator (/api/finance/allocator): auth-protected, stage-aware, 5 pillars=100%, Monte Carlo real P10<=P50<=P90', async () => {
+        await test('FIN Pluang-Native Capital Allocator (/api/finance/allocator): auth-protected, Emergency-First Rp 2M, Tiered 2->3->4 pillars, CALM mode & Monte Carlo', async () => {
             const unauthAlloc = await rawHttpRequest(port, { method: 'GET', reqPath: '/api/finance/allocator' });
             assert.strictEqual(unauthAlloc.status, 401);
 
             const authAlloc = await rawHttpRequest(port, {
                 method: 'GET',
-                reqPath: '/api/finance/allocator?monthlyInvestIdr=1000000',
+                reqPath: '/api/finance/allocator?monthlyInvestIdr=400000',
                 headers: { 'X-Dash-Token': testToken }
             });
             assert.strictEqual(authAlloc.status, 200);
             assert.strictEqual(authAlloc.json.ok, true);
             const d = authAlloc.json.data;
-            assert.ok(d.macro && d.macro.regime);
-            assert.ok(d.stage && d.stage.monthlyCapitalIdr === 1000000);
-            assert.strictEqual(d.stage.emergencyMonthlyIdr + d.stage.investMonthlyIdr, 1000000);
-            assert.strictEqual(Array.isArray(d.pillars), true);
-            assert.strictEqual(d.pillars.length, 5);
-            const sumPct = d.pillars.reduce((s, p) => s + p.targetPct, 0);
-            const sumIdr = d.pillars.reduce((s, p) => s + p.monthlyIdr, 0);
-            assert.strictEqual(sumPct, 100);
-            assert.strictEqual(sumIdr, d.stage.investMonthlyIdr);
-            assert.ok(d.monteCarlo && d.monteCarlo.paths === 500);
+            assert.strictEqual(d.platform, 'PLUANG_NATIVE');
+            assert.strictEqual(d.stage.code, 'STAGE_1_EMERGENCY_FIRST');
+            assert.strictEqual(d.stage.emergencyFloorIdr, 2000000);
+            assert.strictEqual(d.stage.emergencySharePct, 100);
+            assert.strictEqual(d.stage.investSharePct, 0);
+            assert.strictEqual(d.stage.isPreviewInvestment, true);
+            assert.strictEqual(d.pillars.length, 2, 'Stage 1/2 must focus on 2 Pluang assets (no 5-way micro-splitting)');
+            assert.strictEqual(d.pillars.reduce((s, p) => s + p.targetPct, 0), 100);
+            assert.strictEqual(d.pillars.reduce((s, p) => s + p.monthlyIdr, 0), d.stage.previewMonthlyInvestIdr);
             const p5 = d.monteCarlo.projections.find(x => x.years === 5);
             assert.ok(p5 && p5.real.p10Idr <= p5.real.p50Idr && p5.real.p50Idr <= p5.real.p90Idr);
+
+            // CALM mode switches cleanly to VOO + Emas Pluang (zero crypto)
+            const calmRes = await rawHttpRequest(port, {
+                method: 'GET',
+                reqPath: '/api/finance/allocator?monthlyInvestIdr=400000&style=CALM',
+                headers: { 'X-Dash-Token': testToken }
+            });
+            assert.strictEqual(calmRes.status, 200);
+            assert.strictEqual(calmRes.json.data.style, 'CALM');
+            assert.deepStrictEqual(calmRes.json.data.pillars.map(p => p.id), ['PLUANG_VOO', 'PLUANG_GOLD']);
+
+            // Verify Tier 2 (2 pillars), Tier 3 (3 pillars), Tier 4 (4 pillars with SGOV)
+            const wa = require('./terminal/api/wealth_allocator');
+            const mkSum = (emg, nw) => ({ familyOffice: { balanceSheet: { emergencyFundIdr: emg, trueNetWorthIdr: nw }, ratios: { emergencyRunwayMonths: 6, riskCapitalPct: 5 } }, buffettPlan: { payYourselfFirstIdr: 500000 } });
+            const t2 = wa.buildSmartCapitalAllocation({ summary: mkSum(2500000, 5000000), marketSnap: { symbols: {} } });
+            assert.strictEqual(t2.stage.code, 'STAGE_2_PLUANG_CORE_2');
+            assert.strictEqual(t2.stage.investSharePct, 100);
+            assert.strictEqual(t2.pillars.length, 2);
+            const t3 = wa.buildSmartCapitalAllocation({ summary: mkSum(3000000, 25000000), marketSnap: { symbols: {} } });
+            assert.strictEqual(t3.stage.code, 'STAGE_3_PLUANG_HYBRID_3');
+            assert.strictEqual(t3.pillars.length, 3);
+            const t4 = wa.buildSmartCapitalAllocation({ summary: mkSum(10000000, 150000000), marketSnap: { symbols: {} } });
+            assert.strictEqual(t4.stage.code, 'STAGE_4_WALL_STREET_4');
+            assert.strictEqual(t4.pillars.length, 4);
+            assert.ok(t4.pillars.some(p => p.id === 'PLUANG_SGOV'));
         });
     } finally {
         await closeServer(srv, ctx);

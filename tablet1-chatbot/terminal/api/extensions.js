@@ -1408,7 +1408,7 @@ function mountTerminalExtensions(app, deps) {
     res.json({ ok: true, data: { ...fin, summary: computeFinanceSummary(fin, liveFx) } });
   });
 
-  // Live Smart Capital Allocator & Monte Carlo Wealth Engine (Technical + Fundamental + Macro)
+  // Live Smart Capital Allocator & Monte Carlo Wealth Engine (Pluang-Native + Emergency-First Rp 2M)
   app.get('/api/finance/allocator', async (req, res) => {
     try {
       const fin = loadFinance();
@@ -1416,9 +1416,10 @@ function mountTerminalExtensions(app, deps) {
       const summary = computeFinanceSummary(fin, liveFx);
       const rawOverride = req.query && req.query.monthlyInvestIdr ? Number(req.query.monthlyInvestIdr) : null;
       const monthlyOverrideIdr = (Number.isFinite(rawOverride) && rawOverride >= 50000 && rawOverride <= 1e11) ? rawOverride : null;
+      const style = String((req.query && req.query.style) || 'BALANCED').toUpperCase() === 'CALM' ? 'CALM' : 'BALANCED';
       const force = String((req.query && req.query.refresh) || '') === '1';
       const marketSnap = await wealthAlloc.fetchLiveMultiAssetSnapshot({ testMode, force });
-      const allocation = wealthAlloc.buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr });
+      const allocation = wealthAlloc.buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr, style });
       res.json({ ok: true, data: allocation, summary });
     } catch (e) {
       res.status(500).json({ ok: false, error: 'Failed generating live Smart Capital Allocation' });
