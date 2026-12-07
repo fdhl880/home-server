@@ -209,6 +209,11 @@ def parse_finance_chat(msg_text):
     # 1. Explicit slash commands (highest priority)
     if low in ("/uang", "/fin", "/keuangan", "/neraca", "/budget", "/dompet"):
         return {"action": "SUMMARY"}
+    if low in ("/alokasi", "/invest_plan", "/arah_investasi", "/portofolio", "/rekomendasi_invest"):
+        return {"action": "ALLOCATOR"}
+    if low.startswith("/alokasi "):
+        amt = parse_idr_amount(raw)
+        return {"action": "ALLOCATOR", "amount": amt}
     if low in ("/panduan", "/cara", "/cara_pakai", "/carapakai", "/guide", "/help_uang"):
         return {"action": "GUIDE"}
     if low in ("/pdf", "/cfo_pdf", "/pdf_keuangan", "/laporan_keuangan", "/laporan"):
@@ -306,6 +311,11 @@ def parse_finance_chat(msg_text):
     if any(p in low for p in ("cek tagihan", "daftar tagihan", "tagihan bulan ini")):
         return {"action": "LIST_BILLS"}
     if any(p in low for p in (
+        "arah investasi", "alokasi investasi", "alokasi modal", "invest kemana", "invest ke mana",
+        "investasi kemana", "investasi ke mana", "rekomendasi investasi", "taruh uang dimana", "taruh modal dimana"
+    )):
+        return {"action": "ALLOCATOR", "amount": parse_idr_amount(raw)}
+    if any(p in low for p in (
         "cek uang", "uangku", "uang aku", "kondisi keuangan", "keuangan aku", "keuanganku",
         "sisa budget", "jatah hari ini", "sisa jatah", "cek budget", "neraca pribadi", "total kekayaan", "saldo pribadi"
     )):
@@ -376,18 +386,66 @@ def _cfo_keyboard():
         "inline_keyboard": [
             [
                 {"text": "📊 Ringkasan & Neraca", "callback_data": "cfo_summary"},
+                {"text": "🧭 Arah Investasi", "callback_data": "cfo_allocator"},
+            ],
+            [
                 {"text": "📄 Kirim PDF Report", "callback_data": "cfo_pdf"},
-            ],
-            [
                 {"text": "🧠 Audit Tim CFO", "callback_data": "cfo_audit"},
-                {"text": "📅 Cek Tagihan", "callback_data": "cfo_bills"},
             ],
             [
-                {"text": "📧 Kirim PDF ke Email", "callback_data": "cfo_email"},
-                {"text": "↩️ Undo Terakhir", "callback_data": "cfo_undo"},
+                {"text": "📅 Cek Tagihan", "callback_data": "cfo_bills"},
+                {"text": "📧 Email PDF", "callback_data": "cfo_email"},
+                {"text": "↩️ Undo", "callback_data": "cfo_undo"},
             ],
         ]
     }
+
+
+def format_allocator_message(alloc):
+    mc = alloc.get("macro") or {}
+    stg = alloc.get("stage") or {}
+    pillars = alloc.get("pillars") or []
+    mcs = alloc.get("monteCarlo") or {}
+    evs = alloc.get("upcomingMacroEvents") or []
+
+    p_lines = []
+    for p in pillars:
+        p_lines.append(
+            f"  • <b>{_esc(p.get('name'))} ({p.get('targetPct', 0)}% ➔ {_fmt_idr(p.get('monthlyIdr', 0))}/bln)</b>\n"
+            f"    <i>[{_esc(p.get('actionBadge'))}]</i> {_esc(p.get('priceLabel', '-'))}\n"
+            f"    ↳ {_esc(p.get('technicalNote', ''))}"
+        )
+
+    mc5 = next((x for x in (mcs.get("projections") or []) if x.get("years") == 5), None)
+    mc_line = ""
+    if mc5:
+        real5 = mc5.get("real") or {}
+        mc_line = (
+            f"\n🎲 <b>Monte Carlo 5 Thn (Daya Beli Riil pasca-inflasi {mcs.get('inflationAnnualPct', 3.2)}%):</b>\n"
+            f"  • Pesimis (P10): {_fmt_idr(real5.get('p10Idr', 0))} | <b>Median (P50): {_fmt_idr(real5.get('p50Idr', 0))}</b> | Optimis (P90): {_fmt_idr(real5.get('p90Idr', 0))}"
+        )
+
+    ev_line = ""
+    if evs:
+        ev0 = evs[0]
+        ev_line = f"\n⏰ <b>Radar Makro:</b> {_esc(ev0.get('name'))} ({ev0.get('hoursToEvent', 0):+.1f} jam)"
+
+    return (
+        f"🧭 <b>SMART CAPITAL ALLOCATOR — ARAH INVESTASI LIVE</b>\n"
+        f"────────────────────────\n"
+        f"🌍 <b>Rezim Makro:</b> <b>{_esc(mc.get('title', 'LIVE'))}</b>\n"
+        f"   DXY <code>{mc.get('dxy', '-')}</code> | US10Y <code>{mc.get('us10yPct', '-')}%</code> | "
+        f"USD/IDR <code>Rp {int(round(float(mc.get('usdIdr', 0) or 0))):,}</code> | BI <code>{mc.get('biRatePct', 6.0)}%</code>\n"
+        f"🛡️ <b>Tahap Modal:</b> {_esc(stg.get('label', '-'))}\n"
+        f"   • Darurat ({stg.get('emergencySharePct', 0)}%): <b>{_fmt_idr(stg.get('emergencyMonthlyIdr', 0))}/bln</b>\n"
+        f"   • Investasi ({stg.get('investSharePct', 0)}%): <b>{_fmt_idr(stg.get('investMonthlyIdr', 0))}/bln</b>\n"
+        f"────────────────────────\n"
+        f"📊 <b>Alokasi 5 Pilar (Teknikal + Fundamental):</b>\n"
+        + "\n".join(p_lines)
+        + mc_line
+        + ev_line
+        + "\n\n<i>Tip: ketik <code>/alokasi 1jt</code> untuk simulasi nominal bulanan lain.</i>"
+    )
 
 
 def format_summary_message(fin_data):
@@ -465,6 +523,7 @@ def format_guide_message():
         "• <code>strategi tercepat tembus 10 juta?</code>\n\n"
         "<b>6️⃣ Cek Saldo, PDF &amp; Undo Salah Ketik:</b>\n"
         "• <code>/uang</code> — Ringkasan lengkap + saldo tiap rekening\n"
+        "• <code>/alokasi</code> atau <code>/alokasi 1jt</code> — Arah investasi live (Teknikal + Fundamental + Monte Carlo)\n"
         "• <code>/pdf</code> — Kirim laporan PDF resmi langsung ke chat ini\n"
         "• <code>/email_cfo</code> — Kirim laporan PDF ke email kamu\n"
         "• <code>/undo</code> — Batalkan transaksi terakhir jika salah ketik"
@@ -489,6 +548,16 @@ def handle_finance_action(intent, chat_id, send_msg_fn, tele_api_base):
             send_msg_fn(chat_id, f"❌ Gagal membaca data keuangan: <code>{_esc(data.get('error', f'HTTP {code}'))}</code>")
             return
         send_msg_fn(chat_id, format_summary_message(data.get("data") or {}), reply_markup=_cfo_keyboard())
+        return
+
+    if act == "ALLOCATOR":
+        amt = intent.get("amount")
+        qs = f"?monthlyInvestIdr={int(amt)}" if amt and int(amt) >= 50000 else ""
+        code, data, _ = cfo_api("GET", f"/api/finance/allocator{qs}", timeout=20)
+        if code != 200 or not data.get("ok"):
+            send_msg_fn(chat_id, f"❌ Gagal memuat Smart Capital Allocator: <code>{_esc(data.get('error', f'HTTP {code}'))}</code>")
+            return
+        send_msg_fn(chat_id, format_allocator_message(data.get("data") or {}), reply_markup=_cfo_keyboard())
         return
 
     if act == "TX":
@@ -773,6 +842,10 @@ def handle_finance_callback(cb_data, chat_id, cb_id, answer_cb_fn, send_msg_fn, 
     if cb_data == "cfo_summary":
         answer_cb_fn(cb_id, "📊 Memuat ringkasan Family Office...")
         handle_finance_action({"action": "SUMMARY"}, chat_id, send_msg_fn, tele_api_base)
+        return True
+    if cb_data == "cfo_allocator":
+        answer_cb_fn(cb_id, "🧭 Memuat Smart Capital Allocator live...")
+        handle_finance_action({"action": "ALLOCATOR"}, chat_id, send_msg_fn, tele_api_base)
         return True
     if cb_data == "cfo_pdf":
         answer_cb_fn(cb_id, "📄 Membuat & mengirim PDF CFO Report...")

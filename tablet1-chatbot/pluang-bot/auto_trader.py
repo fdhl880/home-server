@@ -3321,18 +3321,78 @@ def _fetch_exchange_close_metrics(
 
 
 def _update_vault_on_close(bn_client, bal_info: dict = None) -> None:
-    """Update High-Water Mark Profit Vault via singleton get_profit_vault()."""
+    """
+    Update High-Water Mark Profit Vault via singleton get_profit_vault(), and when
+    `profit_vault.auto_sweep_to_spot` is enabled and account is flat, physically sweep
+    accumulated locked USDT profit from Binance Futures -> Spot (`UMFUTURE_MAIN`).
+    """
     try:
         bal_now = bal_info
         if bal_now is None and bn_client:
             bal_now = bn_client.get_balance()
         if isinstance(bal_now, dict) and not bal_now.get("isError") and bal_now.get("total_wallet_balance") is not None:
             tot_eq = float(bal_now["total_wallet_balance"])
+            avail_eq = float(bal_now.get("available_balance", tot_eq) or tot_eq)
             if tot_eq > 0:
                 state["binance_wallet_balance_usdt"] = round(tot_eq, 4)
                 if bal_now.get("available_balance") is not None:
-                    state["binance_available_balance_usdt"] = round(float(bal_now["available_balance"]), 4)
-                _get_vault_instance(initial_equity=tot_eq).update_equity(tot_eq)
+                    state["binance_available_balance_usdt"] = round(avail_eq, 4)
+                vault = _get_vault_instance(initial_equity=tot_eq)
+                upd = vault.update_equity(tot_eq)
+
+                # Optional Physical Profit Auto-Sweep (Futures -> Spot) when completely flat
+                cfg_v = _get_config()
+                pv_cfg = cfg_v.get("profit_vault") if isinstance(cfg_v.get("profit_vault"), dict) else {}
+                locked_now = float(upd.get("locked_profit_vault_usdt", vault.locked_profit_vault_usdt) or 0.0)
+                min_sweep = max(1.0, float(pv_cfg.get("min_sweep_usdt", 2.0) or 2.0))
+                min_rem = max(0.0, float(pv_cfg.get("min_remaining_futures_usdt", 10.0) or 10.0))
+                if (
+                    bool(pv_cfg.get("enabled", True))
+                    and bool(pv_cfg.get("auto_sweep_to_spot", False))
+                    and bn_client is not None
+                    and hasattr(bn_client, "transfer_futures_to_spot")
+                    and not _is_unmocked_bf_method(bn_client, "transfer_futures_to_spot")
+                    and locked_now >= min_sweep
+                    and (avail_eq - min_rem) >= min_sweep
+                ):
+                    # Safety: ONLY sweep when zero open Futures positions exist
+                    live_open = bn_client.get_positions() if hasattr(bn_client, "get_positions") else None
+                    if isinstance(live_open, list) and len(live_open) == 0:
+                        sweep_amt = round(min(locked_now, max(0.0, avail_eq - min_rem)), 4)
+                        if sweep_amt >= min_sweep:
+                            sw_res = bn_client.transfer_futures_to_spot(sweep_amt, asset="USDT")
+                            if isinstance(sw_res, dict) and sw_res.get("ok"):
+                                tid = str(sw_res.get("tranId") or "")
+                                eng = load_hard_risk_engine(cfg_v)
+                                eng.record_vault_physical_sweep(sweep_amt, tran_id=tid, note="AUTO_PROFIT_VAULT_SWEEP")
+                                save_hard_risk_engine(eng)
+                                # Register tranId so _sync_external_transfers never double-processes it
+                                if tid:
+                                    seen_t = list(state.get("processed_transfer_ids") or [])
+                                    if tid not in seen_t:
+                                        seen_t.append(tid)
+                                        state["processed_transfer_ids"] = seen_t[-500:]
+                                state["binance_wallet_balance_usdt"] = round(max(0.0, tot_eq - sweep_amt), 4)
+                                state["binance_available_balance_usdt"] = round(max(0.0, avail_eq - sweep_amt), 4)
+                                save_state()
+                                send_telegram(
+                                    f"🏦 <b>[PHYSICAL PROFIT VAULT AUTO-SWEEP]</b>\n\n"
+                                    f"💸 <b>Dipindah Fisik (Futures ➔ Spot):</b> <b>+${sweep_amt:.2f} USDT</b>\n"
+                                    f"🔒 <b>Total Profit Aman di Spot:</b> <code>${vault.swept_to_spot_total_usdt:.2f} USDT</code>\n"
+                                    f"🧾 <b>Binance TranID:</b> <code>{tid or 'N/A'}</code>\n"
+                                    f"🛡️ <i>Profit terkunci kini fisik keluar dari dompet leverage sehingga 100% kebal drawdown trading!</i>"
+                                )
+                            elif isinstance(sw_res, dict) and sw_res.get("permission_denied"):
+                                now_ts = time.time()
+                                last_warn = float(state.get("last_sweep_perm_warn_ts") or 0.0)
+                                if (now_ts - last_warn) >= 86400.0:
+                                    state["last_sweep_perm_warn_ts"] = now_ts
+                                    save_state()
+                                    send_telegram(
+                                        f"ℹ️ <b>[PROFIT VAULT — VIRTUAL LOCK AKTIF]</b>\n\n"
+                                        f"🔒 Profit terkunci <b>${locked_now:.2f} USDT</b> aman di software vault, namun auto-sweep fisik ke Binance Spot butuh izin API <code>Enable Universal Transfer</code>.\n"
+                                        f"<i>Centang izin tersebut di API Management Binance jika ingin profit otomatis pindah fisik ke Spot.</i>"
+                                    )
     except Exception as exc:
         logger.warning("ProfitVault update on close failed: %s", exc)
 
@@ -4478,11 +4538,17 @@ def _monitor_and_update_positions_impl():
                     pos["stage0_be_guard_set"] = True
                     pos["breakeven_set"] = True
 
-        # Stage 1 (T7.4 Sniper 75% Mode) & Stage 2 (R-Based Exchange Trailing)
+        # Stage 1 (T7.4 Sniper Mode) & Stage 2 (R-Based Exchange Trailing — dynamically aligned above TP1!)
+        s2_t1 = max(1.00, round(tp1_trig_r + 0.35, 2)) if tp1_trig_r > 1.00 else 1.00
+        s2_l1 = max(0.65, round(tp1_lock_r + 0.45, 2)) if tp1_trig_r > 1.00 else 0.65
+        s2_t2 = max(1.50, round(s2_t1 + 0.45, 2))
+        s2_l2 = max(1.10, round(s2_l1 + 0.45, 2))
+        s2_t3 = max(2.00, round(s2_t2 + 0.50, 2))
+        s2_l3 = max(1.55, round(s2_l2 + 0.45, 2))
         r_trail_stages = [
-            (1.00, "r_trail_10_set", 0.65, "Lock +0.65R Profit"),
-            (1.50, "r_trail_15_set", 1.10, "Lock +1.10R Profit"),
-            (2.00, "r_trail_20_set", 1.55, "Lock +1.55R Profit"),
+            (s2_t1, "r_trail_10_set", s2_l1, f"Lock +{s2_l1:.2f}R Profit"),
+            (s2_t2, "r_trail_15_set", s2_l2, f"Lock +{s2_l2:.2f}R Profit"),
+            (s2_t3, "r_trail_20_set", s2_l3, f"Lock +{s2_l3:.2f}R Profit"),
         ]
 
         # Determine highest Stage 2 tier reached

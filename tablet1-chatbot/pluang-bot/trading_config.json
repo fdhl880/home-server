@@ -22,6 +22,9 @@
   "post_sl_symbol_cooldown_hours": 4.0,
   "post_tp_symbol_cooldown_hours": 2.0,
   "prefer_maker_entries": true,
+  "maker_gtx_cycles": 3,
+  "maker_gtx_poll_sec": 1.25,
+  "maker_max_spread_bps_for_taker_fallback": 10.0,
   "min_prefilter_volume_usd": 70000000,
   "committee_enabled": true,
   "ai_manages_execution": true,
@@ -37,20 +40,28 @@
     "min_first_passage_pct": 58.0,
     "require_singleton_win": false,
     "conformal_alpha_target": 0.18,
-    "stage0_be_trigger_r": 0.65,
-    "tp1_lock_trigger_r": 0.90,
-    "tp1_partial_close_pct": 0.50,
-    "sl_lock_after_tp1_r": 0.35,
-    "tp2_runner_target_r": 2.00,
+    "stage0_be_trigger_r": 1.00,
+    "tp1_lock_trigger_r": 1.25,
+    "tp1_partial_close_pct": 0.35,
+    "sl_lock_after_tp1_r": 0.55,
+    "tp2_runner_target_r": 2.25,
     "early_invalidation_enabled": true,
     "early_invalidation_max_loss_r": 0.55,
     "ai_sentinel_active_defense": true,
     "stagnant_cut_hours": 12.0
   },
+  "macro_event_blackout": {
+    "enabled": true,
+    "pre_event_hours": 4.0,
+    "post_event_hours": 2.0
+  },
   "profit_vault": {
     "enabled": true,
     "hwm_step_pct": 15.0,
-    "lock_fraction": 0.35
+    "lock_fraction": 0.35,
+    "auto_sweep_to_spot": true,
+    "min_sweep_usdt": 2.0,
+    "min_remaining_futures_usdt": 10.0
   },
   "auto_gear_system": {
     "enabled": true,

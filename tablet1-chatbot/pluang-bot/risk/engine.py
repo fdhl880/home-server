@@ -289,6 +289,29 @@ class HardRiskEngine:
             "adjusted_daily_start": bool(vault_res.get("recorded") and adjust_daily_start),
         }
 
+    def record_vault_physical_sweep(
+        self,
+        swept_usdt: float,
+        tran_id: str = "",
+        note: str = "",
+    ) -> Dict[str, Any]:
+        """
+        Atomically record a physical Futures -> Spot vault sweep without double-deducting
+        the vault or falsely triggering the Daily Drawdown breaker.
+        """
+        amt = float(swept_usdt)
+        sweep_res = self.vault.record_physical_sweep(swept_usdt=amt, tran_id=tran_id, note=note)
+        if sweep_res.get("swept"):
+            if self.daily_start_equity > 0.0:
+                self.daily_start_equity = max(0.0, self.daily_start_equity - amt)
+            if self.current_equity > 0.0:
+                self.current_equity = max(0.0, self.current_equity - amt)
+        return {
+            "vault_sweep": sweep_res,
+            "daily_start_equity": self.daily_start_equity,
+            "current_equity": self.current_equity,
+        }
+
     def estimate_liquidation_price(self, entry_price: float, direction: str) -> float:
         """
         Estimate 20x ISOLATED liquidation price:

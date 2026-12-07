@@ -44,6 +44,9 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "post_sl_symbol_cooldown_hours": 4.0,
     "post_tp_symbol_cooldown_hours": 2.0,
     "prefer_maker_entries": True,
+    "maker_gtx_cycles": 3,
+    "maker_gtx_poll_sec": 1.25,
+    "maker_max_spread_bps_for_taker_fallback": 10.0,
     "min_prefilter_volume_usd": 70000000,
     "committee_enabled": True,
     "ai_manages_execution": True,
@@ -59,18 +62,26 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "min_first_passage_pct": 58.0,
         "require_singleton_win": False,
         "conformal_alpha_target": 0.18,
-        "stage0_be_trigger_r": 0.65,
-        "tp1_lock_trigger_r": 0.90,
-        "tp1_partial_close_pct": 0.50,
-        "sl_lock_after_tp1_r": 0.35,
-        "tp2_runner_target_r": 2.00,
+        "stage0_be_trigger_r": 1.00,
+        "tp1_lock_trigger_r": 1.25,
+        "tp1_partial_close_pct": 0.35,
+        "sl_lock_after_tp1_r": 0.55,
+        "tp2_runner_target_r": 2.25,
         "early_invalidation_enabled": False,
         "early_invalidation_max_loss_r": 0.65,
+    },
+    "macro_event_blackout": {
+        "enabled": True,
+        "pre_event_hours": 4.0,
+        "post_event_hours": 2.0,
     },
     "profit_vault": {
         "enabled": True,
         "hwm_step_pct": 15.0,
         "lock_fraction": 0.35,
+        "auto_sweep_to_spot": True,
+        "min_sweep_usdt": 2.0,
+        "min_remaining_futures_usdt": 10.0,
     },
     "auto_gear_system": {
         "enabled": True,
@@ -200,7 +211,7 @@ def validate_trading_config(
 
     merged = copy.deepcopy(DEFAULT_TRADING_CONFIG)
     for key, value in normalized_raw.items():
-        if key in ("sniper_75_mode", "profit_vault"):
+        if key in ("sniper_75_mode", "profit_vault", "macro_event_blackout"):
             if not isinstance(value, dict):
                 raise ConfigValidationError(f"'{key}' must be an object, got {type(value).__name__}")
             merged[key].update(value)
@@ -270,6 +281,21 @@ def validate_trading_config(
     if "global_post_loss_cooldown_min" in merged and merged["global_post_loss_cooldown_min"] is not None:
         merged["global_post_loss_cooldown_min"] = _check_number(
             merged["global_post_loss_cooldown_min"], "global_post_loss_cooldown_min", min_val=0.0, max_val=240.0
+        )
+    if "maker_gtx_cycles" in merged and merged["maker_gtx_cycles"] is not None:
+        merged["maker_gtx_cycles"] = _check_number(
+            merged["maker_gtx_cycles"], "maker_gtx_cycles", min_val=1, max_val=5, integer_only=True
+        )
+    if "maker_gtx_poll_sec" in merged and merged["maker_gtx_poll_sec"] is not None:
+        merged["maker_gtx_poll_sec"] = _check_number(
+            merged["maker_gtx_poll_sec"], "maker_gtx_poll_sec", min_val=0.05, max_val=5.0
+        )
+    if "maker_max_spread_bps_for_taker_fallback" in merged and merged["maker_max_spread_bps_for_taker_fallback"] is not None:
+        merged["maker_max_spread_bps_for_taker_fallback"] = _check_number(
+            merged["maker_max_spread_bps_for_taker_fallback"],
+            "maker_max_spread_bps_for_taker_fallback",
+            min_val=0.5,
+            max_val=100.0,
         )
     merged["max_concurrent_positions"] = _check_number(
         merged["max_concurrent_positions"], "max_concurrent_positions", min_val=1, max_val=20, integer_only=True
@@ -379,6 +405,16 @@ def validate_trading_config(
         min_inclusive=False,
     )
 
+    # Nested: macro_event_blackout
+    mb = merged["macro_event_blackout"]
+    mb["enabled"] = _check_bool(mb.get("enabled", True), "macro_event_blackout.enabled")
+    mb["pre_event_hours"] = _check_number(
+        mb.get("pre_event_hours", 4.0), "macro_event_blackout.pre_event_hours", min_val=0.0, max_val=24.0
+    )
+    mb["post_event_hours"] = _check_number(
+        mb.get("post_event_hours", 2.0), "macro_event_blackout.post_event_hours", min_val=0.0, max_val=24.0
+    )
+
     # Nested: profit_vault
     pv = merged["profit_vault"]
     pv["enabled"] = _check_bool(pv["enabled"], "profit_vault.enabled")
@@ -393,6 +429,14 @@ def validate_trading_config(
         min_inclusive=False,
         max_inclusive=False,
     )
+    if "auto_sweep_to_spot" in pv:
+        pv["auto_sweep_to_spot"] = _check_bool(pv["auto_sweep_to_spot"], "profit_vault.auto_sweep_to_spot")
+    if "min_sweep_usdt" in pv:
+        pv["min_sweep_usdt"] = _check_number(pv["min_sweep_usdt"], "profit_vault.min_sweep_usdt", min_val=1.0, max_val=100000.0)
+    if "min_remaining_futures_usdt" in pv:
+        pv["min_remaining_futures_usdt"] = _check_number(
+            pv["min_remaining_futures_usdt"], "profit_vault.min_remaining_futures_usdt", min_val=0.0, max_val=1000000.0
+        )
 
     return merged
 

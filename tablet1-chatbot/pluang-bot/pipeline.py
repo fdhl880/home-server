@@ -2142,13 +2142,67 @@ def layer1_scanning(symbol: str):
 # LAPISAN 2: SETUP HUNTER (Identifikasi Pola & Strategi)
 # ===========================================================================
 _BTC_MACRO_CACHE = {"ts": 0.0, "data": {}}
+_BTC_DAILY_CACHE = {"ts": 0.0, "data": {}}
+
+
+def _get_btc_daily_regime() -> dict:
+    """Cached 15-min BTC Daily HTF trend (SMA50 / SMA200 / RSI14) to prevent counter-trend overtrading in bear/bull crashes."""
+    now = time.time()
+    if (now - float(_BTC_DAILY_CACHE.get("ts") or 0.0)) < 900.0 and _BTC_DAILY_CACHE.get("data"):
+        return dict(_BTC_DAILY_CACHE["data"])
+    out = {
+        "btc_daily_regime": "UNKNOWN",
+        "btc_daily_price": 0.0,
+        "btc_daily_sma50": 0.0,
+        "btc_daily_sma200": 0.0,
+        "btc_daily_vs_sma50_pct": 0.0,
+        "btc_daily_vs_sma200_pct": 0.0,
+        "btc_daily_rsi14": 50.0,
+    }
+    try:
+        kl_d = _fetch_binance_fapi_json("/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=210", timeout=3.0)
+        if isinstance(kl_d, list) and len(kl_d) >= 55:
+            cl_d = [float(x[4]) for x in kl_d if len(x) > 4 and float(x[4]) > 0]
+            if len(cl_d) >= 55:
+                px = cl_d[-1]
+                sma50 = sum(cl_d[-50:]) / 50.0
+                sma200 = sum(cl_d[-200:]) / 200.0 if len(cl_d) >= 200 else sum(cl_d) / len(cl_d)
+                vs50 = round((px / sma50 - 1.0) * 100.0, 2) if sma50 > 0 else 0.0
+                vs200 = round((px / sma200 - 1.0) * 100.0, 2) if sma200 > 0 else 0.0
+                from market_data import calculate_rsi
+                rsi_d = round(float(calculate_rsi(cl_d, 14)), 1)
+                if vs50 <= -8.0 and vs200 <= -8.0:
+                    reg = "STRONG_BEAR"
+                elif vs50 < 0.0 and vs200 < 0.0:
+                    reg = "BEAR"
+                elif vs50 >= 8.0 and vs200 >= 8.0:
+                    reg = "STRONG_BULL"
+                elif vs50 > 0.0 and vs200 > 0.0:
+                    reg = "BULL"
+                else:
+                    reg = "NEUTRAL"
+                out = {
+                    "btc_daily_regime": reg,
+                    "btc_daily_price": round(px, 2),
+                    "btc_daily_sma50": round(sma50, 2),
+                    "btc_daily_sma200": round(sma200, 2),
+                    "btc_daily_vs_sma50_pct": vs50,
+                    "btc_daily_vs_sma200_pct": vs200,
+                    "btc_daily_rsi14": rsi_d,
+                }
+                _BTC_DAILY_CACHE["ts"] = now
+                _BTC_DAILY_CACHE["data"] = out
+    except Exception:
+        pass
+    return out
 
 
 def _get_btc_macro_context() -> dict:
-    """Cached 60s BTC 1h/4h/12h macro anchor so Layer 2, Layer 4 & Gate 12 know live market leader intraday direction."""
+    """Cached 60s BTC 1h/4h/12h + Daily HTF macro anchor so Layer 2, Layer 4 & Gate 12 know live market leader direction."""
     now = time.time()
     if (now - float(_BTC_MACRO_CACHE.get("ts") or 0.0)) < 60.0 and _BTC_MACRO_CACHE.get("data"):
         return dict(_BTC_MACRO_CACHE["data"])
+    daily_ctx = _get_btc_daily_regime()
     out = {
         "btc_1h_trend": "UNKNOWN",
         "btc_1h_pct": 0.0,
@@ -2159,6 +2213,7 @@ def _get_btc_macro_context() -> dict:
         "btc_below_ema20": False,
         "btc_ema9_gt_ema20": False,
         "btc_ema9_lt_ema20": False,
+        **daily_ctx,
     }
     try:
         kl_b = _fetch_binance_fapi_json("/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=26", timeout=2.5)
@@ -2192,6 +2247,7 @@ def _get_btc_macro_context() -> dict:
                     "btc_below_ema20": below_20,
                     "btc_ema9_gt_ema20": e9_gt_20,
                     "btc_ema9_lt_ema20": e9_lt_20,
+                    **daily_ctx,
                 }
                 _BTC_MACRO_CACHE["ts"] = now
                 _BTC_MACRO_CACHE["data"] = out
@@ -3319,6 +3375,46 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         f"BTC Macro Divergence: altcoin SHORT blocked during BTC bull rally "
                         f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
                     )
+
+            # 5) Daily BTC HTF Bear/Bull Counter-Trend Discipline Guard
+            # Prevents opening dead-cat-bounce LONG streaks during severe daily BTC bear crashes (or fading parabolic bull)
+            _btc_d_reg = str(_btc_m.get("btc_daily_regime") or "UNKNOWN").upper()
+            _btc_d_vs200 = float(_btc_m.get("btc_daily_vs_sma200_pct") or 0.0)
+            if result.get("status") == "APPROVED" and _btc_d_reg == "STRONG_BEAR" and direction == "LONG":
+                _strong_bull_reversal = _btc_above_20 and _btc_4h >= 0.80 and conf >= (current_min_confidence + 6) and rsi_1h <= 45.0
+                if not _strong_bull_reversal:
+                    result["status"] = "REJECTED"
+                    reasons.append(
+                        f"Daily BTC Bear Guard: counter-trend LONG blocked in BTC STRONG_BEAR "
+                        f"(vs200MA={_btc_d_vs200:+.1f}%, conf={conf:.0f} < {current_min_confidence + 6:.0f} or no confirmed 4H bull reversal)"
+                    )
+            elif result.get("status") == "APPROVED" and _btc_d_reg == "STRONG_BULL" and direction == "SHORT":
+                _strong_bear_reversal = _btc_below_20 and _btc_4h <= -0.80 and conf >= (current_min_confidence + 6) and rsi_1h >= 55.0
+                if not _strong_bear_reversal:
+                    result["status"] = "REJECTED"
+                    reasons.append(
+                        f"Daily BTC Bull Guard: counter-trend SHORT blocked in BTC STRONG_BULL "
+                        f"(vs200MA={_btc_d_vs200:+.1f}%, conf={conf:.0f} < {current_min_confidence + 6:.0f} or no confirmed 4H bear reversal)"
+                    )
+
+        # Gate 12f: High-Impact Macro Event Blackout Guard (FOMC Rate Decision / US CPI)
+        if result.get("status") == "APPROVED":
+            _mb_cfg = cfg.get("macro_event_blackout") if isinstance(cfg.get("macro_event_blackout"), dict) else {}
+            if bool(_mb_cfg.get("enabled", True)):
+                try:
+                    from features.macro_calendar import check_macro_event_blackout
+                    _mb_now = scan_data.get("_macro_blackout_now_ts")
+                    _mb_res = check_macro_event_blackout(
+                        now_ts=_mb_now,
+                        enabled=True,
+                        pre_event_hours=float(_mb_cfg.get("pre_event_hours", 4.0) or 4.0),
+                        post_event_hours=float(_mb_cfg.get("post_event_hours", 2.0) or 2.0),
+                    )
+                    if _mb_res.get("active"):
+                        result["status"] = "REJECTED"
+                        reasons.append(str(_mb_res.get("reason") or "Macro Event Blackout active"))
+                except Exception:
+                    pass
 
         # Gate 12e: Orthogonal Institutional Alpha Anti-Trap Vetoes (fires ONLY on live corroborated traps!)
         if result.get("status") == "APPROVED":

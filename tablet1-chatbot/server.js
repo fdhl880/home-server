@@ -170,7 +170,10 @@ const TRADING_CONFIG_NUM_SPECS = {
     max_concurrent_positions: { min: 1, max: 20, int: true },
     max_daily_trades: { min: 1, max: 200, int: true },
     all_in_balance_fraction: { min: 0.05, max: 0.98 },
-    tp1_close_pct: { min: 1, max: 100 }
+    tp1_close_pct: { min: 1, max: 100 },
+    maker_gtx_cycles: { min: 1, max: 5, int: true },
+    maker_gtx_poll_sec: { min: 0.05, max: 5.0 },
+    maker_max_spread_bps_for_taker_fallback: { min: 0.5, max: 100.0 }
 };
 
 const TRADING_CONFIG_ENUM_SPECS = {

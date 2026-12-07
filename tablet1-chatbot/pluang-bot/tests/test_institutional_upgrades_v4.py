@@ -1323,6 +1323,141 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                 at._MONITOR_AI_CACHE.clear()
                 at._MONITOR_AI_CACHE.update(orig_cache)
 
+    def test_pillar8_payoff_maker_blackout_daily_btc_and_physical_vault_sweep(self):
+        """
+        Verify Dec 7 dual-package upgrades:
+        1) Gigi 1 remains 20x ALL_IN while Sniper payoff targets let winners run (BE=1.0R, TP1=1.25R 35%, SL-lock=+0.55R, TP2=2.25R)
+        2) Macro Event Blackout Guard blocks entries inside -4h/+2h FOMC window and allows outside
+        3) Daily BTC STRONG_BEAR Guard blocks weak counter-trend altcoin LONGs while permitting SHORTs
+        4) Smart Maker-First GTX supports 3 cycles + wide-spread taker-fallback protection
+        5) ProfitRatchetVault + HardRiskEngine + auto_trader physical Futures -> Spot auto-sweep (flat-only, no double deduction)
+        """
+        import config_schema
+        import pipeline as pl
+        import auto_trader as at
+        from datetime import datetime, timezone
+        from features.macro_calendar import check_macro_event_blackout
+        from risk.engine import HardRiskEngine
+        from risk.vault import ProfitRatchetVault
+        from binance_futures import BinanceFuturesClient
+
+        # 1) Live trading_config.json preserves Gear 1 20x ALL_IN + upgraded positive-skew Sniper payoff
+        cfg_path = os.path.join(BOT_DIR, "trading_config.json")
+        live_cfg = config_schema.load_trading_config(cfg_path)
+        self.assertEqual(live_cfg["fixed_leverage"], 20)
+        self.assertEqual(live_cfg["sizing_mode"], "ALL_IN")
+        self.assertEqual(live_cfg["maker_gtx_cycles"], 3)
+        sn = live_cfg["sniper_75_mode"]
+        self.assertAlmostEqual(sn["stage0_be_trigger_r"], 1.00)
+        self.assertAlmostEqual(sn["tp1_lock_trigger_r"], 1.25)
+        self.assertAlmostEqual(sn["tp1_partial_close_pct"], 0.35)
+        self.assertAlmostEqual(sn["sl_lock_after_tp1_r"], 0.55)
+        self.assertAlmostEqual(sn["tp2_runner_target_r"], 2.25)
+
+        # 2) Macro Event Blackout (FOMC Dec 9 2026 19:00 UTC)
+        fomc_pre_2h = datetime(2026, 12, 9, 17, 0, tzinfo=timezone.utc).timestamp()
+        fomc_safe = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc).timestamp()
+        blk_on = check_macro_event_blackout(now_ts=fomc_pre_2h, pre_event_hours=4.0, post_event_hours=2.0)
+        blk_off = check_macro_event_blackout(now_ts=fomc_safe, pre_event_hours=4.0, post_event_hours=2.0)
+        self.assertTrue(blk_on["active"])
+        self.assertIn("FOMC", blk_on["reason"])
+        self.assertFalse(blk_off["active"])
+
+        # Gate 12f rejects APPROVED trade inside FOMC blackout window
+        def _base_gate_inputs(direction="LONG", conf=71, btc_daily_regime="NEUTRAL", now_ts=fomc_safe):
+            entry = 100.0
+            sl = 98.8 if direction == "LONG" else 101.2
+            tp = 102.8 if direction == "LONG" else 97.2
+            trend_lbl = "BULLISH" if direction == "LONG" else "BEARISH"
+            res = {
+                "status": "APPROVED", "direction": direction, "confidence_score": conf,
+                "entry_price": entry, "stop_loss": sl, "take_profit": tp,
+                "risk_reward_ratio": "1:2.33", "final_reason": "",
+            }
+            setup = {"direction": direction, "setup_name": "EMA_PULLBACK_ENTRY", "confluence_count": 3}
+            plan = {"action": direction, "entry_price": entry, "stop_loss": sl, "take_profit": tp, "risk_reward_ratio": "1:2.33"}
+            risk = {"total_score": 7, "max_score": 8, "critical_failures": []}
+            mp = {
+                "p_math_pct": 74.0, "hurst_exponent": 0.58, "adx_14": 28.0,
+                "statistical_regime": "TREND_BULL" if direction == "LONG" else "TREND_BEAR",
+                "spread_bps": 1.2, "bb_pct_b": 0.45,
+            }
+            scan = {
+                "symbol": "SOL-USD",
+                "price": entry,
+                "rsi_14_1h": 50.0,
+                "atr_pct": 1.1,
+                "ema_trend_1h": trend_lbl,
+                "trend_1h": trend_lbl,
+                "trend_4h": trend_lbl,
+                "bollinger_1h": {"percent_b": 0.45},
+                "quant_factors": {"composite_quant_score": 58.0 if direction == "LONG" else 42.0},
+                "btc_macro": {
+                    "btc_1h_trend": "NEUTRAL", "btc_1h_pct": 0.1, "btc_4h_pct": 0.2, "btc_12h_pct": 0.3,
+                    "btc_rsi_1h": 50.0, "btc_above_ema20": True, "btc_below_ema20": False,
+                    "btc_daily_regime": btc_daily_regime, "btc_daily_vs_sma200_pct": -33.0 if btc_daily_regime == "STRONG_BEAR" else 0.0,
+                },
+                "_macro_blackout_now_ts": now_ts,
+                "math_proof": mp,
+            }
+            mdata = {
+                "current_price": entry, "live_price": entry, "ema_trend": trend_lbl,
+                "math_proof": mp, "_micro_15m": {"available": False}, "microstructure_risk": {},
+            }
+            return res, setup, plan, risk, scan, mdata
+
+        r_blk, s_blk, p_blk, rk_blk, sc_blk, md_blk = _base_gate_inputs(now_ts=fomc_pre_2h)
+        out_blk = pl._apply_safety_gates(r_blk, s_blk, p_blk, rk_blk, sc_blk, md_blk)
+        self.assertEqual(out_blk["status"], "REJECTED")
+        self.assertIn("Macro Event Blackout", str(out_blk.get("final_reason", "")))
+
+        # 3) Daily BTC STRONG_BEAR blocks weak counter-trend altcoin LONG, allows SHORT
+        r_lb, s_lb, p_lb, rk_lb, sc_lb, md_lb = _base_gate_inputs(direction="LONG", conf=70, btc_daily_regime="STRONG_BEAR")
+        out_lb = pl._apply_safety_gates(r_lb, s_lb, p_lb, rk_lb, sc_lb, md_lb)
+        self.assertEqual(out_lb["status"], "REJECTED")
+        self.assertIn("Daily BTC Bear Guard", str(out_lb.get("final_reason", "")))
+
+        r_sb, s_sb, p_sb, rk_sb, sc_sb, md_sb = _base_gate_inputs(direction="SHORT", conf=70, btc_daily_regime="STRONG_BEAR")
+        out_sb = pl._apply_safety_gates(r_sb, s_sb, p_sb, rk_sb, sc_sb, md_sb)
+        self.assertEqual(out_sb["status"], "APPROVED", f"Trend-aligned SHORT in STRONG_BEAR must pass: {out_sb.get('final_reason')}")
+
+        # 4) Physical Futures -> Spot Auto-Sweep (flat only, no double vault deduction, handles permission_denied)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            vpath = os.path.join(tmp, "vault_state.json")
+            epath = os.path.join(tmp, "hard_risk_state.json")
+            vault = ProfitRatchetVault(initial_equity=100.0, state_path=vpath, persist=True)
+            upd = vault.update_equity(120.0)  # +20% >= +15% -> locks 35% of $20 = $7.00
+            self.assertTrue(upd["ratcheted"])
+            self.assertAlmostEqual(vault.locked_profit_vault_usdt, 7.0, places=4)
+
+            eng = HardRiskEngine(config=live_cfg, vault=vault)
+            eng.daily_start_equity = 120.0
+            eng.current_equity = 120.0
+            sw = eng.record_vault_physical_sweep(7.0, tran_id="SWEEP_9001")
+            self.assertTrue(sw["vault_sweep"]["swept"])
+            self.assertAlmostEqual(vault.locked_profit_vault_usdt, 0.0, places=4)
+            self.assertAlmostEqual(vault.swept_to_spot_total_usdt, 7.0, places=4)
+            self.assertAlmostEqual(vault.high_water_mark_equity, 113.0, places=4)
+            self.assertAlmostEqual(eng.daily_start_equity, 113.0, places=4)
+
+            # BinanceFuturesClient.transfer_futures_to_spot parses SAPI success & permission_denied cleanly
+            cli = BinanceFuturesClient(api_key="k", api_secret="s")
+            cli.time_offset = 0
+            cli._last_time_sync_ts = time.time()
+            ok_resp = MagicMock(status_code=200, content=b'{"tranId": 555123}')
+            ok_resp.json.return_value = {"tranId": 555123}
+            with patch.object(cli.session, "post", return_value=ok_resp):
+                tr_ok = cli.transfer_futures_to_spot(7.0, asset="USDT")
+            self.assertTrue(tr_ok["ok"])
+            self.assertEqual(tr_ok["tranId"], "555123")
+
+            deny_resp = MagicMock(status_code=401, content=b'{"code":-2015,"msg":"Invalid API-key, IP, or permissions"}')
+            deny_resp.json.return_value = {"code": -2015, "msg": "Invalid API-key, IP, or permissions"}
+            with patch.object(cli.session, "post", return_value=deny_resp):
+                tr_deny = cli.transfer_futures_to_spot(7.0, asset="USDT")
+            self.assertFalse(tr_deny["ok"])
+            self.assertTrue(tr_deny.get("permission_denied"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

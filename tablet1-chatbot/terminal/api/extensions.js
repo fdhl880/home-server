@@ -17,6 +17,7 @@ const edgarP = require('./providers/edgar_fundamentals');
 const newsP = require('./providers/news');
 const U = require('./util');
 const { buildPersonalCfoReportPdf } = require('./pdf');
+const wealthAlloc = require('./wealth_allocator');
 
 function buildWarrenBuffettPlan(monthlyIncomeRaw = 1000000) {
   const income = Math.max(100000, Math.round(Number(monthlyIncomeRaw) || 1000000));
@@ -926,6 +927,7 @@ function mountTerminalExtensions(app, deps) {
     const vaultState = safeReadJson(path.join(resultsDir, 'vault_state.json'), {}) || {};
     const botWalletUsd = Number(autoState.binance_wallet_balance_usdt || 0);
     const botVaultUsd = Number(vaultState.locked_profit_vault_usdt || 0);
+    const botSweptSpotUsd = Number(vaultState.swept_to_spot_total_usdt || 0);
     const fxIdr = (Number(liveFxIdr) > 10000 && Number(liveFxIdr) < 50000)
       ? Number(liveFxIdr)
       : ((typeof getUsdIdr === 'function' && Number(getUsdIdr()) > 10000) ? Number(getUsdIdr()) : (agg.DEFAULT_USD_IDR || 18218));
@@ -1214,7 +1216,9 @@ function mountTerminalExtensions(app, deps) {
         walletUsd: botWalletUsd,
         walletIdr: botWalletIdr,
         vaultUsd: botVaultUsd,
-        vaultIdr: Math.round(botVaultUsd * fxIdr)
+        vaultIdr: Math.round(botVaultUsd * fxIdr),
+        sweptSpotUsd: botSweptSpotUsd,
+        sweptSpotIdr: Math.round(botSweptSpotUsd * fxIdr)
       },
       familyOffice: {
         healthScore,
@@ -1336,7 +1340,13 @@ function mountTerminalExtensions(app, deps) {
     } else if (/futures|trading|leverage|binance|risiko|risk/i.test(q)) {
       verdict = r.riskCapitalPct > 35 && r.emergencyRunwayMonths < 3 ? 'RISK REDUCTION ADVISED' : 'RISK EXPOSURE MONITORED';
       recommendation = `Live Binance Futures accounts for ${r.riskCapitalPct.toFixed(1)}% (${fmtIdrShort(bs.tradingRiskCapitalIdr)}) of Total Assets (${fmtIdrShort(bs.totalAssetsIdr)}), with Emergency Runway at ${r.emergencyRunwayMonths.toFixed(1)} months. Wall Street Family Office rule: keep >= 6 months operating cash (${fmtIdrShort(bs.emergencyTarget6mIdr)}) protected outside leveraged trading and sweep realized trading profits into Emergency/Investment Vaults.`;
-    } else if (/10\s*jt|10\s*juta|100\s*jt|1\s*m|target|kaya|cepat|invest/i.test(q)) {
+    } else if (/alokasi|kemana|ke mana|taruh|saham|emas|sbn|rdpu|btc|crypto|investasi|invest/i.test(q)) {
+      const marketSnap = { source: 'LIVE_SUMMARY', symbols: {} };
+      const alloc = wealthAlloc.buildSmartCapitalAllocation({ summary, marketSnap });
+      const topPillars = (alloc.pillars || []).map(p => `${p.name} ${p.targetPct}% (${fmtIdrShort(p.monthlyIdr)}/bln — ${p.actionBadge})`).join('; ');
+      verdict = `SMART CAPITAL ALLOCATOR (${alloc.stage.code})`;
+      recommendation = `${alloc.stage.ruleId} Alokasi investasi produktif (${fmtIdrShort(alloc.stage.investMonthlyIdr)}/bln) pada rezim ${alloc.macro.title}: ${topPillars}.`;
+    } else if (/10\s*jt|10\s*juta|100\s*jt|1\s*m|target|kaya|cepat/i.test(q)) {
       const m10 = (summary.milestones || [])[0] || {};
       const turbo = (fo.stressTests || []).find(x => x.id === 'TURBO_DISCIPLINE') || {};
       verdict = 'WEALTH ACCELERATION PLAN';
@@ -1396,6 +1406,23 @@ function mountTerminalExtensions(app, deps) {
     const fin = loadFinance();
     const liveFx = await resolveLiveFxIdr();
     res.json({ ok: true, data: { ...fin, summary: computeFinanceSummary(fin, liveFx) } });
+  });
+
+  // Live Smart Capital Allocator & Monte Carlo Wealth Engine (Technical + Fundamental + Macro)
+  app.get('/api/finance/allocator', async (req, res) => {
+    try {
+      const fin = loadFinance();
+      const liveFx = await resolveLiveFxIdr();
+      const summary = computeFinanceSummary(fin, liveFx);
+      const rawOverride = req.query && req.query.monthlyInvestIdr ? Number(req.query.monthlyInvestIdr) : null;
+      const monthlyOverrideIdr = (Number.isFinite(rawOverride) && rawOverride >= 50000 && rawOverride <= 1e11) ? rawOverride : null;
+      const force = String((req.query && req.query.refresh) || '') === '1';
+      const marketSnap = await wealthAlloc.fetchLiveMultiAssetSnapshot({ testMode, force });
+      const allocation = wealthAlloc.buildSmartCapitalAllocation({ summary, marketSnap, monthlyOverrideIdr });
+      res.json({ ok: true, data: allocation, summary });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: 'Failed generating live Smart Capital Allocation' });
+    }
   });
 
   app.post('/api/finance/buffett-apply', async (req, res) => {

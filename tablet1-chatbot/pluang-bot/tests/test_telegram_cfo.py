@@ -71,6 +71,31 @@ class TestTelegramCfoParser(unittest.TestCase):
         self.assertEqual(bill["amountIdr"], 65000)
         self.assertEqual(bill["dueDay"], 25)
 
+    def test_alokasi_command_and_natural_language(self):
+        a1 = cfo.parse_finance_chat("/alokasi")
+        self.assertEqual(a1["action"], "ALLOCATOR")
+        a2 = cfo.parse_finance_chat("/alokasi 1.5jt")
+        self.assertEqual(a2["action"], "ALLOCATOR")
+        self.assertEqual(a2["amount"], 1500000)
+        a3 = cfo.parse_finance_chat("arah investasi bulan ini")
+        self.assertEqual(a3["action"], "ALLOCATOR")
+        a4 = cfo.parse_finance_chat("invest kemana 500rb")
+        self.assertEqual(a4["action"], "ALLOCATOR")
+        self.assertEqual(a4["amount"], 500000)
+
+        sample_alloc = {
+            "macro": {"title": "Higher-for-Longer", "dxy": 104.6, "us10yPct": 5.02, "usdIdr": 18385, "biRatePct": 6.0},
+            "stage": {"label": "Stage 1", "emergencySharePct": 65, "investSharePct": 35, "emergencyMonthlyIdr": 260000, "investMonthlyIdr": 140000},
+            "pillars": [{"name": "RDPU & SBN", "targetPct": 35, "monthlyIdr": 49000, "actionBadge": "PRIORITAS #1", "priceLabel": "Yield 6.5%", "technicalNote": "Stabil"}],
+            "monteCarlo": {"inflationAnnualPct": 3.2, "projections": [{"years": 5, "real": {"p10Idr": 20000000, "p50Idr": 27000000, "p90Idr": 35000000}}]},
+            "upcomingMacroEvents": [{"name": "FOMC Rate Decision", "hoursToEvent": 48.0}],
+        }
+        msg = cfo.format_allocator_message(sample_alloc)
+        self.assertIn("SMART CAPITAL ALLOCATOR", msg)
+        self.assertIn("RDPU &amp; SBN", msg)
+        self.assertIn("Monte Carlo 5 Thn", msg)
+        self.assertIn("FOMC Rate Decision", msg)
+
     def test_does_not_hijack_crypto_commands(self):
         self.assertIsNone(cfo.parse_finance_chat("/btc"))
         self.assertIsNone(cfo.parse_finance_chat("/scan sol"))

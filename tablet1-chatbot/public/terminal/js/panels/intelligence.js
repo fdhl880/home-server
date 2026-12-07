@@ -1643,14 +1643,42 @@ export function mountFIN(body, ctx) {
   const sc = h('div', { class: 'pb' });
   body.append(tb, sc);
 
-  let tab = 'DASH'; // 'DASH' | 'BS' | 'BILLS' | 'BUFFETT' | 'BUDGET' | 'HIST'
+  let tab = 'DASH'; // 'DASH' | 'ALLOC' | 'BS' | 'BILLS' | 'BUFFETT' | 'BUDGET' | 'HIST'
   let finData = null;
+  let allocData = null;
+  let allocLoading = false;
+  let allocMonthlyOverride = '';
   let historyFilter = 'ALL';
   let statusNote = '';
   let cfoMemo = null;
   let cfoLoading = false;
   let cfoQueryDraft = '';
   let unmounted = false;
+
+  async function loadAllocator({ force = false, monthlyInvestIdr = '' } = {}) {
+    allocLoading = true;
+    renderBody();
+    try {
+      const qs = new URLSearchParams();
+      if (force) qs.set('refresh', '1');
+      if (monthlyInvestIdr && Number(monthlyInvestIdr) >= 50000) qs.set('monthlyInvestIdr', String(Math.round(Number(monthlyInvestIdr))));
+      const qstr = qs.toString() ? `?${qs.toString()}` : '';
+      const r = await apiFetch(`/api/finance/allocator${qstr}`, { cache: 'no-store' }, 20000);
+      if (unmounted) return;
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok) {
+        allocData = j.data;
+        if (j.summary && finData) finData.summary = j.summary;
+      } else {
+        statusNote = 'Allocator error: ' + ((j && j.error) || `HTTP ${r.status}`);
+      }
+    } catch (e) {
+      statusNote = 'Allocator error: ' + e.message;
+    } finally {
+      allocLoading = false;
+      if (!unmounted) renderBody();
+    }
+  }
 
   async function downloadFinPdf(url, fallbackName = 'Bloomberg_FamilyOffice_CFO_Report.pdf') {
     try {
@@ -1804,6 +1832,7 @@ export function mountFIN(body, ctx) {
         h('div', { style: 'color:#5aa9ff;font-weight:700;margin-bottom:4px', text: 'C. FUNGSI TIAP TAB' }),
         h('div', { style: 'display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:11px' },
           h('b', { style: 'color:#ffb000', text: 'CFO DESK' }), h('span', { text: 'Ringkasan utama, 4 Officer Tim Keuangan, kotak tanya CFO, input transaksi/transfer, grafik 14 hari.' }),
+          h('b', { style: 'color:#00d26a', text: 'INVEST PLAN' }), h('span', { text: 'Smart Capital Allocator LIVE (Teknikal + Fundamental + Makro): alokasi stage-aware, skor 5 kelas aset, Monte Carlo daya beli riil, & radar FOMC/CPI.' }),
           h('b', { style: 'color:#ffb000', text: 'BALANCE SHEET' }), h('span', { text: 'Neraca sejati: saldo tiap rekening/vault, aset luar (emas/RDPU/barang), hutang/cicilan, rasio utang & risiko Futures.' }),
           h('b', { style: 'color:#ffb000', text: 'BILLS & STRESS' }), h('span', { text: 'Daftar tagihan rutin bulanan (bayar 1 klik) + simulasi Stress-Test 4 skenario & log hari jebol budget.' }),
           h('b', { style: 'color:#ffb000', text: 'BUFFETT PLAN' }), h('span', { text: 'Pembagi otomatis 40% Pay-Yourself-First / 60% Operasional + kurva compounding 1–10 tahun.' }),
@@ -1820,6 +1849,7 @@ export function mountFIN(body, ctx) {
     tb.append(
       h('span', { class: 'lbl', text: 'FAMILY OFFICE (FIN):' }),
       h('button', { class: tab === 'DASH' ? 'on' : '', text: 'CFO DESK', onclick: () => { tab = 'DASH'; renderToolbar(); renderBody(); } }),
+      h('button', { class: tab === 'ALLOC' ? 'on' : '', style: tab === 'ALLOC' ? '' : 'color:#00d26a;border-color:#00d26a88;font-weight:700', text: 'INVEST PLAN', onclick: () => { tab = 'ALLOC'; renderToolbar(); if (!allocData && !allocLoading) loadAllocator(); else renderBody(); } }),
       h('button', { class: tab === 'BS' ? 'on' : '', text: 'BALANCE SHEET', onclick: () => { tab = 'BS'; renderToolbar(); renderBody(); } }),
       h('button', { class: tab === 'BILLS' ? 'on' : '', text: 'BILLS & STRESS', onclick: () => { tab = 'BILLS'; renderToolbar(); renderBody(); } }),
       h('button', { class: tab === 'BUFFETT' ? 'on' : '', text: 'BUFFETT PLAN', onclick: () => { tab = 'BUFFETT'; renderToolbar(); renderBody(); } }),
@@ -2135,6 +2165,128 @@ export function mountFIN(body, ctx) {
       });
       envCard.append(envGrid);
       sc.append(envCard);
+
+    } else if (tab === 'ALLOC') {
+      // LIVE SMART CAPITAL ALLOCATOR + TECHNICAL/FUNDAMENTAL MATRIX + MONTE CARLO REAL-RETURN
+      if (allocLoading && !allocData) {
+        sc.append(h('div', { class: 'xcard xcard-hi', style: 'padding:14px;color:var(--amber)' }, 'Loading Live Macro, Multi-Asset Technical/Fundamental Signals & 500-Path Monte Carlo...'));
+        return;
+      }
+      if (!allocData) {
+        sc.append(h('div', { class: 'xcard', style: 'padding:14px' },
+          h('button', { class: 'on', text: 'LOAD LIVE SMART CAPITAL ALLOCATOR', onclick: () => loadAllocator({ force: true }) })
+        ));
+        return;
+      }
+      const mc = allocData.macro || {};
+      const stg = allocData.stage || {};
+      const mcs = allocData.monteCarlo || {};
+      const pillars = Array.isArray(allocData.pillars) ? allocData.pillars : [];
+      const alerts = Array.isArray(allocData.driftAlerts) ? allocData.driftAlerts : [];
+      const evs = Array.isArray(allocData.upcomingMacroEvents) ? allocData.upcomingMacroEvents : [];
+
+      const capInp = h('input', {
+        type: 'number',
+        value: String(allocMonthlyOverride || stg.monthlyCapitalIdr || 400000),
+        min: '50000',
+        step: '50000',
+        style: 'width:155px;font-weight:700;font-size:12px'
+      });
+
+      sc.append(h('div', { class: 'xcard xcard-hi', style: 'margin-bottom:8px' },
+        h('div', { class: 'xsec-hd' },
+          h('span', { text: `SMART CAPITAL ALLOCATOR // ${mc.title || mc.regime || 'LIVE MACRO'}` }),
+          h('span', { class: 'up', text: `${allocData.marketSource || 'LIVE'} (${allocData.liveSymbolsCount || 0} FEEDS)` })
+        ),
+        h('div', { style: 'padding:8px;font-size:11px;line-height:1.5;color:#dce4ee' },
+          h('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px;font-family:monospace;font-size:11px' },
+            h('span', { style: 'color:#ffb000', text: `DXY: ${mc.dxy ?? '-'}` }),
+            h('span', { style: 'color:#ff7b72', text: `US10Y: ${mc.us10yPct ?? '-'}%` }),
+            h('span', { style: 'color:#5aa9ff', text: `USD/IDR: Rp ${Math.round(mc.usdIdr || 0).toLocaleString('id-ID')} (${mc.usdIdr1yPct >= 0 ? '+' : ''}${mc.usdIdr1yPct ?? 0}% 1Y)` }),
+            h('span', { style: 'color:#00d26a', text: `BI Rate: ${mc.biRatePct ?? 6}% | SBN 10Y: ${mc.sbn10yYieldPct ?? 7.88}%` }),
+            h('span', { style: 'color:#9aa0a6', text: `Inflasi ID: ~${mc.inflationIdPct ?? 3.2}%` })
+          ),
+          h('div', { style: 'color:#c9d1d9;margin-bottom:8px', text: mc.summaryId || '' }),
+          h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+            h('span', { class: 'lbl', text: 'MODAL TABUNG/INVEST BULANAN (IDR):' }),
+            capInp,
+            h('button', { class: 'on', style: 'background:#00d26a;color:#000;border-color:#00d26a;font-weight:700', text: 'HITUNG ALOKASI', onclick: () => { allocMonthlyOverride = capInp.value; loadAllocator({ monthlyInvestIdr: capInp.value }); } }),
+            h('button', { style: 'color:#00e5ff;border-color:#00e5ff88', text: allocLoading ? 'REFRESHING...' : 'REFRESH LIVE DATA', onclick: () => loadAllocator({ force: true, monthlyInvestIdr: capInp.value }) })
+          )
+        )
+      ));
+
+      // Stage-Aware Split Banner
+      sc.append(h('div', { class: 'xcard', style: 'margin-bottom:8px;border-left:3px solid #00e5ff' },
+        h('div', { class: 'xsec-hd' },
+          h('span', { style: 'color:#00e5ff', text: `STAGE-AWARE CAPITAL ROUTING: ${stg.label || stg.code || ''}` }),
+          h('span', { class: 'am', text: `DARURAT ${stg.emergencySharePct || 0}% (${fmtIdr(stg.emergencyMonthlyIdr || 0)}) | INVEST ${stg.investSharePct || 0}% (${fmtIdr(stg.investMonthlyIdr || 0)})` })
+        ),
+        h('div', { style: 'padding:6px 8px;font-size:11px;color:#dce4ee', text: stg.ruleId || '' })
+      ));
+
+      // 5-Pillar Live Multi-Asset Technical & Fundamental Matrix
+      const pTbl = h('table', { class: 't', style: 'margin-bottom:8px' },
+        h('thead', null, h('tr', null, [
+          'Kelas Aset & Instrumen', 'Harga / Yield Live', 'Target %', 'Alokasi / Bln', 'Sinyal Aksi', 'Analisis Teknikal & Fundamental'
+        ].map(x => h('th', { text: x })))),
+        h('tbody', null, pillars.map(p => {
+          const pillCls = p.actionTone === 'ok' ? 'ok' : (p.actionTone === 'no' ? 'no' : 'warn');
+          return h('tr', null,
+            h('td', { class: 'l' },
+              h('div', { class: 'am sym', style: 'font-weight:700', text: p.name }),
+              h('div', { class: 'mu', style: 'font-size:10px', text: p.instruments || '' })
+            ),
+            h('td', { class: 'l sym', style: 'font-size:10.5px', text: p.priceLabel || '-' }),
+            h('td', { class: 'r am sym', style: 'font-weight:700', text: `${p.targetPct}%` }),
+            h('td', { class: 'r up sym', style: 'font-weight:700', text: fmtIdr(p.monthlyIdr) }),
+            h('td', null, h('span', { class: `xpill ${pillCls}`, text: p.actionBadge || 'DCA' })),
+            h('td', { class: 'l', style: 'font-size:10.5px;line-height:1.45;color:#cfd6df' },
+              h('div', { text: `Tech: ${p.technicalNote || '-'}` }),
+              h('div', { style: 'color:#9db4c8', text: `Fund: ${p.fundamentalNote || '-'}` })
+            )
+          );
+        }))
+      );
+      sc.append(pTbl);
+
+      // Monte Carlo Real-Return Simulation + Drift & Macro Event Radar side-by-side
+      const mcProjs = Array.isArray(mcs.projections) ? mcs.projections : [];
+      const mcCard = h('div', { class: 'xcard', style: 'margin-bottom:0' },
+        h('div', { class: 'xsec-hd' },
+          h('span', { text: `MONTE CARLO (${mcs.paths || 500} PATHS — REAL PURCHASING POWER)` }),
+          h('span', { class: 'up', text: `E[R] ${mcs.expectedAnnualReturnPct || 0}% | REAL ${mcs.realExpectedCagrPct || 0}% | VOL ${mcs.annualVolatilityPct || 0}%` })
+        ),
+        h('table', { class: 't' },
+          h('thead', null, h('tr', null, ['Horizon', 'Modal Pokok', 'P10 Bear (Riil)', 'P50 Median (Riil)', 'P90 Bull (Riil)', 'P(>=10Jt)'].map(x => h('th', { text: x })))),
+          h('tbody', null, mcProjs.map(pr => h('tr', null,
+            h('td', { class: 'am sym', text: `${pr.years} Thn` }),
+            h('td', { class: 'r mu', text: fmtIdr(pr.principalIdr) }),
+            h('td', { class: 'r dn', text: fmtIdr(pr.real && pr.real.p10Idr) }),
+            h('td', { class: 'r up sym', style: 'font-weight:700', text: fmtIdr(pr.real && pr.real.p50Idr) }),
+            h('td', { class: 'r lb', text: fmtIdr(pr.real && pr.real.p90Idr) }),
+            h('td', { class: 'r am', text: `${pr.probHit10M}%` })
+          )))
+        )
+      );
+
+      const alertCard = h('div', { class: 'xcard', style: 'margin-bottom:0' },
+        h('div', { class: 'xsec-hd' },
+          h('span', { text: 'PORTFOLIO DRIFT, FUTURES CAP & MACRO EVENT RADAR' }),
+          h('span', { class: (allocData.futuresRiskCap && allocData.futuresRiskCap.withinLimit) ? 'up' : 'dn', text: `FUTURES CAP: ${Number((allocData.futuresRiskCap && allocData.futuresRiskCap.currentPct) || 0).toFixed(1)}% / 10%` })
+        ),
+        h('div', { style: 'padding:6px 8px;font-size:11px;line-height:1.5' },
+          ...alerts.map(al => h('div', { style: 'margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #1e2736' },
+            h('div', { style: `font-weight:700;color:${al.severity === 'CRITICAL' ? '#ff5a52' : (al.severity === 'WARN' ? '#ffb000' : '#00d26a')}`, text: `[${al.severity}] ${al.title}` }),
+            h('div', { style: 'color:#c9d1d9', text: al.detail })
+          )),
+          evs.length ? h('div', { style: 'margin-top:4px' },
+            h('div', { class: 'lbl', style: 'margin-bottom:3px', text: 'UPCOMING HIGH-IMPACT MACRO CALENDAR (UTC):' }),
+            ...evs.map(ev => h('div', { style: `font-family:monospace;font-size:10.5px;color:${ev.imminent ? '#ff7b72' : '#9aa0a6'}`, text: `• ${ev.name} — ${ev.utc} (${ev.hoursToEvent >= 0 ? `in ${ev.hoursToEvent}h` : `${Math.abs(ev.hoursToEvent)}h ago`})` }))
+          ) : null
+        )
+      );
+      sc.append(h('div', { class: 'xgrid2', style: 'margin-bottom:8px' }, mcCard, alertCard));
 
     } else if (tab === 'BS') {
       // WALL STREET PERSONAL BALANCE SHEET (MULTI-ACCOUNT VAULTS + ASSETS + LIABILITIES + SOLVENCY RATIOS)

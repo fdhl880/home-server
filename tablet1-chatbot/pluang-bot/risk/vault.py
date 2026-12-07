@@ -60,9 +60,11 @@ class ProfitRatchetVault:
         self.baseline_equity: float = float(initial_equity)
         self.high_water_mark_equity: float = float(initial_equity)
         self.locked_profit_vault_usdt: float = 0.0
+        self.swept_to_spot_total_usdt: float = 0.0
         self.net_transfers_usdt: float = 0.0
         self.ratchet_events: List[Dict[str, Any]] = []
         self.transfer_events: List[Dict[str, Any]] = []
+        self.sweep_events: List[Dict[str, Any]] = []
 
         loaded = self._load_state()
         if not self._state_corrupt:
@@ -104,11 +106,15 @@ class ProfitRatchetVault:
                 self.locked_profit_vault_usdt = float(
                     data.get("locked_profit_vault_usdt", self.locked_profit_vault_usdt)
                 )
+                self.swept_to_spot_total_usdt = float(
+                    data.get("swept_to_spot_total_usdt", self.swept_to_spot_total_usdt)
+                )
                 self.net_transfers_usdt = float(
                     data.get("net_transfers_usdt", self.net_transfers_usdt)
                 )
                 self.ratchet_events = list(data.get("ratchet_events", []))
                 self.transfer_events = list(data.get("transfer_events", []))
+                self.sweep_events = list(data.get("sweep_events", []))
                 return True
             return False
 
@@ -121,11 +127,13 @@ class ProfitRatchetVault:
                 "baseline_equity": round(self.baseline_equity, 6),
                 "high_water_mark_equity": round(self.high_water_mark_equity, 6),
                 "locked_profit_vault_usdt": round(self.locked_profit_vault_usdt, 6),
+                "swept_to_spot_total_usdt": round(self.swept_to_spot_total_usdt, 6),
                 "net_transfers_usdt": round(self.net_transfers_usdt, 6),
                 "ratchet_step_pct": self.ratchet_step_pct,
                 "lock_fraction": self.lock_fraction,
                 "ratchet_events": self.ratchet_events[-50:],
                 "transfer_events": self.transfer_events[-50:],
+                "sweep_events": self.sweep_events[-50:],
                 "updated_at": int(time.time()),
             }
             ok = atomic_write_json(self.state_path, payload, make_bak=True)
@@ -335,6 +343,52 @@ class ProfitRatchetVault:
                 "net_transfers_usdt": float(self.net_transfers_usdt),
             }
 
+    def record_physical_sweep(
+        self,
+        swept_usdt: float,
+        tran_id: str = "",
+        note: str = "",
+    ) -> Dict[str, Any]:
+        """
+        Record a completed physical Futures -> Spot transfer (`UMFUTURE_MAIN`) of
+        locked vault profits: deducts `swept_usdt` from `locked_profit_vault_usdt`
+        and adjusts `high_water_mark_equity`/`baseline_equity` identically to a
+        vault withdrawal while tracking cumulative `swept_to_spot_total_usdt`.
+        """
+        import math as _math
+
+        amt = float(swept_usdt)
+        if not _math.isfinite(amt) or amt <= 0.0:
+            raise ValueError(f"swept_usdt must be finite and > 0, got {swept_usdt!r}")
+
+        with self._lock:
+            tr = self.record_transfer(
+                delta_usdt=-amt,
+                note=note or f"PHYSICAL_SPOT_SWEEP_{tran_id}",
+                from_vault=True,
+            )
+            if not tr.get("recorded"):
+                return {**tr, "swept": False, "swept_to_spot_total_usdt": self.swept_to_spot_total_usdt}
+            self.swept_to_spot_total_usdt += amt
+            self.sweep_events.append({
+                "ts": int(time.time()),
+                "swept_usdt": round(amt, 6),
+                "tran_id": str(tran_id or ""),
+                "note": str(note or "")[:120],
+                "remaining_locked_usdt": round(self.locked_profit_vault_usdt, 6),
+                "swept_to_spot_total_usdt": round(self.swept_to_spot_total_usdt, 6),
+            })
+            self._save_state()
+            return {
+                "swept": True,
+                "swept_usdt": round(amt, 6),
+                "tran_id": str(tran_id or ""),
+                "locked_profit_vault_usdt": round(self.locked_profit_vault_usdt, 6),
+                "swept_to_spot_total_usdt": round(self.swept_to_spot_total_usdt, 6),
+                "high_water_mark_equity": round(self.high_water_mark_equity, 6),
+                "baseline_equity": round(self.baseline_equity, 6),
+            }
+
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
             if self.persist and self.state_path and os.path.exists(self.state_path):
@@ -342,6 +396,7 @@ class ProfitRatchetVault:
             return {
                 "locked_profit_vault_usdt": float(self.locked_profit_vault_usdt),
                 "locked_vault_usdt": float(self.locked_profit_vault_usdt),
+                "swept_to_spot_total_usdt": float(self.swept_to_spot_total_usdt),
                 "high_water_mark_equity": float(self.high_water_mark_equity),
                 "hwm_equity": float(self.high_water_mark_equity),
                 "baseline_equity": float(self.baseline_equity),
@@ -354,12 +409,14 @@ class ProfitRatchetVault:
         with self._lock:
             eq = float(new_equity if (new_equity is not None and new_equity > 0) else 0.0)
             self.locked_profit_vault_usdt = 0.0
+            self.swept_to_spot_total_usdt = 0.0
             self.initial_session_equity = eq
             self.baseline_equity = eq
             self.high_water_mark_equity = eq
             self.net_transfers_usdt = 0.0
             self.ratchet_events.clear()
             self.transfer_events.clear()
+            self.sweep_events.clear()
             if self.persist and self.state_path:
                 self._save_state()
             return self.get_status()

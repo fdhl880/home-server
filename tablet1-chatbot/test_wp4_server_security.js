@@ -777,6 +777,32 @@ async function run() {
             });
             assert.strictEqual(txBad.status, 400);
         });
+
+        await test('FIN Smart Capital Allocator (/api/finance/allocator): auth-protected, stage-aware, 5 pillars=100%, Monte Carlo real P10<=P50<=P90', async () => {
+            const unauthAlloc = await rawHttpRequest(port, { method: 'GET', reqPath: '/api/finance/allocator' });
+            assert.strictEqual(unauthAlloc.status, 401);
+
+            const authAlloc = await rawHttpRequest(port, {
+                method: 'GET',
+                reqPath: '/api/finance/allocator?monthlyInvestIdr=1000000',
+                headers: { 'X-Dash-Token': testToken }
+            });
+            assert.strictEqual(authAlloc.status, 200);
+            assert.strictEqual(authAlloc.json.ok, true);
+            const d = authAlloc.json.data;
+            assert.ok(d.macro && d.macro.regime);
+            assert.ok(d.stage && d.stage.monthlyCapitalIdr === 1000000);
+            assert.strictEqual(d.stage.emergencyMonthlyIdr + d.stage.investMonthlyIdr, 1000000);
+            assert.strictEqual(Array.isArray(d.pillars), true);
+            assert.strictEqual(d.pillars.length, 5);
+            const sumPct = d.pillars.reduce((s, p) => s + p.targetPct, 0);
+            const sumIdr = d.pillars.reduce((s, p) => s + p.monthlyIdr, 0);
+            assert.strictEqual(sumPct, 100);
+            assert.strictEqual(sumIdr, d.stage.investMonthlyIdr);
+            assert.ok(d.monteCarlo && d.monteCarlo.paths === 500);
+            const p5 = d.monteCarlo.projections.find(x => x.years === 5);
+            assert.ok(p5 && p5.real.p10Idr <= p5.real.p50Idr && p5.real.p50Idr <= p5.real.p90Idr);
+        });
     } finally {
         await closeServer(srv, ctx);
         fs.rmSync(env.tmpRoot, { recursive: true, force: true });

@@ -1044,6 +1044,75 @@ class BinanceFuturesClient:
                 }
         return res
 
+    def transfer_futures_to_spot(self, amount_usdt: float, asset: str = "USDT") -> dict:
+        """
+        Physical Profit Vault Auto-Sweep (UMFUTURE_MAIN):
+        Transfers realized locked USDT profit out of the USD-M Futures wallet directly
+        into the Binance Spot wallet via official SAPI Universal Transfer (`POST /sapi/v1/asset/transfer`).
+        Requires API key permission: 'Enable Universal Transfer'. Fails closed safely without
+        raising if permission is missing so the software vault lock remains intact.
+        """
+        try:
+            amt = round(float(amount_usdt), 4)
+        except (TypeError, ValueError):
+            return {"ok": False, "isError": True, "error": f"Invalid sweep amount: {amount_usdt!r}"}
+        if not math.isfinite(amt) or amt < 1.0:
+            return {"ok": False, "isError": True, "error": f"Sweep amount {amt} below $1.00 minimum"}
+        if not getattr(self, "api_key", "") or not getattr(self, "api_secret", ""):
+            return {"ok": False, "isError": True, "error": "Binance API credentials missing"}
+
+        sapi_hosts = [
+            "https://api.binance.com",
+            "https://api1.binance.com",
+            "https://api2.binance.com",
+            "https://api3.binance.com",
+        ]
+        last_err = None
+        for host in sapi_hosts:
+            try:
+                signed_params = self._sign({
+                    "type": "UMFUTURE_MAIN",
+                    "asset": str(asset or "USDT").upper(),
+                    "amount": f"{amt:.4f}",
+                })
+                url = f"{host}/sapi/v1/asset/transfer"
+                resp = self.session.post(
+                    url,
+                    headers={"X-MBX-APIKEY": self.api_key},
+                    params=signed_params,
+                    timeout=(getattr(self, "_connect_timeout", 5.0), 10.0),
+                )
+                data = resp.json() if resp.content else {}
+                if resp.status_code == 200 and isinstance(data, dict) and data.get("tranId") is not None:
+                    return {
+                        "ok": True,
+                        "tranId": str(data.get("tranId")),
+                        "amount_usdt": amt,
+                        "asset": str(asset or "USDT").upper(),
+                        "type": "UMFUTURE_MAIN",
+                        "host": host,
+                    }
+                code = data.get("code") if isinstance(data, dict) else resp.status_code
+                msg = data.get("msg", f"HTTP {resp.status_code}") if isinstance(data, dict) else f"HTTP {resp.status_code}"
+                if code in (-2015, -1002, -2014) or "permission" in str(msg).lower() or "authorized" in str(msg).lower():
+                    return {
+                        "ok": False,
+                        "isError": True,
+                        "permission_denied": True,
+                        "code": code,
+                        "error": str(msg),
+                    }
+                # Non-retryable business error (insufficient balance, invalid asset, etc.)
+                if isinstance(code, int) and code < 0 and code not in (-1001, -1007, -1021):
+                    return {"ok": False, "isError": True, "code": code, "error": str(msg)}
+                if code == -1021:
+                    self._sync_server_time()
+                last_err = f"{host}: {code} {msg}"
+            except Exception as exc:
+                last_err = f"{host}: {exc}"
+                continue
+        return {"ok": False, "isError": True, "isNetworkError": True, "error": last_err or "SAPI transfer failed"}
+
     def get_positions(self, symbol: str = None):
         """Get currently OPEN positions (positionAmt != 0)."""
         params = {}
@@ -2699,8 +2768,12 @@ class BinanceFuturesClient:
 
             if use_maker_first and depth_book.get("bids") and depth_book.get("asks"):
                 rem_qty = quantity
+                gtx_cycles = max(1, min(5, int(config.get("maker_gtx_cycles", 2) or 2)))
+                gtx_poll_sec = max(0.05, min(5.0, float(config.get("maker_gtx_poll_sec", 0.85) or 0.85)))
+                max_taker_spread_bps = float(config.get("maker_max_spread_bps_for_taker_fallback", 0.0) or 0.0)
+                latest_spread_bps = 0.0
 
-                for cycle in range(2):
+                for cycle in range(gtx_cycles):
                     if rem_qty * mark_price < min_notional and filled_qty_total > 0:
                         break
                     cycle_book = depth_book if cycle == 0 else (self.get_order_book(symbol, limit=5) or depth_book)
@@ -2708,6 +2781,8 @@ class BinanceFuturesClient:
                     asks_c = cycle_book.get("asks") or depth_book["asks"]
                     bb_px, bb_q = float(bids_c[0][0]), float(bids_c[0][1])
                     ba_px, ba_q = float(asks_c[0][0]), float(asks_c[0][1])
+                    if bb_px > 0 and ba_px > bb_px:
+                        latest_spread_bps = ((ba_px - bb_px) / ((ba_px + bb_px) * 0.5)) * 10000.0
                     chase_px = bb_px if direction == "LONG" else ba_px
                     if router is not None and cycle == 0:
                         opt = router.compute_optimal_offset(
@@ -2721,17 +2796,19 @@ class BinanceFuturesClient:
                             vpin_cdf=vpin_cdf,
                             tick_size=tick_sz,
                         )
-                        if not opt.get("allowed_passive_maker", True):
+                        # Only bail out of passive Maker on genuinely toxic flow (vpin_cdf >= 0.90)
+                        if not opt.get("allowed_passive_maker", True) and vpin_cdf >= 0.90:
                             break
-                        opt_px = float(opt.get("optimal_limit_price") or chase_px)
-                        # Cap passive Maker GTX offset to at most 1 tick behind top-of-book so orders actually fill Maker (0.02%)
-                        # instead of sitting 4-7 ticks deep and falling back to 0.05% Taker every time!
-                        if direction == "LONG":
-                            chase_px = max(opt_px, bb_px - tick_sz)
-                            chase_px = min(chase_px, bb_px)
-                        else:
-                            chase_px = min(opt_px, ba_px + tick_sz)
-                            chase_px = max(chase_px, ba_px)
+                        if opt.get("allowed_passive_maker", True):
+                            opt_px = float(opt.get("optimal_limit_price") or chase_px)
+                            # Cap passive Maker GTX offset to at most 1 tick behind top-of-book so orders actually fill Maker (0.02%)
+                            # instead of sitting 4-7 ticks deep and falling back to 0.05% Taker every time!
+                            if direction == "LONG":
+                                chase_px = max(opt_px, bb_px - tick_sz)
+                                chase_px = min(chase_px, bb_px)
+                            else:
+                                chase_px = min(opt_px, ba_px + tick_sz)
+                                chase_px = max(chase_px, ba_px)
 
                     chase_px = self.format_price(symbol, chase_px)
                     cycle_qty = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
@@ -2758,7 +2835,7 @@ class BinanceFuturesClient:
                     if oid:
                         term_status = None
                         for _poll in range(3):
-                            time.sleep(0.85)
+                            time.sleep(gtx_poll_sec)
                             qo = self.query_order(symbol, oid)
                             if isinstance(qo, dict) and not qo.get("isError"):
                                 order_res = qo
@@ -2819,7 +2896,9 @@ class BinanceFuturesClient:
                     execution_log["quantity"] = round(filled_qty_total, 8)
                     if weighted_fill_cost > 0:
                         execution_log["entry_price"] = round(weighted_fill_cost / filled_qty_total, 8)
-                elif rem_qty > 0 and not maker_only:
+                elif rem_qty > 0 and not maker_only and not (
+                    filled_qty_total <= 0 and max_taker_spread_bps > 0 and latest_spread_bps > max_taker_spread_bps
+                ):
                     rem_fmt = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
                     if rem_fmt * mark_price >= min_notional:
                         cap_bps = min(8.0, float(config.get("max_vwap_impact_bps", 8.0))) / 10000.0
