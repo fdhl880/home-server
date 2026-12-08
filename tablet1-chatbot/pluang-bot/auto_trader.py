@@ -2949,49 +2949,81 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
     }
     live_sources = 0
 
+    # Primary sub-second continuous WS L2 + AggTrade + ForceOrder microstructure when stream daemon is live!
+    ws_used_depth = False
+    ws_used_trades = False
     try:
-        book = bn_client.get_order_book(pair, limit=50) if bn_client and hasattr(bn_client, "get_order_book") else {}
-        if not book:
-            r_bk = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=50", timeout=2.5, verify=True)
-            if r_bk.status_code == 200:
-                book = r_bk.json()
-            elif r_bk.status_code in (418, 429):
-                logger.warning("Microstate depth HTTP %s on %s", r_bk.status_code, pair)
-        if book and book.get("bids") and book.get("asks"):
-            from features.microstructure import compute_multilevel_ofi
-            prev_bk = _PREV_DEPTH_BOOKS.get(pair, book)
-            ofi_res = compute_multilevel_ofi(prev_bk, book)
-            _PREV_DEPTH_BOOKS[pair] = book
-            micro["ofi_20"] = float(ofi_res.get("obi_weighted_20", 0.0) or 0.0)
-            micro["ofi_50"] = float(ofi_res.get("obi_depth_100", micro["ofi_20"]) or 0.0)
-            live_sources += 1
-    except Exception as exc:
-        logger.debug("Microstate depth fetch error for %s: %s", pair, exc)
-
-    try:
-        r_ag = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit=500", timeout=2.5, verify=True)
-        if r_ag.status_code == 200:
-            trades = r_ag.json() or []
-            buy_v, sell_v = 0.0, 0.0
-            for t in trades:
-                q_usd = float(t.get("p") or 0) * float(t.get("q") or 0)
-                if bool(t.get("m", False)):
-                    sell_v += q_usd
-                else:
-                    buy_v += q_usd
-            tot_v = buy_v + sell_v
-            if tot_v > 0:
-                tfi_val = (buy_v - sell_v) / tot_v
-                micro["tfi_5m"] = round(tfi_val, 4)
-                # Keep TFI magnitude explicitly labelled as `tfi_proxy` instead of faking genuine volume-clock VPIN!
-                micro["tfi_proxy"] = round(min(0.99, abs(tfi_val)), 4)
-                if micro.get("vpin") is None:
-                    micro["vpin_source"] = "tfi_proxy"
+        from data.stream import get_live_stream_manager
+        _ws_mgr_m = get_live_stream_manager()
+        if getattr(_ws_mgr_m, "_running", False) or pair.upper() in getattr(_ws_mgr_m, "_buffers", {}):
+            _ws_m = _ws_mgr_m.get_live_microstructure(pair, max_age_sec=12.0)
+            if isinstance(_ws_m, dict) and _ws_m.get("live"):
+                micro["ofi_20"] = float(_ws_m.get("obi_20", 0.0) or 0.0)
+                micro["ofi_50"] = micro["ofi_20"]
+                micro["ofi_live_10s"] = float(_ws_m.get("ofi_live_10s", 0.0) or 0.0)
+                micro["ofi_zscore_live"] = float(_ws_m.get("ofi_zscore_live", 0.0) or 0.0)
+                micro["spread_bps"] = float((_ws_m.get("depth20") or {}).get("spread_bps", 0.0) or 0.0)
+                micro["long_liq_5m_usd"] = float(_ws_m.get("long_liq_5m_usd", 0.0) or 0.0)
+                micro["short_liq_5m_usd"] = float(_ws_m.get("short_liq_5m_usd", 0.0) or 0.0)
+                micro["source"] = "WS_L2_LIVE"
+                ws_used_depth = True
                 live_sources += 1
-        elif r_ag.status_code in (418, 429):
-            logger.warning("Microstate aggTrades HTTP %s on %s", r_ag.status_code, pair)
-    except Exception as exc:
-        logger.debug("Microstate aggTrades error for %s: %s", pair, exc)
+                if int(_ws_m.get("trade_count_60s", 0) or 0) > 0 or _ws_m.get("vpin_live") is not None:
+                    micro["tfi_5m"] = float(_ws_m.get("tfi_5m", 0.0) or 0.0)
+                    micro["tfi_proxy"] = round(min(0.99, abs(micro["tfi_5m"])), 4)
+                    if _ws_m.get("vpin_live") is not None:
+                        micro["vpin"] = float(_ws_m["vpin_live"])
+                        micro["vpin_source"] = "WS_VOLUME_CLOCK"
+                    ws_used_trades = True
+                    live_sources += 1
+    except Exception:
+        pass
+
+    if not ws_used_depth:
+        try:
+            book = bn_client.get_order_book(pair, limit=50) if bn_client and hasattr(bn_client, "get_order_book") else {}
+            if not book:
+                r_bk = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=50", timeout=2.5, verify=True)
+                if r_bk.status_code == 200:
+                    book = r_bk.json()
+                elif r_bk.status_code in (418, 429):
+                    logger.warning("Microstate depth HTTP %s on %s", r_bk.status_code, pair)
+            if book and book.get("bids") and book.get("asks"):
+                from features.microstructure import compute_multilevel_ofi
+                prev_bk = _PREV_DEPTH_BOOKS.get(pair, book)
+                ofi_res = compute_multilevel_ofi(prev_bk, book)
+                _PREV_DEPTH_BOOKS[pair] = book
+                micro["ofi_20"] = float(ofi_res.get("obi_weighted_20", 0.0) or 0.0)
+                micro["ofi_50"] = float(ofi_res.get("obi_depth_100", micro["ofi_20"]) or 0.0)
+                live_sources += 1
+        except Exception as exc:
+            logger.debug("Microstate depth fetch error for %s: %s", pair, exc)
+
+    if not ws_used_trades:
+        try:
+            r_ag = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit=500", timeout=2.5, verify=True)
+            if r_ag.status_code == 200:
+                trades = r_ag.json() or []
+                buy_v, sell_v = 0.0, 0.0
+                for t in trades:
+                    q_usd = float(t.get("p") or 0) * float(t.get("q") or 0)
+                    if bool(t.get("m", False)):
+                        sell_v += q_usd
+                    else:
+                        buy_v += q_usd
+                tot_v = buy_v + sell_v
+                if tot_v > 0:
+                    tfi_val = (buy_v - sell_v) / tot_v
+                    micro["tfi_5m"] = round(tfi_val, 4)
+                    # Keep TFI magnitude explicitly labelled as `tfi_proxy` instead of faking genuine volume-clock VPIN!
+                    micro["tfi_proxy"] = round(min(0.99, abs(tfi_val)), 4)
+                    if micro.get("vpin") is None:
+                        micro["vpin_source"] = "tfi_proxy"
+                    live_sources += 1
+            elif r_ag.status_code in (418, 429):
+                logger.warning("Microstate aggTrades HTTP %s on %s", r_ag.status_code, pair)
+        except Exception as exc:
+            logger.debug("Microstate aggTrades error for %s: %s", pair, exc)
 
     try:
         r_pi = requests.get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}", timeout=2.0, verify=True)
@@ -6565,6 +6597,30 @@ def run_full_scan_cycle():
     print(f"[FULL SCAN] AI Pipeline: {len(scan_list)} koin (dari {len(all_candidates)} universe)", flush=True)
 
 
+    # Compute cross-sectional relative strength percentile ranks (0..100) across the live liquid universe
+    # for Deterministic Quant Primary Engine S3 (Liu-Tsyvinski-Wu 2022) & refresh WS live L2 symbol targets
+    _universe_rs_ranks = {}
+    try:
+        from strategies.quant_primary_engine import compute_universe_rs_ranks
+        _universe_rs_ranks = compute_universe_rs_ranks(all_candidates)
+    except Exception:
+        _universe_rs_ranks = {}
+
+    try:
+        from data.stream import get_live_stream_manager
+        _ws_mgr_scan = get_live_stream_manager()
+        if getattr(_ws_mgr_scan, "_running", False):
+            _open_pos_syms = [
+                str(p.get("binance_pair") or "").upper()
+                for p in _load_positions_safe(strict=False)
+                if str(p.get("status", "")).upper() == "OPEN" and p.get("binance_pair")
+            ]
+            _top_ws_syms = [str(c.get("pair") or "").upper() for c in scan_list[:8] if c.get("pair")]
+            if _open_pos_syms or _top_ws_syms:
+                _ws_mgr_scan.set_symbols(_top_ws_syms, active_position_symbols=_open_pos_syms)
+    except Exception:
+        pass
+
     approved_signals = []
 
     def _scan_one(item):
@@ -6575,9 +6631,13 @@ def run_full_scan_cycle():
         try:
             positions_now = _load_positions_safe(strict=False)
 
-            # 1 PROSES TERSATUKAN: 5-Layer Pipeline + Langsung Sidang 9-Agent Multi-Committee
+            # 1 PROSES TERSATUKAN: 5-Layer Pipeline + Deterministic Quant Primary + Langsung Sidang 9-Agent Multi-Committee
             print(f"[SCAN] ▶ Pipeline & Sidang 9-Agent: {sym}...", flush=True)
-            res = run_5_layer_pipeline(sym, active_positions=positions_now)
+            _rs_pct = _universe_rs_ranks.get(str(pair).upper())
+            try:
+                res = run_5_layer_pipeline(sym, active_positions=positions_now, rs_rank_pct=_rs_pct)
+            except TypeError:
+                res = run_5_layer_pipeline(sym, active_positions=positions_now)
             com_res = res.get("committee") if isinstance(res, dict) else None
             return item, sym, pair, name, tier, res, com_res
         except Exception as e:
@@ -7170,8 +7230,23 @@ def start_loop():
     print(f"[*] PYROFUEL AUTONOMOUS CRYPTO FUTURES TRADER v3.0", flush=True)
     print(f"[*] 100% BINANCE FUTURES EXECUTION ENGINE", flush=True)
     print(f"[*] Margin: {cfg.get('margin_type', 'ISOLATED')} | Order: {cfg.get('order_type', 'MARKET')}", flush=True)
-    print(f"[*] Leverage: 20x ISOLATED (Fixed) | Max Budget: Rp {cfg.get('max_budget_idr', 50000):,}", flush=True)
+    print(f"[*] Leverage: {cfg.get('fixed_leverage', 12)}x {cfg.get('margin_type', 'ISOLATED')} (Turbo Kelly Auto-Gear) | Max SL: {cfg.get('max_sl_pct', 1.50)}%", flush=True)
     print(f"[*] Auto Execute: {auto_exec}", flush=True)
+    # Start lightweight Termux-safe Continuous WS L2 + AggTrade + ForceOrder microstructure stream
+    try:
+        from data.stream import ensure_live_stream_started
+        _boot_open = [
+            str(p.get("binance_pair") or "").upper()
+            for p in _load_positions_safe(strict=False)
+            if str(p.get("status", "")).upper() == "OPEN" and p.get("binance_pair")
+        ]
+        ensure_live_stream_started(
+            symbols=["BTCUSDT", "SOLUSDT", "SUIUSDT", "LTCUSDT", "LINKUSDT", "BNBUSDT"],
+            active_position_symbols=_boot_open,
+        )
+        print("[WS-MICRO] 📡 Continuous L2 Orderbook + AggTrade + ForceOrder stream started (500ms Termux-safe).", flush=True)
+    except Exception as _ws_boot_exc:
+        logger.debug("WS microstructure daemon boot skipped: %s", _ws_boot_exc)
     print(f"[*] Quick Screen: Every 60 sec | Full AI: Every 5 min", flush=True)
     print(f"{'='*70}", flush=True)
     

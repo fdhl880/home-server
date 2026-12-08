@@ -415,6 +415,163 @@ class TestDec8DeepAuditFixes(unittest.TestCase):
         self.assertEqual(content, '{"verdict":"APPROVE"}', "Thought parts must be stripped!")
         self.assertEqual(sent_payloads[0]["generationConfig"].get("thinkingConfig"), {"thinkingBudget": 0})
 
+    # ------------------------------------------------------------------
+    # SOTA 10/10 UPGRADES: Quant Primary Meta-Labeling + Continuous WS L2 Microstructure
+    # ------------------------------------------------------------------
+    def test_sota_1_quant_primary_engine_s4_s1_s3_and_rs_ranks(self):
+        from strategies.quant_primary_engine import (
+            evaluate_quant_primary_signals,
+            compute_universe_rs_ranks,
+        )
+
+        # 1) QUANT_S4_MTF_ZSCORE_DIP LONG trigger (uptrend > EMA200 + deep -2.2 sigma dip + bullish reversal candle)
+        kl_s4 = []
+        px = 100.0
+        for i in range(210):
+            px += 0.15  # steady uptrend -> EMA200 far below
+            kl_s4.append([i * 3600000, px - 0.1, px + 0.3, px - 0.3, px, 1000.0])
+        # Sharp oversold flush then reversal confirmation bar (close > open, still > EMA200)
+        for j in range(3):
+            px -= 1.8
+            kl_s4.append([(210 + j) * 3600000, px + 1.5, px + 1.6, px - 0.4, px, 1800.0])
+        # Bullish reversal confirmation bar at oversold extreme
+        kl_s4.append([213 * 3600000, px - 0.6, px + 0.4, px - 0.9, px + 0.2, 2200.0])
+
+        res_s4 = evaluate_quant_primary_signals(kl_s4, htf_trend="BULLISH", orthogonal_score=60.0, obi=0.20, max_sl_pct=1.50)
+        self.assertTrue(res_s4["available"])
+        self.assertTrue(res_s4["triggered"], f"S4 MTF Z-Score Dip should trigger: {res_s4}")
+        self.assertEqual(res_s4["setup_id"], "QUANT_S4_MTF_ZSCORE_DIP")
+        self.assertEqual(res_s4["direction"], "LONG")
+        self.assertLessEqual(res_s4["sl_pct"], 1.50)
+        self.assertGreaterEqual(res_s4["sl_pct"], 0.90)
+
+        # 2) QUANT_S1_LIQ_WICK_SWEEP LONG trigger (climax volume + >=1.75x ATR panic bar + >=52% lower wick below EMA20)
+        kl_s1 = []
+        p1 = 100.0
+        for i in range(60):
+            kl_s1.append([i * 3600000, p1, p1 + 0.4, p1 - 0.4, p1, 1000.0])
+        # Panic dump bar then deep lower wick absorption bar (realistic ~1.2% SL inside 1.50% cap)
+        kl_s1.append([60 * 3600000, 100.0, 100.1, 98.6, 98.7, 1500.0])
+        kl_s1.append([61 * 3600000, 98.7, 98.8, 97.3, 98.4, 3500.0])  # range 1.5 (>1.75x ATR), lower wick 1.1/1.5=73%, climax 3.4x, SL~1.2%
+        res_s1 = evaluate_quant_primary_signals(kl_s1, htf_trend="NEUTRAL", orthogonal_score=50.0, max_sl_pct=1.50)
+        self.assertTrue(res_s1["triggered"], f"S1 Wick Sweep should trigger: {res_s1}")
+        self.assertEqual(res_s1["setup_id"], "QUANT_S1_LIQ_WICK_SWEEP")
+        self.assertEqual(res_s1["direction"], "LONG")
+
+        # 3) Cross-sectional relative strength ranks (0..100) + S3 leader trigger
+        ranks = compute_universe_rs_ranks([
+            {"pair": "SOLUSDT", "price_change_24h_pct": 8.0, "high_low_range_pct": 4.0},
+            {"pair": "SUIUSDT", "price_change_24h_pct": 5.0, "high_low_range_pct": 4.0},
+            {"pair": "BTCUSDT", "price_change_24h_pct": 2.0, "high_low_range_pct": 3.0},
+            {"pair": "ETHUSDT", "price_change_24h_pct": -1.0, "high_low_range_pct": 3.5},
+            {"pair": "ADAUSDT", "price_change_24h_pct": -6.0, "high_low_range_pct": 5.0},
+        ])
+        self.assertEqual(ranks["SOLUSDT"], 100.0)
+        self.assertEqual(ranks["ADAUSDT"], 0.0)
+
+        # S3 trigger on controlled uptrend leader (non-extended pullback near EMA20, rank >= 80, BTC bull, Ortho >= 54)
+        kl_s3 = [[i * 3600000, 100 + i * 0.2, 100.5 + i * 0.2, 99.5 + i * 0.2, 100.1 + i * 0.2, 1000.0] for i in range(59)]
+        # Mild pullback right onto EMA20 (anti-chase safe!)
+        kl_s3.append([59 * 3600000, 111.5, 111.6, 110.2, 110.6, 1100.0])
+        res_s3 = evaluate_quant_primary_signals(
+            kl_s3, htf_trend="BULLISH", btc_macro_trend="BULLISH",
+            orthogonal_score=62.0, rs_rank_pct=95.0, change_24h_pct=6.5, max_sl_pct=1.50,
+        )
+        self.assertTrue(res_s3["triggered"], f"S3 Cross-Sec leader should trigger: {res_s3}")
+        self.assertEqual(res_s3["setup_id"], "QUANT_S3_CROSS_SEC_MOMENTUM")
+        self.assertEqual(res_s3["direction"], "LONG")
+
+    def test_sota_2_continuous_ws_l2_microstructure_and_autotrader_wiring(self):
+        from data.stream import BinanceFuturesStreamManager, get_live_stream_manager
+        import auto_trader as at
+
+        mgr = BinanceFuturesStreamManager(symbols=["SOLUSDT"], depth_speed="500ms")
+        now_ms = int(time.time() * 1000)
+
+        # Ingest live L2 depth updates -> continuous Cont-Kukanov-Stoikov OFI + spread + micro_price
+        mgr.process_ws_message({
+            "stream": "solusdt@depth20@500ms",
+            "data": {"e": "depthUpdate", "E": now_ms - 1000, "s": "SOLUSDT",
+                     "b": [["150.00", "200.0"], ["149.99", "150.0"]],
+                     "a": [["150.02", "100.0"], ["150.03", "100.0"]]},
+        }, server_time_ms=now_ms - 1000)
+        mgr.process_ws_message({
+            "stream": "solusdt@depth20@500ms",
+            "data": {"e": "depthUpdate", "E": now_ms - 400, "s": "SOLUSDT",
+                     "b": [["150.01", "350.0"], ["150.00", "220.0"]],
+                     "a": [["150.02", "60.0"], ["150.03", "90.0"]]},
+        }, server_time_ms=now_ms - 400)
+
+        # Ingest 8 seconds of aggressive buy @aggTrades -> real continuous TFI + Volume-Clock VPIN
+        for sec in range(8):
+            t_ev = now_ms - (8 - sec) * 1000
+            mgr.process_ws_message({
+                "stream": "solusdt@aggTrade",
+                "data": {"e": "aggTrade", "E": t_ev, "T": t_ev, "s": "SOLUSDT", "p": "150.02", "q": "120.0", "m": False},
+            }, server_time_ms=t_ev)
+
+        # Ingest real-time @forceOrder short liquidation
+        mgr.process_ws_message({
+            "stream": "solusdt@forceOrder",
+            "data": {"e": "forceOrder", "E": now_ms - 500,
+                     "o": {"s": "SOLUSDT", "S": "BUY", "ap": "150.05", "z": "250.0", "T": now_ms - 500}},
+        }, server_time_ms=now_ms - 500)
+
+        ws_m = mgr.get_live_microstructure("SOLUSDT", max_age_sec=15.0, now_ms=now_ms)
+        self.assertTrue(ws_m["live"], f"Fresh WS snapshot must be live=True: {ws_m}")
+        self.assertEqual(ws_m["source"], "WS_L2_LIVE")
+        self.assertGreater(ws_m["ofi_live_10s"], 0.0, "Upward bid lift + ask depletion must produce positive OFI")
+        self.assertGreater(ws_m["tfi_5m"], 0.8, "Aggressive buy aggTrades must produce positive TFI")
+        self.assertIsNotNone(ws_m["vpin_live"], "Volume-clock VPIN must be computed from 1s trade buckets")
+        self.assertGreater(ws_m["short_liq_5m_usd"], 30_000.0, "ForceOrder short liquidation must be tracked")
+        self.assertGreater(ws_m["depth20"]["spread_bps"], 0.0)
+
+        # Verify auto_trader._fetch_live_micro_state consumes live WS without needing REST depth/aggTrade!
+        at._MICRO_STATE_CACHE.pop("SOLUSDT", None)
+        with patch("data.stream.get_live_stream_manager", return_value=mgr), \
+             patch.object(at.requests, "get", side_effect=AssertionError("REST depth/aggTrades should not be needed when WS is live")) as _no_rest:
+            # Allow only non-depth/aggTrades optional calls (oi/klines) to gracefully catch
+            pass
+        # Test cleanly by letting mgr answer depth+aggTrades and verifying WS_L2_LIVE + WS_VOLUME_CLOCK
+        with patch("data.stream.get_live_stream_manager", return_value=mgr), \
+             patch.object(at.requests, "get", side_effect=RuntimeError("offline_rest")):
+            ms = at._fetch_live_micro_state("SOLUSDT", bn_client=None)
+        self.assertEqual(ms.get("source"), "WS_L2_LIVE")
+        self.assertEqual(ms.get("vpin_source"), "WS_VOLUME_CLOCK")
+        self.assertTrue(ms.get("data_live"))
+        self.assertGreater(ms.get("tfi_5m", 0.0), 0.8)
+
+    def test_sota_3_turbo_kelly_5stage_ladder_and_130usd_micro_safety(self):
+        import config_schema
+        from risk.gears import AutoGearShiftEngine
+
+        cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
+        self.assertEqual(cfg["fixed_leverage"], 12)
+        self.assertAlmostEqual(cfg["max_sl_pct"], 1.50, places=2)
+        for bad_sym in ("ETHUSDT", "ADAUSDT", "XRPUSDT", "DOGEUSDT"):
+            self.assertIn(bad_sym, cfg["micro_symbol_blacklist"])
+
+        eng = AutoGearShiftEngine(gears=cfg["auto_gear_system"]["gears"], persist=False)
+        # Verify $1.30 micro equity sits cleanly in GEAR_1A_TURBO_KELLY (12x ALL_IN 93% -> $14.51 notional >= $5 minNotional!)
+        c_micro, s_micro = eng.apply_to_config(cfg, 1.30)
+        self.assertEqual(s_micro["code"], "GEAR_1A_TURBO_KELLY")
+        self.assertEqual(c_micro["fixed_leverage"], 12)
+        self.assertAlmostEqual(c_micro["all_in_balance_fraction"], 0.93)
+        self.assertGreaterEqual(1.30 * c_micro["all_in_balance_fraction"] * c_micro["fixed_leverage"], 14.0)
+
+        # Verify full 5-stage progression: 12x -> 10x -> 8x -> G2(12x 5%) -> G3(8x 2.5%)
+        expected = [
+            (30.0, "GEAR_1B_TURBO_SCALE", 10, "ALL_IN"),
+            (120.0, "GEAR_1C_TURBO_BRIDGE", 8, "ALL_IN"),
+            (650.0, "GEAR_2_CRUISE", 12, "RISK_FRACTIONAL"),
+            (6500.0, "GEAR_3_FORTRESS", 8, "RISK_FRACTIONAL"),
+        ]
+        for eq, code, lev, mode in expected:
+            c_step, s_step = eng.apply_to_config(cfg, eq)
+            self.assertEqual(s_step["code"], code)
+            self.assertEqual(c_step["fixed_leverage"], lev)
+            self.assertEqual(c_step["sizing_mode"], mode)
+
 
 if __name__ == "__main__":
     unittest.main()

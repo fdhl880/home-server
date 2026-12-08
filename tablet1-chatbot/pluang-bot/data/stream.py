@@ -335,9 +335,11 @@ class BinanceFuturesStreamManager:
         kline_maxlen: int = 500,
         agg_trade_seconds: int = 3600,
         force_order_retention_sec: int = 86_400,
+        depth_speed: str = "100ms",
     ) -> None:
         self._lock = threading.RLock()
         self.intervals = tuple(intervals)
+        self.depth_speed = str(depth_speed or "100ms")
         self.rest_hosts = list(rest_hosts or DEFAULT_FAPI_REST_HOSTS)
         self.ws_base_urls = list(ws_base_urls or DEFAULT_WS_BASE_URLS)
         self.kline_maxlen = kline_maxlen
@@ -346,6 +348,7 @@ class BinanceFuturesStreamManager:
 
         self._buffers: Dict[str, SymbolStreamBuffer] = {}
         self._symbols: List[str] = []
+        self._symbols_version: int = 0
         if symbols:
             self.set_symbols(symbols)
 
@@ -385,10 +388,41 @@ class BinanceFuturesStreamManager:
         eligible_upper = [s.upper() for s in symbols if s and s.upper() not in active_upper]
         combined = active_upper + eligible_upper[: max(0, self.MAX_ELIGIBLE_SYMBOLS - len(active_upper))]
         with self._lock:
+            changed = (combined != self._symbols)
             self._symbols = combined
+            if changed:
+                self._symbols_version += 1
             for sym in combined:
                 self._ensure_buffer(sym)
         return list(self._symbols)
+
+    def build_public_stream_url(self, base_url: Optional[str] = None) -> str:
+        """Binance 2026 USD-M public stream (`/public/stream`): L2 orderbook + forceOrder liquidations."""
+        root = (base_url or "wss://fstream.binance.com/public/stream").rstrip("/")
+        stream_names: List[str] = []
+        with self._lock:
+            syms = list(self._symbols)
+        for sym in syms:
+            lower = sym.lower()
+            stream_names.append(f"{lower}@depth20@{self.depth_speed}")
+            stream_names.append(f"{lower}@forceOrder")
+        query = "/".join(stream_names)
+        return f"{root}?streams={query}" if query else root
+
+    def build_market_stream_url(self, base_url: Optional[str] = None) -> str:
+        """Binance 2026 USD-M market stream (`/market/stream`): aggTrade + markPrice + klines."""
+        root = (base_url or "wss://fstream.binance.com/market/stream").rstrip("/")
+        stream_names: List[str] = []
+        with self._lock:
+            syms = list(self._symbols)
+        for sym in syms:
+            lower = sym.lower()
+            stream_names.append(f"{lower}@aggTrade")
+            stream_names.append(f"{lower}@markPrice@1s")
+            for iv in self.intervals:
+                stream_names.append(f"{lower}@kline_{iv}")
+        query = "/".join(stream_names)
+        return f"{root}?streams={query}" if query else root
 
     def build_combined_stream_url(self, base_url: Optional[str] = None) -> str:
         """
@@ -404,7 +438,7 @@ class BinanceFuturesStreamManager:
             for iv in self.intervals:
                 stream_names.append(f"{lower}@kline_{iv}")
             stream_names.append(f"{lower}@aggTrade")
-            stream_names.append(f"{lower}@depth20@100ms")
+            stream_names.append(f"{lower}@depth20@{self.depth_speed}")
             stream_names.append(f"{lower}@forceOrder")
             stream_names.append(f"{lower}@markPrice@1s")
         query = "/".join(stream_names)
@@ -791,6 +825,140 @@ class BinanceFuturesStreamManager:
         buf = self._ensure_buffer(symbol)
         return dict(buf.mark_price_state)
 
+    def get_live_microstructure(
+        self,
+        symbol: str,
+        max_age_sec: float = 15.0,
+        now_ms: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """
+        Compute live continuous microstructure metrics directly from WebSocket ring buffers:
+          - Multi-level continuous OFI (10s, 60s, z-score vs rolling 15m history)
+          - Real continuous @aggTrade TFI (60s, 5m) & CVD
+          - Volume-clock VPIN over equal-volume rolling buckets (NOT a fake abs(tfi) proxy!)
+          - Live L2 spread_bps, micro_price, OBI_20, and wall update churn
+          - Real-time @forceOrder 5-minute liquidation events for Hawkes cascade detection
+        Returns `live=False` cleanly whenever stream data is absent or stale (> max_age_sec).
+        """
+        sym = str(symbol or "").upper().replace("-USD", "USDT")
+        ref_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+        with self._lock:
+            buf = self._buffers.get(sym)
+            if buf is None or buf.last_update_ms <= 0:
+                return {"live": False, "source": "OFFLINE", "symbol": sym, "age_sec": -1.0}
+            age_sec = max(0.0, (ref_ms - int(buf.last_update_ms)) / 1000.0)
+            depth = dict(buf.depth20_snapshot)
+            prev_depth = dict(buf.prev_depth20_snapshot)
+            ofi_list = list(buf.ofi_history)
+            agg_list = list(buf.agg_trades_window)
+            force_list = list(buf.force_orders_window)
+            mark_st = dict(buf.mark_price_state)
+
+        bids = depth.get("bids") or []
+        asks = depth.get("asks") or []
+        depth_age_sec = max(0.0, (ref_ms - int(depth.get("ts_ms") or 0)) / 1000.0) if depth.get("ts_ms") else 9999.0
+        is_live = (age_sec <= max_age_sec) and (len(bids) > 0 and len(asks) > 0 and depth_age_sec <= max_age_sec)
+
+        spread_bps = 0.0
+        mid_px = 0.0
+        micro_px = 0.0
+        if bids and asks:
+            bb, bq = float(bids[0][0]), max(float(bids[0][1]), 1e-12)
+            ba, aq = float(asks[0][0]), max(float(asks[0][1]), 1e-12)
+            if bb > 0 and ba >= bb:
+                mid_px = 0.5 * (bb + ba)
+                spread_bps = ((ba - bb) / mid_px) * 10_000.0
+                micro_px = (bb * aq + ba * bq) / (bq + aq)
+
+        # Continuous OFI over 10s, 60s, and rolling 15m z-score
+        ref_sec = ref_ms // 1000
+        ofi_10s = sum(float(x.get("ofi", 0.0)) for x in ofi_list if x.get("ts_sec", 0) >= ref_sec - 10)
+        ofi_60s = sum(float(x.get("ofi", 0.0)) for x in ofi_list if x.get("ts_sec", 0) >= ref_sec - 60)
+        ofi_updates_10s = sum(int(x.get("updates", 0)) for x in ofi_list if x.get("ts_sec", 0) >= ref_sec - 10)
+        ofi_recent_vals = [float(x.get("ofi", 0.0)) for x in ofi_list if x.get("ts_sec", 0) >= ref_sec - 900]
+        ofi_z = 0.0
+        if len(ofi_recent_vals) >= 10:
+            mean_o = sum(ofi_recent_vals) / len(ofi_recent_vals)
+            var_o = sum((v - mean_o) ** 2 for v in ofi_recent_vals) / max(1, len(ofi_recent_vals) - 1)
+            sd_o = math.sqrt(max(var_o, 1e-12))
+            if sd_o > 1e-9:
+                ofi_z = max(-5.0, min(5.0, (ofi_10s / max(1.0, min(10.0, float(len(ofi_recent_vals)))) - mean_o) / sd_o))
+
+        # Continuous @aggTrade TFI (60s, 5m) & genuine Volume-Clock VPIN
+        buy_60 = sell_60 = buy_5m = sell_5m = 0.0
+        trades_60 = 0
+        agg_5m = [b for b in agg_list if b.get("ts_sec", 0) >= ref_sec - 300]
+        for b in agg_5m:
+            bv = float(b.get("buy_dollar_vol", 0.0))
+            sv = float(b.get("sell_dollar_vol", 0.0))
+            buy_5m += bv
+            sell_5m += sv
+            if b.get("ts_sec", 0) >= ref_sec - 60:
+                buy_60 += bv
+                sell_60 += sv
+                trades_60 += int(b.get("trade_count", 0))
+        tfi_60s = (buy_60 - sell_60) / (buy_60 + sell_60) if (buy_60 + sell_60) > 1e-9 else 0.0
+        tfi_5m = (buy_5m - sell_5m) / (buy_5m + sell_5m) if (buy_5m + sell_5m) > 1e-9 else 0.0
+
+        # Volume-clock VPIN: partition 5m dollar volume into up to 10 equal-volume buckets
+        vpin_live = None
+        total_5m_vol = buy_5m + sell_5m
+        if total_5m_vol > 100.0 and len(agg_5m) >= 6:
+            n_buckets = min(10, max(4, len(agg_5m) // 3))
+            bucket_target = total_5m_vol / float(n_buckets)
+            acc_b = acc_s = 0.0
+            imb_list: List[float] = []
+            for b in agg_5m:
+                acc_b += float(b.get("buy_dollar_vol", 0.0))
+                acc_s += float(b.get("sell_dollar_vol", 0.0))
+                if (acc_b + acc_s) >= bucket_target:
+                    imb_list.append(abs(acc_b - acc_s) / max(acc_b + acc_s, 1e-9))
+                    acc_b = acc_s = 0.0
+            if (acc_b + acc_s) > 0.25 * bucket_target:
+                imb_list.append(abs(acc_b - acc_s) / max(acc_b + acc_s, 1e-9))
+            if imb_list:
+                vpin_live = round(max(0.0, min(1.0, sum(imb_list) / len(imb_list))), 4)
+
+        # Real-time @forceOrder liquidations (last 5 minutes)
+        cutoff_5m_ms = ref_ms - 300_000
+        force_5m = [f for f in force_list if int(f.get("ts_ms", 0)) >= cutoff_5m_ms]
+        long_liq_5m = sum(float(f.get("notional_usd", 0.0)) for f in force_5m if f.get("liq_type") == "LONG_LIQ")
+        short_liq_5m = sum(float(f.get("notional_usd", 0.0)) for f in force_5m if f.get("liq_type") == "SHORT_LIQ")
+
+        return {
+            "live": is_live,
+            "source": "WS_L2_LIVE" if is_live else "OFFLINE",
+            "symbol": sym,
+            "age_sec": round(age_sec, 2),
+            "ts": ref_ms / 1000.0,
+            "depth20": {
+                "bids": bids,
+                "asks": asks,
+                "prev_bids": prev_depth.get("bids") or [],
+                "prev_asks": prev_depth.get("asks") or [],
+                "obi_20": round(float(depth.get("obi_20", 0.0) or 0.0), 4),
+                "mid_price": mid_px,
+                "micro_price": micro_px,
+                "spread_bps": round(spread_bps, 2),
+            },
+            "obi_20": round(float(depth.get("obi_20", 0.0) or 0.0), 4),
+            "ofi_live_10s": round(ofi_10s, 5),
+            "ofi_live_60s": round(ofi_60s, 5),
+            "ofi_zscore_live": round(ofi_z, 3),
+            "ofi_updates_10s": int(ofi_updates_10s),
+            "tfi_60s": round(tfi_60s, 4),
+            "tfi_5m": round(tfi_5m, 4),
+            "cvd_60s_usd": round(buy_60 - sell_60, 2),
+            "cvd_5m_usd": round(buy_5m - sell_5m, 2),
+            "trade_count_60s": trades_60,
+            "vpin_live": vpin_live,
+            "force_orders_5m": force_5m,
+            "long_liq_5m_usd": round(long_liq_5m, 2),
+            "short_liq_5m_usd": round(short_liq_5m, 2),
+            "mark_price": float(mark_st.get("mark_price", 0.0) or 0.0),
+            "funding_rate": float(mark_st.get("funding_rate", 0.0) or 0.0),
+        }
+
     # ------------------------------------------------------------------
     # REST Seed & Offline Graceful Fallback
     # ------------------------------------------------------------------
@@ -921,18 +1089,37 @@ class BinanceFuturesStreamManager:
                 pass
 
     def _run_loop(self) -> None:
+        # Ensure DoH DNS resolver for fstream.binance.com is active on Indonesian ISP networks
         try:
-            import websocket  # type: ignore
-            has_ws_lib = True
-        except ImportError:
-            has_ws_lib = False
-            self._offline_fallback_mode = True
-            logger.info("websocket-client not installed; running StreamManager in REST fallback mode.")
+            import binance_futures as _bf_doh  # noqa: F401
+        except Exception:
+            pass
+        ws_backend = "none"
+        ws_sync_connect = None
+        websocket_mod = None
+        try:
+            from websockets.sync.client import connect as _ws_sync_connect  # type: ignore
+            ws_sync_connect = _ws_sync_connect
+            ws_backend = "websockets_sync"
+        except Exception:
+            try:
+                import websocket as _websocket_mod  # type: ignore
+                websocket_mod = _websocket_mod
+                ws_backend = "websocket_client"
+            except ImportError:
+                self._offline_fallback_mode = True
+                logger.info("No WebSocket backend installed; running StreamManager in REST fallback mode.")
 
         while self._running:
-            if not has_ws_lib:
-                with self._lock:
-                    syms = list(self._symbols)
+            with self._lock:
+                syms = list(self._symbols)
+                sym_ver = self._symbols_version
+
+            if not syms:
+                time.sleep(1.0)
+                continue
+
+            if ws_backend == "none":
                 for sym in syms:
                     if not self._running:
                         break
@@ -943,43 +1130,97 @@ class BinanceFuturesStreamManager:
             url_idx = self._reconnect_attempts % len(self.ws_base_urls)
             ws_url = self.build_combined_stream_url(self.ws_base_urls[url_idx])
 
-            def _on_open(_ws: Any) -> None:
-                self._connected = True
-                self._offline_fallback_mode = False
-                self._reconnect_attempts = 0
-                logger.info("Connected to Binance Futures multiplexed stream: %s", ws_url)
+            if ws_backend == "websockets_sync" and ws_sync_connect is not None:
+                # Binance 2026 USD-M split: `/public/stream` serves depth20 + forceOrder,
+                # while `/market/stream` serves aggTrade + markPrice + klines. Run a tiny
+                # companion thread for `/market/stream` so BOTH L2 OFI and Volume-Clock VPIN stay live!
+                pub_url = self.build_public_stream_url()
+                mkt_url = self.build_market_stream_url()
+                mkt_stop = threading.Event()
 
-            def _on_message(_ws: Any, message: str) -> None:
-                self.process_ws_message(message)
+                def _run_market_companion() -> None:
+                    while self._running and not mkt_stop.is_set() and self._symbols_version == sym_ver:
+                        try:
+                            with ws_sync_connect(mkt_url, open_timeout=10, ping_interval=20, ping_timeout=10, close_timeout=3) as mconn:
+                                while self._running and not mkt_stop.is_set() and self._symbols_version == sym_ver:
+                                    try:
+                                        m_raw = mconn.recv(timeout=2.0)
+                                        if m_raw:
+                                            self.process_ws_message(m_raw)
+                                    except TimeoutError:
+                                        continue
+                        except Exception as m_exc:
+                            logger.debug("websockets.sync market stream reconnect: %s", m_exc)
+                            if not self._running or mkt_stop.is_set() or self._symbols_version != sym_ver:
+                                break
+                            time.sleep(2.0)
 
-            def _on_error(_ws: Any, error: Any) -> None:
-                logger.debug("Binance WS error: %s", error)
+                mkt_thr = threading.Thread(target=_run_market_companion, name="BinanceMarketWS", daemon=True)
+                mkt_thr.start()
+                try:
+                    with ws_sync_connect(pub_url, open_timeout=10, ping_interval=20, ping_timeout=10, close_timeout=3) as conn:
+                        self._ws_app = conn
+                        self._connected = True
+                        self._offline_fallback_mode = False
+                        self._reconnect_attempts = 0
+                        logger.info("Connected to Binance Futures WS (public+market): %d symbols", len(syms))
+                        while self._running:
+                            if self._symbols_version != sym_ver:
+                                break
+                            try:
+                                raw_msg = conn.recv(timeout=2.0)
+                                if raw_msg:
+                                    self.process_ws_message(raw_msg)
+                            except TimeoutError:
+                                continue
+                except Exception as exc:
+                    logger.debug("websockets.sync public loop reconnect (%s): %s", pub_url, exc)
+                finally:
+                    mkt_stop.set()
+                    self._connected = False
+                    self._ws_app = None
+                if not self._running:
+                    break
+                if self._symbols_version != sym_ver:
+                    continue  # Immediate reconnect for updated symbol list
+            else:
+                def _on_open(_ws: Any) -> None:
+                    self._connected = True
+                    self._offline_fallback_mode = False
+                    self._reconnect_attempts = 0
+                    logger.info("Connected to Binance Futures multiplexed stream: %s", ws_url)
 
-            def _on_close(_ws: Any, _code: Any, _msg: Any) -> None:
-                self._connected = False
+                def _on_message(_ws: Any, message: str) -> None:
+                    self.process_ws_message(message)
 
-            try:
-                self._ws_app = websocket.WebSocketApp(
-                    ws_url,
-                    on_open=_on_open,
-                    on_message=_on_message,
-                    on_error=_on_error,
-                    on_close=_on_close,
-                )
-                self._ws_app.run_forever(ping_interval=20, ping_timeout=10)
-            except Exception as exc:
-                logger.debug("WebSocket run_forever exception: %s", exc)
-            finally:
-                self._connected = False
+                def _on_error(_ws: Any, error: Any) -> None:
+                    logger.debug("Binance WS error: %s", error)
 
-            if not self._running:
-                break
+                def _on_close(_ws: Any, _code: Any, _msg: Any) -> None:
+                    self._connected = False
+
+                try:
+                    self._ws_app = websocket_mod.WebSocketApp(
+                        ws_url,
+                        on_open=_on_open,
+                        on_message=_on_message,
+                        on_error=_on_error,
+                        on_close=_on_close,
+                    )
+                    self._ws_app.run_forever(ping_interval=20, ping_timeout=10)
+                except Exception as exc:
+                    logger.debug("WebSocket run_forever exception: %s", exc)
+                finally:
+                    self._connected = False
+                    self._ws_app = None
+                if not self._running:
+                    break
 
             # Graceful fallback to REST while disconnected
             self._offline_fallback_mode = True
-            with self._lock:
-                syms = list(self._symbols)
             for sym in syms[:3]:
+                if not self._running:
+                    break
                 self.poll_rest_fallback(sym)
 
             delay = self.compute_backoff_seconds(self._reconnect_attempts)
@@ -1001,3 +1242,47 @@ class BinanceFuturesStreamManager:
             "last_message_age_ms": last_age_ms,
             "tracked_symbols": list(self._symbols),
         }
+
+
+# ---------------------------------------------------------------------------
+# Global Termux-Safe Singleton for Live Pipeline & Position Monitor
+# ---------------------------------------------------------------------------
+_LIVE_STREAM_LOCK = threading.Lock()
+_LIVE_STREAM_SINGLETON: Optional[BinanceFuturesStreamManager] = None
+
+
+def get_live_stream_manager() -> BinanceFuturesStreamManager:
+    """Return the shared lightweight BinanceFuturesStreamManager singleton (Termux-safe 500ms L2)."""
+    global _LIVE_STREAM_SINGLETON
+    with _LIVE_STREAM_LOCK:
+        if _LIVE_STREAM_SINGLETON is None:
+            _LIVE_STREAM_SINGLETON = BinanceFuturesStreamManager(
+                symbols=["BTCUSDT", "SOLUSDT", "SUIUSDT", "LTCUSDT", "LINKUSDT", "BNBUSDT"],
+                intervals=("15m", "1h"),
+                kline_maxlen=220,
+                agg_trade_seconds=900,
+                depth_speed="500ms",
+            )
+        return _LIVE_STREAM_SINGLETON
+
+
+def ensure_live_stream_started(
+    symbols: Optional[Iterable[str]] = None,
+    active_position_symbols: Iterable[str] = (),
+) -> BinanceFuturesStreamManager:
+    """Ensure the shared live WS microstructure daemon is running and tracking target symbols."""
+    mgr = get_live_stream_manager()
+    if symbols is not None or active_position_symbols:
+        base_syms = list(symbols) if symbols is not None else list(mgr._symbols)
+        mgr.set_symbols(base_syms, active_position_symbols=active_position_symbols)
+    if not mgr._running:
+        mgr.start(daemon=True)
+    return mgr
+
+
+def stop_live_stream() -> None:
+    """Stop the shared live WS microstructure daemon cleanly."""
+    global _LIVE_STREAM_SINGLETON
+    with _LIVE_STREAM_LOCK:
+        if _LIVE_STREAM_SINGLETON is not None:
+            _LIVE_STREAM_SINGLETON.stop()

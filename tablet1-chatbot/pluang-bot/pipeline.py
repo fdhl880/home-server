@@ -1462,7 +1462,7 @@ def _fetch_terminal_news_and_macro() -> dict:
         return {"source": "FALLBACK", "market_sentiment": "NEUTRAL", "sentiment_score": 50, "top_headlines": []}
 
 
-def layer1_scanning(symbol: str):
+def layer1_scanning(symbol: str, rs_rank_pct=None):
     """Collect institutional deep multi-timeframe market data (3,500+ raw points) & 28-Pillar Quantitative Proof"""
     from concurrent.futures import ThreadPoolExecutor as _TPE
 
@@ -1552,11 +1552,40 @@ def layer1_scanning(symbol: str):
     finally:
         _ex_l1.shutdown(wait=False, cancel_futures=True)
 
+    # === CONTINUOUS WEBSOCKET L2 + AGGTRADE + FORCEORDER MICROSTRUCTURE OVERLAY ===
+    ws_micro = {"live": False, "source": "OFFLINE"}
+    try:
+        from data.stream import get_live_stream_manager
+        _ws_mgr_l1 = get_live_stream_manager()
+        if getattr(_ws_mgr_l1, "_running", False) or getattr(_ws_mgr_l1, "_buffers", None):
+            ws_micro = _ws_mgr_l1.get_live_microstructure(pair, max_age_sec=15.0) or {"live": False, "source": "OFFLINE"}
+    except Exception:
+        ws_micro = {"live": False, "source": "OFFLINE"}
+
     # === 28-PILLAR MATHEMATICAL & MICROSTRUCTURE PROOF ENGINE ===
     ofi_info = {"ofi_raw": 0.0, "ofi_source": "none", "obi_weighted_20": 0.0, "obi_depth_100": 0.0, "book_levels_analyzed": 0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}
     try:
         from features.microstructure import compute_multilevel_ofi
-        if book and book.get("bids") and book.get("asks"):
+        if ws_micro.get("live") and isinstance(ws_micro.get("depth20"), dict) and ws_micro["depth20"].get("bids"):
+            _wsd = ws_micro["depth20"]
+            _ws_curr_bk = {"bids": _wsd.get("bids", []), "asks": _wsd.get("asks", [])}
+            _ws_prev_bk = (
+                {"bids": _wsd.get("prev_bids", []), "asks": _wsd.get("prev_asks", [])}
+                if _wsd.get("prev_bids") and _wsd.get("prev_asks")
+                else _PREV_ORDERBOOK_CACHE.get(pair)
+            )
+            ofi_info = compute_multilevel_ofi(_ws_prev_bk, _ws_curr_bk)
+            ofi_info["ofi_raw"] = float(ws_micro.get("ofi_live_10s", ofi_info.get("ofi_raw", 0.0)) or 0.0)
+            ofi_info["ofi_zscore_live"] = float(ws_micro.get("ofi_zscore_live", 0.0) or 0.0)
+            ofi_info["ofi_updates_10s"] = int(ws_micro.get("ofi_updates_10s", 0) or 0)
+            ofi_info["ofi_source"] = "WS_L2_LIVE"
+            if float(_wsd.get("spread_bps") or 0.0) > 0:
+                ofi_info["spread_bps"] = float(_wsd["spread_bps"])
+            if float(_wsd.get("micro_price") or 0.0) > 0:
+                ofi_info["micro_price"] = float(_wsd["micro_price"])
+            if not (book and book.get("bids")):
+                book = _ws_curr_bk
+        elif book and book.get("bids") and book.get("asks"):
             prev_book_cached = _PREV_ORDERBOOK_CACHE.get(pair)
             if prev_book_cached and prev_book_cached.get("bids") and prev_book_cached.get("asks"):
                 ofi_info = compute_multilevel_ofi(prev_book_cached, book)
@@ -1754,6 +1783,12 @@ def layer1_scanning(symbol: str):
             v_res = compute_vpin(kl_15m, proposed_direction=math_dir)
             if isinstance(v_res, dict):
                 vpin_info = v_res
+        if ws_micro.get("live") and ws_micro.get("vpin_live") is not None:
+            _vpin_ws = float(ws_micro["vpin_live"])
+            vpin_info["vpin"] = round(_vpin_ws, 4)
+            vpin_info["vpin_source"] = "WS_VOLUME_CLOCK"
+            if _vpin_ws >= 0.85:
+                vpin_info["toxic_flow_veto"] = True
     except Exception:
         pass
 
@@ -1791,6 +1826,15 @@ def layer1_scanning(symbol: str):
                 for t_s, side_t, val_usd in parsed_tr:
                     if val_usd >= sweep_thresh:
                         hk.update_event(t_s, side_t, val_usd)
+                # Also ingest real-time WebSocket @forceOrder forced liquidations when live!
+                if ws_micro.get("live") and ws_micro.get("force_orders_5m"):
+                    for _fo in ws_micro["force_orders_5m"]:
+                        _fo_t = float(_fo.get("ts_ms", 0) or 0) / 1000.0
+                        _fo_usd = float(_fo.get("notional_usd", 0.0) or 0.0)
+                        _fo_side = str(_fo.get("side", "SELL")).upper()
+                        if _fo_t > 0 and _fo_usd >= 5_000.0:
+                            hk.update_event(_fo_t, _fo_side, _fo_usd)
+                            last_t = max(last_t, _fo_t)
                 # Evaluate strictly at `last_t` (NOT `last_t + 0.5` where empty-interval decay kills d_lambda!)
                 # and align state checks with `features/hawkes.py`'s exact `CASCADE_ACCELERATING` contract!
                 raw_hk = hk.evaluate(t_sec=last_t, ofi_20=obi_20)
@@ -2134,8 +2178,41 @@ def layer1_scanning(symbol: str):
     if ortho_engine_res.get("available") and ortho_dir_bias in ("LONG", "SHORT"):
         math_dir = ortho_dir_bias
 
+    # === DETERMINISTIC QUANT PRIMARY SIGNAL ENGINE (LOPEZ DE PRADO META-LABELING) ===
+    quant_primary = {
+        "available": False, "triggered": False, "setup_id": "NONE", "direction": "NONE",
+        "prior_win_prob": 0.50, "p_math_boost_pts": 0.0, "anti_chase_warning": "",
+        "confluences": [], "meta_label_mode": "DISCRETIONARY_NO_PRIMARY_TRIGGER",
+    }
+    try:
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+        _cfg_qp = get_trading_config()
+        _sn_qp = _cfg_qp.get("sniper_75_mode") or {}
+        _kl_1h_for_qp = _bars_1h_ortho if len(_bars_1h_ortho) >= 25 else (data_1h.get("klines_raw") or data_1h.get("klines") or [])
+        _btc_tr_qp = str((data_1h.get("btc_context") or {}).get("btc_1h_trend") or daily_tr or "").upper()
+        if len(_kl_1h_for_qp) >= 25:
+            quant_primary = evaluate_quant_primary_signals(
+                klines_1h=_kl_1h_for_qp,
+                htf_trend=daily_tr,
+                btc_macro_trend=_btc_tr_qp,
+                orthogonal_score=ortho_score,
+                obi=ofi_eff,
+                rs_rank_pct=rs_rank_pct,
+                change_24h_pct=data_1h.get("price_change_24h_pct"),
+                min_sl_pct=float(_cfg_qp.get("min_sl_pct", 0.90) or 0.90),
+                max_sl_pct=float(_cfg_qp.get("max_sl_pct", 1.50) or 1.50),
+                tp1_r=float(_sn_qp.get("tp1_lock_trigger_r", 1.25) or 1.25),
+                tp2_r=float(_sn_qp.get("tp2_runner_target_r", 2.25) or 2.25),
+            )
+            if quant_primary.get("triggered") and quant_primary.get("direction") in ("LONG", "SHORT"):
+                math_dir = str(quant_primary["direction"]).upper()
+    except Exception as _qp_exc:
+        logger.debug("QuantPrimaryEngine skipped for %s: %s", symbol, _qp_exc)
+
     orthogonal_alpha = {
         "orthogonal_engine": ortho_engine_res,
+        "quant_primary": quant_primary,
+        "ws_micro_live": bool(ws_micro.get("live")),
         "orthogonal_score": ortho_score,
         "direction_bias": ortho_dir_bias,
         "vol_regime_scalar": vol_regime_scalar,
@@ -2260,7 +2337,12 @@ def layer1_scanning(symbol: str):
                 ob -= 2.5
         ob = round(max(-8.0, min(8.0, ob)), 2)
 
-        raw_score = 50.0 + b_edge + o_bon + h_bon + a_bon + m_bon + n_bon + c_pen + ob
+        # Honest deterministic OOS primary trigger bonus (ONLY for the exact triggered direction!)
+        qp_bon = 0.0
+        if quant_primary.get("triggered") and str(quant_primary.get("direction", "")).upper() == d_u:
+            qp_bon = float(quant_primary.get("p_math_boost_pts", 0.0) or 0.0)
+
+        raw_score = 50.0 + b_edge + o_bon + h_bon + a_bon + m_bon + n_bon + c_pen + ob + qp_bon
         return {
             "p_math": round(max(10.0, min(95.0, raw_score)), 2),
             "base_edge": round(b_edge, 2),
@@ -2295,6 +2377,12 @@ def layer1_scanning(symbol: str):
         "vol_regime_scalar": round(vol_regime_scalar, 4),
         "orthogonal_effective_rank": ortho_engine_res.get("effective_rank", 1.0),
         "orthogonal_factors": ortho_engine_res.get("factor_zscores", {}),
+        "quant_primary": quant_primary,
+        "ws_micro_live": bool(ws_micro.get("live")),
+        "ws_micro_source": str(ws_micro.get("source", "OFFLINE")),
+        "ws_ofi_zscore": ws_micro.get("ofi_zscore_live") if ws_micro.get("live") else None,
+        "ws_long_liq_5m_usd": ws_micro.get("long_liq_5m_usd") if ws_micro.get("live") else None,
+        "ws_short_liq_5m_usd": ws_micro.get("short_liq_5m_usd") if ws_micro.get("live") else None,
         "hurst_exponent": round(hurst_h, 4),
         "hurst_interpretation": "PERSISTENT_TREND" if hurst_h > 0.55 else ("MEAN_REVERTING" if hurst_h < 0.45 else "RANDOM_WALK_NOISE"),
         "variance_ratio_q4": round(vr_q, 4),
@@ -2650,14 +2738,46 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "cb_prem_bps": mp.get("coinbase_prem_bps"),
         "hlp_state": mp.get("hlp_state"),
         "macro_regime": mp.get("live_macro_regime"),
+        "ws_micro_live": bool(mp.get("ws_micro_live", False)),
+        "ws_ofi_zscore": mp.get("ws_ofi_zscore"),
+        "quant_primary": {
+            "triggered": bool((mp.get("quant_primary") or {}).get("triggered", False)),
+            "setup_id": (mp.get("quant_primary") or {}).get("setup_id", "NONE"),
+            "direction": (mp.get("quant_primary") or {}).get("direction", "NONE"),
+            "prior_win_prob": (mp.get("quant_primary") or {}).get("prior_win_prob", 0.50),
+            "z_score_20_1h": (mp.get("quant_primary") or {}).get("z_score_20_1h"),
+            "wick_ratio": (mp.get("quant_primary") or {}).get("wick_ratio"),
+            "vol_climax_ratio": (mp.get("quant_primary") or {}).get("vol_climax_ratio"),
+            "rs_rank_pct": (mp.get("quant_primary") or {}).get("rs_rank_pct"),
+            "anti_chase_warning": (mp.get("quant_primary") or {}).get("anti_chase_warning", ""),
+            "confluences": (mp.get("quant_primary") or {}).get("confluences", []),
+        },
         "news": (scan_data.get("news_macro") or {}).get("market_sentiment"),
     }
     compact_json = json.dumps(compact, ensure_ascii=False)
 
+    _qp_l2 = mp.get("quant_primary") or {}
+    _meta_label_directive = ""
+    if _qp_l2.get("triggered") and _qp_l2.get("direction") in ("LONG", "SHORT"):
+        _meta_label_directive = (
+            f"\n- PRIMARY QUANT TRIGGER FIRED (LOPEZ DE PRADO META-LABELING MODE): "
+            f"{_qp_l2.get('setup_id')} {_qp_l2.get('direction')} "
+            f"(240D OOS Prior WR={float(_qp_l2.get('prior_win_prob', 0.56))*100:.1f}%, "
+            f"Confluences={_qp_l2.get('confluences')}). "
+            f"Your role is META-LABELING: CONFIRM this exact direction with calibrated probability_pct (68-88) "
+            f"if live microstructure/OFI/macro does NOT contradict it, OR VETO with NO_CLEAR_SETUP if you detect "
+            f"a genuine liquidity trap/adverse cascade. NEVER flip to the opposite direction!"
+        )
+    elif _qp_l2.get("anti_chase_warning"):
+        _meta_label_directive = f"\n- ANTI-CHASE GUARD: {_qp_l2.get('anti_chase_warning')}. Refuse chasing extended moves."
+
     system = (
-        "Crypto futures setup analyst (precision trading desk). Respond ONLY in valid JSON. Start directly with '{'.\n"
+        "Crypto futures setup analyst & Meta-Labeling judge (precision trading desk). Respond ONLY in valid JSON. Start directly with '{'.\n"
         "Rules:\n"
         "- Choose the best setup matching stat_regime & indicators from: TREND_CONTINUATION, EMA_PULLBACK_ENTRY, "
+        "MEAN_REVERSION_BOUNCE, BREAKOUT_MOMENTUM, SMC_LIQUIDITY_SWEEP, BOLLINGER_SQUEEZE_BREAKOUT, "
+        "RSI_DIVERGENCE_PLAY, FUNDING_RATE_ARBITRAGE.\n"
+        f"{_meta_label_directive}\n"
         "MEAN_REVERSION_BOUNCE, BREAKOUT_MOMENTUM, SMC_LIQUIDITY_SWEEP, BOLLINGER_SQUEEZE_BREAKOUT, "
         "RSI_DIVERGENCE_PLAY, FUNDING_RATE_ARBITRAGE.\n"
         "- If >=2 independent confirmations align (e.g. STRONG_BULLISH/BEARISH EMA + MACD + MSS + ADX>=20 + P_Math>=60%, "
@@ -4100,7 +4220,7 @@ def evaluate_strict_sop_checklist(result: dict, cfg: dict = None) -> dict:
 # ===========================================================================
 # MAIN PIPELINE EXECUTOR
 # ===========================================================================
-def run_5_layer_pipeline(symbol: str, active_positions: list = None):
+def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct: float = None):
     """
     Execute the unified 5-layer quant pipeline + 9-agent committee debate in ONE seamless process.
     AI-ONLY: if no AI provider can answer, the result is FAILED/ai_unavailable and NO trade is opened
@@ -4111,7 +4231,7 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
     ai_fallback_used = False
 
     # === LAYER 1: SCANNING (pure data, no AI) ===
-    market_data, scan_summary = layer1_scanning(symbol)
+    market_data, scan_summary = layer1_scanning(symbol, rs_rank_pct=rs_rank_pct)
     if market_data is None:
         return {
             "pipeline_id": pipeline_id,
@@ -4433,6 +4553,17 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 final_call["p_hybrid"] = round(raw_p, 4)
                 final_call["conformal_set"] = conformal_set
                 final_call["macro_shield"] = macro_shield
+                _qp_fc = mp.get("quant_primary") or {}
+                _qp_aligned = bool(
+                    _qp_fc.get("triggered")
+                    and str(_qp_fc.get("direction", "")).upper() == str(final_call.get("direction", "")).upper()
+                )
+                final_call["quant_primary_id"] = _qp_fc.get("setup_id", "NONE") if _qp_aligned else "NONE"
+                final_call["primary_signal_source"] = "DETERMINISTIC_QUANT_META_LABELED" if _qp_aligned else "LLM_DISCRETIONARY"
+                final_call["ws_micro_live"] = bool(mp.get("ws_micro_live", False))
+                if bool(cfg_v2.get("strict_quant_primary_only", False)) and (not _qp_aligned) and final_call.get("status") == "APPROVED":
+                    final_call["status"] = "REJECTED"
+                    final_call["final_reason"] = f"{final_call.get('final_reason', '')} [STRICT_QUANT_PRIMARY_ONLY: no deterministic S4/S1/S3 trigger]"
                 final_call["neuro_symbolic_3brain"] = {
                     "brain1_tabular_ml_prob": p_quant_ml,
                     "brain1_tabular_prob_pct": round(p_quant_ml * 100.0, 1),
