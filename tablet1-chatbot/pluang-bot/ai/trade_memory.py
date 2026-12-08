@@ -31,6 +31,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
+from features.hmm_drift import CANONICAL_FEATURE_NAMES, extract_quant_feature_vector
 from state_io import atomic_write_json, get_file_lock, read_json_safe
 
 logger = logging.getLogger(__name__)
@@ -43,54 +44,51 @@ _MEM_LOCK = threading.RLock()
 
 def synthesize_feature_vector_from_pos(pos: Dict[str, Any], target_dim: int = 15) -> List[float]:
     """
-    Build a deterministic 15-dim normalized feature vector (matching pipeline.extract_quant_feature_vector)
-    when an auto-imported or exchange-synced position lacks `quant_feature_vector`, ensuring Brain-1
-    (TabularMetaModel, feature_dim=15), Brain-2 (EpisodicMarketMemory), and Brain-3 ALWAYS train
-    WITHOUT dimension-mismatch weight wipeouts!
+    Build the SINGLE canonical 15-dim direction-aware feature vector (delegating directly
+    to `features.hmm_drift.extract_quant_feature_vector` using `CANONICAL_FEATURE_NAMES`)
+    so Brain-1 (TabularMetaModel), Brain-2 (EpisodicMarketMemory), pipeline.py, and
+    auto-imported/exchange-synced positions share 100% identical slot semantics & scaling.
     """
+    if not isinstance(pos, dict):
+        return [0.0] * int(target_dim)
+
     existing = pos.get("quant_feature_vector")
     if isinstance(existing, list) and len(existing) >= 10:
-        vec_ex = [round(float(x), 5) for x in existing[:target_dim]]
+        import math as _m
+        vec_ex: List[float] = []
+        for x in existing[:target_dim]:
+            try:
+                fx = float(x)
+                vec_ex.append(round(max(-3.0, min(3.0, fx)), 5) if _m.isfinite(fx) else 0.0)
+            except (TypeError, ValueError):
+                vec_ex.append(0.0)
         if len(vec_ex) < target_dim:
             vec_ex.extend([0.0] * (target_dim - len(vec_ex)))
         return vec_ex
 
-    mp = pos.get("math_proof") if isinstance(pos.get("math_proof"), dict) else {}
-    dir_sign = 1.0 if str(pos.get("direction", "LONG")).upper() == "LONG" else -1.0
-    p_math = float(mp.get("p_math_pct") or pos.get("confidence_score") or 65.0)
-    obi = float(mp.get("obi_weighted_20") or 0.0)
-    hurst = float(mp.get("hurst_exponent") or 0.50)
-    vr_z = float(mp.get("variance_ratio_z") or 0.0)
-    adx = float(mp.get("adx_14") or 22.0)
-    vpin = float(mp.get("vpin") or 0.35)
-    hmm_c = float(mp.get("hmm_cascade_prob") or 0.10)
-    fr_raw = float(mp.get("funding_rate_raw") or 0.0)
-    rsi_15 = float(mp.get("rsi_15m") or 50.0)
-    entry_px = float(pos.get("entry_price") or 0.0)
-    sl_px = float(pos.get("init_stop_loss") or pos.get("stop_loss") or 0.0)
-    tp_px = float(pos.get("take_profit_2") or pos.get("take_profit") or 0.0)
-    sl_pct = (abs(entry_px - sl_px) / entry_px * 100.0) if (entry_px > 0 and sl_px > 0) else 1.2
-    rrr_v = (abs(tp_px - entry_px) / abs(entry_px - sl_px)) if (entry_px > 0 and sl_px > 0 and tp_px > 0 and abs(entry_px - sl_px) > 1e-12) else 2.0
-    cvd_r = float(mp.get("agg_cvd_1000_ratio") or 0.0)
-    vol_ann = float(mp.get("realized_vol_ann_pct") or 55.0)
+    mp_src = pos.get("math_proof") if isinstance(pos.get("math_proof"), dict) else {}
+    sc_src = pos.get("scan_data") if isinstance(pos.get("scan_data"), dict) else {}
 
-    vec = [
-        round(max(-1.0, min(1.0, (p_math - 50.0) / 50.0)), 5),
-        round(max(-1.0, min(1.0, obi)), 5),
-        round(max(-1.0, min(1.0, (hurst - 0.50) * 4.0)), 5),
-        round(max(-1.0, min(1.0, vr_z / 3.0)), 5),
-        round(max(0.0, min(1.0, adx / 50.0)), 5),
-        round(max(0.0, min(1.0, vpin)), 5),
-        round(max(0.0, min(1.0, hmm_c)), 5),
-        round(max(-1.0, min(1.0, fr_raw * 1000.0)), 5),
-        round(max(-1.0, min(1.0, (rsi_15 - 50.0) / 50.0)), 5),
-        round(dir_sign, 5),
-        round(max(0.0, min(1.0, sl_pct / 2.5)), 5),
-        round(max(0.0, min(1.0, float(pos.get("confidence_score") or 70.0) / 100.0)), 5),
-        round(max(0.0, min(1.0, rrr_v / 4.0)), 5),
-        round(max(-1.0, min(1.0, cvd_r)), 5),
-        round(max(0.0, min(1.0, vol_ann / 150.0)), 5),
-    ]
+    mp = dict(mp_src)
+    # Hydrate flat open_record fields only when absent from math_proof (preserves exact parity with hmm_drift)
+    if "obi_weighted_20" not in mp and pos.get("obi_20") is not None:
+        mp["obi_weighted_20"] = pos["obi_20"]
+    if "hurst_exponent" not in mp and pos.get("hurst") is not None:
+        mp["hurst_exponent"] = pos["hurst"]
+    if "p_math_pct" not in mp and pos.get("p_math_pct") is not None:
+        mp["p_math_pct"] = pos["p_math_pct"]
+    if "rsi_15m" not in mp and pos.get("rsi_15m") is not None:
+        mp["rsi_15m"] = pos["rsi_15m"]
+
+    sc = dict(sc_src)
+    for k in ("quant_factors", "orthogonal_alpha", "volume", "funding_rate", "long_short", "rsi_14_1h", "atr_pct"):
+        if k not in sc and pos.get(k) is not None:
+            sc[k] = pos[k]
+
+    direction = str(pos.get("direction") or "").upper().strip()
+    vec = extract_quant_feature_vector(math_proof=mp, scan_data=sc, direction=direction)
+    if len(vec) < target_dim:
+        vec.extend([0.0] * (target_dim - len(vec)))
     return vec[:target_dim]
 
 

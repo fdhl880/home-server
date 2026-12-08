@@ -37,15 +37,43 @@ def _append_tca_jsonl(payload: Dict[str, Any], db_path: Optional[str] = None) ->
         return None
 
 
+class _AutoClosingConnection(sqlite3.Connection):
+    """
+    sqlite3.Connection subclass whose `with conn:` context manager commits on clean exit,
+    rolls back on exception, and ALWAYS closes the underlying connection in `finally`
+    to eliminate SQLite FD leaks while staying 100% compatible with `contextlib.closing()`.
+    """
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            return super().__exit__(exc_type, exc_val, exc_tb)
+        finally:
+            self.close()
+
+
 def get_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_path = db_path or DB_PATH
     os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
-    conn = sqlite3.connect(target_path, timeout=20)
+    conn = sqlite3.connect(target_path, timeout=20, factory=_AutoClosingConnection)
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.execute("PRAGMA foreign_keys=OFF;")
     conn.row_factory = sqlite3.Row
     return conn
+
+
+@contextlib.contextmanager
+def db_session(db_path: Optional[str] = None):
+    """Explicit contextmanager wrapper that commits/rolls back and always closes the DB connection."""
+    conn = get_db(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def init_db(db_path: Optional[str] = None) -> None:
@@ -155,6 +183,8 @@ def init_db(db_path: Optional[str] = None) -> None:
             symbol TEXT NOT NULL,
             direction TEXT NOT NULL,
             routing_used TEXT NOT NULL,
+            is_maker INTEGER,
+            execution_type TEXT DEFAULT '',
             arrival_price REAL NOT NULL,
             fill_price REAL NOT NULL,
             arrival_slippage_bps REAL NOT NULL DEFAULT 0.0,
@@ -178,6 +208,13 @@ def init_db(db_path: Optional[str] = None) -> None:
         CREATE INDEX IF NOT EXISTS idx_tca_symbol_ts ON tca_executions(symbol, ts_ms);
         CREATE INDEX IF NOT EXISTS idx_tca_trade_id ON tca_executions(trade_id);
         """)
+        existing_tca_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(tca_executions);").fetchall()
+        }
+        if "is_maker" not in existing_tca_cols:
+            conn.execute("ALTER TABLE tca_executions ADD COLUMN is_maker INTEGER;")
+        if "execution_type" not in existing_tca_cols:
+            conn.execute("ALTER TABLE tca_executions ADD COLUMN execution_type TEXT DEFAULT '';")
 
 
 init_db()
@@ -867,6 +904,70 @@ def _signed_bps_move(direction: str, ref_price: float, cur_price: float) -> floa
     return round(sign * ((cur - ref) / ref) * 10000.0, 3)
 
 
+def _classify_tca_execution(
+    routing_used: Any,
+    is_maker: Any = None,
+    execution_type: Any = None,
+) -> tuple[str, bool]:
+    """
+    Honestly classify an execution fill into (execution_type, is_pure_maker).
+
+    - Counts ONLY genuine pure Maker fills (`MAKER`, `MAKER_GTX`, `MAKER_GTX_FILLED`,
+      `MAKER_FIRST_GTX`, `LIMIT_MAKER`, `GTX`, `QUEUE`, `PRICEMATCH`) as Maker.
+    - NEVER counts `HYBRID_GTX_IOC` or `MAKER_TO_IOC_FALLBACK` as 100% Maker.
+    - Tracks `HYBRID_GTX_IOC`, `TAKER_IOC`, and `TAKER_MARKET` distinctly.
+    """
+    rt = str(routing_used or "UNKNOWN").upper().strip()
+    et_raw = str(execution_type or "").upper().strip()
+    probe = et_raw or rt
+
+    # 1. Hybrid maker+taker fills are NEVER pure 100% Maker
+    is_hybrid = (
+        "HYBRID" in probe
+        or "HYBRID" in rt
+        or (("GTX" in probe or "MAKER" in probe) and any(k in probe for k in ("IOC", "FALLBACK", "TAKER", "MARKET")))
+        or (("GTX" in rt or "MAKER" in rt) and any(k in rt for k in ("IOC", "FALLBACK", "TAKER", "MARKET")))
+    )
+    if is_hybrid:
+        return (et_raw or "HYBRID_GTX_IOC"), False
+
+    # 2. Pure Taker fills (IOC or Market)
+    if "IOC" in probe:
+        return (et_raw or "TAKER_IOC"), False
+    if any(k in probe for k in ("TAKER", "MARKET", "FALLBACK")):
+        return (et_raw or "TAKER_MARKET"), False
+
+    # 3. Genuine pure Maker fills
+    pure_maker_exact = {
+        "MAKER",
+        "MAKER_GTX",
+        "MAKER_GTX_FILLED",
+        "MAKER_FIRST_GTX",
+        "LIMIT_MAKER",
+        "GTX",
+        "QUEUE",
+        "PRICEMATCH",
+        "PRICEMATCH_QUEUE",
+        "NATIVE_PRICEMATCH",
+    }
+    inferred_maker = probe in pure_maker_exact or (
+        any(k in probe for k in ("MAKER", "GTX", "QUEUE", "PRICEMATCH"))
+        and not any(bad in probe for bad in ("HYBRID", "IOC", "TAKER", "MARKET", "FALLBACK"))
+    )
+
+    if is_maker is not None:
+        explicit_maker = bool(is_maker) if isinstance(is_maker, bool) else bool(int(is_maker))
+        if explicit_maker:
+            return (et_raw or ("MAKER_GTX" if "GTX" in probe else "MAKER")), True
+        return (et_raw or ("TAKER_IOC" if "IOC" in rt else "TAKER_MARKET")), False
+
+    if inferred_maker:
+        norm_type = et_raw or ("LIMIT_MAKER" if "LIMIT_MAKER" in probe else ("MAKER_GTX" if "GTX" in probe else "MAKER"))
+        return norm_type, True
+
+    return (et_raw or "UNKNOWN"), False
+
+
 def record_tca_execution(tca_data: dict, db_path: Optional[str] = None) -> str:
     """Record execution arrival slippage, routing tier, fee drag, and impact estimate."""
     init_db(db_path)
@@ -874,6 +975,12 @@ def record_tca_execution(tca_data: dict, db_path: Optional[str] = None) -> str:
     sym = str(tca_data.get("symbol", "")).upper().strip()
     exec_id = str(tca_data.get("exec_id") or f"TCA_{sym}_{ts_ms}")
     direction = str(tca_data.get("direction", "LONG")).upper().strip()
+    routing_used = str(tca_data.get("routing_used", "UNKNOWN"))
+    exec_type, is_maker_flag = _classify_tca_execution(
+        routing_used,
+        is_maker=tca_data.get("is_maker"),
+        execution_type=tca_data.get("execution_type"),
+    )
     arrival_px = float(tca_data.get("arrival_price") or 0.0)
     fill_px = float(tca_data.get("fill_price") or arrival_px or 0.0)
     slip_bps = tca_data.get("arrival_slippage_bps")
@@ -890,17 +997,19 @@ def record_tca_execution(tca_data: dict, db_path: Optional[str] = None) -> str:
     with get_db(db_path) as conn:
         conn.execute("""
         INSERT OR REPLACE INTO tca_executions (
-            exec_id, trade_id, symbol, direction, routing_used,
+            exec_id, trade_id, symbol, direction, routing_used, is_maker, execution_type,
             arrival_price, fill_price, arrival_slippage_bps,
             fee_usdt, margin_usdt, fee_drag_roe_pct, impact_bps_est,
             markout_1m_bps, markout_5m_bps, markout_close_bps, ts_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             exec_id,
             tca_data.get("trade_id"),
             sym,
             direction,
-            str(tca_data.get("routing_used", "UNKNOWN")),
+            routing_used,
+            1 if is_maker_flag else 0,
+            exec_type,
             arrival_px,
             fill_px,
             round(float(slip_bps), 3),
@@ -944,7 +1053,9 @@ def record_tca_execution(tca_data: dict, db_path: Optional[str] = None) -> str:
             "direction": direction,
             "regime": regime,
             "strategy_id": strategy_id,
-            "routing_used": str(tca_data.get("routing_used", "UNKNOWN")),
+            "routing_used": routing_used,
+            "is_maker": bool(is_maker_flag),
+            "execution_type": exec_type,
             "arrival_slippage_bps": round(float(slip_bps), 3),
             "fee_usdt": round(fee_usdt, 6),
             "funding_usdt": round(funding_usdt, 6),
@@ -999,17 +1110,43 @@ def get_tca_summary(limit: int = 50, db_path: Optional[str] = None) -> dict:
             "avg_arrival_slippage_bps": 0.0,
             "p95_arrival_slippage_bps": 0.0,
             "maker_fill_rate_pct": 0.0,
+            "hybrid_fill_rate_pct": 0.0,
+            "taker_fill_rate_pct": 0.0,
+            "maker_count": 0,
+            "hybrid_count": 0,
+            "taker_count": 0,
             "avg_fee_drag_roe_pct": 0.0,
             "avg_impact_bps": 0.0,
             "avg_markout_1m_bps": None,
             "avg_markout_5m_bps": None,
             "avg_markout_close_bps": None,
             "by_routing": {},
+            "by_execution_type": {},
             "recent": [],
         }
 
     slips = sorted(float(r["arrival_slippage_bps"] or 0.0) for r in rows)
-    maker_count = sum(1 for r in rows if any(k in str(r.get("routing_used", "")).upper() for k in ("MAKER", "GTX", "QUEUE", "PRICEMATCH")))
+    maker_count = 0
+    hybrid_count = 0
+    taker_count = 0
+    by_execution_type: Dict[str, int] = {}
+
+    for r in rows:
+        et, is_pure_maker = _classify_tca_execution(
+            r.get("routing_used"),
+            is_maker=r.get("is_maker"),
+            execution_type=r.get("execution_type"),
+        )
+        r["execution_type"] = et
+        r["is_maker"] = bool(is_pure_maker)
+        by_execution_type[et] = by_execution_type.get(et, 0) + 1
+        if is_pure_maker:
+            maker_count += 1
+        elif "HYBRID" in et:
+            hybrid_count += 1
+        elif "TAKER" in et or "IOC" in et or "MARKET" in et:
+            taker_count += 1
+
     m1 = [float(r["markout_1m_bps"]) for r in rows if r.get("markout_1m_bps") is not None]
     m5 = [float(r["markout_5m_bps"]) for r in rows if r.get("markout_5m_bps") is not None]
     mc = [float(r["markout_close_bps"]) for r in rows if r.get("markout_close_bps") is not None]
@@ -1017,7 +1154,16 @@ def get_tca_summary(limit: int = 50, db_path: Optional[str] = None) -> dict:
     by_routing = {}
     for r in rows:
         rt = str(r.get("routing_used") or "UNKNOWN")
-        bucket = by_routing.setdefault(rt, {"n": 0, "slips": [], "fees": []})
+        bucket = by_routing.setdefault(
+            rt,
+            {
+                "n": 0,
+                "slips": [],
+                "fees": [],
+                "execution_type": r["execution_type"],
+                "is_maker": bool(r["is_maker"]),
+            },
+        )
         bucket["n"] += 1
         bucket["slips"].append(float(r.get("arrival_slippage_bps") or 0.0))
         bucket["fees"].append(float(r.get("fee_drag_roe_pct") or 0.0))
@@ -1026,6 +1172,8 @@ def get_tca_summary(limit: int = 50, db_path: Optional[str] = None) -> dict:
             "n": v["n"],
             "avg_slip_bps": round(sum(v["slips"]) / v["n"], 3),
             "avg_fee_drag_roe_pct": round(sum(v["fees"]) / v["n"], 3),
+            "execution_type": v["execution_type"],
+            "is_maker": v["is_maker"],
         }
         for k, v in by_routing.items()
     }
@@ -1036,12 +1184,18 @@ def get_tca_summary(limit: int = 50, db_path: Optional[str] = None) -> dict:
         "avg_arrival_slippage_bps": round(sum(slips) / n, 3),
         "p95_arrival_slippage_bps": round(slips[p95_idx], 3),
         "maker_fill_rate_pct": round((maker_count / n) * 100.0, 2),
+        "hybrid_fill_rate_pct": round((hybrid_count / n) * 100.0, 2),
+        "taker_fill_rate_pct": round((taker_count / n) * 100.0, 2),
+        "maker_count": maker_count,
+        "hybrid_count": hybrid_count,
+        "taker_count": taker_count,
         "avg_fee_drag_roe_pct": round(sum(float(r["fee_drag_roe_pct"] or 0.0) for r in rows) / n, 3),
         "avg_impact_bps": round(sum(float(r["impact_bps_est"] or 0.0) for r in rows) / n, 3),
         "avg_markout_1m_bps": round(sum(m1) / len(m1), 3) if m1 else None,
         "avg_markout_5m_bps": round(sum(m5) / len(m5), 3) if m5 else None,
         "avg_markout_close_bps": round(sum(mc) / len(mc), 3) if mc else None,
         "by_routing": by_routing_out,
+        "by_execution_type": by_execution_type,
         "recent": rows[:25],
     }
 
@@ -1344,7 +1498,8 @@ def backup_state_and_journal(
         with contextlib.closing(sqlite3.connect(backup_db_path, timeout=20)) as dst_conn:
             src_conn.backup(dst_conn)
 
-    # H9 Fix: Backup only critical state JSON files (skip hundreds of *_USD_latest.json / scan cache files)
+    # H9 Fix + Wave 3 Fix: Backup critical state JSON files in results_dir PLUS root trading_config.json
+    # and live results/ai_budget_ledger.json (skip hundreds of *_USD_latest.json scan cache files).
     core_state_json_allowlist = {
         "active_positions.json",
         "autotrader_state.json",
@@ -1361,11 +1516,13 @@ def backup_state_and_journal(
         "episodic_memory.json",
         "degraded_strategies.json",
         "promotion_ledger.json",
-        "ai_quota_ledger.json",
+        "strategy_gate.json",
+        "ai_budget_ledger.json",
         "heartbeat.json",
         "panic_lock.json",
     }
     copied_json: List[str] = []
+    copied_stems = set()
     if os.path.isdir(target_results):
         for fname in sorted(os.listdir(target_results)):
             if fname not in core_state_json_allowlist:
@@ -1378,8 +1535,26 @@ def backup_state_and_journal(
             try:
                 shutil.copy2(src_json, dst_json)
                 copied_json.append(dst_json)
+                copied_stems.add(stem)
             except OSError:
                 continue
+
+    # trading_config.json lives at the bot root (parent of results/), NOT inside results/
+    if "trading_config" not in copied_stems:
+        root_cfg_candidates = [os.path.join(os.path.dirname(target_results), "trading_config.json")]
+        default_results_abs = os.path.abspath(os.path.join(BOT_DIR, "results"))
+        if target_results == default_results_abs:
+            root_cfg_candidates.append(os.path.join(BOT_DIR, "trading_config.json"))
+        for cfg_src in root_cfg_candidates:
+            if os.path.isfile(cfg_src):
+                dst_cfg = os.path.join(backups_dir, f"trading_config_{day_str}.json")
+                try:
+                    shutil.copy2(cfg_src, dst_cfg)
+                    copied_json.append(dst_cfg)
+                    copied_stems.add("trading_config")
+                except OSError:
+                    pass
+                break
 
     pruned: List[str] = []
     cutoff_ts = time.time() - (max(1, int(keep_days)) * 86400.0)

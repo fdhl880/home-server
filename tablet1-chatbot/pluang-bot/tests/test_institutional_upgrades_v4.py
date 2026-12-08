@@ -403,7 +403,7 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                             return []
                         return [{
                             "symbol": "SOLUSDT", "direction": "LONG", "position_amount": 1.33,
-                            "entry_price": 150.0, "mark_price": 148.8, "unrealized_pnl": -1.60,
+                            "entry_price": 150.0, "mark_price": 148.0, "unrealized_pnl": -2.66,
                             "liquidation_price": 142.5, "isolated_margin": 10.0, "leverage": 20,
                         }]
 
@@ -776,9 +776,14 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                     {"symbol": "BTC-USD", "pair": "BTCUSDT", "volume_24h_usd": 2e9, "price_change_24h_pct": 2.2, "opportunity_score": 7.0, "high_low_range_pct": 4.0},
                     {"symbol": "ETH-USD", "pair": "ETHUSDT", "volume_24h_usd": 1e9, "price_change_24h_pct": 2.5, "opportunity_score": 6.8, "high_low_range_pct": 4.2},
                 ]
-                with patch.object(at, "_get_config", return_value={"fixed_leverage": 20, "all_in_balance_fraction": 0.95, "min_prefilter_volume_usd": 70_000_000}):
+                # Dec-8 audit: cooldown_fallback is a multiple-testing factory -> OFF by default (NO TRADE > weak setup)
+                with patch.object(at, "_get_config", return_value={"fixed_leverage": 20, "all_in_balance_fraction": 0.93, "min_prefilter_volume_usd": 70_000_000}):
+                    picked_default = at._technical_pre_filter(all_rejected_pool, max_ai_coins=2)
+                self.assertEqual(len(picked_default), 0, "Default: rejected-cooldown coins must NOT be force-fed back into the LLM")
+                # Explicit opt-in still rotates least-recently-rejected first
+                with patch.object(at, "_get_config", return_value={"fixed_leverage": 20, "all_in_balance_fraction": 0.93, "min_prefilter_volume_usd": 70_000_000, "cooldown_fallback_enabled": True}):
                     picked_fb = at._technical_pre_filter(all_rejected_pool, max_ai_coins=2)
-                self.assertEqual(len(picked_fb), 2, "Pre-filter MUST NEVER stall at 0 coins when all majors are in reject cooldown!")
+                self.assertEqual(len(picked_fb), 2, "Opt-in cooldown_fallback must rotate rejected majors when explicitly enabled")
                 self.assertEqual(picked_fb[0]["pair"], "ETHUSDT", "Least-recently-rejected coin must rotate ahead of most-recently-rejected!")
 
                 # Universe beyond #80: 90 illiquid meme micro-caps + 1 liquid LINKUSDT at index #91
@@ -1052,13 +1057,17 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
             opt_matched = fetch_options_surface("BTC", realized_vol_yz_24h=60.0)
         self.assertAlmostEqual(opt_matched["skew_25d"], -15.0, places=2, msg=f"Matched-expiry skew must be -15.0, got {opt_matched}")
 
-        # Per-symbol options cache must recompute realized_vol_yz_24h and vrp_percentile!
+        # Per-symbol options cache: native BTC recomputes realized_vol_yz_24h & vrp_percentile accurately,
+        # while altcoin BNB refuses bogus raw cross-asset (BTC_DVOL - BNB_RV) subtraction!
         pl._OPTIONS_SURFACE_CACHE["BTC"] = (time.time(), {"status": "OK", "dvol": 90.0, "realized_vol_yz_24h": 110.0, "vrp": -20.0, "vrp_percentile": 0.5, "skew_25d": -10.0})
+        surf_btc = pl._fetch_cached_options_surface("BTC-USD", realized_vol_pct=70.0)
+        self.assertAlmostEqual(surf_btc["realized_vol_yz_24h"], 70.0, places=2)
+        self.assertAlmostEqual(surf_btc["vrp"], 20.0, places=2)
+        self.assertGreater(surf_btc["vrp_percentile"], 90.0)
+        self.assertTrue(surf_btc["vol_expansion_alert"])
         surf_bnb = pl._fetch_cached_options_surface("BNB-USD", realized_vol_pct=70.0)
         self.assertAlmostEqual(surf_bnb["realized_vol_yz_24h"], 70.0, places=2)
-        self.assertAlmostEqual(surf_bnb["vrp"], 20.0, places=2)
-        self.assertGreater(surf_bnb["vrp_percentile"], 90.0)
-        self.assertTrue(surf_bnb["vol_expansion_alert"])
+        self.assertIn(surf_bnb.get("vrp_source"), ("rv_regime_proxy", "btc_dvol_vol_scaled"))
 
     def test_13_forensic_dec6_loss_prevention_guards(self):
         """Regression suite for all 6 verified live-loss holes from Dec 6 forensic post-mortem."""
@@ -1315,8 +1324,8 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                     at._MONITOR_AI_CACHE["POS_LINK_TIGHTEN"]["sentinel_verdict_ts"] = time.time() + 10.0
                     at.monitor_and_update_positions()
 
-                self.assertEqual(len(amended_sl_prices), 1, f"Pre-BE TIGHTEN_SL must fire at most ONCE, got {amended_sl_prices}")
-                self.assertGreaterEqual(amended_sl_prices[0], 10.09, f"Pre-BE SHORT SL must respect >=0.90% floor (>=10.09), got {amended_sl_prices[0]}")
+                # Dec-8 audit: TIGHTEN_SL below stage0_be_trigger_r (1.00R) is BLOCKED (was choking winners at +0.35R)
+                self.assertEqual(len(amended_sl_prices), 0, f"Pre-BE TIGHTEN_SL must be blocked below 1.00R, got {amended_sl_prices}")
             finally:
                 at.POSITIONS_FILE = orig_pos_f
                 at.RESULTS_DIR = orig_res_d

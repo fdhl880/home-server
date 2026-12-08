@@ -28,6 +28,7 @@ ARSITEKTUR v3.0 (VETO-ONLY, DIRECTION-SYMMETRIC, GEAR & AI-MEMORY AWARE):
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -54,6 +55,41 @@ except ImportError:
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COMMITTEE_LOG_FILE = os.path.join(RESULTS_DIR, "committee_log.json")
 THESIS_FILE = os.path.join(RESULTS_DIR, "active_thesis.json")
+
+
+def _fmt_price(px: Any) -> float:
+    """Dynamic precision rounding so sub-cent coins (1000PEPE, SHIB, XEC) NEVER collapse SL/TP/Entry."""
+    try:
+        v = float(px or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    if v <= 0.0 or not math.isfinite(v):
+        return 0.0
+    if v < 0.0001:
+        return round(v, 10)
+    if v < 0.01:
+        return round(v, 8)
+    if v < 1.0:
+        return round(v, 6)
+    if v < 100.0:
+        return round(v, 4)
+    return round(v, 2)
+
+
+def _fmt_price_str(px: Any) -> str:
+    """Non-scientific dynamic price string for committee debate prompts."""
+    v = _fmt_price(px)
+    if v <= 0.0:
+        return "0"
+    if v < 0.0001:
+        return f"{v:.10f}".rstrip("0").rstrip(".")
+    if v < 0.01:
+        return f"{v:.8f}".rstrip("0").rstrip(".")
+    if v < 1.0:
+        return f"{v:.6f}".rstrip("0").rstrip(".")
+    if v < 100.0:
+        return f"{v:.4f}".rstrip("0").rstrip(".")
+    return f"{v:.2f}"
 
 
 def _normalize_funding_pct(raw_funding: Any) -> float:
@@ -748,9 +784,9 @@ def run_risk_officer(
         "leverage": leverage,
         "gear_code": gear_prof.get("code", "GEAR_1_TURBO"),
         "sizing_mode": sizing_mode,
-        "sl_price": round(sl, 6),
-        "tp1_price": round(tp1, 6),
-        "tp2_price": round(tp2, 6),
+        "sl_price": _fmt_price(sl),
+        "tp1_price": _fmt_price(tp1),
+        "tp2_price": _fmt_price(tp2),
         "actual_rrr": round(actual_rrr, 2),
         "var_95_usd": round(var95, 2),
         "volatility_pct": round(volatility, 2),
@@ -800,56 +836,78 @@ def run_portfolio_manager(
             "executive_summary": decision,
         }
 
-    # AI Supreme PM Adversarial Veto Check (only runs when hard portfolio & risk checks pass!)
-    approved = True
-    decision = f"APPROVED (Konsensus Sidang 9-Agent tercapai untuk {trader_report.get('direction')} {symbol})"
+    # AI Supreme PM Adversarial Veto Check — STRICTLY FAIL-CLOSED!
+    # NEVER default `approved = True`; require explicit valid JSON verdict=="APPROVE" from LLM.
+    approved = False
     fatal_flaw = ""
-    if isinstance(pipeline_context, dict):
-        mp = (pipeline_context.get("scan_summary") or {}).get("math_proof") or {}
-        btc_m = (pipeline_context.get("scan_summary") or {}).get("btc_macro") or {}
-        fc = pipeline_context.get("final_call") or {}
-        dir_u = str(fc.get("direction") or trader_report.get("direction") or "LONG").upper()
-        setup_u = str((pipeline_context.get("setup_result") or {}).get("setup_name") or fc.get("setup_name") or "AI_SETUP")
+    decision = f"VETOED: PM_FAIL_CLOSED_NO_VERDICT ({symbol})"
 
-        sys_pm = (
-            "You are the Supreme Portfolio Manager (Veto-Only Judge) of a crypto futures desk.\n"
-            "This setup ALREADY passed 5 quant+AI layers, math gates, and SL/RRR validation.\n"
-            "Your job: review the Advocate vs Red-Team debate, BTC 4H macro, microstructure, and AI_MEMORY.\n"
-            "RULES:\n"
-            "- Output APPROVE unless there is a CONCRETE, live price-action/orderflow FATAL FLAW (clear fakeout trap, "
-            "strong opposite BTC 4H impulse >=1.6%, severe exhaustion, OR AI_MEMORY flags '[ADVISORY_CAUTION' with >=4 live trades AND <35% WR AND live confluence is weak).\n"
-            "- NEVER veto simply because AI_MEMORY is COLD_START (0 trades), small sample (n<4), or minor past stop-hunts when live SOP is strong.\n"
-            "- Respond ONLY in JSON: {\"verdict\":\"APPROVE\" or \"VETO\",\"confidence_pct\":78,\"fatal_flaw\":\"\",\"decision\":\"1 sentence in Indonesian\"}"
-        )
-        usr_pm = (
-            f"Candidate: {dir_u} {symbol} ({setup_u}), Layer5Conf={fc.get('confidence_score', 75)}%, "
-            f"P_Math={mp.get('p_math_pct', 70)}%, OBI20={mp.get('obi_weighted_20', 0)}, "
-            f"Hurst={mp.get('hurst_exponent', 0.5)}, Regime={mp.get('statistical_regime', 'NORMAL')}, "
-            f"BTC_4H={btc_m.get('btc_4h_pct', 0)}% ({btc_m.get('btc_1h_trend', 'UNKNOWN')}).\n"
-            f"RiskAudit: {risk_report.get('risk_note', 'OK')}\n"
-            f"ProAdvocate: {(bull_report or {}).get('argument', '')[:180]}\n"
-            f"RedTeamAdversary: {(bear_report or {}).get('argument', '')[:180]}\n"
-            f"Rebuttal: {str(rebuttal)[:140]}\n"
-            f"AI_MEMORY: {memory_context[:200] if memory_context else 'None'}\n"
-            f"Verdict JSON only:"
-        )
-        try:
-            raw_pm = call_ai(usr_pm, system_prompt=sys_pm, max_tokens=180, is_json=True)
+    ctx = pipeline_context if isinstance(pipeline_context, dict) else {}
+    mp = (ctx.get("scan_summary") or {}).get("math_proof") or {}
+    btc_m = (ctx.get("scan_summary") or {}).get("btc_macro") or {}
+    fc = ctx.get("final_call") or {}
+    dir_u = str(fc.get("direction") or trader_report.get("direction") or "LONG").upper()
+    setup_u = str((ctx.get("setup_result") or {}).get("setup_name") or fc.get("setup_name") or "AI_SETUP")
+
+    sys_pm = (
+        "You are the Supreme Portfolio Manager (Veto-Only Judge) of a crypto futures desk.\n"
+        "This setup ALREADY passed 5 quant+AI layers, math gates, and SL/RRR validation.\n"
+        "Your job: review the Advocate vs Red-Team debate, BTC 4H macro, microstructure, and AI_MEMORY.\n"
+        "RULES:\n"
+        "- Output APPROVE unless there is a CONCRETE, live price-action/orderflow FATAL FLAW (clear fakeout trap, "
+        "strong opposite BTC 4H impulse >=1.6%, severe exhaustion, OR AI_MEMORY flags '[ADVISORY_CAUTION' with >=4 live trades AND <35% WR AND live confluence is weak).\n"
+        "- NEVER veto simply because AI_MEMORY is COLD_START (0 trades), small sample (n<4), or minor past stop-hunts when live SOP is strong.\n"
+        "- Respond ONLY in JSON: {\"verdict\":\"APPROVE\" or \"VETO\",\"confidence_pct\":78,\"fatal_flaw\":\"\",\"decision\":\"1 sentence in Indonesian\"}"
+    )
+    usr_pm = (
+        f"Candidate: {dir_u} {symbol} ({setup_u}), Layer5Conf={fc.get('confidence_score', trader_report.get('confidence_pct', 70))}%, "
+        f"P_Math={mp.get('p_math_pct', 50)}%, OrthoScore={mp.get('orthogonal_score', 'N/A')}, OBI20={mp.get('obi_weighted_20', 0)}, "
+        f"Hurst={mp.get('hurst_exponent', 0.5)}, Regime={mp.get('statistical_regime', 'NORMAL')}, "
+        f"BTC_4H={btc_m.get('btc_4h_pct', 0)}% ({btc_m.get('btc_1h_trend', 'UNKNOWN')}).\n"
+        f"RiskAudit: {risk_report.get('risk_note', 'OK')}\n"
+        f"ProAdvocate: {(bull_report or {}).get('argument', '')[:180]}\n"
+        f"RedTeamAdversary: {(bear_report or {}).get('argument', '')[:180]}\n"
+        f"Rebuttal: {str(rebuttal)[:140]}\n"
+        f"AI_MEMORY: {memory_context[:200] if memory_context else 'None'}\n"
+        f"Verdict JSON only:"
+    )
+    try:
+        raw_pm = call_ai(usr_pm, system_prompt=sys_pm, max_tokens=180, is_json=True)
+        if not isinstance(raw_pm, str) or not raw_pm.strip():
+            approved = False
+            fatal_flaw = "PM_FAIL_CLOSED_PARSE_ERROR: empty LLM response"
+            rejections.append(fatal_flaw)
+            decision = f"VETOED: {fatal_flaw}"
+        else:
             parsed = _extract_json_obj(raw_pm)
-            if isinstance(parsed, dict):
-                v_str = str(parsed.get("verdict", "APPROVE")).upper().strip()
+            if not isinstance(parsed, dict) or "verdict" not in parsed:
+                approved = False
+                fatal_flaw = "PM_FAIL_CLOSED_PARSE_ERROR: unparseable non-JSON PM output"
+                rejections.append(fatal_flaw)
+                decision = f"VETOED: {fatal_flaw}"
+            else:
+                v_str = str(parsed.get("verdict") or "").upper().strip()
                 dec_str = str(parsed.get("decision") or "").strip()
                 flaw_str = str(parsed.get("fatal_flaw") or "").strip()
-                if v_str in ("VETO", "VETOED", "REJECT", "REJECTED"):
+                if v_str in ("APPROVE", "APPROVED"):
+                    approved = True
+                    decision = dec_str or f"APPROVED (Konsensus Sidang 9-Agent tercapai untuk {dir_u} {symbol})"
+                elif v_str in ("VETO", "VETOED", "REJECT", "REJECTED"):
                     approved = False
                     fatal_flaw = flaw_str or dec_str or "Fatal trap terdeteksi oleh Sidang 9-Agent"
                     rejections.append(fatal_flaw)
                     decision = f"VETOED: {fatal_flaw}"
                 else:
-                    approved = True
-                    decision = dec_str or decision
-        except Exception as exc:
-            print(f"[Committee] Supreme PM AI fallback to deterministic PASS: {exc}", flush=True)
+                    approved = False
+                    fatal_flaw = f"PM_FAIL_CLOSED_PARSE_ERROR: unrecognized verdict '{v_str}'"
+                    rejections.append(fatal_flaw)
+                    decision = f"VETOED: {fatal_flaw}"
+    except Exception as exc:
+        approved = False
+        fatal_flaw = f"PM_FAIL_CLOSED_LLM_ERROR: {str(exc)[:120]}"
+        rejections.append(fatal_flaw)
+        decision = f"VETOED: {fatal_flaw}"
+        print(f"[Committee] Supreme PM FAIL-CLOSED (LLM error): {exc}", flush=True)
 
     return {
         "agent": "PortfolioManager",
@@ -874,9 +932,9 @@ def calculate_optimal_spread(symbol, price, volatility, volume):
     spread = max(0.05, min(1.0, base * vol_mult * vol_disc))
     return {
         "spread_pct": round(spread, 3),
-        "bid_price": round(price * (1 - spread / 100), 6),
-        "ask_price": round(price * (1 + spread / 100), 6),
-        "midpoint": round(price, 6),
+        "bid_price": _fmt_price(price * (1 - spread / 100)),
+        "ask_price": _fmt_price(price * (1 + spread / 100)),
+        "midpoint": _fmt_price(price),
     }
 
 
@@ -1030,10 +1088,10 @@ def run_multi_agent_committee(
     plan_summary = ""
     if is_pipeline_mode and fc_in:
         plan_summary = (
-            f"Entry=${float(fc_in.get('entry_price') or price):.4f}, "
-            f"SL=${float(fc_in.get('stop_loss') or 0):.4f}, "
-            f"TP1=${float(fc_in.get('take_profit_1') or 0):.4f}, "
-            f"TP2=${float(fc_in.get('take_profit_2') or fc_in.get('take_profit') or 0):.4f}, "
+            f"Entry=${_fmt_price_str(fc_in.get('entry_price') or price)}, "
+            f"SL=${_fmt_price_str(fc_in.get('stop_loss') or 0)}, "
+            f"TP1=${_fmt_price_str(fc_in.get('take_profit_1') or 0)}, "
+            f"TP2=${_fmt_price_str(fc_in.get('take_profit_2') or fc_in.get('take_profit') or 0)}, "
             f"RRR={fc_in.get('risk_reward_ratio', '1:2.0')}"
         )
     rebuttal = run_bull_rebuttal(symbol, bull, bear, proposed_direction=debate_dir, plan_summary=plan_summary)

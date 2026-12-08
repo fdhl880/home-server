@@ -41,7 +41,7 @@ DEFAULT_RISK_CONFIG: Dict[str, Any] = {
     "fixed_leverage": 20,
     "margin_type": "ISOLATED",
     "sizing_mode": "ALL_IN",
-    "all_in_balance_fraction": 0.95,
+    "all_in_balance_fraction": 0.93,
     "fractional_risk_pct": 5.0,
     "min_sl_distance_pct": 0.45,
     "max_sl_distance_pct": 2.25,
@@ -52,6 +52,7 @@ DEFAULT_RISK_CONFIG: Dict[str, Any] = {
     "max_concurrent_positions": 1,
     "breaker_consecutive_losses": 2,
     "breaker_daily_dd_pct": 15.0,
+    "breaker_unrealized_dd_pct_all_in": 35.0,
     "breaker_cooldown_hours": 12.0,
     "funding_guard_window_min": 15.0,
     "funding_rate_threshold": 0.0005,
@@ -59,11 +60,13 @@ DEFAULT_RISK_CONFIG: Dict[str, Any] = {
         "enabled": True,
         "min_calibrated_p_tp1": 0.76,
         "conformal_alpha_target": 0.18,
-        "tp1_lock_trigger_r": 0.55,
-        "tp1_partial_close_pct": 0.65,
-        "sl_lock_after_tp1_r": 0.38,
-        "tp2_runner_target_r": 1.60,
-        "early_invalidation_max_loss_r": 0.35,
+        # Synced with live trading_config.json Sniper payoff (anti-choke: never 0.55R/65% legacy)
+        "stage0_be_trigger_r": 1.00,
+        "tp1_lock_trigger_r": 1.25,
+        "tp1_partial_close_pct": 0.35,
+        "sl_lock_after_tp1_r": 0.55,
+        "tp2_runner_target_r": 2.25,
+        "early_invalidation_max_loss_r": 0.75,
     },
 }
 
@@ -124,6 +127,9 @@ class HardRiskEngine:
             cfg.get("breaker_consecutive_losses", cfg.get("circuit_breaker_consecutive_losses", 2))
         )
         self.breaker_daily_dd_pct: float = float(cfg.get("breaker_daily_dd_pct", 15.0))
+        self.breaker_unrealized_dd_pct_all_in: float = float(
+            cfg.get("breaker_unrealized_dd_pct_all_in", max(35.0, self.breaker_daily_dd_pct * 2.0))
+        )
         self.breaker_cooldown_hours: float = float(cfg.get("breaker_cooldown_hours", 12.0))
         self.funding_guard_window_min: float = float(cfg.get("funding_guard_window_min", 15.0))
         self.funding_rate_threshold: float = float(cfg.get("funding_rate_threshold", 0.0005))
@@ -137,6 +143,9 @@ class HardRiskEngine:
         self.current_equity: float = 0.0
         self.breaker_until_ts: float = 0.0
         self.breaker_reason: Optional[str] = None
+        self.breaker_tripped_by_unrealized: bool = False
+        self.realized_daily_dd_pct: float = 0.0
+        self.unrealized_daily_dd_pct: float = 0.0
 
     def record_trade_result(
         self,
@@ -144,23 +153,35 @@ class HardRiskEngine:
         new_equity: Optional[float] = None,
         now_ts: Optional[float] = None,
         anchor_pre_trade_equity: bool = False,
+        pnl_r: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Update consecutive loss counter, daily drawdown, and ProfitRatchetVault after a trade closes.
-        Trips `COOLDOWN_BREAKER` if consecutive_losses >= 2 or daily DD >= 15%.
+        - Scratch/breakeven losses (|pnl_r| < 0.15, or |net_pnl_usdt| < 0.02 when pnl_r unavailable)
+          do NOT increment `consecutive_losses`.
+        - A clear WIN (net_pnl_usdt > 0) clears `breaker_until_ts` if it was previously tripped ONLY
+          by an intraday unrealized DD dip and realized daily DD is back within limits.
+        - Trips `COOLDOWN_BREAKER` if consecutive_losses >= limit or realized daily DD >= limit.
         """
         now = now_ts if now_ts is not None else time.time()
-        if float(net_pnl_usdt) < 0:
-            self.consecutive_losses += 1
+        pnl_val = float(net_pnl_usdt)
+        if pnl_r is not None:
+            is_scratch = abs(float(pnl_r)) < 0.15
         else:
+            is_scratch = abs(pnl_val) < 0.02
+
+        if pnl_val < 0.0:
+            if not is_scratch:
+                self.consecutive_losses += 1
+        elif pnl_val > 0.0:
             self.consecutive_losses = 0
 
         vault_res = None
         if new_equity is not None:
             eq = float(new_equity)
             if self.daily_start_equity <= 0:
-                if anchor_pre_trade_equity and eq > 0 and float(net_pnl_usdt) < 0:
-                    self.daily_start_equity = max(eq, eq - float(net_pnl_usdt))
+                if anchor_pre_trade_equity and eq > 0 and pnl_val < 0:
+                    self.daily_start_equity = max(eq, eq - pnl_val)
                 else:
                     self.daily_start_equity = eq
             self.current_equity = eq
@@ -171,37 +192,61 @@ class HardRiskEngine:
             daily_dd_pct = max(
                 0.0, (self.daily_start_equity - self.current_equity) / self.daily_start_equity * 100.0
             )
+        self.realized_daily_dd_pct = daily_dd_pct
+        self.unrealized_daily_dd_pct = daily_dd_pct
+
+        # If a position closed (win OR scratch) and realized daily DD is back within limits,
+        # clear any breaker that was tripped ONLY by an intraday unrealized DD dip.
+        was_unreal_only = bool(self.breaker_tripped_by_unrealized) or str(self.breaker_reason or "").startswith("UNREALIZED_DRAWDOWN")
+        if self.breaker_until_ts > now and was_unreal_only and daily_dd_pct < self.breaker_daily_dd_pct:
+            self.breaker_until_ts = 0.0
+            self.breaker_reason = None
+            self.breaker_tripped_by_unrealized = False
+            if pnl_val > 0.0:
+                self.consecutive_losses = 0
 
         if self.consecutive_losses >= self.breaker_consecutive_losses:
             self.trip_circuit_breaker(
                 reason=f"CONSECUTIVE_LOSSES_{self.consecutive_losses}",
                 now_ts=now,
+                tripped_by_unrealized=False,
             )
         elif daily_dd_pct >= self.breaker_daily_dd_pct:
             self.trip_circuit_breaker(
                 reason=f"DAILY_DRAWDOWN_{daily_dd_pct:.2f}PCT",
                 now_ts=now,
+                tripped_by_unrealized=False,
             )
 
         return {
             "consecutive_losses": self.consecutive_losses,
             "daily_dd_pct": daily_dd_pct,
+            "realized_daily_dd_pct": daily_dd_pct,
+            "is_scratch": is_scratch,
             "breaker_active": self.is_circuit_breaker_active(now),
             "breaker_reason": self.breaker_reason,
+            "breaker_tripped_by_unrealized": self.breaker_tripped_by_unrealized,
             "vault_update": vault_res,
         }
 
-    def trip_circuit_breaker(self, reason: str, now_ts: Optional[float] = None) -> None:
+    def trip_circuit_breaker(
+        self,
+        reason: str,
+        now_ts: Optional[float] = None,
+        tripped_by_unrealized: bool = False,
+    ) -> None:
         now = now_ts if now_ts is not None else time.time()
         self.breaker_until_ts = now + self.breaker_cooldown_hours * 3600.0
         self.breaker_reason = str(reason)
+        self.breaker_tripped_by_unrealized = bool(tripped_by_unrealized)
 
     def resume_circuit_breaker(self) -> None:
         prior_reason = str(self.breaker_reason or "")
         self.breaker_until_ts = 0.0
         self.breaker_reason = None
+        self.breaker_tripped_by_unrealized = False
         self.consecutive_losses = 0
-        if prior_reason.startswith("DAILY_DRAWDOWN") and self.current_equity > 0:
+        if (prior_reason.startswith("DAILY_DRAWDOWN") or prior_reason.startswith("UNREALIZED_DRAWDOWN")) and self.current_equity > 0:
             self.daily_start_equity = self.current_equity
 
     def is_circuit_breaker_active(self, now_ts: Optional[float] = None) -> bool:
@@ -212,8 +257,9 @@ class HardRiskEngine:
             prior_reason = str(self.breaker_reason or "")
             self.breaker_until_ts = 0.0
             self.breaker_reason = None
+            self.breaker_tripped_by_unrealized = False
             self.consecutive_losses = 0
-            if prior_reason.startswith("DAILY_DRAWDOWN") and self.current_equity > 0:
+            if (prior_reason.startswith("DAILY_DRAWDOWN") or prior_reason.startswith("UNREALIZED_DRAWDOWN")) and self.current_equity > 0:
                 self.daily_start_equity = self.current_equity
         return False
 
@@ -228,11 +274,17 @@ class HardRiskEngine:
         self,
         live_equity: Optional[float] = None,
         now_ts: Optional[float] = None,
+        realized_equity: Optional[float] = None,
+        unrealized_pnl: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Evaluate continuous intraday drawdown against `daily_start_equity` (B-8).
-        Trips ONLY the 12-hour `COOLDOWN_BREAKER` when DD >= `breaker_daily_dd_pct`
-        (Decision 4: NO permanent cumulative HWM kill-switch).
+        Separates realized vs unrealized daily DD:
+        - For 20x ALL_IN (sizing_mode == "ALL_IN" and leverage >= 15), a normal -0.79% wick is -15%
+          unrealized equity, which is smaller than min_sl_pct (0.90%). When realized & unrealized
+          are separated, trips on realized daily DD >= `breaker_daily_dd_pct` OR extreme unrealized
+          DD >= `max(35.0, breaker_daily_dd_pct * 2.0)`.
+        - Trips ONLY the 12-hour `COOLDOWN_BREAKER` (Decision 4: NO permanent HWM kill-switch).
         """
         now = now_ts if now_ts is not None else time.time()
         if live_equity is not None:
@@ -242,23 +294,68 @@ class HardRiskEngine:
             if eq > 0.0 or self.daily_start_equity > 0.0:
                 self.current_equity = eq
 
-        daily_dd_pct = self.compute_daily_dd_pct()
-        was_active = self.is_circuit_breaker_active(now)
-        tripped_now = False
-        if not was_active and self.daily_start_equity > 0.0 and daily_dd_pct >= self.breaker_daily_dd_pct:
-            self.trip_circuit_breaker(
-                reason=f"DAILY_DRAWDOWN_{daily_dd_pct:.2f}PCT",
-                now_ts=now,
-            )
-            tripped_now = True
+        unrealized_daily_dd_pct = self.compute_daily_dd_pct()
+        separated = (realized_equity is not None) or (unrealized_pnl is not None and live_equity is not None)
+        if realized_equity is not None:
+            real_eq_val = max(0.0, float(realized_equity))
+            realized_daily_dd_pct = self.compute_daily_dd_pct(real_eq_val)
+        elif unrealized_pnl is not None and live_equity is not None:
+            real_eq_val = max(0.0, float(live_equity) - float(unrealized_pnl))
+            realized_daily_dd_pct = self.compute_daily_dd_pct(real_eq_val)
+        else:
+            realized_daily_dd_pct = unrealized_daily_dd_pct
 
+        self.realized_daily_dd_pct = realized_daily_dd_pct
+        self.unrealized_daily_dd_pct = unrealized_daily_dd_pct
+
+        is_all_in_high_lev = (self.sizing_mode == "ALL_IN" and self.fixed_leverage >= 15)
+        unreal_limit = max(35.0, self.breaker_daily_dd_pct * 2.0, self.breaker_unrealized_dd_pct_all_in) if is_all_in_high_lev else self.breaker_daily_dd_pct
+
+        was_active = self.is_circuit_breaker_active(now)
+        # HIGH-3 Fix: Auto-clear an UNREALIZED_DRAWDOWN-only breaker once equity recovers (e.g. after close/restart)
+        was_unreal_only_chk = bool(self.breaker_tripped_by_unrealized) or str(self.breaker_reason or "").startswith("UNREALIZED_DRAWDOWN")
+        if was_active and was_unreal_only_chk and realized_daily_dd_pct < self.breaker_daily_dd_pct and unrealized_daily_dd_pct < self.breaker_daily_dd_pct:
+            self.breaker_until_ts = 0.0
+            self.breaker_reason = None
+            self.breaker_tripped_by_unrealized = False
+            was_active = False
+        tripped_now = False
+        if not was_active and self.daily_start_equity > 0.0:
+            if realized_daily_dd_pct >= self.breaker_daily_dd_pct:
+                self.trip_circuit_breaker(
+                    reason=f"DAILY_DRAWDOWN_{realized_daily_dd_pct:.2f}PCT",
+                    now_ts=now,
+                    tripped_by_unrealized=False,
+                )
+                tripped_now = True
+            elif separated and is_all_in_high_lev:
+                if unrealized_daily_dd_pct >= unreal_limit:
+                    self.trip_circuit_breaker(
+                        reason=f"UNREALIZED_DRAWDOWN_{unrealized_daily_dd_pct:.2f}PCT",
+                        now_ts=now,
+                        tripped_by_unrealized=True,
+                    )
+                    tripped_now = True
+            elif unrealized_daily_dd_pct >= self.breaker_daily_dd_pct:
+                self.trip_circuit_breaker(
+                    reason=f"DAILY_DRAWDOWN_{unrealized_daily_dd_pct:.2f}PCT",
+                    now_ts=now,
+                    tripped_by_unrealized=bool(separated and realized_daily_dd_pct < self.breaker_daily_dd_pct),
+                )
+                tripped_now = True
+
+        effective_dd_pct = realized_daily_dd_pct if (separated and is_all_in_high_lev and unrealized_daily_dd_pct < unreal_limit) else unrealized_daily_dd_pct
         return {
             "live_equity": float(self.current_equity),
             "daily_start_equity": float(self.daily_start_equity),
-            "daily_dd_pct": daily_dd_pct,
+            "daily_dd_pct": effective_dd_pct,
+            "realized_daily_dd_pct": realized_daily_dd_pct,
+            "unrealized_daily_dd_pct": unrealized_daily_dd_pct,
+            "unrealized_dd_limit_pct": unreal_limit,
             "breaker_active": self.is_circuit_breaker_active(now),
             "tripped_now": tripped_now,
             "breaker_reason": self.breaker_reason,
+            "breaker_tripped_by_unrealized": self.breaker_tripped_by_unrealized,
             "cooldown_until_ts": self.breaker_until_ts,
         }
 
@@ -344,15 +441,30 @@ class HardRiskEngine:
                 "reject_reason": decision.get("skip_reason") or "NOT_A_TRADE_DECISION",
             }
 
-        # 1. Circuit-Breaker Check (including continuous live equity daily DD)
+        # 1. Circuit-Breaker Check (realized DD vs extreme unrealized DD on 20x ALL_IN)
         acct_consec_losses = int(account_state.get("consecutive_losses", self.consecutive_losses))
         live_eq_arg = account_state.get("live_equity")
+        real_eq_arg = account_state.get("realized_equity")
         live_dd_pct = self.compute_daily_dd_pct(float(live_eq_arg)) if live_eq_arg is not None else self.compute_daily_dd_pct()
-        acct_daily_dd = max(float(account_state.get("daily_dd_pct", 0.0)), live_dd_pct)
+        is_all_in_high_lev = (self.sizing_mode == "ALL_IN" and self.fixed_leverage >= 15)
+        unreal_limit = max(35.0, self.breaker_daily_dd_pct * 2.0, self.breaker_unrealized_dd_pct_all_in) if is_all_in_high_lev else self.breaker_daily_dd_pct
         if acct_consec_losses >= self.breaker_consecutive_losses:
-            self.trip_circuit_breaker(f"CONSECUTIVE_LOSSES_{acct_consec_losses}", now_ts=now)
-        elif acct_daily_dd >= self.breaker_daily_dd_pct:
-            self.trip_circuit_breaker(f"DAILY_DRAWDOWN_{acct_daily_dd:.2f}PCT", now_ts=now)
+            self.trip_circuit_breaker(f"CONSECUTIVE_LOSSES_{acct_consec_losses}", now_ts=now, tripped_by_unrealized=False)
+        elif real_eq_arg is not None or account_state.get("realized_daily_dd_pct") is not None:
+            real_dd_pct = float(
+                account_state.get("realized_daily_dd_pct")
+                if account_state.get("realized_daily_dd_pct") is not None
+                else self.compute_daily_dd_pct(float(real_eq_arg))
+            )
+            unreal_dd_pct = max(float(account_state.get("unrealized_daily_dd_pct", 0.0)), live_dd_pct)
+            if real_dd_pct >= self.breaker_daily_dd_pct:
+                self.trip_circuit_breaker(f"DAILY_DRAWDOWN_{real_dd_pct:.2f}PCT", now_ts=now, tripped_by_unrealized=False)
+            elif unreal_dd_pct >= unreal_limit:
+                self.trip_circuit_breaker(f"UNREALIZED_DRAWDOWN_{unreal_dd_pct:.2f}PCT", now_ts=now, tripped_by_unrealized=True)
+        else:
+            acct_daily_dd = max(float(account_state.get("daily_dd_pct", 0.0)), live_dd_pct)
+            if acct_daily_dd >= self.breaker_daily_dd_pct:
+                self.trip_circuit_breaker(f"DAILY_DRAWDOWN_{acct_daily_dd:.2f}PCT", now_ts=now, tripped_by_unrealized=False)
 
         if self.is_circuit_breaker_active(now):
             return {
@@ -448,8 +560,16 @@ class HardRiskEngine:
 
             conformal_active = bool(sniper_cfg.get("conformal_enabled", min_p_tp1 >= 0.75))
             if conformal_active:
-                conf_set_raw = decision.get("conformal_set", ["WIN"])
+                conf_set_raw = decision.get("conformal_set")
+                if conf_set_raw is None:
+                    conf_set_raw = ["WIN"]
                 conf_set: Set[str] = {str(x).upper() for x in conf_set_raw}
+                if len(conf_set) == 0:
+                    return {
+                        "allowed": False,
+                        "reject_reason": "SKIP_CONFORMAL_AMBIGUITY",
+                        "conformal_set": [],
+                    }
                 strict_conf = bool(sniper_cfg.get("require_singleton_win", min_p_tp1 >= 0.75))
                 if strict_conf:
                     if conf_set != {"WIN"}:
@@ -466,18 +586,33 @@ class HardRiskEngine:
                             "conformal_set": sorted(list(conf_set)),
                         }
 
-        # 6. Net EV & Net RRR Gate
+        # 6. Realistic Weighted Two-Stage Sniper Net EV & Net RRR Gate
         fee_roundtrip = float(m_state.get("roundtrip_fee_frac", 0.0010))
         rrr_net = float(
             decision["rrr_net"]
             if decision.get("rrr_net") is not None
             else max(0.0, (d_tp_frac - fee_roundtrip) / (d_sl_frac + fee_roundtrip))
         )
-        ev_r = float(
-            decision["ev_r"]
-            if decision.get("ev_r") is not None
-            else (p_cal * rrr_net - (1.0 - p_cal) * 1.0)
-        )
+        if decision.get("ev_r") is not None:
+            ev_r = float(decision["ev_r"])
+        elif sniper_cfg.get("enabled", True):
+            # Realistic Two-Stage Sniper Expectancy:
+            # Never multiply P(TP1) by full RRR(TP2)! Account for partial close at TP1,
+            # conservative conditional continuation to TP2, SL lock on pullbacks, and fees in R units.
+            p_tp1_ev = float(decision.get("p_tp1", p_cal))
+            tp1_r_ev = float(sniper_cfg.get("tp1_lock_trigger_r", 1.25))
+            tp1_pct_ev = max(0.0, min(1.0, float(sniper_cfg.get("tp1_partial_close_pct", 0.35))))
+            lock_r_ev = float(sniper_cfg.get("sl_lock_after_tp1_r", 0.55))
+            tp2_r_cfg = float(sniper_cfg.get("tp2_runner_target_r", 2.25))
+            tp2_r_ev = max(tp2_r_cfg, d_tp_frac / max(1e-9, d_sl_frac))
+            fee_r = fee_roundtrip / max(1e-9, d_sl_frac)
+            p_run_given_tp1 = min(0.55, max(0.25, tp1_r_ev / max(tp2_r_ev, tp1_r_ev + 0.1)))
+            win_r = tp1_pct_ev * tp1_r_ev + (1.0 - tp1_pct_ev) * (
+                p_run_given_tp1 * tp2_r_ev + (1.0 - p_run_given_tp1) * lock_r_ev
+            )
+            ev_r = p_tp1_ev * win_r - (1.0 - p_tp1_ev) * 1.0 - fee_r
+        else:
+            ev_r = p_cal * rrr_net - (1.0 - p_cal) * 1.0
 
         if ev_r < self.min_ev_r - 1e-6:
             return {
@@ -585,9 +720,9 @@ class HardRiskEngine:
 
         # Sniper 2-Stage Profit-Lock Coordinates
         risk_dist_px = abs(entry_price - sl_price)
-        tp1_r = float(sniper_cfg.get("tp1_lock_trigger_r", 0.55))
-        sl_lock_r = float(sniper_cfg.get("sl_lock_after_tp1_r", 0.38))
-        tp2_r = float(sniper_cfg.get("tp2_runner_target_r", 1.60))
+        tp1_r = float(sniper_cfg.get("tp1_lock_trigger_r", 1.25))
+        sl_lock_r = float(sniper_cfg.get("sl_lock_after_tp1_r", 0.55))
+        tp2_r = float(sniper_cfg.get("tp2_runner_target_r", 2.25))
 
         if direction == "LONG":
             tp1_price = entry_price + tp1_r * risk_dist_px
@@ -630,6 +765,7 @@ class HardRiskEngine:
             "ev_r": ev_r,
             "rrr_net": rrr_net,
         }
+        sizing_result["all_in_balance_fraction"] = float(self.all_in_balance_fraction)
         sizing_result["telegram_transparency_box"] = self.format_risk_transparency_box(sizing_result)
         return sizing_result
 
@@ -638,8 +774,13 @@ class HardRiskEngine:
         """
         Format the mandatory Telegram transparency box (T7.2).
         """
+        frac_pct = int(round(float(sizing.get("all_in_balance_fraction", 0.93)) * 100))
+        lev = int(sizing.get("leverage", 20) or 20)
+        mtype = str(sizing.get("margin_type", "ISOLATED") or "ISOLATED").upper()
+        smode = str(sizing.get("sizing_mode", "ALL_IN") or "ALL_IN").upper()
+        mode_lbl = f"ALL-IN ({frac_pct}% Saldo)" if smode == "ALL_IN" else smode
         return (
-            f"Mode: ALL-IN (95% Saldo) | 20x ISOLATED\n"
+            f"Mode: {mode_lbl} | {lev}x {mtype}\n"
             f"Margin Terpakai: ${sizing['margin_usdt']:.2f} | Notional: ${sizing['notional_usdt']:.2f}\n"
             f"SL Bursa (CONFIRMED): ${sizing['sl_price']:.4f} (-{sizing['sl_distance_pct']:.2f}% harga | Risiko -{sizing['equity_risk_pct']:.1f}% Ekuitas)\n"
             f"Harga Likuidasi: ${sizing['liquidation_price']:.4f} (Jarak {sizing['liq_to_sl_ratio']:.1f}x dari SL)\n"

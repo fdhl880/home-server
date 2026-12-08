@@ -365,7 +365,7 @@ class TestC1AndA2ModesMarginLeverage(unittest.TestCase):
             return {"orderId": 2001, "status": "FILLED", "executedQty": str(quantity), "avgPrice": "150.0"}
 
         with patch.object(self.client, "check_account_modes", return_value={"dualSidePosition": False, "multiAssetsMargin": False, "ok": True}), \
-             patch.object(self.client, "get_positions", side_effect=[[], [{"symbol": "SOLUSDT", "direction": "LONG", "position_amount": 0.63, "entry_price": 150.0, "liquidation_price": 136.0, "leverage": 10, "margin_type": "ISOLATED"}]]), \
+             patch.object(self.client, "get_positions", side_effect=[[], [{"symbol": "SOLUSDT", "direction": "LONG", "position_amount": 0.62, "entry_price": 150.0, "liquidation_price": 136.0, "leverage": 10, "margin_type": "ISOLATED"}]]), \
              patch.object(self.client, "get_balance", return_value={"available_balance": 10.0}), \
              patch.object(self.client, "get_market_price", return_value=150.0), \
              patch.object(self.client, "get_order_book", return_value={}), \
@@ -381,9 +381,9 @@ class TestC1AndA2ModesMarginLeverage(unittest.TestCase):
 
         self.assertEqual(res["status"], "EXECUTED")
         self.assertEqual(res["leverage"], 10)
-        # working margin = 9.50 * 10x = $95 notional / 150 = 0.63 (NOT 1.26 from 20x!)
-        self.assertEqual(sent_qtys, [(0.63, 10)])
-        self.assertAlmostEqual(res["quantity"], 0.63, places=2)
+        # ALL_IN fraction hard-capped at 0.93 (Binance -2019 fee reserve): 9.30 * 10x = $93 / 150 = 0.62 (NOT 1.24 from 20x!)
+        self.assertEqual(sent_qtys, [(0.62, 10)])
+        self.assertAlmostEqual(res["quantity"], 0.62, places=2)
 
     def test_a2_post_fill_margin_or_leverage_mismatch_triggers_emergency_close(self):
         """A-2: Live CROSSED margin or wrong leverage in positionRisk after fill -> immediate reduceOnly close."""

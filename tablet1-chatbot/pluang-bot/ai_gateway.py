@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -34,6 +35,9 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
+from state_io import atomic_write_json, read_json_safe
+
+logger = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEDGER_PATH = os.path.join(BASE_DIR, "results", "ai_budget_ledger.json")
@@ -41,6 +45,8 @@ LEDGER_SCHEMA_VERSION = 2
 
 MANDATORY_USER_AGENT = "PyrofuelQuantBot/3.0"
 DEFAULT_GROQ_TPD_LIMIT = 200_000
+DEFAULT_OVERALL_TIMEOUT_SEC = 45.0
+DEFAULT_REQUEST_TIMEOUT_SEC = 15.0
 
 
 def _utc_today_str(now_ts: Optional[float] = None) -> str:
@@ -357,19 +363,25 @@ class AIGateway:
             "chat_url": "https://api.groq.com/openai/v1/chat/completions",
             "models_url": "https://api.groq.com/openai/v1/models",
             "default_models": [
+                "llama-3.3-70b-versatile",
+                "meta-llama/llama-4-scout-17b-16e-instruct",
+                "qwen/qwen3-32b",
                 "openai/gpt-oss-120b",
-                "openai/gpt-oss-20b",
-                "qwen/qwen3.8-27b",
-                "allam-2-7b",
             ],
             "tpd_limit": DEFAULT_GROQ_TPD_LIMIT,
             "env_keys": ("GROQ_API_KEYS", "GROQ_API_KEY"),
         },
         "gemini": {
             "chat_url_template": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            "default_models": ["gemini-2.5-flash", "gemini-2.5-pro"],
+            "default_models": ["gemini-2.5-flash", "gemini-2.0-flash"],
             "tpd_limit": 1_000_000,
             "env_keys": ("GEMINI_API_KEYS", "GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        },
+        "deepseek": {
+            "chat_url": "https://api.deepseek.com/chat/completions",
+            "default_models": ["deepseek-chat"],
+            "tpd_limit": 500_000,
+            "env_keys": ("DEEPSEEK_API_KEYS", "DEEPSEEK_API_KEY"),
         },
         "cerebras": {
             "chat_url": "https://api.cerebras.ai/v1/chat/completions",
@@ -387,11 +399,11 @@ class AIGateway:
             "chat_url": "https://openrouter.ai/api/v1/chat/completions",
             "models_url": "https://openrouter.ai/api/v1/models",
             "default_models": [
-                "nvidia/nemotron-3-ultra-550b-a55b:free",
-                "nvidia/nemotron-3.5-super-vl:free",
-                "particle-ai/particle-1:free",
-                "google/gemma-4-31b-it:free",
-                "google/gemma-4-26b-a4b-it:free",
+                "meta-llama/llama-3.3-70b-instruct:free",
+                "qwen/qwen3-235b-a22b:free",
+                "deepseek/deepseek-r1-0528:free",
+                "google/gemma-3-27b-it:free",
+                "mistralai/mistral-small-3.1-24b-instruct:free",
             ],
             "tpd_limit": 300_000,
             "env_keys": ("OPENROUTER_API_KEYS", "OPENROUTER_API_KEY"),
@@ -544,38 +556,38 @@ class AIGateway:
     def _load_ledger(self) -> None:
         if not self.persist_ledger or not self.ledger_path:
             return
-        if os.path.exists(self.ledger_path):
-            try:
-                with open(self.ledger_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict) and data.get("utc_date") == _utc_today_str():
-                    schema_ver = int(data.get("schema_version") or 1)
-                    if schema_ver < LEDGER_SCHEMA_VERSION:
-                        # Auto-clear stale error cooldowns from older AI gateway builds on upgrade
-                        for _bid, b in (data.get("buckets") or {}).items():
-                            if isinstance(b, dict) and b.get("status") != "EXHAUSTED_TPD":
-                                b["status"] = "ACTIVE"
-                                b["cooldown_until"] = 0.0
-                                b["last_error"] = None
-                        data["schema_version"] = LEDGER_SCHEMA_VERSION
-                        self.ledger = data
-                        self._save_ledger()
-                    else:
-                        self.ledger = data
-            except Exception:
-                pass
+        try:
+            data = read_json_safe(
+                self.ledger_path,
+                default=None,
+                strict_on_corrupt=False,
+                expected_type=dict,
+            )
+            if isinstance(data, dict) and data.get("utc_date") == _utc_today_str():
+                schema_ver = int(data.get("schema_version") or 1)
+                if schema_ver < LEDGER_SCHEMA_VERSION:
+                    # Auto-clear stale error cooldowns from older AI gateway builds on upgrade
+                    for _bid, b in (data.get("buckets") or {}).items():
+                        if isinstance(b, dict) and b.get("status") != "EXHAUSTED_TPD":
+                            b["status"] = "ACTIVE"
+                            b["cooldown_until"] = 0.0
+                            b["last_error"] = None
+                    data["schema_version"] = LEDGER_SCHEMA_VERSION
+                    self.ledger = data
+                    self._save_ledger()
+                else:
+                    self.ledger = data
+        except Exception as exc:
+            logger.warning("Failed to load AI budget ledger %s: %s", self.ledger_path, exc)
 
     def _save_ledger(self) -> None:
         if not self.persist_ledger or not self.ledger_path:
             return
         try:
-            os.makedirs(os.path.dirname(self.ledger_path), exist_ok=True)
-            tmp_path = f"{self.ledger_path}.tmp"
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(self.ledger, f, indent=2)
-            os.replace(tmp_path, self.ledger_path)
-        except Exception:
-            pass
+            if not atomic_write_json(self.ledger_path, self.ledger, make_bak=True):
+                logger.warning("Failed to persist AI budget ledger atomically to %s", self.ledger_path)
+        except Exception as exc:
+            logger.warning("Error persisting AI budget ledger %s: %s", self.ledger_path, exc)
 
     def _get_bucket(self, provider: str, model: str, api_key: str) -> Dict[str, Any]:
         bid = self._bucket_id(provider, model, api_key)
@@ -707,41 +719,72 @@ class AIGateway:
         """
         Discover active Groq models via GET https://api.groq.com/openai/v1/models
         with mandatory User-Agent: PyrofuelQuantBot/3.0 (prevents Cloudflare 1010).
+        Iterates across all configured Groq API keys if an earlier key fails.
         """
         keys = self.provider_keys.get("groq", [])
         if not keys:
             return self.provider_models["groq"]
 
-        headers = {
-            "Authorization": f"Bearer {keys[0]}",
-            "User-Agent": MANDATORY_USER_AGENT,
-            "Accept": "application/json",
-        }
-        try:
-            resp = self.session.get(
-                self.PROVIDER_CONFIGS["groq"]["models_url"],
-                headers=headers,
-                timeout=6.0,
+        allow_tags = ("llama-3.3", "llama-4", "qwen", "gpt-oss", "deepseek", "llama-3.1", "gemma")
+        excl_tags = (
+            "whisper", "guard", "safeguard", "tts", "orpheus",
+            "playai", "allam", "compound", "prompt-guard", "vision-preview",
+        )
+
+        last_err = None
+        for idx, api_key in enumerate(keys):
+            key_tag = _hash_key(api_key)
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "User-Agent": MANDATORY_USER_AGENT,
+                "Accept": "application/json",
+            }
+            try:
+                resp = self.session.get(
+                    self.PROVIDER_CONFIGS["groq"]["models_url"],
+                    headers=headers,
+                    timeout=6.0,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    models_raw = [m.get("id", "") for m in data.get("data", []) if m.get("id")]
+                    preferred = [
+                        m
+                        for m in self.PROVIDER_CONFIGS["groq"]["default_models"]
+                        if m in models_raw
+                    ]
+                    for m in models_raw:
+                        ml = m.lower()
+                        if m not in preferred and any(tag in ml for tag in allow_tags):
+                            if not any(bad in ml for bad in excl_tags):
+                                preferred.append(m)
+                    if preferred:
+                        self.provider_models["groq"] = preferred
+                        return self.provider_models["groq"]
+                    last_err = f"No eligible chat models returned for key#{idx + 1} ({key_tag})"
+                    logger.warning("Groq model discovery returned no eligible models for key %s", key_tag)
+                else:
+                    last_err = f"HTTP {resp.status_code} on key#{idx + 1} ({key_tag})"
+                    logger.warning(
+                        "Groq model discovery failed on key %s (HTTP %s); trying next key.",
+                        key_tag,
+                        resp.status_code,
+                    )
+            except Exception as exc:
+                last_err = f"{type(exc).__name__}: {exc}"
+                logger.warning(
+                    "Groq model discovery error on key %s (%s); trying next key.",
+                    key_tag,
+                    exc,
+                )
+
+        if last_err:
+            logger.warning(
+                "Groq model discovery exhausted all %d key(s) (%s); keeping default models %s.",
+                len(keys),
+                last_err,
+                self.provider_models["groq"],
             )
-            if resp.status_code == 200:
-                data = resp.json()
-                models_raw = [m.get("id", "") for m in data.get("data", []) if m.get("id")]
-                preferred = [
-                    m
-                    for m in self.PROVIDER_CONFIGS["groq"]["default_models"]
-                    if m in models_raw
-                ]
-                for m in models_raw:
-                    ml = m.lower()
-                    if m not in preferred and any(
-                        tag in ml for tag in ("qwen", "gpt-oss", "llama-3.3", "deepseek", "llama-3.1", "allam", "gemma")
-                    ):
-                        if not any(bad in ml for bad in ("whisper", "guard", "safeguard", "tts", "orpheus", "playai")):
-                            preferred.append(m)
-                if preferred:
-                    self.provider_models["groq"] = preferred
-        except Exception:
-            pass
         return self.provider_models["groq"]
 
     def discover_openrouter_free_models(self, max_models: int = 6) -> List[str]:
@@ -758,11 +801,14 @@ class AIGateway:
             if resp.status_code == 200:
                 data = resp.json()
                 pref_order = (
-                    "nemotron-3-ultra", "nemotron-3.5-super", "particle-1",
-                    "gemma-4-31b", "gemma-4-26b", "gpt-oss-120b", "llama-3.3-70b", "qwen3", "deepseek",
-                    "nemotron-3-nano", "gpt-oss-20b", "gemma", "mistral", "llama",
+                    "llama-3.3-70b", "qwen3-235b", "qwen3", "deepseek-r1", "deepseek-chat",
+                    "deepseek", "gemma-3-27b", "mistral-small", "gpt-oss-120b",
+                    "llama-4", "gemma", "mistral", "llama",
                 )
-                excl = ("safety", "guard", "code", "embed", "whisper", "tts", "1.7b", "flint", "note-preview")
+                excl = (
+                    "safety", "guard", "code", "embed", "whisper", "tts",
+                    "1.7b", "flint", "note-preview", "allam",
+                )
                 ids = [
                     str(m.get("id", ""))
                     for m in (data.get("data") or [])
@@ -779,8 +825,10 @@ class AIGateway:
                 if ids:
                     self.provider_models["openrouter"] = ids[:max_models]
                     self._or_models_discovered_ts = now
-        except Exception:
-            pass
+            else:
+                logger.warning("OpenRouter model discovery returned HTTP %s; keeping defaults.", resp.status_code)
+        except Exception as exc:
+            logger.warning("OpenRouter model discovery failed (%s); keeping defaults.", exc)
         return self.provider_models["openrouter"]
 
     def _build_candidate_routes(
@@ -798,7 +846,7 @@ class AIGateway:
         primary_routes: List[Tuple[str, str, str]] = []
         fallback_routes: List[Tuple[str, str, str]] = []
 
-        for provider in ("groq", "gemini", "cerebras", "mistral", "openrouter", "nvidia"):
+        for provider in ("groq", "gemini", "deepseek", "cerebras", "mistral", "openrouter", "nvidia"):
             keys = self.provider_keys.get(provider, [])
             models = self.provider_models.get(provider, [])
             for model in models:
@@ -828,11 +876,13 @@ class AIGateway:
         temperature: float = 0.1,
         max_tokens: int = 900,
         use_json_format: bool = True,
+        request_timeout_sec: float = DEFAULT_REQUEST_TIMEOUT_SEC,
     ) -> Tuple[int, str, Dict[str, str], int]:
         """
         Execute single HTTP request against the selected provider.
         Returns (status_code, raw_content_or_err, headers_dict, total_tokens_used).
         """
+        eff_timeout = max(1.0, float(request_timeout_sec or DEFAULT_REQUEST_TIMEOUT_SEC))
         # Ensure the word 'json' is always present in the system prompt for OpenAI json_object mode
         if use_json_format and "json" not in system_prompt.lower():
             system_prompt = f"{system_prompt}\nRespond strictly in valid JSON format."
@@ -848,6 +898,9 @@ class AIGateway:
                 "temperature": temperature,
                 "maxOutputTokens": max_tokens,
             }
+            # HIGH-5 Fix: Gemini 2.5 thinking tokens consume maxOutputTokens; disable thinking on short JSON/verdict routes
+            if "gemini-2.5" in str(model).lower() and (use_json_format or max_tokens <= 1024):
+                gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
             if use_json_format:
                 gen_cfg["responseMimeType"] = "application/json"
             payload = {
@@ -855,7 +908,7 @@ class AIGateway:
                 "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
                 "generationConfig": gen_cfg,
             }
-            resp = self.session.post(url, headers=headers, json=payload, timeout=15.0)
+            resp = self.session.post(url, headers=headers, json=payload, timeout=eff_timeout)
             resp_headers = dict(getattr(resp, "headers", {}) or {})
             if resp.status_code >= 400:
                 return resp.status_code, resp.text, resp_headers, 0
@@ -864,7 +917,7 @@ class AIGateway:
             content = ""
             if candidates:
                 parts = candidates[0].get("content", {}).get("parts", [])
-                content = "".join(p.get("text", "") for p in parts)
+                content = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
             usage = data.get("usageMetadata", {})
             tokens = int(usage.get("totalTokenCount", 0)) or (
                 (len(system_prompt) + len(user_prompt) + len(content)) // 4
@@ -905,14 +958,41 @@ class AIGateway:
                     payload["reasoning_effort"] = "low"
             if use_json_format and not is_reasoning_or_free:
                 payload["response_format"] = {"type": "json_object"}
-            resp = self.session.post(url, headers=headers, json=payload, timeout=15.0)
+            resp = self.session.post(url, headers=headers, json=payload, timeout=eff_timeout)
             resp_headers = dict(getattr(resp, "headers", {}) or {})
             if resp.status_code >= 400:
                 return resp.status_code, resp.text, resp_headers, 0
             data = resp.json()
             choices = data.get("choices", [])
             msg_obj = (choices[0].get("message") or {}) if choices else {}
-            content = str(msg_obj.get("content") or msg_obj.get("reasoning_content") or msg_obj.get("reasoning") or "")
+            raw_content = str(msg_obj.get("content") or "").strip()
+            reasoning_trace = str(msg_obj.get("reasoning_content") or msg_obj.get("reasoning") or "").strip()
+
+            if raw_content:
+                content = raw_content
+            elif reasoning_trace:
+                # Never leak raw chain-of-thought reasoning prose as a valid answer.
+                # Only salvage if JSON was requested AND the trace actually contains a valid JSON object/array.
+                content = ""
+                if use_json_format:
+                    candidate_json = strip_reasoning_tags(reasoning_trace)
+                    if candidate_json:
+                        try:
+                            parsed_salvage = json.loads(candidate_json)
+                            if isinstance(parsed_salvage, (dict, list)):
+                                content = candidate_json
+                        except Exception:
+                            content = ""
+                if not content:
+                    logger.warning(
+                        "Rejected reasoning-only response without valid content from %s/%s (%d chars trace)",
+                        provider,
+                        model,
+                        len(reasoning_trace),
+                    )
+            else:
+                content = ""
+
             usage = data.get("usage", {})
             tokens = int(usage.get("total_tokens", 0)) or (
                 (len(system_prompt) + len(user_prompt) + len(content)) // 4
@@ -929,13 +1009,15 @@ class AIGateway:
         exclude_model_family: Optional[str] = None,
         max_repair_retries: int = 1,
         estimated_tokens: int = 1200,
+        overall_timeout_sec: float = DEFAULT_OVERALL_TIMEOUT_SEC,
     ) -> Dict[str, Any]:
         """
         Execute a token-aware structured JSON AI call with:
           1. Per-candle prompt hash cache check
           2. Automatic multi-key / multi-model / multi-provider failover on 429 TPD/RPM & 401/402
-          3. <think>...</think> tag stripping
-          4. Strict schema validation + 1x repair retry on malformed JSON
+          3. Bounded overall wall-clock deadline (`overall_timeout_sec`, default 45s)
+          4. <think>...</think> tag stripping
+          5. Strict schema validation + 1x repair retry on malformed JSON
         """
         norm_cache_key: Optional[Tuple[str, ...]] = None
         if cache_key is not None:
@@ -965,15 +1047,31 @@ class AIGateway:
             }
 
         t0 = time.time()
+        eff_overall = max(1.0, float(overall_timeout_sec or DEFAULT_OVERALL_TIMEOUT_SEC))
+        deadline = time.monotonic() + eff_overall
         total_tokens_consumed = 0
         last_err_detail = "No route succeeded"
+        timed_out = False
 
         for provider, model, api_key in routes:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.25:
+                last_err_detail = f"Overall AI timeout ({eff_overall:.1f}s) exceeded"
+                timed_out = True
+                break
+
             if not self.is_bucket_available(provider, model, api_key, estimated_tokens=estimated_tokens):
                 continue
 
             current_user_prompt = user_prompt
             for attempt in range(max_repair_retries + 1):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.25:
+                    last_err_detail = f"Overall AI timeout ({eff_overall:.1f}s) exceeded"
+                    timed_out = True
+                    break
+                req_timeout = max(1.0, min(DEFAULT_REQUEST_TIMEOUT_SEC, remaining))
+
                 try:
                     status_code, raw_text, resp_headers, tokens_used = self._invoke_provider_http(
                         provider=provider,
@@ -981,6 +1079,7 @@ class AIGateway:
                         api_key=api_key,
                         system_prompt=system_prompt,
                         user_prompt=current_user_prompt,
+                        request_timeout_sec=req_timeout,
                     )
                 except Exception as exc:
                     self.mark_bucket_error(provider, model, api_key, 503, str(exc))
@@ -1041,6 +1140,9 @@ class AIGateway:
                         self._candle_cache[norm_cache_key] = dict(result)
                 return result
 
+            if timed_out:
+                break
+
         return {
             "ok": False,
             "error": "SKIP_AI_UNAVAILABLE",
@@ -1065,10 +1167,12 @@ class AIGateway:
         max_tokens: int = 1200,
         temperature: float = 0.1,
         is_json: bool = True,
+        overall_timeout_sec: float = DEFAULT_OVERALL_TIMEOUT_SEC,
     ) -> str:
         """
         General-purpose multi-key token-aware AI call for pipeline.py & multi_agent_committee.py.
-        Strips <think>...</think> tags when is_json=True and rotates across all configured keys/models.
+        Enforces overall failover deadline, validates JSON when `is_json=True`, prevents
+        reasoning-trace leaks, and rotates cleanly across all configured keys/models.
         """
         routes = self._build_candidate_routes(estimated_tokens=max(400, min(max_tokens, 1500)))
         if not routes:
@@ -1078,11 +1182,21 @@ class AIGateway:
         if is_json and "json" not in (eff_sys.lower() + (prompt or "").lower()):
             eff_sys = f"{eff_sys}\nRespond strictly in valid JSON format."
 
+        eff_overall = max(1.0, float(overall_timeout_sec or DEFAULT_OVERALL_TIMEOUT_SEC))
+        deadline = time.monotonic() + eff_overall
         last_err = "No route succeeded"
         tried: List[str] = []
         for provider, model, api_key in routes:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.25:
+                last_err = f"Overall AI timeout ({eff_overall:.1f}s) exceeded"
+                logger.warning("call_text hit overall deadline %.1fs after %d attempt(s)", eff_overall, len(tried))
+                break
+
             if not self.is_bucket_available(provider, model, api_key, estimated_tokens=600):
                 continue
+
+            req_timeout = max(1.0, min(DEFAULT_REQUEST_TIMEOUT_SEC, remaining))
             tried.append(f"{provider}/{model}")
             try:
                 status_code, raw_text, resp_headers, tokens_used = self._invoke_provider_http(
@@ -1094,6 +1208,7 @@ class AIGateway:
                     temperature=temperature,
                     max_tokens=max_tokens,
                     use_json_format=is_json,
+                    request_timeout_sec=req_timeout,
                 )
             except Exception as exc:
                 self.mark_bucket_error(provider, model, api_key, 503, str(exc))
@@ -1106,11 +1221,39 @@ class AIGateway:
                 continue
 
             self.update_from_headers_and_usage(provider, model, api_key, resp_headers, tokens_used)
-            out = strip_reasoning_tags(raw_text) if is_json else re.sub(r"<think>.*?</think>", "", str(raw_text or ""), flags=re.DOTALL).strip()
-            if out:
+            if is_json:
+                out = strip_reasoning_tags(raw_text)
+                if not out:
+                    last_err = f"Empty or reasoning-only JSON output from {provider}/{model}"
+                    logger.warning("AI gateway failover: %s", last_err)
+                    continue
+                try:
+                    json.loads(out)
+                except Exception as parse_exc:
+                    last_err = f"Malformed non-JSON output from {provider}/{model}: {parse_exc}"
+                    logger.warning("AI gateway failover: %s", last_err)
+                    continue
                 print(f"[AI GATEWAY OK] {provider}/{model} ({tokens_used} tok) ✅", flush=True)
                 return out
-            last_err = f"Empty output from {provider}/{model}"
+
+            # Plain text mode: strip closed and unclosed reasoning blocks
+            cleaned_txt = re.sub(
+                r"<(?:think|reasoning)>.*?</(?:think|reasoning)>",
+                "",
+                str(raw_text or ""),
+                flags=re.DOTALL | re.IGNORECASE,
+            )
+            cleaned_txt = re.sub(
+                r"<(?:think|reasoning)>.*$",
+                "",
+                cleaned_txt,
+                flags=re.DOTALL | re.IGNORECASE,
+            ).strip()
+            if cleaned_txt:
+                print(f"[AI GATEWAY OK] {provider}/{model} ({tokens_used} tok) ✅", flush=True)
+                return cleaned_txt
+            last_err = f"Empty or reasoning-only output from {provider}/{model}"
+            logger.warning("AI gateway failover: %s", last_err)
 
         raise RuntimeError(f"ALL_AI_FAILED:{len(tried)}:{' > '.join(tried)}:LAST_ERROR:{last_err[:200]}")
 
@@ -1133,6 +1276,7 @@ def call_ai(
     max_tokens: int = 1500,
     temperature: float = 0.1,
     is_json: bool = True,
+    overall_timeout_sec: float = DEFAULT_OVERALL_TIMEOUT_SEC,
 ) -> str:
     """
     Module-level AI caller exported for pipeline.py & multi_agent_committee.py.
@@ -1144,6 +1288,7 @@ def call_ai(
         max_tokens=max_tokens,
         temperature=temperature,
         is_json=is_json,
+        overall_timeout_sec=overall_timeout_sec,
     )
 
 

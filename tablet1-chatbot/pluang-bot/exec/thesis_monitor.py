@@ -29,7 +29,7 @@ around ~ -0.25R instead of waiting for full -1.0R Stop-Loss hits:
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from exec.event_bus import EventPriority, PriorityEventBus
 
@@ -57,8 +57,9 @@ class IntrabarThesisMonitor:
         self.c3_dsp = float(c3_dsp)
         self.event_bus = event_bus
 
-        # Per-symbol consecutive breach counter
+        # Per-symbol consecutive breach counter and last seen micro_state timestamp (for cache dedup)
         self._breach_counts: Dict[str, int] = {}
+        self._last_micro_ts: Dict[str, float] = {}
 
     def compute_orderflow_drift(
         self,
@@ -115,13 +116,18 @@ class IntrabarThesisMonitor:
         # Normalize x and L to unit barrier [0, 1] so drift/volatility scaling is invariant to asset price level
         u = x / L  # in (0, 1)
         mu = float(mu_drift)
-        sig = max(1e-4, float(sigma))
+        sig = max(0.05, float(sigma))
 
         if abs(mu) < 1e-6:
             return float(max(0.0, min(1.0, u)))
 
-        # Peclet / drift-diffusion exponent alpha = 2 * mu / sigma^2 on normalized barrier [0, 1]
-        alpha = max(-40.0, min(40.0, (2.0 * mu) / (sig * sig)))
+        # Consistent dimensionless Peclet scaling:
+        # `mu` is a dimensionless orderflow score (O(1)) while `sigma` is annualized vol (~0.60 crypto baseline).
+        # Never divide dimensionless `mu` by annualized `sigma^2` (unit mismatch!).
+        # Normalize `sigma` to dimensionless relative vol ratio [0.5, 2.0] against 60% annualized crypto baseline.
+        vol_scale = max(0.50, min(2.0, sig / 0.60))
+        mu_clamped = max(-2.5, min(2.5, mu))
+        alpha = max(-20.0, min(20.0, (2.0 * mu_clamped) / vol_scale))
         if abs(alpha) < 1e-6:
             return float(max(0.0, min(1.0, u)))
 
@@ -141,32 +147,48 @@ class IntrabarThesisMonitor:
         Check if hard microstructure reversal conditions hold against the open position.
         For LONG:
           - Spot-Perp CVD divergence <= -1.5, OR
-          - VPIN toxic sell >= 0.88, OR
+          - Genuine volume-clock VPIN toxic sell >= 0.88 (or conservative tfi_proxy >= 0.95), OR
           - OI quadrant == "Q3_NEW_SHORTS"
         For SHORT:
           - Spot-Perp CVD divergence >= +1.5, OR
-          - VPIN toxic buy >= 0.88, OR
+          - Genuine volume-clock VPIN toxic buy >= 0.88 (or conservative tfi_proxy >= 0.95), OR
           - OI quadrant == "Q1_NEW_LONGS"
         """
         dir_norm = str(direction).upper().strip()
-        dsp = float(micro_state.get("spot_perp_div", 0.0))
-        vpin = float(micro_state.get("vpin", 0.0))
-        tfi_5m = float(micro_state.get("tfi_5m", 0.0))
+        dsp = float(micro_state.get("spot_perp_div", 0.0) or 0.0)
+        tfi_5m = float(micro_state.get("tfi_5m", 0.0) or 0.0)
         oi_quad = str(micro_state.get("oi_quadrant", "")).upper().strip()
+
+        vpin_raw = micro_state.get("vpin")
+        vpin_is_proxy = bool(micro_state.get("vpin_is_proxy", False))
+        has_genuine_vpin = (vpin_raw is not None) and (not vpin_is_proxy) and (float(vpin_raw or 0.0) > 0.0)
+        vpin = float(vpin_raw or 0.0) if has_genuine_vpin else 0.0
+
+        tfi_proxy_raw = micro_state.get("tfi_proxy")
+        if tfi_proxy_raw is not None:
+            tfi_proxy = float(tfi_proxy_raw or 0.0)
+        elif vpin_is_proxy and vpin_raw is not None:
+            tfi_proxy = float(vpin_raw or 0.0)
+        else:
+            tfi_proxy = 0.0
 
         reasons = []
         if dir_norm == "LONG":
             if dsp <= -1.5:
                 reasons.append(f"SPOT_PERP_DIV_BEARISH({dsp:.2f})")
-            if vpin >= 0.88 and tfi_5m < 0:
+            if has_genuine_vpin and vpin >= 0.88 and tfi_5m < 0:
                 reasons.append(f"VPIN_SELL_TOXIC({vpin:.2f})")
+            elif (not has_genuine_vpin) and tfi_proxy >= 0.95 and tfi_5m <= -0.95:
+                reasons.append(f"TFI_PROXY_SELL_EXTREME({tfi_proxy:.2f})")
             if oi_quad == "Q3_NEW_SHORTS":
                 reasons.append("OI_QUAD_Q3_NEW_SHORTS")
         else:
             if dsp >= 1.5:
                 reasons.append(f"SPOT_PERP_DIV_BULLISH({dsp:.2f})")
-            if vpin >= 0.88 and tfi_5m > 0:
+            if has_genuine_vpin and vpin >= 0.88 and tfi_5m > 0:
                 reasons.append(f"VPIN_BUY_TOXIC({vpin:.2f})")
+            elif (not has_genuine_vpin) and tfi_proxy >= 0.95 and tfi_5m >= 0.95:
+                reasons.append(f"TFI_PROXY_BUY_EXTREME({tfi_proxy:.2f})")
             if oi_quad == "Q1_NEW_LONGS":
                 reasons.append("OI_QUAD_Q1_NEW_LONGS")
 
@@ -176,6 +198,8 @@ class IntrabarThesisMonitor:
             "reversal_triggers": reasons,
             "spot_perp_div": dsp,
             "vpin": vpin,
+            "vpin_source": "genuine" if has_genuine_vpin else ("tfi_proxy" if tfi_proxy > 0 else "none"),
+            "tfi_proxy": tfi_proxy,
             "tfi_5m": tfi_5m,
             "oi_quadrant": oi_quad,
         }
@@ -226,9 +250,39 @@ class IntrabarThesisMonitor:
             sigma=sigma,
         )
 
-        # Update consecutive low-survival counter
+        # Deduplicate cached micro_state timestamps so a single 20s-cached snapshot read across
+        # multiple 8s monitor ticks NEVER counts as "3 consecutive breaches".
+        raw_ts = (
+            micro_state.get("fetched_ts")
+            if micro_state.get("fetched_ts") is not None
+            else (
+                micro_state.get("ts")
+                if micro_state.get("ts") is not None
+                else (
+                    micro_state.get("timestamp")
+                    if micro_state.get("timestamp") is not None
+                    else micro_state.get("updated_ts")
+                )
+            )
+        )
+        is_fresh_snapshot = True
+        if raw_ts is not None:
+            try:
+                cur_ts = float(raw_ts)
+                prev_ts = self._last_micro_ts.get(sym)
+                if prev_ts is not None and cur_ts <= prev_ts + 1e-6:
+                    is_fresh_snapshot = False
+                else:
+                    self._last_micro_ts[sym] = cur_ts
+            except (TypeError, ValueError):
+                is_fresh_snapshot = True
+
+        # Update consecutive low-survival counter (only increment on genuinely advancing micro_state snapshots)
         if p_survive < self.survival_threshold:
-            self._breach_counts[sym] = self._breach_counts.get(sym, 0) + 1
+            if is_fresh_snapshot:
+                self._breach_counts[sym] = self._breach_counts.get(sym, 0) + 1
+            else:
+                self._breach_counts.setdefault(sym, 0)
         else:
             self._breach_counts[sym] = 0
 
@@ -249,6 +303,7 @@ class IntrabarThesisMonitor:
             "mu_drift": mu_t,
             "p_survive": p_survive,
             "consecutive_breaches": consec,
+            "snapshot_deduped": not is_fresh_snapshot,
             "min_elapsed_met": bool(float(elapsed_sec) >= self.min_elapsed_sec),
             "structural_reversal": is_reversed,
             "reversal_details": rev_details,
@@ -296,4 +351,6 @@ class IntrabarThesisMonitor:
         return result
 
     def reset_symbol(self, symbol: str) -> None:
-        self._breach_counts.pop(str(symbol).upper().strip(), None)
+        sym = str(symbol).upper().strip()
+        self._breach_counts.pop(sym, None)
+        self._last_micro_ts.pop(sym, None)

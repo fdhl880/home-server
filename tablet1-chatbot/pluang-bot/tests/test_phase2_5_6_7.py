@@ -1069,11 +1069,11 @@ def test_hard_risk_engine_20x_all_in_sniper_75_and_circuit_breaker():
     assert res_ok["leverage"] == 20
     assert res_ok["margin_type"] == "ISOLATED"
     assert res_ok["sizing_mode"] == "ALL_IN"
-    assert pytest.approx(res_ok["margin_usdt"], rel=1e-4) == 1.254
-    assert pytest.approx(res_ok["notional_usdt"], rel=1e-4) == 25.08
-    assert pytest.approx(res_ok["sl_loss_gross_usdt"], rel=1e-3) == 0.3762  # ~$0.38
+    assert pytest.approx(res_ok["margin_usdt"], rel=1e-4) == 1.2276
+    assert pytest.approx(res_ok["notional_usdt"], rel=1e-4) == 24.552
+    assert pytest.approx(res_ok["sl_loss_gross_usdt"], rel=1e-3) == 0.36828  # ~$0.37
     assert res_ok["liq_to_sl_ratio"] >= 2.0
-    assert "Mode: ALL-IN (95% Saldo) | 20x ISOLATED" in res_ok["telegram_transparency_box"]
+    assert "Mode: ALL-IN (93% Saldo) | 20x ISOLATED" in res_ok["telegram_transparency_box"]
 
     # 2. BTCUSDT on $1.32 balance rejected because $25.08 < $50.0 minNotional
     btc_decision = dict(valid_decision, symbol="BTCUSDT")

@@ -55,17 +55,17 @@ def compute_ema_series(values: np.ndarray, period: int) -> np.ndarray:
 
 
 def compute_sma_series(values: np.ndarray, period: int) -> np.ndarray:
-    """Compute Simple Moving Average series."""
+    """Compute Simple Moving Average series in O(N) time."""
     n = len(values)
     if n < period or period <= 0:
         return np.full_like(values, np.mean(values) if n > 0 else 0.0)
-    ret = np.cumsum(values, dtype=float)
-    ret[period:] = ret[period:] - ret[:-period]
-    res = np.empty_like(values, dtype=float)
-    res[:period - 1] = np.nan
-    res[period - 1:] = ret[period - 1:] / period
-    for i in range(period - 1):
-        res[i] = np.mean(values[:i + 1])
+    csum = np.cumsum(values, dtype=float)
+    res = np.empty(n, dtype=float)
+    if period > 1:
+        res[:period - 1] = csum[:period - 1] / np.arange(1, period, dtype=float)
+    res[period - 1] = csum[period - 1] / float(period)
+    if n > period:
+        res[period:] = (csum[period:] - csum[:-period]) / float(period)
     return res
 
 
@@ -209,36 +209,60 @@ def evaluate_pillar1_momentum(closes: np.ndarray, highs: np.ndarray, lows: np.nd
         signals.append(1.0 if hl > 0 else -1.0)
         signals.append(factors[f"macd_{name}_hist_increasing"])
 
-    # 6. Directional Movement Index (DMI) & ADX across 4 horizons (16 factors) — deep 200-bar lookback
+    # 6. Directional Movement Index (DMI) & True Wilder's RMA-Smoothed ADX across 4 horizons (16 factors)
+    start_dm = max(1, n - 200)
+    tr_full, dm_pos_full, dm_neg_full = [], [], []
+    for i in range(start_dm, n):
+        h = highs[i]
+        l = lows[i]
+        pc = closes[i - 1]
+        tr_full.append(max(h - l, abs(h - pc), abs(l - pc)))
+        up_move = h - highs[i - 1]
+        down_move = lows[i - 1] - l
+        dm_pos_full.append(up_move if (up_move > down_move and up_move > 0) else 0.0)
+        dm_neg_full.append(down_move if (down_move > up_move and down_move > 0) else 0.0)
+
+    n_dm = len(tr_full)
     for adx_p in [7, 10, 14, 21]:
-        tr_list, dm_pos_list, dm_neg_list = [], [], []
-        for i in range(max(1, n - 200), n):
-            h = highs[i]
-            l = lows[i]
-            pc = closes[i - 1]
-            tr = max(h - l, abs(h - pc), abs(l - pc))
-            tr_list.append(tr)
+        if n_dm >= adx_p:
+            # Wilder's RMA smoothing on TR, +DM, -DM, then Wilder's RMA smoothing on DX -> true ADX
+            sm_tr = float(sum(tr_full[:adx_p]))
+            sm_pos = float(sum(dm_pos_full[:adx_p]))
+            sm_neg = float(sum(dm_neg_full[:adx_p]))
+            di_pos = _safe_div(sm_pos * 100.0, sm_tr)
+            di_neg = _safe_div(sm_neg * 100.0, sm_tr)
+            dx_series = [_safe_div(abs(di_pos - di_neg) * 100.0, di_pos + di_neg)]
+            inv_p = 1.0 / float(adx_p)
+            for j in range(adx_p, n_dm):
+                sm_tr = sm_tr - sm_tr * inv_p + tr_full[j]
+                sm_pos = sm_pos - sm_pos * inv_p + dm_pos_full[j]
+                sm_neg = sm_neg - sm_neg * inv_p + dm_neg_full[j]
+                di_pos = _safe_div(sm_pos * 100.0, sm_tr)
+                di_neg = _safe_div(sm_neg * 100.0, sm_tr)
+                dx_series.append(_safe_div(abs(di_pos - di_neg) * 100.0, di_pos + di_neg))
+            if len(dx_series) >= adx_p:
+                adx_val = float(sum(dx_series[:adx_p])) * inv_p
+                for dx_j in dx_series[adx_p:]:
+                    adx_val = ((adx_val * (adx_p - 1.0)) + dx_j) * inv_p
+            else:
+                adx_val = float(np.mean(dx_series))
+        elif n_dm > 0:
+            sum_tr = float(sum(tr_full)) or 1.0
+            sum_pos = float(sum(dm_pos_full))
+            sum_neg = float(sum(dm_neg_full))
+            di_pos = _safe_div(sum_pos * 100.0, sum_tr)
+            di_neg = _safe_div(sum_neg * 100.0, sum_tr)
+            adx_val = _safe_div(abs(di_pos - di_neg) * 100.0, di_pos + di_neg)
+        else:
+            di_pos, di_neg, adx_val = 0.0, 0.0, 0.0
 
-            up_move = h - highs[i - 1]
-            down_move = lows[i - 1] - l
-            dm_pos_list.append(up_move if (up_move > down_move and up_move > 0) else 0.0)
-            dm_neg_list.append(down_move if (down_move > up_move and down_move > 0) else 0.0)
-
-        sum_tr = sum(tr_list[-adx_p:]) if len(tr_list) >= adx_p else 1.0
-        sum_pos = sum(dm_pos_list[-adx_p:]) if len(dm_pos_list) >= adx_p else 0.0
-        sum_neg = sum(dm_neg_list[-adx_p:]) if len(dm_neg_list) >= adx_p else 0.0
-
-        di_pos = _safe_div(sum_pos * 100.0, sum_tr)
-        di_neg = _safe_div(sum_neg * 100.0, sum_tr)
-        dx = _safe_div(abs(di_pos - di_neg) * 100.0, di_pos + di_neg)
-
-        factors[f"adx_{adx_p}"] = round(dx, 2)
+        factors[f"adx_{adx_p}"] = round(adx_val, 2)
         factors[f"di_pos_{adx_p}"] = round(di_pos, 2)
         factors[f"di_neg_{adx_p}"] = round(di_neg, 2)
-        factors[f"adx_{adx_p}_trend_strength"] = 1.0 if dx > 25 else (0.5 if dx > 20 else 0.0)
+        factors[f"adx_{adx_p}_trend_strength"] = 1.0 if adx_val > 25 else (0.5 if adx_val > 20 else 0.0)
 
         dir_sig = 1.0 if di_pos > di_neg else -1.0
-        trend_mult = 1.5 if dx > 25 else 0.8
+        trend_mult = 1.5 if adx_val > 25 else 0.8
         signals.append(dir_sig * trend_mult)
 
     # 7. Aroon Oscillator across 4 horizons (12 factors)
@@ -256,26 +280,45 @@ def evaluate_pillar1_momentum(closes: np.ndarray, highs: np.ndarray, lows: np.nd
         factors[f"aroon_osc_{ar_p}"] = round(aroon_osc, 2)
         signals.append(max(min(aroon_osc / 80.0, 1.0), -1.0))
 
-    # 8. Supertrend Indicator across 6 configurations (12 factors) — C5 Fix: true trailing band flip
+    # 8. Supertrend Indicator across 6 configurations (12 factors) — strictly causal rolling ATR (zero future-ATR leakage!)
+    tr_causal = np.zeros(n, dtype=float)
+    if n > 0:
+        tr_causal[0] = max(float(highs[0] - lows[0]), curr * 1e-6)
+        for i in range(1, n):
+            tr_causal[i] = max(
+                float(highs[i] - lows[i]),
+                abs(float(highs[i] - closes[i - 1])),
+                abs(float(lows[i] - closes[i - 1])),
+            )
     st_configs = [(7, 2.0), (10, 2.5), (10, 3.0), (14, 2.0), (14, 3.0), (20, 3.0)]
     for st_p, st_mult in st_configs:
-        recent_trs = [max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
-                      for i in range(max(1, n - st_p), n)]
-        atr_val = float(np.mean(recent_trs)) if recent_trs else curr * 0.02
-        # Walk trailing Supertrend over the latest window so downtrends flip bearish accurately
         if n <= 1:
             st_bullish = True
             final_upper = curr * 1.02
             final_lower = curr * 0.98
         else:
-            start_idx = min(n - 1, max(1, n - max(st_p * 2, 24)))
-            final_upper = (highs[start_idx] + lows[start_idx]) / 2.0 + st_mult * atr_val
-            final_lower = (highs[start_idx] + lows[start_idx]) / 2.0 - st_mult * atr_val
-            st_bullish = bool(closes[start_idx] >= (highs[start_idx] + lows[start_idx]) / 2.0)
+            # Strictly causal Wilder RMA ATR series up to each index i (never peeks past bar i)
+            atr_c = np.empty(n, dtype=float)
+            atr_c[0] = tr_causal[0]
+            tr_sum_w = 0.0
+            for i in range(1, n):
+                if i <= st_p:
+                    tr_sum_w += tr_causal[i]
+                    atr_c[i] = tr_sum_w / float(i)
+                else:
+                    atr_c[i] = (atr_c[i - 1] * (st_p - 1.0) + tr_causal[i]) / float(st_p)
+
+            start_idx = min(n - 1, max(1, n - max(st_p * 3, 36)))
+            hl2_0 = (highs[start_idx] + lows[start_idx]) / 2.0
+            atr_0 = max(float(atr_c[start_idx]), closes[start_idx] * 1e-6)
+            final_upper = hl2_0 + st_mult * atr_0
+            final_lower = hl2_0 - st_mult * atr_0
+            st_bullish = bool(closes[start_idx] >= hl2_0)
             for i in range(start_idx + 1, n):
                 hl2_i = (highs[i] + lows[i]) / 2.0
-                bu = hl2_i + st_mult * atr_val
-                bl = hl2_i - st_mult * atr_val
+                atr_i = max(float(atr_c[i]), closes[i] * 1e-6)
+                bu = hl2_i + st_mult * atr_i
+                bl = hl2_i - st_mult * atr_i
                 prev_c = closes[i - 1]
                 final_upper = bu if (bu < final_upper or prev_c > final_upper) else final_upper
                 final_lower = bl if (bl > final_lower or prev_c < final_lower) else final_lower
@@ -714,18 +757,51 @@ def evaluate_pillar3_volume(closes: np.ndarray, highs: np.ndarray, lows: np.ndar
     return factors, pillar3_score
 
 
+_TIMEFRAME_BARS_PER_YEAR: Dict[str, float] = {
+    "1m": 525600.0,
+    "3m": 175200.0,
+    "5m": 105120.0,
+    "15m": 35040.0,
+    "30m": 17520.0,
+    "1h": 8760.0,
+    "2h": 4380.0,
+    "4h": 2190.0,
+    "6h": 1460.0,
+    "8h": 1095.0,
+    "12h": 730.0,
+    "1d": 365.0,
+}
+
+
+def resolve_bars_per_year(timeframe: str = "1h", bars_per_year: float = None) -> float:
+    """Resolve annualization bars-per-year cleanly from explicit count or timeframe string."""
+    if bars_per_year is not None and float(bars_per_year) > 0:
+        return float(bars_per_year)
+    return float(_TIMEFRAME_BARS_PER_YEAR.get(str(timeframe or "1h").lower().strip(), 8760.0))
+
+
 # ==============================================================================
 # PILLAR 4: VOLATILITY & REGIME SWITCHING (85+ FACTORS)
 # ==============================================================================
-def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.ndarray) -> Tuple[Dict[str, float], float]:
+def evaluate_pillar4_volatility(
+    closes: np.ndarray,
+    highs: np.ndarray,
+    lows: np.ndarray,
+    bars_per_year: float = None,
+    timeframe: str = "1h",
+) -> Tuple[Dict[str, float], float]:
     """
     Evaluates 85+ Volatility & Structural Regime factors based on
     Benoit Mandelbrot (fractals), Nassim Taleb (fat tails), and John Bollinger.
+    Pillar 4 score is strictly centered around 50.0 as a non-directional volatility/regime
+    confidence modifier (never adding bullish directional inflation).
     """
     n = len(closes)
     factors = {}
     signals = []
     curr = float(closes[-1]) if n > 0 else 1.0
+    ann_bars = resolve_bars_per_year(timeframe=timeframe, bars_per_year=bars_per_year)
+    ann_sqrt = math.sqrt(max(1.0, ann_bars))
 
     # 1. Average True Range (ATR) & Normalized ATR (NATR %) across 10 horizons (20 factors)
     atr_periods = [3, 5, 7, 10, 14, 20, 21, 30, 45, 50]
@@ -741,18 +817,21 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
         factors[f"atr_{p}"] = round(atr_val, 4)
         factors[f"natr_{p}_pct"] = round(natr_val, 3)
 
-        if 1.5 <= natr_val <= 4.0:
-            signals.append(1.0)
-        elif natr_val < 1.0:
-            signals.append(0.0)
+        # Centered non-directional tradeability signal (0.0 in normal range, negative in dead/extreme vol)
+        if 1.2 <= natr_val <= 3.5:
+            signals.append(0.25)
+        elif natr_val < 0.8:
+            signals.append(-0.25)
+        elif natr_val > 4.5:
+            signals.append(-0.60)
         else:
-            signals.append(-0.5)
+            signals.append(0.0)
 
     # 2. Historical Close-to-Close Annualized Volatility across 8 horizons (8 factors)
     for hv_p in [5, 10, 14, 20, 30, 45, 60, 90]:
         if n > hv_p:
-            log_rets = np.diff(np.log(closes[-hv_p - 1:]))
-            ann_vol = float(np.std(log_rets) * math.sqrt(365 * 24) * 100.0)
+            log_rets = np.diff(np.log(np.maximum(closes[-hv_p - 1:], 1e-12)))
+            ann_vol = float(np.std(log_rets) * ann_sqrt * 100.0)
         else:
             ann_vol = 50.0
         factors[f"hist_vol_ann_{hv_p}"] = round(ann_vol, 2)
@@ -761,7 +840,7 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
     for pv_p in [5, 10, 14, 20, 30, 50]:
         if n >= pv_p:
             hl_ratio_sq = [math.log(max(highs[i], 1e-8) / max(lows[i], 1e-8)) ** 2 for i in range(n - pv_p, n)]
-            parkinson_vol = math.sqrt((1.0 / (4.0 * pv_p * math.log(2.0))) * sum(hl_ratio_sq)) * math.sqrt(365 * 24) * 100.0
+            parkinson_vol = math.sqrt((1.0 / (4.0 * pv_p * math.log(2.0))) * sum(hl_ratio_sq)) * ann_sqrt * 100.0
         else:
             parkinson_vol = 50.0
         factors[f"parkinson_vol_{pv_p}"] = round(parkinson_vol, 2)
@@ -783,7 +862,7 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
         factors[f"bollinger_squeeze_{sq_p}"] = 1.0 if squeeze else 0.0
         factors[f"bollinger_keltner_ratio_{sq_p}"] = round(ratio, 3)
         factors[f"bollinger_expansion_ready_{sq_p}"] = 1.0 if ratio < 0.8 else 0.0
-        signals.append(1.0 if squeeze else 0.0)
+        signals.append(0.35 if squeeze else 0.0)
 
     # 5. Choppiness Index (CHOP) across 4 horizons (8 factors)
     for ch_p in [10, 14, 20, 30]:
@@ -801,7 +880,7 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
             chop = 50.0
         factors[f"choppiness_index_{ch_p}"] = round(chop, 2)
         factors[f"market_trending_{ch_p}"] = 1.0 if chop < 38.2 else 0.0
-        signals.append(1.0 if chop < 38.2 else (-0.5 if chop > 61.8 else 0.2))
+        signals.append(0.50 if chop < 38.2 else (-0.50 if chop > 61.8 else 0.0))
 
     # 6. Maximum Drawdown & Downside Risk across 6 horizons (12 factors)
     for dd_p in [10, 20, 30, 50, 75, 100]:
@@ -816,7 +895,7 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
     # 7. Distribution Moments: Skewness & Kurtosis (Jim Simons / Taleb) (6 factors)
     for mom_p in [20, 50, 100]:
         if n > mom_p:
-            rets = np.diff(closes[-mom_p - 1:]) / closes[-mom_p - 1:-1]
+            rets = np.diff(closes[-mom_p - 1:]) / np.maximum(closes[-mom_p - 1:-1], 1e-12)
             mean_r = np.mean(rets)
             std_r = np.std(rets)
             if std_r > 1e-8:
@@ -828,7 +907,8 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
             skew, kurt = 0.0, 0.0
         factors[f"return_skewness_{mom_p}"] = round(float(skew), 4)
         factors[f"return_kurtosis_{mom_p}"] = round(float(kurt), 4)
-        signals.append(max(min(skew, 1.0), -1.0))
+        # Non-directional fat-tail penalty (high excess kurtosis lowers regime confidence)
+        signals.append(-0.40 if kurt > 5.0 else 0.0)
 
     # 8. Volatility Regime Classification (6 factors)
     natr_14 = factors.get("natr_14_pct", 2.0)
@@ -852,9 +932,9 @@ def evaluate_pillar4_volatility(closes: np.ndarray, highs: np.ndarray, lows: np.
     factors["regime_risk_penalty"] = -1.0 if natr_14 > 6.0 else 0.0
     factors["regime_opportunity_multiplier"] = 1.5 if (sq_active or is_trend) else 1.0
 
-    # Aggregate Pillar 4 Score (0 to 100)
+    # Aggregate Pillar 4 Regime Confidence Modifier Score (0..100, strictly centered at 50.0)
     avg_signal = float(np.mean(signals)) if signals else 0.0
-    pillar4_score = round(max(0.0, min(100.0, (avg_signal + 1.0) * 50.0)), 2)
+    pillar4_score = round(max(0.0, min(100.0, 50.0 + avg_signal * 50.0)), 2)
     return factors, pillar4_score
 
 
@@ -989,15 +1069,19 @@ def evaluate_pillar5_derivatives_smc(
     factors["deriv_annualized_funding_pct"] = round(ann_funding, 2)
     factors["deriv_funding_basis_points"] = round(funding_rate * 10000.0, 2)
 
+    # Center funding baseline at standard 0.0001 (0.01% per 8h Binance neutral rate) — zero chronic bullish drift!
     if funding_rate > 0.0005:
         factors["deriv_funding_sentiment"] = "OVERLEVERAGED_LONG_TRAP"
         signals.append(-1.5)
     elif funding_rate < -0.0002:
         factors["deriv_funding_sentiment"] = "SHORT_SQUEEZE_READY"
         signals.append(1.5)
-    elif funding_rate > 0:
-        factors["deriv_funding_sentiment"] = "MODERATE_LONG_BIAS"
-        signals.append(0.5)
+    elif funding_rate > 0.00025:
+        factors["deriv_funding_sentiment"] = "ELEVATED_LONG_FUNDING"
+        signals.append(-0.4)
+    elif funding_rate < -0.00005:
+        factors["deriv_funding_sentiment"] = "NEGATIVE_FUNDING_LEAN"
+        signals.append(0.4)
     else:
         factors["deriv_funding_sentiment"] = "NEUTRAL"
         signals.append(0.0)
@@ -1063,37 +1147,37 @@ def evaluate_all_quant_factors(
     volumes: List[float],
     funding_data: Dict[str, Any] = None,
     open_interest_data: Dict[str, Any] = None,
-    long_short_data: Dict[str, Any] = None
+    long_short_data: Dict[str, Any] = None,
+    timeframe: str = "1h",
+    bars_per_year: float = None,
 ) -> Dict[str, Any]:
     """
     Main entry point: Computes 500+ systematic quantitative factors across all 5 pillars.
     Returns composite score, directional signal, regime, and complete factor breakdown.
+    Pillar 4 acts strictly as a volatility/regime confidence modifier around 50.0 (never adds
+    a positive directional offset).
     """
     c_arr = np.array(closes, dtype=float)
     h_arr = np.array(highs, dtype=float)
     l_arr = np.array(lows, dtype=float)
     v_arr = np.array(volumes, dtype=float)
+    ann_bars = resolve_bars_per_year(timeframe=timeframe, bars_per_year=bars_per_year)
 
     f1, score1 = evaluate_pillar1_momentum(c_arr, h_arr, l_arr)
     f2, score2 = evaluate_pillar2_mean_reversion(c_arr, h_arr, l_arr)
     f3, score3 = evaluate_pillar3_volume(c_arr, h_arr, l_arr, v_arr)
-    f4, score4 = evaluate_pillar4_volatility(c_arr, h_arr, l_arr)
+    f4, score4 = evaluate_pillar4_volatility(c_arr, h_arr, l_arr, bars_per_year=ann_bars, timeframe=timeframe)
     f5, score5 = evaluate_pillar5_derivatives_smc(c_arr, h_arr, l_arr, funding_data, open_interest_data, long_short_data)
 
-    # Institutional weighting:
-    # Pillar 1 (Momentum & Trend): 25%
-    # Pillar 2 (Mean-Reversion & Oscillators): 20%
-    # Pillar 3 (Volume & Order Flow): 20%
-    # Pillar 4 (Volatility & Regime): 15%
-    # Pillar 5 (Institutional Derivatives & SMC): 20%
-    composite_score = round(
-        (score1 * 0.25) +
-        (score2 * 0.20) +
-        (score3 * 0.20) +
-        (score4 * 0.15) +
-        (score5 * 0.20),
-        2
+    # Directional Pillars (1, 2, 3, 5) weighted cleanly to sum=1.0; Pillar 4 modulates conviction around 50.0
+    directional_raw = (
+        (score1 * (0.25 / 0.85)) +
+        (score2 * (0.20 / 0.85)) +
+        (score3 * (0.20 / 0.85)) +
+        (score5 * (0.20 / 0.85))
     )
+    vol_regime_mod = max(0.70, min(1.30, 1.0 + 0.30 * ((score4 - 50.0) / 50.0)))
+    composite_score = round(max(0.0, min(100.0, 50.0 + (directional_raw - 50.0) * vol_regime_mod)), 2)
 
     # Directional conviction ratings
     if composite_score >= 75.0:

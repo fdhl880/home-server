@@ -1357,6 +1357,7 @@ class BinanceFuturesClient:
         # (e.g. trading fees / liquidation fee buffer eating into wallet balance), trim quantity slightly and retry
         if isinstance(res, dict) and res.get("isError") and (res.get("code") == -2019 or "insufficient" in str(res.get("error", "")).lower()):
             cur_q = float(params.get("quantity", 0.0) or 0.0)
+            base_cid = str(params.get("newClientOrderId") or "")
             if cur_q > 0:
                 for trim_ratio in (0.96, 0.92, 0.88):
                     trimmed_q = self._format_qty_compat(sym, cur_q * trim_ratio, order_type=otype)
@@ -1371,10 +1372,10 @@ class BinanceFuturesClient:
                     if trimmed_q >= min_q_rule and (ref_px <= 0 or (trimmed_q * ref_px) >= min_notional_rule) and trimmed_q < cur_q:
                         print(f"[BinanceFutures] 🔄 Margin insufficient (-2019). Auto-trimming quantity: {cur_q} -> {trimmed_q} ({int(trim_ratio*100)}%) and retrying...", flush=True)
                         params["quantity"] = trimmed_q if prec > 0 else int(trimmed_q)
-                        if "newClientOrderId" in params:
-                            params["newClientOrderId"] = f"{str(params['newClientOrderId'])[:32]}_m{int(trim_ratio*100)}"
+                        if base_cid:
+                            params["newClientOrderId"] = f"{base_cid[:31]}_m{int(trim_ratio*100)}"
                         res = self._request("POST", "/fapi/v1/order", params=params, signed=True)
-                        if isinstance(res, dict) and "orderId" in res:
+                        if isinstance(res, dict) and "orderId" in res and not res.get("isError"):
                             print(f"[BinanceFutures] ✅ Auto-trimmed order FILLED/SUBMITTED! Order ID: {res.get('orderId')}, Status: {res.get('status')}", flush=True)
                             break
                         if isinstance(res, dict) and res.get("code") != -2019 and "insufficient" not in str(res.get("error", "")).lower():
@@ -1479,6 +1480,53 @@ class BinanceFuturesClient:
             return "MISSING" if return_tristate else False
         return "UNKNOWN" if return_tristate else True
 
+    def get_open_tp_orders(self, symbol: str, expected_side: str = None) -> dict:
+        """
+        Discover open Take-Profit orders across BOTH standard orders (resting Maker LIMIT reduceOnly
+        tagged `pf_tp1_` / `pf_tp2_`) AND conditional Algo orders (`TAKE_PROFIT*`).
+        Cleanly distinguishes TP1 partial limit (`pf_tp1_`) from TP2 full/runner limit (`pf_tp2_`).
+        """
+        sym = self.normalize_symbol(symbol)
+        exp_side = str(expected_side or "").upper().strip() or None
+        tp1_orders = []
+        tp2_limit_orders = []
+        tp_algo_orders = []
+
+        std_orders = self.get_open_orders(sym)
+        ok_std = isinstance(std_orders, list)
+        if ok_std:
+            for o in std_orders:
+                if not isinstance(o, dict):
+                    continue
+                otype = str(o.get("type", "")).upper()
+                side = str(o.get("side", "")).upper()
+                if exp_side and side != exp_side:
+                    continue
+                cid = str(o.get("clientOrderId") or "").lower()
+                is_ro = (o.get("reduceOnly") is True) or (str(o.get("reduceOnly", "")).lower() == "true")
+                if otype == "LIMIT":
+                    if cid.startswith("pf_tp1_"):
+                        tp1_orders.append(o)
+                    elif cid.startswith("pf_tp2_") or is_ro:
+                        tp2_limit_orders.append(o)
+
+        ok_algo, algo_orders = self.get_open_algo_orders(sym)
+        if ok_algo and isinstance(algo_orders, list):
+            for ao in algo_orders:
+                if not isinstance(ao, dict):
+                    continue
+                otype = str(ao.get("orderType", ao.get("type", ""))).upper()
+                side = str(ao.get("side", "")).upper()
+                if "TAKE_PROFIT" in otype and (not exp_side or side == exp_side):
+                    tp_algo_orders.append(ao)
+
+        return {
+            "ok": bool(ok_std or ok_algo),
+            "tp1_orders": tp1_orders,
+            "tp2_limit_orders": tp2_limit_orders,
+            "tp_algo_orders": tp_algo_orders,
+        }
+
     def set_take_profit(
         self,
         symbol: str,
@@ -1487,20 +1535,115 @@ class BinanceFuturesClient:
         quantity: float = None,
         working_type: str = "MARK_PRICE",
         client_algo_id: str = None,
+        prefer_maker_limit: bool = True,
+        reference_price: float = None,
     ):
         """
-        T0.3: Place Take Profit Market order directly via POST /fapi/v1/algoOrder.
+        Place Take Profit TP2 order:
+        1) Primary (Maker-First): Resting standard `LIMIT` order (`reduceOnly=true`, `timeInForce="GTC"`,
+           `newClientOrderId="pf_tp2_..."`) via `POST /fapi/v1/order` whenever `trigger_price` is strictly
+           on the profitable side of live mark/reference price (earns 0.02% Maker fee vs 0.05% Taker!).
+        2) Resilient Fallback: Conditional `TAKE_PROFIT_MARKET` via `POST /fapi/v1/algoOrder` whenever
+           price already crossed TP2, quantity is unavailable, or the resting LIMIT order is rejected.
         - If position is LONG -> TP is SELL
         - If position is SHORT -> TP is BUY
         """
         with self._critical_priority():
             sym = self.normalize_symbol(symbol)
+            dir_u = str(direction or "").upper()
             rules = self.get_symbol_filters(sym)
             if not isinstance(rules, dict) or rules.get("isError"):
                 return {"isError": True, "error": (rules.get("error") if isinstance(rules, dict) else None) or f"Symbol filters unavailable for {sym}"}
-            side = "SELL" if direction.upper() == "LONG" else "BUY"
+            side = "SELL" if dir_u == "LONG" else "BUY"
             fmt_price = self.format_price(sym, trigger_price)
             _tp_str = f"{float(fmt_price):.10f}".rstrip("0").rstrip(".")
+            prec = int(rules.get("quantityPrecision", 3))
+
+            # 1) Prefer resting Maker LIMIT reduceOnly (GTC) on profitable side of mark/entry
+            if prefer_maker_limit and fmt_price > 0:
+                ref_px = float(reference_price or 0.0)
+                if ref_px <= 0:
+                    try:
+                        ref_px = float(self.get_market_price(sym) or 0.0)
+                    except Exception:
+                        ref_px = 0.0
+                on_profitable_side = (ref_px > 0.0) and (
+                    (dir_u == "LONG" and fmt_price > ref_px)
+                    or (dir_u == "SHORT" and fmt_price < ref_px)
+                )
+                lim_qty = float(quantity) if (quantity is not None and float(quantity) > 0) else 0.0
+                if on_profitable_side and lim_qty <= 0:
+                    try:
+                        live_pos_list = self.get_positions(sym)
+                        if isinstance(live_pos_list, list):
+                            matched_p = next(
+                                (
+                                    p for p in live_pos_list
+                                    if p.get("symbol") == sym
+                                    and abs(float(p.get("position_amount", 0) or 0)) > 0
+                                    and (
+                                        str(p.get("direction", "")).upper() == dir_u
+                                        or str(p.get("position_side", "")).upper() == dir_u
+                                    )
+                                ),
+                                None,
+                            )
+                            if matched_p is None:
+                                matched_p = next(
+                                    (p for p in live_pos_list if p.get("symbol") == sym and abs(float(p.get("position_amount", 0) or 0)) > 0),
+                                    None,
+                                )
+                            if matched_p is not None:
+                                lim_qty = abs(float(matched_p.get("position_amount", 0) or 0))
+                    except Exception:
+                        lim_qty = 0.0
+
+                if on_profitable_side and lim_qty > 0:
+                    fmt_lim_qty = self._format_qty_compat(sym, lim_qty, order_type="LIMIT")
+                    if fmt_lim_qty > 0:
+                        tp2_cid = (
+                            str(client_algo_id)[:36]
+                            if (client_algo_id and str(client_algo_id).lower().startswith("pf_tp2_"))
+                            else f"pf_tp2_{sym[:8]}_{int(time.time() * 1000) % 100000000}"[:36]
+                        )
+                        lim_params = {
+                            "symbol": sym,
+                            "side": side,
+                            "type": "LIMIT",
+                            "timeInForce": "GTC",
+                            "price": _tp_str,
+                            "quantity": fmt_lim_qty if prec > 0 else int(fmt_lim_qty),
+                            "newClientOrderId": tp2_cid,
+                        }
+                        if self.dual_side_position:
+                            lim_params["positionSide"] = "LONG" if dir_u == "LONG" else "SHORT"
+                        else:
+                            lim_params["reduceOnly"] = "true"
+                        res_lim = self._request("POST", "/fapi/v1/order", params=lim_params, signed=True)
+                        lim_status = str((res_lim or {}).get("status", "")).upper() if isinstance(res_lim, dict) else ""
+                        if (
+                            isinstance(res_lim, dict)
+                            and not res_lim.get("isError")
+                            and res_lim.get("orderId")
+                            and lim_status not in ("EXPIRED", "CANCELED", "CANCELLED", "REJECTED")
+                        ):
+                            res_lim_out = dict(res_lim)
+                            res_lim_out["tp_order_type"] = "LIMIT_MAKER_TP2"
+                            res_lim_out["is_maker_limit_tp"] = True
+                            res_lim_out["clientOrderId"] = res_lim_out.get("clientOrderId") or tp2_cid
+                            print(
+                                f"[BinanceFutures] 🎯 Resting Maker LIMIT TP2 set at ${fmt_price} "
+                                f"(Order ID: {res_lim_out.get('orderId')}, Qty: {fmt_lim_qty})",
+                                flush=True,
+                            )
+                            return res_lim_out
+                        logger.info(
+                            "Resting LIMIT TP2 on %s rejected/expired (%s); falling back to TAKE_PROFIT_MARKET",
+                            sym,
+                            res_lim,
+                        )
+
+            # 2) Fallback: conditional TAKE_PROFIT_MARKET via /fapi/v1/algoOrder
             params = {
                 "algoType": "CONDITIONAL",
                 "symbol": sym,
@@ -1511,7 +1654,7 @@ class BinanceFuturesClient:
                 "priceProtect": "TRUE",
             }
             if self.dual_side_position:
-                params["positionSide"] = "LONG" if direction.upper() == "LONG" else "SHORT"
+                params["positionSide"] = "LONG" if dir_u == "LONG" else "SHORT"
             if client_algo_id:
                 params["clientAlgoId"] = str(client_algo_id)[:36]
 
@@ -1519,7 +1662,6 @@ class BinanceFuturesClient:
                 params["closePosition"] = "true"
             else:
                 fmt_qty = self._format_qty_compat(sym, quantity, order_type="MARKET")
-                prec = int(rules.get("quantityPrecision", 3))
                 params["quantity"] = fmt_qty if prec > 0 else int(fmt_qty)
                 if not self.dual_side_position:
                     params["reduceOnly"] = "true"
@@ -1978,10 +2120,13 @@ class BinanceFuturesClient:
         direction: str,
         tp_price: float,
         old_tp_algo_id: int = None,
+        old_tp_order_id: int = None,
     ) -> dict:
         """
-        H1 / Feature #2: Replace an oversized quantity-based TP2 order with a clean
-        `closePosition=true` TAKE_PROFIT_MARKET algo order after a 65% TP1 partial close.
+        H1 / Feature #2: Replace an oversized quantity-based TP2 order (either conditional
+        TAKE_PROFIT_MARKET algo OR resting `pf_tp2_` Maker LIMIT reduceOnly order) after a
+        TP1 partial close with a clean remaining-runner TP2 (resting Maker LIMIT reduceOnly
+        when possible, falling back to `closePosition=true` TAKE_PROFIT_MARKET).
         """
         with self._critical_priority():
             sym = self.normalize_symbol(symbol)
@@ -2007,7 +2152,32 @@ class BinanceFuturesClient:
                         if aid not in old_tp_ids:
                             old_tp_ids.append(aid)
 
-            # Cancel existing TP algo orders first (TP is non-protective, so replacing avoids -4130)
+            # Also discover & cancel old standard LIMIT reduceOnly TP2 orders (never touching pf_tp1_)
+            old_std_tp2_ids = []
+            if old_tp_order_id is not None:
+                try:
+                    old_std_tp2_ids.append(int(old_tp_order_id))
+                except (TypeError, ValueError):
+                    pass
+            try:
+                std_open = self.get_open_orders(sym)
+                if isinstance(std_open, list):
+                    for so in std_open:
+                        if not isinstance(so, dict) or "orderId" not in so:
+                            continue
+                        otype_s = str(so.get("type", "")).upper()
+                        side_s = str(so.get("side", "")).upper()
+                        cid_s = str(so.get("clientOrderId") or "").lower()
+                        is_ro_s = (so.get("reduceOnly") is True) or (str(so.get("reduceOnly", "")).lower() == "true")
+                        if otype_s == "LIMIT" and side_s == expected_side and not cid_s.startswith("pf_tp1_"):
+                            if cid_s.startswith("pf_tp2_") or is_ro_s:
+                                oid_s = int(so["orderId"])
+                                if oid_s not in old_std_tp2_ids:
+                                    old_std_tp2_ids.append(oid_s)
+            except Exception as std_exc:
+                logger.debug("Open standard TP2 lookup on %s skipped: %s", sym, std_exc)
+
+            # Cancel existing TP algo & standard TP2 limit orders first (TP is non-protective, so replacing avoids -4130)
             cancelled_ids = []
             for oid in old_tp_ids:
                 try:
@@ -2017,18 +2187,42 @@ class BinanceFuturesClient:
                 except Exception as exc:
                     logger.debug("Cancel old TP algo #%s on %s failed: %s", oid, sym, exc)
 
+            cancelled_order_ids = []
+            for soid in old_std_tp2_ids:
+                try:
+                    cs_res = self.cancel_order(sym, soid)
+                    if not (cs_res is False or (isinstance(cs_res, dict) and cs_res.get("isError"))):
+                        cancelled_order_ids.append(soid)
+                except Exception as exc:
+                    logger.debug("Cancel old standard TP2 limit #%s on %s failed: %s", soid, sym, exc)
+
             new_tp_res = self.set_take_profit(sym, dir_u, trigger_price=float(tp_price), quantity=None)
-            if isinstance(new_tp_res, dict) and "algoId" in new_tp_res:
-                return {
-                    "status": "TP_SYNCED_CLOSE_POSITION",
-                    "symbol": sym,
-                    "new_algo_id": int(new_tp_res["algoId"]),
-                    "cancelled_algo_ids": cancelled_ids,
-                }
+            if isinstance(new_tp_res, dict) and not new_tp_res.get("isError"):
+                if "algoId" in new_tp_res:
+                    return {
+                        "status": "TP_SYNCED_CLOSE_POSITION",
+                        "symbol": sym,
+                        "new_algo_id": int(new_tp_res["algoId"]),
+                        "new_order_id": None,
+                        "is_maker_limit_tp": False,
+                        "cancelled_algo_ids": cancelled_ids,
+                        "cancelled_order_ids": cancelled_order_ids,
+                    }
+                if "orderId" in new_tp_res:
+                    return {
+                        "status": "TP_SYNCED_CLOSE_POSITION",
+                        "symbol": sym,
+                        "new_algo_id": None,
+                        "new_order_id": int(new_tp_res["orderId"]),
+                        "is_maker_limit_tp": True,
+                        "cancelled_algo_ids": cancelled_ids,
+                        "cancelled_order_ids": cancelled_order_ids,
+                    }
             return {
                 "status": "TP_SYNC_FAILED",
                 "symbol": sym,
                 "cancelled_algo_ids": cancelled_ids,
+                "cancelled_order_ids": cancelled_order_ids,
                 "error": (new_tp_res.get("error") if isinstance(new_tp_res, dict) else str(new_tp_res)),
             }
 
@@ -2040,9 +2234,11 @@ class BinanceFuturesClient:
         fraction: float = 0.65,
     ) -> dict:
         """
-        Feature #2: Place a resting exchange-side LIMIT reduceOnly (GTC) Maker TP1 order
-        for `fraction` (e.g. 65%) of the live position to earn Maker fees (0.02% vs 0.05%)
-        and capture sub-second wicks. Strictly enforces minQty & minNotional on BOTH slices.
+        Feature #2: Place a resting exchange-side LIMIT reduceOnly Post-Only (`GTX`) Maker TP1 order
+        tagged `pf_tp1_...` for `fraction` (e.g. 35%) of the live position to guarantee Maker fees
+        (0.02% vs 0.05%) and NEVER silently cross the book as Taker. Strictly enforces minQty &
+        minNotional on BOTH slices. If `-5022` / immediate EXPIRED (price already crossed TP1),
+        returns structured `would_cross=True` indicator so caller handles safely.
         """
         with self._critical_priority():
             sym = self.normalize_symbol(symbol)
@@ -2050,11 +2246,11 @@ class BinanceFuturesClient:
             side = "SELL" if dir_u == "LONG" else "BUY"
             tp1_px = float(tp1_price or 0.0)
             if tp1_px <= 0:
-                return {"status": "INVALID_TP1_PRICE", "placed": False, "symbol": sym}
+                return {"status": "INVALID_TP1_PRICE", "placed": False, "would_cross": False, "symbol": sym}
 
             positions = self.get_positions(sym)
             if not isinstance(positions, list) or not positions:
-                return {"status": "NO_ACTIVE_POSITION", "placed": False, "symbol": sym}
+                return {"status": "NO_ACTIVE_POSITION", "placed": False, "would_cross": False, "symbol": sym}
 
             pos = next(
                 (
@@ -2068,12 +2264,12 @@ class BinanceFuturesClient:
             if pos is None:
                 pos = next((p for p in positions if p.get("symbol") == sym and float(p.get("position_amount", 0)) > 0), None)
             if not pos:
-                return {"status": "NO_ACTIVE_POSITION", "placed": False, "symbol": sym}
+                return {"status": "NO_ACTIVE_POSITION", "placed": False, "would_cross": False, "symbol": sym}
 
             total_qty = abs(float(pos.get("position_amount", 0)))
             rules = self.get_symbol_filters(sym)
             if not isinstance(rules, dict) or rules.get("isError"):
-                return {"status": "SYMBOL_FILTER_ERROR", "placed": False, "symbol": sym}
+                return {"status": "SYMBOL_FILTER_ERROR", "placed": False, "would_cross": False, "symbol": sym}
 
             min_notional = float(rules.get("minNotional", 5.0))
             min_qty = float(rules.get("minQty", 0.001))
@@ -2094,20 +2290,49 @@ class BinanceFuturesClient:
                 return {
                     "status": "SKIPPED_MIN_NOTIONAL",
                     "placed": False,
+                    "would_cross": False,
                     "symbol": sym,
                     "partial_qty": partial_qty,
                     "remaining_qty": round(rem_qty, 8),
                     "min_notional": min_notional,
                 }
 
+            # CRITICAL-2 Fix (Reduce-Only 135% Competition Rule):
+            # If an oversized resting LIMIT reduceOnly TP2 (pf_tp2_ for 100% qty) is already on the book,
+            # cancel it BEFORE posting pf_tp1_ (35%), then immediately re-place pf_tp2_ for exact rem_qty (65%)
+            # so pf_tp1_ + pf_tp2_ == 100.0% reduceOnly (never auto-cancelled by Binance!).
+            oversized_tp2_price = None
+            try:
+                cur_open_orders = self.get_open_orders(sym) or []
+                for oo in cur_open_orders:
+                    if not isinstance(oo, dict):
+                        continue
+                    oo_type = str(oo.get("type", "")).upper()
+                    oo_side = str(oo.get("side", "")).upper()
+                    oo_cid = str(oo.get("clientOrderId", "")).lower()
+                    oo_ro = str(oo.get("reduceOnly", "")).lower() == "true" or bool(oo.get("reduceOnly") is True)
+                    oo_qty = float(oo.get("origQty") or 0.0)
+                    if oo_type == "LIMIT" and oo_side == side and not oo_cid.startswith("pf_tp1_") and (oo_cid.startswith("pf_tp2_") or oo_ro):
+                        if oo_qty + partial_qty > total_qty * 1.001:
+                            oo_px = float(oo.get("price") or 0.0)
+                            oo_oid = oo.get("orderId")
+                            if oo_px > 0 and oo_oid:
+                                self._request("DELETE", "/fapi/v1/order", params={"symbol": sym, "orderId": oo_oid}, signed=True)
+                                oversized_tp2_price = oo_px
+            except Exception as _tp2_pre_exc:
+                logger.debug("Pre-TP1 oversized TP2 check skipped for %s: %s", sym, _tp2_pre_exc)
+
             fmt_tp1 = self.format_price(sym, tp1_px)
+            _tp1_str = f"{float(fmt_tp1):.10f}".rstrip("0").rstrip(".")
+            tp1_cid = f"pf_tp1_{sym[:8]}_{int(time.time() * 1000) % 100000000}"[:36]
             params = {
                 "symbol": sym,
                 "side": side,
                 "type": "LIMIT",
-                "timeInForce": "GTC",
-                "price": str(fmt_tp1),
+                "timeInForce": "GTX",
+                "price": _tp1_str,
                 "quantity": partial_qty if prec > 0 else int(partial_qty),
+                "newClientOrderId": tp1_cid,
             }
             if self.dual_side_position:
                 params["positionSide"] = "LONG" if dir_u == "LONG" else "SHORT"
@@ -2115,12 +2340,49 @@ class BinanceFuturesClient:
                 params["reduceOnly"] = "true"
 
             res = self._request("POST", "/fapi/v1/order", params=params, signed=True)
+            res_err = str(res.get("error", "")).lower() if isinstance(res, dict) else ""
+            res_code = res.get("code") if isinstance(res, dict) else None
+            res_status = str(res.get("status", "")).upper() if isinstance(res, dict) else ""
+            res_exec_q = float(res.get("executedQty") or 0.0) if isinstance(res, dict) else 0.0
+
+            is_post_only_reject = (
+                (isinstance(res, dict) and res.get("isError") and (res_code == -5022 or "post only" in res_err))
+                or (isinstance(res, dict) and not res.get("isError") and res_status == "EXPIRED" and res_exec_q <= 0)
+            )
+            if is_post_only_reject:
+                if oversized_tp2_price and oversized_tp2_price > 0:
+                    try:
+                        self.set_take_profit(sym, dir_u, oversized_tp2_price, quantity=total_qty)
+                    except Exception as _rest_exc:
+                        logger.warning("Failed restoring full TP2 after -5022 on %s: %s", sym, _rest_exc)
+                return {
+                    "status": "MAKER_TP1_WOULD_CROSS_POST_ONLY",
+                    "placed": False,
+                    "would_cross": True,
+                    "code": res_code if res_code is not None else -5022,
+                    "symbol": sym,
+                    "tp1_price": fmt_tp1,
+                    "partial_qty": partial_qty,
+                    "remaining_qty": round(rem_qty, 8),
+                    "error": (res.get("error") if isinstance(res, dict) and res.get("error") else "GTX Post-Only rejected (-5022): price already beyond TP1"),
+                    "order": res,
+                }
+
             if isinstance(res, dict) and not res.get("isError") and res.get("orderId"):
+                tp2_resized_res = None
+                if oversized_tp2_price and oversized_tp2_price > 0 and rem_qty >= min_qty:
+                    try:
+                        tp2_resized_res = self.set_take_profit(sym, dir_u, oversized_tp2_price, quantity=rem_qty)
+                    except Exception as _r_tp2_exc:
+                        logger.warning("Failed re-placing resized 65%% TP2 on %s: %s", sym, _r_tp2_exc)
                 return {
                     "status": "MAKER_TP1_PLACED",
                     "placed": True,
+                    "would_cross": False,
+                    "tp2_resized_qty": round(rem_qty, 8) if tp2_resized_res else None,
                     "symbol": sym,
                     "order_id": res.get("orderId"),
+                    "client_order_id": res.get("clientOrderId") or tp1_cid,
                     "tp1_price": fmt_tp1,
                     "partial_qty": partial_qty,
                     "remaining_qty": round(rem_qty, 8),
@@ -2129,6 +2391,8 @@ class BinanceFuturesClient:
             return {
                 "status": "MAKER_TP1_ERROR",
                 "placed": False,
+                "would_cross": False,
+                "code": res_code,
                 "symbol": sym,
                 "error": (res.get("error") if isinstance(res, dict) else str(res)),
             }
@@ -2305,22 +2569,44 @@ class BinanceFuturesClient:
         quantity: float,
         margin_usdt: float,
         impact_bps_est: float,
+        fill_execution_type: str = None,
+        maker_qty: float = None,
+        taker_qty: float = None,
     ) -> dict:
         arr_px = float(arrival_price or fill_price or 0.0)
         fill_px = float(fill_price or arr_px or 0.0)
         sign_slip = 1.0 if direction == "LONG" else -1.0
         arr_slip_bps = sign_slip * ((fill_px - arr_px) / arr_px) * 10000.0 if arr_px > 0 else 0.0
-        notional_act = float(quantity) * fill_px
-        fee_rate = 0.0002 if "MAKER_GTX" in str(routing_used) else 0.0005
+        qty_f = float(quantity)
+        notional_act = qty_f * fill_px
+        exec_type_norm = str(fill_execution_type or "").upper().strip()
+        if not exec_type_norm:
+            rt_u = str(routing_used or "").upper()
+            if "MAKER_GTX" in rt_u and "HYBRID" not in rt_u and "IOC" not in rt_u:
+                exec_type_norm = "MAKER_GTX"
+            elif "IOC" in rt_u:
+                exec_type_norm = "TAKER_IOC"
+            else:
+                exec_type_norm = "TAKER_MARKET"
+
+        if maker_qty is not None and taker_qty is not None and (float(maker_qty) + float(taker_qty)) > 0:
+            m_q = max(0.0, float(maker_qty))
+            t_q = max(0.0, float(taker_qty))
+            tot_mt = m_q + t_q
+            fee_rate = ((m_q * 0.0002) + (t_q * 0.0005)) / tot_mt
+        else:
+            fee_rate = 0.0002 if exec_type_norm == "MAKER_GTX" else 0.0005
         est_fee_usdt = notional_act * fee_rate
         fee_drag_roe_pct = (est_fee_usdt / margin_usdt) * 100.0 if margin_usdt > 0 else 0.0
         return {
             "symbol": symbol,
             "direction": direction,
             "routing_used": routing_used,
+            "fill_execution_type": exec_type_norm,
             "arrival_price": round(arr_px, 8),
             "fill_price": round(fill_px, 8),
             "arrival_slippage_bps": round(arr_slip_bps, 3),
+            "fee_rate_bps": round(fee_rate * 10000.0, 2),
             "fee_usdt": round(est_fee_usdt, 6),
             "margin_usdt": round(margin_usdt, 4),
             "fee_drag_roe_pct": round(fee_drag_roe_pct, 4),
@@ -2420,7 +2706,7 @@ class BinanceFuturesClient:
         avail_usdt = 0.0
         working_usdt = 0.0
         sizing_mode = str(config.get("sizing_mode", "ALL_IN")).upper()
-        all_in_fraction = float(config.get("all_in_balance_fraction", 0.95))
+        all_in_fraction = float(config.get("all_in_balance_fraction", 0.93))
         pos_size_usd = float(signal.get("position_size_usdt") or signal.get("position_size_usd") or 0.0)
 
         try:
@@ -2447,7 +2733,8 @@ class BinanceFuturesClient:
                     "error": f"Available balance ${avail_usdt:.2f} is protected by Profit Ratchet Vault (${locked_vault:.2f} locked)",
                     "binance_synced": False,
                 }
-            eff_all_in_fraction = min(0.98, max(0.0, all_in_fraction))
+            # Safely cap ALL_IN balance fraction at <= 0.93 to reserve Binance 2% open/close fee + maintenance buffer (prevents -2019)
+            eff_all_in_fraction = min(0.93, max(0.0, all_in_fraction))
             if sizing_mode == "ALL_IN" or pos_size_usd <= 0:
                 pos_size_usd = round(working_usdt * eff_all_in_fraction, 4)
             else:
@@ -2555,7 +2842,7 @@ class BinanceFuturesClient:
         # 6. Size quantity using effective_leverage + LOT_SIZE / MARKET_LOT_SIZE / budget checks (A-2, C-2, C-13)
         min_notional = float(rules.get("minNotional", 5.0))
         notional_usd = pos_size_usd * effective_leverage
-        budget_cap = working_usdt * 0.98
+        budget_cap = working_usdt * 0.93
 
         if notional_usd < min_notional:
             needed_margin = (min_notional * 1.02) / effective_leverage
@@ -2563,7 +2850,7 @@ class BinanceFuturesClient:
                 notional_usd = min_notional * 1.02
                 pos_size_usd = round(needed_margin, 4)
             else:
-                if locked_vault > 0 and needed_margin <= (avail_usdt * 0.98) + 1e-6:
+                if locked_vault > 0 and needed_margin <= (avail_usdt * 0.93) + 1e-6:
                     return {
                         "status": "REJECTED_VAULT_PROTECTED",
                         "error": (
@@ -2621,7 +2908,7 @@ class BinanceFuturesClient:
                 quantity = bumped_qty
                 pos_size_usd = round(bumped_margin, 4)
             elif (quantity * mark_price) < min_notional:
-                if locked_vault > 0 and bumped_margin <= (avail_usdt * 0.98) + 1e-6:
+                if locked_vault > 0 and bumped_margin <= (avail_usdt * 0.93) + 1e-6:
                     return {
                         "status": "REJECTED_VAULT_PROTECTED",
                         "error": f"Rounded quantity notional bump requires ${bumped_margin:.2f} > working budget ${budget_cap:.2f} (Vault ${locked_vault:.2f} protected)",
@@ -2643,7 +2930,7 @@ class BinanceFuturesClient:
                 pos_size_usd = round(actual_req_margin, 4)
 
         if actual_req_margin > budget_cap + 1e-6:
-            if locked_vault > 0 and actual_req_margin <= (avail_usdt * 0.98) + 1e-6:
+            if locked_vault > 0 and actual_req_margin <= (avail_usdt * 0.93) + 1e-6:
                 return {
                     "status": "REJECTED_VAULT_PROTECTED",
                     "error": f"Formatted qty {quantity} requires ${actual_req_margin:.2f} > working budget ${budget_cap:.2f} (Vault ${locked_vault:.2f} protected)",
@@ -2748,10 +3035,11 @@ class BinanceFuturesClient:
             tl.exec_verified_mode = (symbol, norm_mt, int(effective_leverage))
 
         try:
-            # Step 1: Smart Maker-First GTX / Chase-Limit -> Slippage-Capped IOC / Market Fallback
+            # Step 1: Smart Maker-First GTX / Chase-Limit -> Slippage-Capped IOC / Guarded Market Fallback
             order_res = None
             last_filled_order_res = None
             routing_used = "MARKET_TAKER"
+            fill_execution_type = "TAKER_MARKET"
             mp_sig = signal.get("math_proof") or {}
             vpin_val = float(mp_sig.get("vpin", 0.35) or 0.35)
             vpin_cdf = float(mp_sig.get("vpin_cdf", 0.50) or 0.50)
@@ -2762,15 +3050,21 @@ class BinanceFuturesClient:
                 order_type in ("MAKER_FIRST_GTX", "SMART_MAKER", "LIMIT", "GTX")
                 and not bool(signal.get("vpin_toxic_maker_block", False))
             )
+            prefer_maker_entries = bool(config.get("prefer_maker_entries", True))
             maker_only = bool(config.get("maker_only_no_taker_fallback", False))
             filled_qty_total = 0.0
+            maker_filled_qty = 0.0
+            taker_ioc_filled_qty = 0.0
+            taker_market_filled_qty = 0.0
             weighted_fill_cost = 0.0
+            taker_fallback_blocked_reason = None
 
             if use_maker_first and depth_book.get("bids") and depth_book.get("asks"):
                 rem_qty = quantity
                 gtx_cycles = max(1, min(5, int(config.get("maker_gtx_cycles", 2) or 2)))
                 gtx_poll_sec = max(0.05, min(5.0, float(config.get("maker_gtx_poll_sec", 0.85) or 0.85)))
                 max_taker_spread_bps = float(config.get("maker_max_spread_bps_for_taker_fallback", 0.0) or 0.0)
+                use_pm_queue = bool(config.get("use_pricematch_queue", False))
                 latest_spread_bps = 0.0
 
                 for cycle in range(gtx_cycles):
@@ -2783,6 +3077,8 @@ class BinanceFuturesClient:
                     ba_px, ba_q = float(asks_c[0][0]), float(asks_c[0][1])
                     if bb_px > 0 and ba_px > bb_px:
                         latest_spread_bps = ((ba_px - bb_px) / ((ba_px + bb_px) * 0.5)) * 10000.0
+                    # Cycle 0 & all GTX chases: quote directly at exact top-of-book BBO (best_bid / best_ask)
+                    # to maximize Maker queue fill probability (Albers et al. 2026) instead of sitting behind the spread.
                     chase_px = bb_px if direction == "LONG" else ba_px
                     if router is not None and cycle == 0:
                         opt = router.compute_optimal_offset(
@@ -2799,22 +3095,13 @@ class BinanceFuturesClient:
                         # Only bail out of passive Maker on genuinely toxic flow (vpin_cdf >= 0.90)
                         if not opt.get("allowed_passive_maker", True) and vpin_cdf >= 0.90:
                             break
-                        if opt.get("allowed_passive_maker", True):
-                            opt_px = float(opt.get("optimal_limit_price") or chase_px)
-                            # Cap passive Maker GTX offset to at most 1 tick behind top-of-book so orders actually fill Maker (0.02%)
-                            # instead of sitting 4-7 ticks deep and falling back to 0.05% Taker every time!
-                            if direction == "LONG":
-                                chase_px = max(opt_px, bb_px - tick_sz)
-                                chase_px = min(chase_px, bb_px)
-                            else:
-                                chase_px = min(opt_px, ba_px + tick_sz)
-                                chase_px = max(chase_px, ba_px)
 
                     chase_px = self.format_price(symbol, chase_px)
                     cycle_qty = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
                     leg_cid = (str(caller_cid)[:36] if (caller_cid and cycle == 0) else f"{clean_base}_g{cycle + 1}"[:36])
+                    cycle_pm = (price_match or ("QUEUE" if use_pm_queue else None)) if cycle == 0 else None
                     entry_may_have_been_sent = True
-                    res_gtx = self.open_position(
+                    open_kwargs = dict(
                         symbol=symbol,
                         direction=direction,
                         quantity=cycle_qty,
@@ -2825,13 +3112,47 @@ class BinanceFuturesClient:
                         time_in_force="GTX",
                         client_order_id=leg_cid,
                     )
+                    if cycle_pm:
+                        open_kwargs["price_match"] = cycle_pm
+                    res_gtx = self.open_position(**open_kwargs)
                     execution_log["steps"][f"maker_gtx_cycle_{cycle + 1}"] = res_gtx
                     if not isinstance(res_gtx, dict) or res_gtx.get("isError"):
                         if order_res is None:
                             order_res = res_gtx
+                        # -5022 Post-Only reject: immediately re-quote next cycle with ZERO sleep!
                         continue
                     oid = res_gtx.get("orderId")
                     order_res = res_gtx
+
+                    # Fast-path immediate terminal status from newOrderRespType=RESULT (e.g. EXPIRED -5022 or instant FILLED)
+                    init_st = str(res_gtx.get("status", "")).upper()
+                    if init_st == "FILLED":
+                        ex_q = float(res_gtx.get("executedQty") or cycle_qty)
+                        av_p = float(res_gtx.get("avgPrice") or chase_px)
+                        filled_qty_total += ex_q
+                        maker_filled_qty += ex_q
+                        weighted_fill_cost += ex_q * av_p
+                        rem_qty = max(0.0, quantity - filled_qty_total)
+                        routing_used = "MAKER_GTX_FILLED"
+                        fill_execution_type = "MAKER_GTX"
+                        last_filled_order_res = res_gtx
+                        break
+                    if init_st in ("CANCELED", "CANCELLED", "EXPIRED", "REJECTED"):
+                        ex_q = float(res_gtx.get("executedQty") or 0.0)
+                        if ex_q > 0:
+                            av_p = float(res_gtx.get("avgPrice") or chase_px)
+                            filled_qty_total += ex_q
+                            maker_filled_qty += ex_q
+                            weighted_fill_cost += ex_q * av_p
+                            rem_qty = max(0.0, quantity - filled_qty_total)
+                            routing_used = "MAKER_GTX_FILLED"
+                            fill_execution_type = "MAKER_GTX"
+                            last_filled_order_res = res_gtx
+                        # Immediately re-quote next cycle without sleeping gtx_poll_sec!
+                        if rem_qty <= 0 or (rem_qty * mark_price < min_notional and filled_qty_total > 0):
+                            break
+                        continue
+
                     if oid:
                         term_status = None
                         for _poll in range(3):
@@ -2844,9 +3165,11 @@ class BinanceFuturesClient:
                                     ex_q = float(qo.get("executedQty") or cycle_qty)
                                     av_p = float(qo.get("avgPrice") or chase_px)
                                     filled_qty_total += ex_q
+                                    maker_filled_qty += ex_q
                                     weighted_fill_cost += ex_q * av_p
                                     rem_qty = max(0.0, quantity - filled_qty_total)
                                     routing_used = "MAKER_GTX_FILLED"
+                                    fill_execution_type = "MAKER_GTX"
                                     last_filled_order_res = qo
                                     term_status = q_st
                                     break
@@ -2856,9 +3179,11 @@ class BinanceFuturesClient:
                                     if ex_q > 0:
                                         av_p = float(qo.get("avgPrice") or chase_px)
                                         filled_qty_total += ex_q
+                                        maker_filled_qty += ex_q
                                         weighted_fill_cost += ex_q * av_p
                                         rem_qty = max(0.0, quantity - filled_qty_total)
                                         routing_used = "MAKER_GTX_FILLED"
+                                        fill_execution_type = "MAKER_GTX"
                                         last_filled_order_res = qo
                                     break
                         if rem_qty <= 0 or (rem_qty * mark_price < min_notional and filled_qty_total > 0):
@@ -2872,9 +3197,11 @@ class BinanceFuturesClient:
                                 if ex_q > 0:
                                     av_p = float(qo_post.get("avgPrice") or chase_px)
                                     filled_qty_total += ex_q
+                                    maker_filled_qty += ex_q
                                     weighted_fill_cost += ex_q * av_p
                                     rem_qty = max(0.0, quantity - filled_qty_total)
                                     routing_used = "MAKER_GTX_FILLED"
+                                    fill_execution_type = "MAKER_GTX"
                                     last_filled_order_res = qo_post
                             else:
                                 # L20 Fix: Guard cancel-vs-fill race via live positionRisk delta if query_order fails
@@ -2886,9 +3213,11 @@ class BinanceFuturesClient:
                                         if race_delta > filled_qty_total + 1e-8:
                                             inc_q = race_delta - filled_qty_total
                                             filled_qty_total = race_delta
+                                            maker_filled_qty += inc_q
                                             weighted_fill_cost += inc_q * chase_px
                                             rem_qty = max(0.0, quantity - filled_qty_total)
                                             routing_used = "MAKER_GTX_FILLED"
+                                            fill_execution_type = "MAKER_GTX"
                                 except Exception as race_exc:
                                     logger.debug("GTX cancel-vs-fill positionRisk guard failed on %s: %s", symbol, race_exc)
 
@@ -2896,72 +3225,113 @@ class BinanceFuturesClient:
                     execution_log["quantity"] = round(filled_qty_total, 8)
                     if weighted_fill_cost > 0:
                         execution_log["entry_price"] = round(weighted_fill_cost / filled_qty_total, 8)
-                elif rem_qty > 0 and not maker_only and not (
-                    filled_qty_total <= 0 and max_taker_spread_bps > 0 and latest_spread_bps > max_taker_spread_bps
-                ):
-                    rem_fmt = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
-                    if rem_fmt * mark_price >= min_notional:
-                        cap_bps = min(8.0, float(config.get("max_vwap_impact_bps", 8.0))) / 10000.0
-                        ioc_px = self.format_price(
-                            symbol,
-                            arrival_price * (1.0 + cap_bps) if direction == "LONG" else arrival_price * (1.0 - cap_bps),
-                        )
-                        entry_may_have_been_sent = True
-                        ioc_res = self.open_position(
-                            symbol=symbol,
-                            direction=direction,
-                            quantity=rem_fmt,
-                            leverage=effective_leverage,
-                            order_type="LIMIT",
-                            limit_price=ioc_px,
-                            margin_type=margin_type,
-                            time_in_force="IOC",
-                            client_order_id=f"{clean_base}_ic"[:36],
-                        )
-                        execution_log["steps"]["ioc_fallback"] = ioc_res
-                        ioc_filled = float(ioc_res.get("executedQty") or 0.0) if isinstance(ioc_res, dict) and not ioc_res.get("isError") else 0.0
-                        # Guard against Binance Futures ACK response returning executedQty=0 on a filled IOC order!
-                        if ioc_filled <= 0 and isinstance(ioc_res, dict) and not ioc_res.get("isError") and ioc_res.get("orderId"):
-                            try:
-                                _q_ioc = self.query_order(symbol, ioc_res["orderId"])
-                                if isinstance(_q_ioc, dict) and not _q_ioc.get("isError"):
-                                    ioc_filled = float(_q_ioc.get("executedQty") or 0.0)
-                                    if ioc_filled > 0:
-                                        ioc_res = _q_ioc
-                            except Exception:
-                                pass
-                        if ioc_filled > 0:
-                            av_p = float(ioc_res.get("avgPrice") or ioc_px)
-                            filled_qty_total += ioc_filled
-                            weighted_fill_cost += ioc_filled * av_p
-                            rem_qty = max(0.0, quantity - filled_qty_total)
-                            order_res = ioc_res
-                            last_filled_order_res = ioc_res
-                            routing_used = "HYBRID_GTX_IOC" if filled_qty_total > ioc_filled else "LIMIT_IOC_CAPPED"
-                        elif filled_qty_total <= 0:
-                            order_res = ioc_res
+                elif rem_qty > 0 and not maker_only:
+                    # Refresh arrival_price & spread from live BBO right before any IOC/taker fallback!
+                    try:
+                        fb_book = self.get_order_book(symbol, limit=5) or {}
+                        fb_bids = fb_book.get("bids") or []
+                        fb_asks = fb_book.get("asks") or []
+                        if fb_bids and fb_asks:
+                            fb_bb = float(fb_bids[0][0])
+                            fb_ba = float(fb_asks[0][0])
+                            if fb_bb > 0 and fb_ba > fb_bb:
+                                arrival_price = 0.5 * (fb_bb + fb_ba)
+                                latest_spread_bps = ((fb_ba - fb_bb) / arrival_price) * 10000.0
+                                execution_log["arrival_price"] = arrival_price
+                    except Exception:
+                        pass
 
-                        if rem_qty > 0 and (rem_qty * mark_price >= min_notional) and filled_qty_total <= 0:
-                            mkt_qty = self._format_qty_compat(symbol, rem_qty, order_type="MARKET")
-                            if (mkt_qty * mark_price) < min_notional:
-                                mkt_step = float(rules.get("marketStepSize") or rules.get("stepSize", 0.001))
-                                bumped_mkt = self._format_qty_compat(symbol, mkt_qty + mkt_step, order_type="MARKET")
-                                if ((bumped_mkt * mark_price) / effective_leverage) <= budget_cap + 1e-6:
-                                    mkt_qty = bumped_mkt
-                            if (mkt_qty * mark_price) >= min_notional:
-                                entry_may_have_been_sent = True
-                                mkt_res = self.open_position(
-                                    symbol=symbol,
-                                    direction=direction,
-                                    quantity=mkt_qty,
-                                    leverage=effective_leverage,
-                                    order_type="MARKET",
-                                    margin_type=margin_type,
-                                    client_order_id=f"{clean_base}_mk"[:36],
-                                )
-                                execution_log["steps"]["market_fallback"] = mkt_res
-                                order_res = mkt_res
-                                routing_used = "MARKET_FALLBACK"
+                    spread_exceeds_cap = (max_taker_spread_bps > 0 and latest_spread_bps > max_taker_spread_bps)
+                    extreme_adverse_flow = (
+                        prefer_maker_entries
+                        and (
+                            vpin_cdf >= 0.90
+                            or (direction == "LONG" and ofi_20 <= -0.50)
+                            or (direction == "SHORT" and ofi_20 >= 0.50)
+                        )
+                    )
+                    if filled_qty_total <= 0 and (spread_exceeds_cap or extreme_adverse_flow):
+                        if spread_exceeds_cap:
+                            taker_fallback_blocked_reason = (
+                                f"Spread {latest_spread_bps:.2f}bps > cap {max_taker_spread_bps:.2f}bps — taker fallback blocked"
+                            )
+                        else:
+                            taker_fallback_blocked_reason = (
+                                f"Extreme adverse flow (vpin_cdf={vpin_cdf:.2f}, ofi={ofi_20:+.2f}) — taker fallback blocked"
+                            )
+                        logger.info("[BinanceFutures] 🛡️ %s on %s", taker_fallback_blocked_reason, symbol)
+                    else:
+                        rem_fmt = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
+                        if rem_fmt * mark_price >= min_notional:
+                            cap_bps = min(8.0, float(config.get("max_vwap_impact_bps", 8.0))) / 10000.0
+                            ioc_px = self.format_price(
+                                symbol,
+                                arrival_price * (1.0 + cap_bps) if direction == "LONG" else arrival_price * (1.0 - cap_bps),
+                            )
+                            entry_may_have_been_sent = True
+                            ioc_res = self.open_position(
+                                symbol=symbol,
+                                direction=direction,
+                                quantity=rem_fmt,
+                                leverage=effective_leverage,
+                                order_type="LIMIT",
+                                limit_price=ioc_px,
+                                margin_type=margin_type,
+                                time_in_force="IOC",
+                                client_order_id=f"{clean_base}_ic"[:36],
+                            )
+                            execution_log["steps"]["ioc_fallback"] = ioc_res
+                            ioc_filled = float(ioc_res.get("executedQty") or 0.0) if isinstance(ioc_res, dict) and not ioc_res.get("isError") else 0.0
+                            # Guard against Binance Futures ACK response returning executedQty=0 on a filled IOC order!
+                            if ioc_filled <= 0 and isinstance(ioc_res, dict) and not ioc_res.get("isError") and ioc_res.get("orderId"):
+                                try:
+                                    _q_ioc = self.query_order(symbol, ioc_res["orderId"])
+                                    if isinstance(_q_ioc, dict) and not _q_ioc.get("isError"):
+                                        ioc_filled = float(_q_ioc.get("executedQty") or 0.0)
+                                        if ioc_filled > 0:
+                                            ioc_res = _q_ioc
+                                except Exception:
+                                    pass
+                            if ioc_filled > 0:
+                                av_p = float(ioc_res.get("avgPrice") or ioc_px)
+                                filled_qty_total += ioc_filled
+                                taker_ioc_filled_qty += ioc_filled
+                                weighted_fill_cost += ioc_filled * av_p
+                                rem_qty = max(0.0, quantity - filled_qty_total)
+                                order_res = ioc_res
+                                last_filled_order_res = ioc_res
+                                routing_used = "HYBRID_GTX_IOC" if maker_filled_qty > 0 else "LIMIT_IOC_CAPPED"
+                                fill_execution_type = "TAKER_IOC"
+                            elif filled_qty_total <= 0:
+                                order_res = ioc_res
+
+                            # Guarded MARKET_FALLBACK: strictly blocked if spread exceeds cap or adverse flow is extreme
+                            allow_mkt_fb = (not spread_exceeds_cap) and (not extreme_adverse_flow)
+                            if allow_mkt_fb and rem_qty > 0 and (rem_qty * mark_price >= min_notional) and filled_qty_total <= 0:
+                                mkt_qty = self._format_qty_compat(symbol, rem_qty, order_type="MARKET")
+                                if (mkt_qty * mark_price) < min_notional:
+                                    mkt_step = float(rules.get("marketStepSize") or rules.get("stepSize", 0.001))
+                                    bumped_mkt = self._format_qty_compat(symbol, mkt_qty + mkt_step, order_type="MARKET")
+                                    if ((bumped_mkt * mark_price) / effective_leverage) <= budget_cap + 1e-6:
+                                        mkt_qty = bumped_mkt
+                                if (mkt_qty * mark_price) >= min_notional:
+                                    entry_may_have_been_sent = True
+                                    mkt_res = self.open_position(
+                                        symbol=symbol,
+                                        direction=direction,
+                                        quantity=mkt_qty,
+                                        leverage=effective_leverage,
+                                        order_type="MARKET",
+                                        margin_type=margin_type,
+                                        client_order_id=f"{clean_base}_mk"[:36],
+                                    )
+                                    execution_log["steps"]["market_fallback"] = mkt_res
+                                    order_res = mkt_res
+                                    routing_used = "MARKET_FALLBACK"
+                                    fill_execution_type = "TAKER_MARKET"
+                                    mkt_ex_q = float(mkt_res.get("executedQty") or 0.0) if isinstance(mkt_res, dict) and not mkt_res.get("isError") else 0.0
+                                    if mkt_ex_q > 0:
+                                        taker_market_filled_qty += mkt_ex_q
                 if filled_qty_total > 0:
                     if last_filled_order_res is not None:
                         order_res = last_filled_order_res
@@ -2983,8 +3353,9 @@ class BinanceFuturesClient:
                     client_order_id=(str(caller_cid)[:36] if caller_cid else f"{clean_base}_lm"[:36]),
                 )
                 routing_used = "LIMIT_GTC"
+                fill_execution_type = "MAKER_GTX"
 
-            if order_res is None and not (use_maker_first and maker_only):
+            if order_res is None and not (use_maker_first and (maker_only or taker_fallback_blocked_reason)):
                 entry_may_have_been_sent = True
                 order_res = self.open_position(
                     symbol=symbol,
@@ -2998,9 +3369,32 @@ class BinanceFuturesClient:
                     client_order_id=(str(caller_cid)[:36] if caller_cid else f"{clean_base}_mk"[:36]),
                 )
                 routing_used = "MARKET_TAKER"
+                fill_execution_type = "TAKER_MARKET"
+
+            # Reconcile honest fill execution type based on actual filled quantities
+            if taker_market_filled_qty > 0 or routing_used in ("MARKET_FALLBACK", "MARKET_TAKER"):
+                fill_execution_type = "TAKER_MARKET"
+            elif taker_ioc_filled_qty > 0 or routing_used in ("LIMIT_IOC_CAPPED", "HYBRID_GTX_IOC"):
+                fill_execution_type = "TAKER_IOC"
+            elif maker_filled_qty > 0 or routing_used == "MAKER_GTX_FILLED":
+                fill_execution_type = "MAKER_GTX"
 
             execution_log["routing_used"] = routing_used
+            execution_log["fill_execution_type"] = fill_execution_type
+            execution_log["execution_type"] = fill_execution_type
             execution_log["steps"]["open_position"] = order_res
+
+            # Taker fallback blocked due to wide spread or extreme adverse flow -> return UNFILLED cleanly
+            if taker_fallback_blocked_reason and filled_qty_total <= 0:
+                post_chk = self.get_positions(symbol)
+                post_amt = sum(abs(float(p.get("position_amount", 0) or 0)) for p in post_chk) if isinstance(post_chk, list) else 0.0
+                if post_amt <= pre_amt:
+                    execution_log["status"] = "UNFILLED"
+                    execution_log["binance_synced"] = False
+                    execution_log["quantity"] = 0.0
+                    execution_log["notional_usdt"] = 0.0
+                    execution_log["error"] = taker_fallback_blocked_reason
+                    return execution_log
 
             # A-7: Maker-only rejected/unfilled before orderId -> verify flat and return UNFILLED
             if use_maker_first and maker_only and filled_qty_total <= 0 and (not isinstance(order_res, dict) or order_res.get("isError") or not order_res.get("orderId")):
@@ -3103,6 +3497,9 @@ class BinanceFuturesClient:
                 quantity=actual_qty,
                 margin_usdt=execution_log["position_size_usdt"],
                 impact_bps_est=impact_bps_est,
+                fill_execution_type=fill_execution_type,
+                maker_qty=maker_filled_qty if (maker_filled_qty > 0 or taker_ioc_filled_qty > 0 or taker_market_filled_qty > 0) else None,
+                taker_qty=(taker_ioc_filled_qty + taker_market_filled_qty) if (maker_filled_qty > 0 or taker_ioc_filled_qty > 0 or taker_market_filled_qty > 0) else None,
             )
 
             # Step 3 (A-6 / B-11): Place STOP LOSS FIRST with closePosition=true (no quantity)
@@ -3163,18 +3560,28 @@ class BinanceFuturesClient:
                     execution_log["critical_alert"] = execution_log["error"]
                     return execution_log
 
-            # Step 4 (A-6): Place Take Profit Algo Order ONLY AFTER SL is confirmed (with closePosition fallback retry)
+            # Step 4 (A-6): Place Take Profit TP2 ONLY AFTER SL is confirmed
+            # Prefers resting Maker LIMIT reduceOnly (0.02% fee), with resilient TAKE_PROFIT_MARKET fallback
             if tp > 0:
                 try:
-                    tp_res = self.set_take_profit(symbol, direction, trigger_price=tp, quantity=actual_qty)
-                    if not (isinstance(tp_res, dict) and "algoId" in tp_res):
+                    try:
+                        tp_res = self.set_take_profit(symbol, direction, trigger_price=tp, quantity=actual_qty, reference_price=fill_px)
+                    except TypeError:
+                        tp_res = self.set_take_profit(symbol, direction, trigger_price=tp, quantity=actual_qty)
+                    tp_ok = isinstance(tp_res, dict) and not tp_res.get("isError") and ("algoId" in tp_res or "orderId" in tp_res)
+                    if not tp_ok:
                         time.sleep(0.5)
                         tp_res_fb = self.set_take_profit(symbol, direction, trigger_price=tp, quantity=None)
-                        if isinstance(tp_res_fb, dict) and "algoId" in tp_res_fb:
+                        if isinstance(tp_res_fb, dict) and not tp_res_fb.get("isError") and ("algoId" in tp_res_fb or "orderId" in tp_res_fb):
                             tp_res = tp_res_fb
                     execution_log["steps"]["take_profit"] = tp_res
-                    if isinstance(tp_res, dict) and "algoId" in tp_res:
-                        execution_log["tp_algo_id"] = tp_res["algoId"]
+                    if isinstance(tp_res, dict) and not tp_res.get("isError"):
+                        if "algoId" in tp_res:
+                            execution_log["tp_algo_id"] = tp_res["algoId"]
+                            execution_log["tp_is_maker_limit"] = False
+                        elif "orderId" in tp_res:
+                            execution_log["tp_order_id"] = tp_res["orderId"]
+                            execution_log["tp_is_maker_limit"] = True
                 except Exception as e:
                     print(f"[BinanceFutures] ⚠️ TP placement notice: {e}", flush=True)
 

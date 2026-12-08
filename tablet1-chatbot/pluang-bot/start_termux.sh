@@ -21,6 +21,29 @@ if [ "$1" = "--selftest" ]; then
     exit 0
 fi
 
+graceful_stop_pid() {
+    local target_pid="$1"
+    local proc_name="${2:-process}"
+    local wait_limit="${3:-15}"
+    if [ -z "$target_pid" ] || ! kill -0 "$target_pid" 2>/dev/null; then
+        return 0
+    fi
+    echo "[WATCHDOG] Mengirim SIGTERM ke ${proc_name} (PID ${target_pid}), menunggu hingga ${wait_limit}s..." >> "$BOT_DIR/logs/bot.log"
+    kill -TERM "$target_pid" 2>/dev/null || true
+    local waited=0
+    while [ "$waited" -lt "$wait_limit" ]; do
+        if ! kill -0 "$target_pid" 2>/dev/null; then
+            return 0
+        fi
+        sleep 1
+        waited=$(( waited + 1 ))
+    done
+    if kill -0 "$target_pid" 2>/dev/null; then
+        echo "[WATCHDOG] ${proc_name} (PID ${target_pid}) tidak berhenti setelah ${wait_limit}s — eskalasi SIGKILL (kill -9) khusus PID ${target_pid}." >> "$BOT_DIR/logs/bot.log"
+        kill -9 "$target_pid" 2>/dev/null || true
+    fi
+}
+
 run_supervisor_loop() {
     mkdir -p "$BOT_DIR/logs" "$BOT_DIR/results"
     LOCK_FILE="$BOT_DIR/results/pyrofuel.lock"
@@ -33,22 +56,38 @@ run_supervisor_loop() {
     fi
 
     STARTUP_GRACE_SEC=180
+    HB_STALE_SEC=240
+    MONITOR_STALE_SEC=240
+    GRACEFUL_SHUTDOWN_SEC=15
     MAX_LOG_BYTES=20971520
     LAST_BACKUP_DAY=""
+    SRV_PID=""
+    TG_PID=""
+    BOT_PID=""
     export EMBED_AUTO_TRADER=0
+
+    cleanup_all_children() {
+        graceful_stop_pid "$BOT_PID" "auto_trader.py" "$GRACEFUL_SHUTDOWN_SEC"
+        graceful_stop_pid "$SRV_PID" "server.py" 10
+        graceful_stop_pid "$TG_PID" "telegram_bot.py" 10
+    }
+    trap cleanup_all_children EXIT INT TERM
 
     while true; do
         rm -f "$BOT_DIR/results/heartbeat.json" "$BOT_DIR/results/heartbeat.json.tmp"* 2>/dev/null || true
-        python3 -c "import journal; journal.backup_journal_and_rotate_logs()" 2>/dev/null || true
+        python3 -c "import journal; journal.backup_journal_and_rotate_logs()" 9>&- 2>/dev/null || true
         BOOT_EPOCH=$(date +%s)
         echo "[SUPERVISOR] Memulai Pyrofuel Bot Suite pada $(date)..." >> "$BOT_DIR/logs/bot.log"
-        python3 "$BOT_DIR/server.py" >> "$BOT_DIR/logs/server.log" 2>&1 &
-        SRV_PID=$!
-        python3 "$BOT_DIR/telegram_bot.py" >> "$BOT_DIR/logs/telegram.log" 2>&1 &
-        TG_PID=$!
-        python3 "$BOT_DIR/auto_trader.py" >> "$BOT_DIR/logs/bot.log" 2>&1 &
+        if [ -z "$SRV_PID" ] || ! kill -0 "$SRV_PID" 2>/dev/null; then
+            python3 "$BOT_DIR/server.py" 9>&- >> "$BOT_DIR/logs/server.log" 2>&1 &
+            SRV_PID=$!
+        fi
+        if [ -z "$TG_PID" ] || ! kill -0 "$TG_PID" 2>/dev/null; then
+            python3 "$BOT_DIR/telegram_bot.py" 9>&- >> "$BOT_DIR/logs/telegram.log" 2>&1 &
+            TG_PID=$!
+        fi
+        python3 "$BOT_DIR/auto_trader.py" 9>&- >> "$BOT_DIR/logs/bot.log" 2>&1 &
         BOT_PID=$!
-        trap 'kill -TERM $BOT_PID $SRV_PID $TG_PID 2>/dev/null || true' EXIT INT TERM
 
         while kill -0 "$BOT_PID" 2>/dev/null; do
             sleep 30
@@ -56,54 +95,46 @@ run_supervisor_loop() {
                 [ -f "$lf" ] || continue
                 LSIZE=$(stat -c %s "$lf" 2>/dev/null || wc -c < "$lf" 2>/dev/null || echo 0)
                 if [ "$LSIZE" -ge "$MAX_LOG_BYTES" ]; then
-                    python3 -c "import journal; journal.rotate_log_files(max_bytes=20*1024*1024, keep=3)" 2>/dev/null || true
+                    python3 -c "import journal; journal.rotate_log_files(max_bytes=20*1024*1024, keep=3)" 9>&- 2>/dev/null || true
                     break
                 fi
             done
             CUR_DAY=$(date -u +%Y%m%d)
             if [ "$CUR_DAY" != "$LAST_BACKUP_DAY" ]; then
-                python3 -c "import journal; journal.backup_state_and_journal(keep_days=7)" 2>/dev/null || true
+                python3 -c "import journal; journal.backup_state_and_journal(keep_days=7)" 9>&- 2>/dev/null || true
                 LAST_BACKUP_DAY="$CUR_DAY"
             fi
-            if ! kill -0 "$SRV_PID" 2>/dev/null; then
+            if [ -z "$SRV_PID" ] || ! kill -0 "$SRV_PID" 2>/dev/null; then
                 echo "[SUPERVISOR] server.py berhenti — merestart..." >> "$BOT_DIR/logs/bot.log"
-                python3 "$BOT_DIR/server.py" >> "$BOT_DIR/logs/server.log" 2>&1 &
+                python3 "$BOT_DIR/server.py" 9>&- >> "$BOT_DIR/logs/server.log" 2>&1 &
                 SRV_PID=$!
             fi
-            if ! kill -0 "$TG_PID" 2>/dev/null; then
+            if [ -z "$TG_PID" ] || ! kill -0 "$TG_PID" 2>/dev/null; then
                 echo "[SUPERVISOR] telegram_bot.py berhenti — merestart..." >> "$BOT_DIR/logs/bot.log"
-                python3 "$BOT_DIR/telegram_bot.py" >> "$BOT_DIR/logs/telegram.log" 2>&1 &
+                python3 "$BOT_DIR/telegram_bot.py" 9>&- >> "$BOT_DIR/logs/telegram.log" 2>&1 &
                 TG_PID=$!
             fi
             NOW_EPOCH=$(date +%s)
             UPTIME=$(( NOW_EPOCH - BOOT_EPOCH ))
             if [ "$UPTIME" -ge "$STARTUP_GRACE_SEC" ]; then
                 if [ ! -f "$BOT_DIR/results/heartbeat.json" ]; then
-                    echo "[WATCHDOG] heartbeat.json hilang setelah ${UPTIME}s — merestart proses..." >> "$BOT_DIR/logs/bot.log"
-                    kill -TERM "$BOT_PID" "$SRV_PID" "$TG_PID" 2>/dev/null || true
-                    sleep 3
-                    kill -9 "$BOT_PID" "$SRV_PID" "$TG_PID" 2>/dev/null || true
+                    echo "[WATCHDOG] heartbeat.json hilang setelah ${UPTIME}s — merestart khusus auto_trader.py (PID ${BOT_PID})..." >> "$BOT_DIR/logs/bot.log"
+                    graceful_stop_pid "$BOT_PID" "auto_trader.py" "$GRACEFUL_SHUTDOWN_SEC"
                     break
                 fi
                 HB_MTIME=$(stat -c %Y "$BOT_DIR/results/heartbeat.json" 2>/dev/null || date -r "$BOT_DIR/results/heartbeat.json" +%s 2>/dev/null || echo "$NOW_EPOCH")
                 HB_AGE=$(( NOW_EPOCH - HB_MTIME ))
-                HB_STALLED=$(python3 -c 'import json,time; d=json.load(open("results/heartbeat.json")); st=str(d.get("status","")).upper(); lm=float(d.get("last_monitor_ts") or 0); age=(time.time()-lm) if lm>0 else 0; print("1" if (st=="MONITOR_STALLED" or age>360) else "0")' 2>/dev/null || echo "0")
-                if [ "$HB_AGE" -gt 300 ] || [ "$HB_STALLED" = "1" ]; then
-                    echo "[WATCHDOG] Heartbeat stale/deadlock (hb_age=${HB_AGE}s, stalled=${HB_STALLED}, uptime=${UPTIME}s). Merestart proses..." >> "$BOT_DIR/logs/bot.log"
-                    kill -TERM "$BOT_PID" "$SRV_PID" "$TG_PID" 2>/dev/null || true
-                    sleep 3
-                    kill -9 "$BOT_PID" "$SRV_PID" "$TG_PID" 2>/dev/null || true
+                HB_STALLED=$(python3 -c "import json,time; d=json.load(open('results/heartbeat.json')); st=str(d.get('status','')).upper(); lm=float(d.get('last_monitor_ts') or 0); age=(time.time()-lm) if lm>0 else 0; print('1' if (st=='MONITOR_STALLED' or age>${MONITOR_STALE_SEC}) else '0')" 9>&- 2>/dev/null || echo "0")
+                if [ "$HB_AGE" -gt "$HB_STALE_SEC" ] || [ "$HB_STALLED" = "1" ]; then
+                    echo "[WATCHDOG] Heartbeat stale/deadlock (hb_age=${HB_AGE}s > ${HB_STALE_SEC}s, stalled=${HB_STALLED}, uptime=${UPTIME}s). Merestart khusus auto_trader.py (PID ${BOT_PID})..." >> "$BOT_DIR/logs/bot.log"
+                    graceful_stop_pid "$BOT_PID" "auto_trader.py" "$GRACEFUL_SHUTDOWN_SEC"
                     break
                 fi
             fi
         done
 
         wait "$BOT_PID" 2>/dev/null || true
-        kill -TERM "$SRV_PID" "$TG_PID" 2>/dev/null || true
-        sleep 2
-        kill -9 "$SRV_PID" "$TG_PID" 2>/dev/null || true
-        wait "$SRV_PID" "$TG_PID" 2>/dev/null || true
-        echo "[SUPERVISOR] Proses berhenti. Restart dalam 5 detik..." >> "$BOT_DIR/logs/bot.log"
+        echo "[SUPERVISOR] auto_trader.py berhenti (server.py & telegram_bot.py tetap aktif). Restart dalam 5 detik..." >> "$BOT_DIR/logs/bot.log"
         sleep 5
     done
 }

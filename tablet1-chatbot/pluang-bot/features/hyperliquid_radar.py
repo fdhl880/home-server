@@ -32,6 +32,41 @@ HYPERLIQUID_INFO_URL: str = "https://api.hyperliquid.xyz/info"
 _HLP_CHILD_CACHE: Dict[str, Any] = {"ts": 0.0, "vault": "", "children": []}
 
 
+def _resolve_doh_ipv4(domain: str, timeout: float = 2.0) -> Optional[str]:
+    """Resolve IPv4 via features.global_radar._doh_resolve with self-contained DoH fallback."""
+    try:
+        from features.global_radar import _doh_resolve
+        ip = _doh_resolve(domain, timeout=timeout)
+        if ip:
+            return ip
+    except Exception:
+        pass
+    import ipaddress
+    for url in (
+        f"https://1.1.1.1/dns-query?name={domain}&type=A",
+        f"https://dns.google/resolve?name={domain}&type=A",
+    ):
+        try:
+            r = requests.get(
+                url,
+                headers={"accept": "application/dns-json", "User-Agent": "PyrofuelQuantBot/3.0"},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                continue
+            for ans in (r.json().get("Answer") or []):
+                if int(ans.get("type", 0) or 0) == 1:
+                    ip_str = str(ans.get("data") or "").strip()
+                    try:
+                        ipaddress.IPv4Address(ip_str)
+                        return ip_str
+                    except ValueError:
+                        continue
+        except Exception:
+            continue
+    return None
+
+
 def _post_hyperliquid_info(payload: Dict[str, Any], timeout: float = 2.5) -> Optional[Dict[str, Any]]:
     """POST to Hyperliquid /info with Indonesian ISP DoH fallback (strict TLS + SNI)."""
     try:
@@ -48,35 +83,37 @@ def _post_hyperliquid_info(payload: Dict[str, Any], timeout: float = 2.5) -> Opt
     except Exception as exc:
         logger.debug("Hyperliquid direct POST fallback: %s", exc)
         try:
-            from features.global_radar import _doh_resolve
             import http.client
             import json as _json
+            import socket
             import ssl
-            ip = _doh_resolve("api.hyperliquid.xyz")
+            ip = _resolve_doh_ipv4("api.hyperliquid.xyz", timeout=min(2.0, timeout))
             if ip:
                 ctx = ssl.create_default_context()
                 conn = http.client.HTTPSConnection(ip, 443, timeout=timeout, context=ctx)
-                conn.sock = ctx.wrap_socket(
-                    http.client.socket.create_connection((ip, 443), timeout=timeout),
-                    server_hostname="api.hyperliquid.xyz",
-                )
-                body = _json.dumps(payload).encode("utf-8")
-                conn.request(
-                    "POST",
-                    "/info",
-                    body=body,
-                    headers={
-                        "Host": "api.hyperliquid.xyz",
-                        "Content-Type": "application/json",
-                        "User-Agent": "PyrofuelQuantBot/3.0",
-                    },
-                )
-                r2 = conn.getresponse()
-                if r2.status == 200:
-                    data = _json.loads(r2.read().decode("utf-8", errors="ignore"))
-                    conn.close()
-                    return data if isinstance(data, dict) else None
-                conn.close()
+                try:
+                    raw_sock = socket.create_connection((ip, 443), timeout=timeout)
+                    conn.sock = ctx.wrap_socket(raw_sock, server_hostname="api.hyperliquid.xyz")
+                    body = _json.dumps(payload).encode("utf-8")
+                    conn.request(
+                        "POST",
+                        "/info",
+                        body=body,
+                        headers={
+                            "Host": "api.hyperliquid.xyz",
+                            "Content-Type": "application/json",
+                            "User-Agent": "PyrofuelQuantBot/3.0",
+                        },
+                    )
+                    r2 = conn.getresponse()
+                    if r2.status == 200:
+                        data = _json.loads(r2.read().decode("utf-8", errors="ignore"))
+                        return data if isinstance(data, dict) else None
+                finally:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
         except Exception as doh_exc:
             logger.debug("Hyperliquid DoH POST fallback failed: %s", doh_exc)
     return None

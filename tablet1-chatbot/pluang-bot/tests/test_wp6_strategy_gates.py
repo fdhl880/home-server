@@ -99,7 +99,7 @@ class TestConfigAndDecision2B(unittest.TestCase):
         self.assertFalse(cfg["enforce_backtest_gate"])
         self.assertEqual(cfg["fixed_leverage"], 20)
         self.assertEqual(cfg["sizing_mode"], "ALL_IN")
-        self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.95)
+        self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
         self.assertEqual(cfg["margin_type"], "ISOLATED")
 
 

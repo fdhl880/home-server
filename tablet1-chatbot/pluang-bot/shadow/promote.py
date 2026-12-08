@@ -11,12 +11,16 @@ PYROFUEL BOT - AUTO-DEGRADATION GUARD, ADVISORY STRATEGY GATE & SHADOW PROMOTION
    keragaman rezim `>= 2` rezim berbeda, serta koreksi multiple-comparison Holm-Bonferroni / BHY.
 """
 import contextlib
+import logging
 import math
 import os
+import time
 from typing import Any, Dict, List, Optional
 import config_schema
 import journal
-from state_io import atomic_write_json, read_json_safe
+from state_io import atomic_write_json, get_file_lock, read_json_safe
+
+logger = logging.getLogger(__name__)
 
 BOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_STRATEGY_GATE_PATH = os.path.join(BOT_DIR, "results", "strategy_gate.json")
@@ -495,3 +499,211 @@ class StrategyLifecycleManager:
         res["backtest_gate"] = gate_res
         res["advisory_warning"] = gate_res.get("advisory_warning", "")
         return res
+
+
+def _normalize_epoch_sec(ts_val: Any) -> float:
+    try:
+        v = float(ts_val or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    if v <= 0.0:
+        return 0.0
+    return (v / 1000.0) if v > 1e11 else v
+
+
+def check_and_promote_shadow_strategies(
+    results_dir: Optional[str] = None,
+    config: Optional[Dict[str, Any]] = None,
+    db_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Evaluate all strategies currently demoted in `degraded_strategies.json` against their
+    shadow performance and promote recovered strategies cleanly back to LIVE.
+
+    Promotion criteria:
+      - Standard shadow recovery: `n >= min_shadow_trades` (default 15), `E[R] > 0.0`, `PF >= 1.25`
+      - Time-based probation recovery: degraded >= `probation_hours` (default 168h / 7d) AND
+        `n >= probation_min_trades` (default min(min_shadow_trades, 8)) with `E[R] > 0.0` and `PF >= 1.25`
+      - Respects `enforce_backtest_gate` when enabled in config.
+
+    Returns:
+      {"checked": int, "promoted": List[str], "still_degraded": List[str], "details": Dict[str, Any]}
+    """
+    target_results = os.path.abspath(results_dir or os.path.join(BOT_DIR, "results"))
+    degraded_path = os.path.join(target_results, "degraded_strategies.json")
+    promotion_ledger_path = os.path.join(target_results, "promotion_ledger.json")
+    gate_path = os.path.join(target_results, "strategy_gate.json")
+
+    if config is None:
+        try:
+            cfg = config_schema.load_trading_config()
+        except Exception:
+            cfg = {}
+    else:
+        cfg = dict(config or {})
+
+    promo_cfg = cfg.get("shadow_promotion") if isinstance(cfg.get("shadow_promotion"), dict) else {}
+    min_trades = max(1, int(promo_cfg.get("min_shadow_trades", cfg.get("shadow_promotion_min_trades", 15))))
+    min_exp_r = float(promo_cfg.get("min_expectancy_r", cfg.get("shadow_promotion_min_expectancy_r", 0.0)))
+    min_pf = float(promo_cfg.get("min_pf", cfg.get("shadow_promotion_min_pf", 1.25)))
+    probation_hours = max(0.0, float(promo_cfg.get("probation_hours", cfg.get("shadow_promotion_probation_hours", 168.0))))
+    probation_min_trades = max(
+        1,
+        int(
+            promo_cfg.get(
+                "probation_min_trades",
+                cfg.get("shadow_promotion_probation_min_trades", min(min_trades, 8)),
+            )
+        ),
+    )
+    window = max(min_trades, int(promo_cfg.get("window", 30)))
+    enforce_gate = bool(cfg.get("enforce_backtest_gate", False))
+
+    if db_path is not None:
+        eff_db = db_path
+    elif results_dir is not None:
+        cand_pyro = os.path.join(target_results, "pyrofuel_journal.db")
+        cand_plain = os.path.join(target_results, "journal.db")
+        if os.path.exists(cand_pyro):
+            eff_db = cand_pyro
+        elif os.path.exists(cand_plain):
+            eff_db = cand_plain
+        else:
+            eff_db = journal.DB_PATH
+    else:
+        eff_db = journal.DB_PATH
+
+    checked = 0
+    promoted: List[str] = []
+    still_degraded: List[str] = []
+    details: Dict[str, Any] = {}
+    now_ts = time.time()
+
+    with get_file_lock(degraded_path):
+        degraded_map = read_json_safe(
+            degraded_path,
+            default={},
+            strict_on_corrupt=False,
+            expected_type=dict,
+        )
+        if not isinstance(degraded_map, dict) or not degraded_map:
+            return {
+                "checked": 0,
+                "promoted": [],
+                "still_degraded": [],
+                "details": {},
+            }
+
+        updated_map = dict(degraded_map)
+        ledger_events: List[Dict[str, Any]] = []
+
+        for strategy_id, entry in list(degraded_map.items()):
+            if not isinstance(entry, dict):
+                continue
+            is_deg = bool(entry.get("degraded", True)) or bool(entry.get("shadow_only", False))
+            if not is_deg:
+                continue
+
+            checked += 1
+            metrics = journal.get_rolling_strategy_metrics(
+                strategy_id=strategy_id,
+                window=window,
+                include_shadow=True,
+                db_path=eff_db,
+            )
+            n = int(metrics.get("n", 0) or 0)
+            exp_r = float(metrics.get("expectancy_r", 0.0) or 0.0)
+            pf = float(metrics.get("profit_factor", 0.0) or 0.0)
+            wr = float(metrics.get("win_rate", 0.0) or 0.0)
+
+            deg_ts = _normalize_epoch_sec(entry.get("updated_at") or entry.get("degraded_at"))
+            elapsed_hours = max(0.0, (now_ts - deg_ts) / 3600.0) if deg_ts > 0.0 else 0.0
+
+            meets_standard = (n >= min_trades) and (exp_r > min_exp_r) and (pf >= min_pf)
+            meets_probation = (
+                probation_hours > 0.0
+                and elapsed_hours >= probation_hours
+                and n >= probation_min_trades
+                and exp_r > min_exp_r
+                and pf >= min_pf
+            )
+
+            should_promote = meets_standard or meets_probation
+            promo_mode = "SHADOW_PERFORMANCE" if meets_standard else ("PROBATION_SHADOW_RECOVERY" if meets_probation else "KEEP_DEGRADED")
+            reason = ""
+
+            if should_promote and enforce_gate:
+                gate_res = check_strategy_gate(strategy_id, config=cfg, gate_path=gate_path)
+                if not gate_res.get("allowed_live", False):
+                    should_promote = False
+                    promo_mode = "BLOCKED_BY_BACKTEST_GATE"
+                    reason = (
+                        f"Shadow recovery met (n={n}, E[R]={exp_r:+.3f}R, PF={pf:.2f}), "
+                        f"but blocked by enforce_backtest_gate=true ({gate_res.get('advisory_warning', '')})"
+                    )
+
+            if should_promote:
+                updated_map.pop(strategy_id, None)
+                promoted.append(strategy_id)
+                reason = (
+                    f"Promoted via {promo_mode}: n={n}, E[R]={exp_r:+.3f}R (> {min_exp_r:+.2f}R), "
+                    f"PF={pf:.2f} (>= {min_pf:.2f}), WR={wr * 100.0:.1f}%"
+                )
+                logger.info("[SHADOW PROMOTE] %s -> LIVE (%s)", strategy_id, reason)
+                ledger_events.append({
+                    "strategy_id": strategy_id,
+                    "promoted_at": now_ts,
+                    "mode": promo_mode,
+                    "n": n,
+                    "expectancy_r": exp_r,
+                    "profit_factor": pf,
+                    "win_rate": wr,
+                    "elapsed_probation_hours": round(elapsed_hours, 2),
+                    "reason": reason,
+                })
+            else:
+                still_degraded.append(strategy_id)
+                if not reason:
+                    reasons: List[str] = []
+                    if n < min_trades:
+                        reasons.append(f"n={n}/{min_trades}")
+                    if exp_r <= min_exp_r:
+                        reasons.append(f"E[R]={exp_r:+.3f}R (req > {min_exp_r:+.2f}R)")
+                    if pf < min_pf:
+                        reasons.append(f"PF={pf:.2f} (req >= {min_pf:.2f})")
+                    reason = f"Still degraded: {', '.join(reasons)}"
+
+            details[strategy_id] = {
+                "promoted": should_promote,
+                "mode": promo_mode,
+                "n": n,
+                "expectancy_r": exp_r,
+                "profit_factor": pf,
+                "win_rate": wr,
+                "elapsed_probation_hours": round(elapsed_hours, 2),
+                "reason": reason,
+            }
+
+        if promoted:
+            atomic_write_json(degraded_path, updated_map, make_bak=True)
+            try:
+                with get_file_lock(promotion_ledger_path):
+                    ledger = read_json_safe(
+                        promotion_ledger_path,
+                        default=[],
+                        strict_on_corrupt=False,
+                        expected_type=list,
+                    )
+                    if not isinstance(ledger, list):
+                        ledger = []
+                    ledger.extend(ledger_events)
+                    atomic_write_json(promotion_ledger_path, ledger[-200:], make_bak=True)
+            except Exception as led_exc:
+                logger.warning("Failed to append promotion_ledger.json: %s", led_exc)
+
+    return {
+        "checked": checked,
+        "promoted": promoted,
+        "still_degraded": still_degraded,
+        "details": details,
+    }

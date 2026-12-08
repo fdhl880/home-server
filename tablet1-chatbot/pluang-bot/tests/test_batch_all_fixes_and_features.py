@@ -109,14 +109,16 @@ class TestStreamAExecutionAndWS(unittest.TestCase):
         self.assertFalse(mk_skip["placed"])
         self.assertEqual(mk_skip["status"], "SKIPPED_MIN_NOTIONAL")
 
-        # 2. Maker TP1 places LIMIT GTC reduceOnly when both slices >= minNotional
+        # 2. Maker TP1 places LIMIT GTX reduceOnly when both slices >= minNotional
         sent_params = []
         with patch.object(c, "get_positions", return_value=[{"symbol": "SOLUSDT", "direction": "LONG", "position_amount": 2.0}]), \
+             patch.object(c, "get_open_orders", return_value=[]), \
              patch.object(c, "_request", side_effect=lambda m, ep, params=None, **kw: sent_params.append(params) or {"orderId": 5501}):
             mk_ok = c.place_maker_tp1_order("SOLUSDT", "LONG", 152.0, fraction=0.65)
         self.assertTrue(mk_ok["placed"])
         self.assertEqual(mk_ok["order_id"], 5501)
         self.assertEqual(sent_params[0]["type"], "LIMIT")
+        self.assertEqual(sent_params[0]["timeInForce"], "GTX")
         self.assertEqual(sent_params[0]["reduceOnly"], "true")
 
         # 3. sync_take_profit_close_position cancels old TP and sets quantity=None (closePosition=true)
@@ -600,7 +602,7 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
             self.assertEqual(s1["code"], "GEAR_1_TURBO")
             self.assertEqual(c1["fixed_leverage"], 20)
             self.assertEqual(c1["sizing_mode"], "ALL_IN")
-            self.assertAlmostEqual(c1["all_in_balance_fraction"], 0.95)
+            self.assertAlmostEqual(c1["all_in_balance_fraction"], 0.93)
             self.assertFalse(c1["gear_majors_only"])
 
             # 2) Cross $600 -> Immediate upshift to Gear 2 CRUISE (12x RISK_FRACTIONAL 5%)

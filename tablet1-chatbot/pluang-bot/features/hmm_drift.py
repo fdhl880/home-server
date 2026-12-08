@@ -31,60 +31,148 @@ DEFAULT_CALIBRATOR_PATH = os.path.join(RESULTS_DIR_DEFAULT, "calibrator_state.js
 DEFAULT_CONFORMAL_PATH = os.path.join(RESULTS_DIR_DEFAULT, "conformal_state.json")
 
 
+CANONICAL_FEATURE_NAMES: tuple = (
+    "dir_quant_score_z",      # 0: orient * (orthogonal/quant score - 50) / 25
+    "dir_ofi_20",             # 1: orient * obi_weighted_20 * 2.0
+    "dir_micro_div",          # 2: orient * micro_divergence * 2.0
+    "hurst_z",                # 3: (hurst_exponent - 0.50) * 5.0
+    "variance_ratio_z",       # 4: (variance_ratio_q4 - 1.0) * 2.0
+    "vpin_z",                 # 5: (vpin - 0.50) * 3.0
+    "dir_hawkes_net",         # 6: orient * tanh((ratio_plus - ratio_minus) / 3.0)
+    "dir_rsi_z",              # 7: orient * (rsi - 50.0) / 20.0
+    "dir_funding_z",          # 8: orient * tanh(funding_rate_raw * 2000.0)
+    "dir_ls_ratio_log",       # 9: orient * log(long_short_ratio)
+    "vol_ratio_z",            # 10: tanh((volume_ratio - 1.0) / 2.0)
+    "atr_pct_z",              # 11: (atr_pct - 1.5) / 1.5
+    "options_dvol_z",         # 12: (dvol - 50.0) / 25.0
+    "dir_options_skew_z",     # 13: orient * tanh(skew_25d / 10.0)
+    "trade_direction_sign",   # 14: +1.0 (LONG), -1.0 (SHORT), 0.0 (neutral/unspecified)
+)
+
+
+def _safe_num(val: Any, default: float) -> float:
+    try:
+        v = float(val)
+        return v if math.isfinite(v) else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _resolve_dir_sign(direction: str = "", *dicts: Optional[Dict[str, Any]]) -> float:
+    raw = str(direction or "").upper().strip()
+    if not raw:
+        for d in dicts:
+            if isinstance(d, dict) and d.get("direction"):
+                raw = str(d.get("direction")).upper().strip()
+                if raw:
+                    break
+    if raw in ("LONG", "BUY", "+1", "1"):
+        return 1.0
+    if raw in ("SHORT", "SELL", "-1"):
+        return -1.0
+    return 0.0
+
+
 def extract_quant_feature_vector(
     math_proof: Optional[Dict[str, Any]] = None,
     scan_data: Optional[Dict[str, Any]] = None,
+    direction: str = "",
 ) -> List[float]:
-    """Build consistent 15-dimensional standardized feature vector for ML & k-NN episodic memory."""
-    mp = math_proof or {}
-    sc = scan_data or {}
-    qf = sc.get("quant_factors") or {}
-    vol = sc.get("volume") or {}
-    fr = sc.get("funding_rate") or {}
-    ls = sc.get("long_short") or {}
-    news = sc.get("news_macro") or {}
-    opt = mp.get("options_surface") or {}
+    """
+    Build the SINGLE canonical 15-dimensional direction-aware feature vector shared across
+    TabularMetaModel, EpisodicMarketMemory, pipeline.py, and ai/trade_memory.py.
 
-    c_score = float(qf.get("composite_quant_score", mp.get("p_math_pct", 50.0)) or 50.0)
-    ofi_20 = float(mp.get("obi_weighted_20", 0.0) or 0.0)
-    micro_div = float(mp.get("micro_divergence", 0.0) or 0.0)
-    hurst = float(mp.get("hurst_exponent", 0.54) or 0.54)
-    vr_q = float(mp.get("variance_ratio_q4", 1.0) or 1.0)
-    vpin = float(mp.get("vpin", 0.5) or 0.5)
-    hawkes_net = float(mp.get("hawkes_ratio_plus", 1.0) or 1.0) - float(mp.get("hawkes_ratio_minus", 1.0) or 1.0)
-    rsi = float(sc.get("rsi_14_1h", 50.0) or 50.0)
-    # C6 / H3 Fix: Read funding & options metrics from all supported nested and flat keys
+    Supports both:
+      - `extract_quant_feature_vector(math_proof, scan_data, direction="LONG")`
+      - `extract_quant_feature_vector(snapshot, direction="SHORT")`
+      - `extract_quant_feature_vector(snapshot, "SHORT")`
+    When `direction` is LONG (+1.0) vs SHORT (-1.0), slot 14 encodes `dir_sign` and all
+    directional market features (slots 0, 1, 2, 6, 7, 8, 9, 13) flip sign cleanly so LONG
+    and SHORT on the same candle produce distinct, opposite-signed directional vectors.
+    When `direction` is omitted/empty, `dir_sign = 0.0` and directional features stay in
+    raw market orientation (`orient = +1.0`) for full backward compatibility.
+    """
+    # Backward-compatible support for `extract_quant_feature_vector(snapshot, "LONG")`
+    if isinstance(scan_data, str) and not direction:
+        direction = scan_data
+        scan_data = None
+
+    raw_mp = math_proof if isinstance(math_proof, dict) else {}
+    raw_sc = scan_data if isinstance(scan_data, dict) else {}
+
+    # Unwrap unified snapshot dicts cleanly when caller passes a single snapshot/pos dict
+    if not raw_sc and raw_mp:
+        mp = raw_mp.get("math_proof") if isinstance(raw_mp.get("math_proof"), dict) else raw_mp
+        sc = raw_mp.get("scan_data") if isinstance(raw_mp.get("scan_data"), dict) else raw_mp
+    else:
+        mp = raw_mp
+        sc = raw_sc
+
+    dir_sign = _resolve_dir_sign(direction, raw_mp, mp, sc)
+    orient = -1.0 if dir_sign < 0.0 else 1.0
+
+    qf = sc.get("quant_factors") if isinstance(sc.get("quant_factors"), dict) else {}
+    oa = sc.get("orthogonal_alpha") if isinstance(sc.get("orthogonal_alpha"), dict) else {}
+    vol = sc.get("volume") if isinstance(sc.get("volume"), dict) else {}
+    fr = sc.get("funding_rate") if isinstance(sc.get("funding_rate"), dict) else {}
+    ls = sc.get("long_short") if isinstance(sc.get("long_short"), dict) else {}
+    opt = mp.get("options_surface") if isinstance(mp.get("options_surface"), dict) else {}
+
+    # Prefer orthogonal_score when available; fall back to composite_quant_score / p_math_pct / 50.0
+    c_score_raw = (
+        mp.get("orthogonal_score")
+        if mp.get("orthogonal_score") is not None
+        else (
+            oa.get("orthogonal_score")
+            if oa.get("orthogonal_score") is not None
+            else qf.get("composite_quant_score", mp.get("p_math_pct", 50.0))
+        )
+    )
+    c_score = _safe_num(c_score_raw, 50.0)
+    ofi_20 = _safe_num(mp.get("obi_weighted_20", mp.get("obi_20", 0.0)), 0.0)
+    micro_div = _safe_num(mp.get("micro_divergence", 0.0), 0.0)
+    hurst = _safe_num(mp.get("hurst_exponent", mp.get("hurst", 0.50)), 0.50)
+    vr_q = _safe_num(mp.get("variance_ratio_q4", 1.0), 1.0)
+    vpin = _safe_num(mp.get("vpin", 0.50), 0.50)
+    hawkes_net = _safe_num(mp.get("hawkes_ratio_plus", 1.0), 1.0) - _safe_num(mp.get("hawkes_ratio_minus", 1.0), 1.0)
+    rsi = _safe_num(sc.get("rsi_14_1h", mp.get("rsi_15m", 50.0)), 50.0)
+
+    # Read funding from all supported nested and flat keys cleanly
     fr_raw = fr.get("funding_rate_raw", fr.get("rate", fr.get("current_rate")))
     if fr_raw is None:
-        fr_pct_v = float(fr.get("funding_rate_pct", fr.get("funding_rate", mp.get("funding_rate_raw", 0.0))) or 0.0)
+        fr_pct_v = _safe_num(fr.get("funding_rate_pct", fr.get("funding_rate", mp.get("funding_rate_raw", 0.0))), 0.0)
         fr_rate = (fr_pct_v / 100.0) if abs(fr_pct_v) >= 0.005 else fr_pct_v
     else:
-        fr_rate = float(fr_raw or 0.0)
-    ls_ratio = max(0.1, float(ls.get("long_short_ratio", ls.get("ratio", 1.0)) or 1.0))
-    vol_ratio = float(vol.get("volume_ratio", 1.0) or 1.0)
-    atr_pct = float(sc.get("atr_pct", 1.2) or 1.2)
-    dvol = float(opt.get("dvol", mp.get("options_dvol", 50.0)) or 50.0)
-    skew_25d = float(opt.get("skew_25d", mp.get("options_skew_25d", 0.0)) or 0.0)
-    news_score = float(news.get("sentiment_score", 50.0) or 50.0)
+        fr_rate = _safe_num(fr_raw, 0.0)
+
+    ls_ratio = max(0.1, _safe_num(ls.get("long_short_ratio", ls.get("ratio", 1.0)), 1.0))
+    vol_ratio = _safe_num(vol.get("volume_ratio", 1.0), 1.0)
+    atr_pct = _safe_num(sc.get("atr_pct", mp.get("atr_pct", 1.5)), 1.5)
+    dvol = _safe_num(opt.get("dvol", mp.get("options_dvol", 50.0)), 50.0)
+    skew_25d = _safe_num(opt.get("skew_25d", mp.get("options_skew_25d", 0.0)), 0.0)
 
     raw = [
-        (c_score - 50.0) / 25.0,
-        ofi_20 * 2.0,
-        micro_div * 2.0,
-        (hurst - 0.50) * 5.0,
-        (vr_q - 1.0) * 2.0,
-        (vpin - 0.50) * 3.0,
-        math.tanh(hawkes_net / 3.0),
-        (rsi - 50.0) / 20.0,
-        math.tanh(fr_rate * 2000.0),
-        math.log(ls_ratio),
-        math.tanh((vol_ratio - 1.0) / 2.0),
-        (atr_pct - 1.5) / 1.5,
-        (dvol - 50.0) / 25.0,
-        math.tanh(skew_25d / 10.0),
-        (news_score - 50.0) / 25.0,
+        orient * ((c_score - 50.0) / 25.0),     # 0: dir_quant_score_z
+        orient * (ofi_20 * 2.0),                # 1: dir_ofi_20
+        orient * (micro_div * 2.0),             # 2: dir_micro_div
+        (hurst - 0.50) * 5.0,                   # 3: hurst_z
+        (vr_q - 1.0) * 2.0,                     # 4: variance_ratio_z
+        (vpin - 0.50) * 3.0,                    # 5: vpin_z
+        orient * math.tanh(hawkes_net / 3.0),   # 6: dir_hawkes_net
+        orient * ((rsi - 50.0) / 20.0),         # 7: dir_rsi_z
+        orient * math.tanh(fr_rate * 2000.0),   # 8: dir_funding_z
+        orient * math.log(ls_ratio),            # 9: dir_ls_ratio_log
+        math.tanh((vol_ratio - 1.0) / 2.0),     # 10: vol_ratio_z
+        (atr_pct - 1.5) / 1.5,                  # 11: atr_pct_z
+        (dvol - 50.0) / 25.0,                   # 12: options_dvol_z
+        orient * math.tanh(skew_25d / 10.0),    # 13: dir_options_skew_z
+        dir_sign,                               # 14: trade_direction_sign (+1/-1/0)
     ]
-    return [round(float(max(-3.0, min(3.0, v))), 5) for v in raw]
+    out: List[float] = []
+    for v in raw:
+        fv = float(v) if math.isfinite(v) else 0.0
+        out.append(round(max(-3.0, min(3.0, fv)), 5))
+    return out
 
 
 def _logsumexp(a: np.ndarray, axis: Optional[int] = None) -> np.ndarray:

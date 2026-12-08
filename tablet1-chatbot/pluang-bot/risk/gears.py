@@ -51,7 +51,7 @@ DEFAULT_GEARS: List[Dict[str, Any]] = [
         "leverage": 20,
         "margin_type": "ISOLATED",
         "sizing_mode": "ALL_IN",
-        "all_in_balance_fraction": 0.95,
+        "all_in_balance_fraction": 0.93,
         "risk_pct": 5.0,
         "vault_lock_fraction": 0.35,
         "majors_only": False,

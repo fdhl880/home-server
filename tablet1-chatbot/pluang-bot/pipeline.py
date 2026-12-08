@@ -157,7 +157,7 @@ OLLAMA_BASE_URL = ENV.get("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = ENV.get("OLLAMA_MODEL", "llama3.2:1b")
 GROQ_API_KEY = ENV.get("GROQ_API_KEY", "").strip()
 GROQ_MODEL = ENV.get("GROQ_MODEL", "llama-3.3-70b-versatile")
-if GROQ_MODEL == "qwen/qwen3.8-27b":
+if GROQ_MODEL in ("qwen/qwen3.8-27b", "allam-2-7b"):
     GROQ_MODEL = "llama-3.3-70b-versatile"
 OPENROUTER_API_KEY = ENV.get("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = ENV.get("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")
@@ -472,10 +472,10 @@ def call_ai(prompt: str, system_prompt: str, max_tokens: int = 1500, temperature
         tag = f"-K{k_idx+1}" if len(groq_keys) > 1 else ""
         _gh = {"Authorization": f"Bearer {g_key}", "Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
         for _n, _m, _eff, _jo, _to in [
-            (f"Groq{tag}-Qwen3.8", "qwen/qwen3.8-27b", "none", False, 30),
+            (f"Groq{tag}-Qwen3-32B", "qwen/qwen3-32b", "none", False, 30),
             (f"Groq{tag}-GPT120B", "openai/gpt-oss-120b", "low", False, 30),
-            (f"Groq{tag}-GPT20B", "openai/gpt-oss-20b", "low", False, 25),
-            (f"Groq{tag}-Allam7B", "allam-2-7b", None, False, 25),
+            (f"Groq{tag}-Llama70B", "llama-3.3-70b-versatile", None, False, 25),
+            (f"Groq{tag}-Llama4Scout", "meta-llama/llama-4-scout-17b-16e-instruct", None, False, 25),
         ]:
             providers.append({
                 "name": _n, "type": "openai_compat",
@@ -976,16 +976,48 @@ _FAPI_PUBLIC_HOSTS = (
     "https://fapi2.binance.com",
     "https://fapi4.binance.com",
 )
+_FAPI_RATE_LIMIT_UNTIL: float = 0.0
 
 
 def _fetch_binance_fapi_json(path_and_query: str, timeout: float = 3.5):
-    """Fetch public Binance Futures JSON with multi-host failover (fapi/fapi1/fapi2/fapi4, verify=True)."""
+    """
+    Fetch public Binance Futures JSON with multi-host failover (fapi/fapi1/fapi2/fapi4, verify=True).
+    Respects HTTP 429 / 418 (`Retry-After`) immediately without multiplying rate-limited calls 4x!
+    """
+    global _FAPI_RATE_LIMIT_UNTIL
+    now = time.time()
+    if now < _FAPI_RATE_LIMIT_UNTIL:
+        logger.warning(
+            "Binance FAPI rate-limit backoff active (%.1fs left) — skipping %s",
+            _FAPI_RATE_LIMIT_UNTIL - now,
+            path_and_query.split("?")[0],
+        )
+        return None
+
     last_exc = None
     for host in _FAPI_PUBLIC_HOSTS:
         try:
             r = requests.get(f"{host}{path_and_query}", timeout=timeout, verify=True)
             if r.status_code == 200:
                 return r.json()
+            if r.status_code in (418, 429):
+                retry_after = 0.0
+                try:
+                    hdrs = getattr(r, "headers", None) or {}
+                    retry_after = float(hdrs.get("Retry-After", hdrs.get("retry-after", 0)) or 0)
+                except (TypeError, ValueError):
+                    retry_after = 0.0
+                backoff_sec = min(300.0, max(retry_after, 60.0 if r.status_code == 418 else 15.0))
+                _FAPI_RATE_LIMIT_UNTIL = max(_FAPI_RATE_LIMIT_UNTIL, time.time() + backoff_sec)
+                logger.warning(
+                    "Binance FAPI HTTP %s on %s%s (Retry-After=%.1fs) — halting failover for %.0fs",
+                    r.status_code,
+                    host,
+                    path_and_query.split("?")[0],
+                    retry_after,
+                    backoff_sec,
+                )
+                return None
         except Exception as exc:
             last_exc = exc
             continue
@@ -1014,16 +1046,63 @@ _GLOBAL_RADAR_HIST = {}
 _HLP_CACHE = {"ts": 0.0, "tracker": None, "ok": False}
 _SPOOF_TRACKERS = {}
 _PREV_L2_BOOKS = {}
+_PREV_ORDERBOOK_CACHE = {}
+
+
+def _drop_unclosed_klines(klines: list, now_ms: int = None) -> list:
+    """Drop trailing forming/unclosed kline(s) whose close_time > now_ms so Perp & Spot align on closed bars."""
+    if not klines:
+        return []
+    ref_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    out = list(klines)
+    while out and isinstance(out[-1], (list, tuple)) and len(out[-1]) > 6:
+        try:
+            close_ms = int(out[-1][6] or 0)
+        except (TypeError, ValueError):
+            break
+        if close_ms > ref_ms:
+            out.pop()
+        else:
+            break
+    return out
+
+
+def _align_closed_spot_perp_klines(spot_klines: list, perp_klines: list, now_ms: int = None) -> tuple:
+    """
+    Strictly align Binance Spot & Perpetual 15m klines to matching CLOSED bars (`[:-1]` when forming)
+    so Spot-vs-Perp CVD divergence never compares a closed Spot bar against a partial forming Perp bar!
+    """
+    ref_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    sp_c = _drop_unclosed_klines(spot_klines, now_ms=ref_ms)
+    pp_c = _drop_unclosed_klines(perp_klines, now_ms=ref_ms)
+    if not sp_c or not pp_c:
+        return sp_c, pp_c
+
+    # Align strictly by matching open_time (index 0) whenever standard kline rows are supplied
+    if (
+        isinstance(sp_c[0], (list, tuple)) and len(sp_c[0]) >= 5
+        and isinstance(pp_c[0], (list, tuple)) and len(pp_c[0]) >= 5
+    ):
+        sp_map = {int(r[0]): r for r in sp_c if isinstance(r, (list, tuple)) and len(r) >= 5}
+        pp_map = {int(r[0]): r for r in pp_c if isinstance(r, (list, tuple)) and len(r) >= 5}
+        common_ts = sorted(set(sp_map.keys()) & set(pp_map.keys()))
+        if len(common_ts) >= 2:
+            return [sp_map[t] for t in common_ts], [pp_map[t] for t in common_ts]
+        # Fallback if synthetic timestamps don't overlap: trim Perp trailing bar if newer than Spot
+        if int(pp_c[-1][0]) > int(sp_c[-1][0]) and len(pp_c) > 2:
+            pp_c = pp_c[:-1]
+    return sp_c, pp_c
 
 
 def _fetch_btc_15m_closes_cached(limit: int = 100) -> list:
-    """Cached 45s BTCUSDT 15m close series for Cross-Asset Lead-Lag propagation."""
+    """Cached 45s BTCUSDT 15m CLOSED close series for Cross-Asset Lead-Lag & VRP beta scaling."""
     now = time.time()
     if (now - float(_BTC_15M_CACHE.get("ts") or 0.0)) < 45.0 and len(_BTC_15M_CACHE.get("closes") or []) >= 30:
         return list(_BTC_15M_CACHE["closes"])
     try:
         rows = _fetch_binance_fapi_json(f"/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit={int(limit)}", timeout=3.0) or []
-        closes = [float(x[4]) for x in rows if isinstance(x, (list, tuple)) and len(x) > 4]
+        rows_closed = _drop_unclosed_klines(rows, now_ms=int(now * 1000))
+        closes = [float(x[4]) for x in rows_closed if isinstance(x, (list, tuple)) and len(x) > 4]
         if len(closes) >= 20:
             _BTC_15M_CACHE["ts"] = now
             _BTC_15M_CACHE["closes"] = closes
@@ -1235,9 +1314,24 @@ def _reconcile_mtf_regime(
     return reg
 
 
-def _fetch_cached_options_surface(symbol: str, realized_vol_pct: float = 45.0) -> dict:
-    """Fetch Deribit BTC/ETH DVOL & 25d skew (5-min TTL) and recompute VRP per-symbol so low-vol coins never poison altcoins."""
-    curr = "ETH" if "ETH" in str(symbol).upper() else "BTC"
+def _fetch_cached_options_surface(
+    symbol: str,
+    realized_vol_pct: float = 45.0,
+    rv_long_pct: float = None,
+    btc_rv_pct: float = None,
+) -> dict:
+    """
+    Fetch Deribit BTC/ETH DVOL & 25d skew (5-min TTL) and compute apples-to-apples VRP:
+      - For native BTC/ETH: VRP = native DVOL - symbol RV.
+      - For altcoins (non-BTC/non-ETH): NEVER compare raw BTC DVOL directly against altcoin RV!
+        Either scale BTC DVOL by empirical vol ratio (`rv_symbol / rv_btc` clamped `[0.8, 3.0]`)
+        OR use the symbol's own short-vs-long RV regime proxy (`vrp_source="rv_regime_proxy"`).
+    """
+    sym_u = str(symbol or "").upper().strip()
+    is_btc = sym_u.startswith("BTC")
+    is_eth = sym_u.startswith("ETH")
+    is_native_options = is_btc or is_eth
+    curr = "ETH" if is_eth else "BTC"
     rv = float(realized_vol_pct or 45.0)
     now = time.time()
     cached = _OPTIONS_SURFACE_CACHE.get(curr)
@@ -1253,18 +1347,21 @@ def _fetch_cached_options_surface(symbol: str, realized_vol_pct: float = 45.0) -
                 base_surf = dict(surf)
         except Exception as exc:
             logger.debug("_fetch_cached_options_surface failed for %s: %s", symbol, exc)
+
     if isinstance(base_surf, dict):
         dvol_v = base_surf.get("dvol")
-        if dvol_v is not None:
+        skew_f = float(base_surf.get("skew_25d") or 0.0)
+        base_surf["realized_vol_yz_24h"] = round(rv, 2)
+
+        if is_native_options and dvol_v is not None:
             try:
                 dvol_f = float(dvol_v)
                 vrp_f = round(dvol_f - rv, 2)
                 vrp_pct_f = round(max(0.0, min(100.0, 50.0 + 3.5 * vrp_f)), 2)
-                skew_f = float(base_surf.get("skew_25d") or 0.0)
                 vol_exp = bool(vrp_f >= 15.0 and dvol_f >= 65.0)
-                base_surf["realized_vol_yz_24h"] = round(rv, 2)
                 base_surf["vrp"] = vrp_f
                 base_surf["vrp_percentile"] = vrp_pct_f
+                base_surf["vrp_source"] = f"deribit_{curr.lower()}_dvol"
                 base_surf["vol_expansion_alert"] = vol_exp
                 if vol_exp and abs(skew_f) >= 4.0:
                     base_surf["dealer_gamma_regime"] = "NEGATIVE_GAMMA_TREND_ACCELERATION"
@@ -1274,8 +1371,59 @@ def _fetch_cached_options_surface(symbol: str, realized_vol_pct: float = 45.0) -
                     base_surf["dealer_gamma_regime"] = "NEUTRAL"
             except Exception:
                 pass
+        elif not is_native_options:
+            # Non-BTC / non-ETH altcoin: apples-to-apples VRP without raw BTC DVOL distortion!
+            try:
+                if dvol_v is not None and btc_rv_pct is not None and float(btc_rv_pct) > 5.0:
+                    dvol_f = float(dvol_v)
+                    vol_scale = max(0.8, min(3.0, rv / float(btc_rv_pct)))
+                    equiv_iv = dvol_f * vol_scale
+                    vrp_f = round(equiv_iv - rv, 2)
+                    vrp_pct_f = round(max(0.0, min(100.0, 50.0 + 3.5 * vrp_f)), 2)
+                    vol_exp = bool(vrp_f >= 15.0 and dvol_f >= 65.0)
+                    base_surf["dvol_btc_raw"] = round(dvol_f, 2)
+                    base_surf["dvol_vol_scale"] = round(vol_scale, 3)
+                    base_surf["dvol_scaled"] = round(equiv_iv, 2)
+                    base_surf["vrp"] = vrp_f
+                    base_surf["vrp_percentile"] = vrp_pct_f
+                    base_surf["vrp_source"] = "btc_dvol_vol_scaled"
+                    base_surf["vol_expansion_alert"] = vol_exp
+                    if vol_exp and abs(skew_f) >= 4.0:
+                        base_surf["dealer_gamma_regime"] = "NEGATIVE_GAMMA_TREND_ACCELERATION"
+                    elif vrp_f < -3.0 and abs(skew_f) < 2.5:
+                        base_surf["dealer_gamma_regime"] = "POSITIVE_GAMMA_PINNING"
+                    else:
+                        base_surf["dealer_gamma_regime"] = "NEUTRAL"
+                else:
+                    # Pure own-asset short-vs-long realized-vol regime proxy
+                    base_surf["vrp_source"] = "rv_regime_proxy"
+                    if rv_long_pct is not None and float(rv_long_pct) > 5.0:
+                        rv_l = float(rv_long_pct)
+                        rv_ratio = rv / rv_l
+                        vrp_proxy = round((1.0 - rv_ratio) * rv_l, 2)
+                        vol_exp = bool(rv_ratio >= 1.45 and rv >= 75.0)
+                        base_surf["rv_short_long_ratio"] = round(rv_ratio, 3)
+                        base_surf["vrp"] = vrp_proxy
+                        base_surf["vrp_percentile"] = round(max(0.0, min(100.0, 50.0 + 3.5 * vrp_proxy)), 2)
+                        base_surf["vol_expansion_alert"] = vol_exp
+                    else:
+                        base_surf["vrp"] = 0.0
+                        base_surf["vrp_percentile"] = 50.0
+                        base_surf["vol_expansion_alert"] = False
+                    if base_surf.get("vol_expansion_alert") and abs(skew_f) >= 4.0:
+                        base_surf["dealer_gamma_regime"] = "NEGATIVE_GAMMA_TREND_ACCELERATION"
+                    else:
+                        base_surf["dealer_gamma_regime"] = "NEUTRAL"
+            except Exception:
+                pass
         return base_surf
-    return {"currency": curr, "dealer_gamma_regime": "UNKNOWN", "veto_aggressive_long": False, "veto_aggressive_short": False}
+    return {
+        "currency": curr,
+        "vrp_source": "unavailable",
+        "dealer_gamma_regime": "UNKNOWN",
+        "veto_aggressive_long": False,
+        "veto_aggressive_short": False,
+    }
 
 
 def _fetch_terminal_news_and_macro() -> dict:
@@ -1359,7 +1507,10 @@ def layer1_scanning(symbol: str):
 
     _live_px_l1 = float(data_1h.get("live_price") or data_1h.get("current_price") or 0.0)
     _oi_dict_l1 = data_1h.get("open_interest") if isinstance(data_1h.get("open_interest"), dict) else {}
-    _oi_usd_l1 = float(_oi_dict_l1.get("open_interest", 0.0) or 0.0) * _live_px_l1 if _live_px_l1 > 0 else 0.0
+    if _oi_dict_l1.get("open_interest_usd") is not None and float(_oi_dict_l1.get("open_interest_usd") or 0.0) > 0:
+        _oi_usd_l1 = float(_oi_dict_l1["open_interest_usd"])
+    else:
+        _oi_usd_l1 = float(_oi_dict_l1.get("open_interest", 0.0) or 0.0) * _live_px_l1 if _live_px_l1 > 0 else 0.0
     _fr_pre_l1 = data_1h.get("funding_rate") if isinstance(data_1h.get("funding_rate"), dict) else {}
     _fr_raw_pre = float(_fr_pre_l1.get("funding_rate_raw", _fr_pre_l1.get("rate", 0.0)) or 0.0)
 
@@ -1402,35 +1553,59 @@ def layer1_scanning(symbol: str):
         _ex_l1.shutdown(wait=False, cancel_futures=True)
 
     # === 28-PILLAR MATHEMATICAL & MICROSTRUCTURE PROOF ENGINE ===
-    ofi_info = {"obi_weighted_20": 0.0, "obi_depth_100": 0.0, "book_levels_analyzed": 0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}
+    ofi_info = {"ofi_raw": 0.0, "ofi_source": "none", "obi_weighted_20": 0.0, "obi_depth_100": 0.0, "book_levels_analyzed": 0, "micro_price": data_1h.get("current_price", 0), "micro_divergence": 0.0, "spread_bps": 1.2}
     try:
         from features.microstructure import compute_multilevel_ofi
         if book and book.get("bids") and book.get("asks"):
-            ofi_info = compute_multilevel_ofi(book, book)
+            prev_book_cached = _PREV_ORDERBOOK_CACHE.get(pair)
+            if prev_book_cached and prev_book_cached.get("bids") and prev_book_cached.get("asks"):
+                ofi_info = compute_multilevel_ofi(prev_book_cached, book)
+                ofi_info["ofi_source"] = "delta_cache"
+            else:
+                # Very first snapshot for this symbol: compute OBI/micro-price + static top-5 depth imbalance
+                # so `ofi_raw` is NEVER permanently dead at 0.0 on cold start!
+                ofi_info = compute_multilevel_ofi(None, book)
+                top5_bid = sum(float(b[1]) for b in (book.get("bids") or [])[:5] if isinstance(b, (list, tuple)) and len(b) >= 2)
+                top5_ask = sum(float(a[1]) for a in (book.get("asks") or [])[:5] if isinstance(a, (list, tuple)) and len(a) >= 2)
+                top5_tot = top5_bid + top5_ask
+                top5_imb = ((top5_bid - top5_ask) / top5_tot) if top5_tot > 1e-12 else 0.0
+                ofi_info["ofi_raw"] = float(top5_imb)
+                ofi_info["ofi_top5_imbalance"] = float(top5_imb)
+                ofi_info["ofi_source"] = "top5_static_bootstrap"
+            # Maintain bounded rolling per-symbol previous orderbook snapshot cache
+            if len(_PREV_ORDERBOOK_CACHE) >= 200 and pair not in _PREV_ORDERBOOK_CACHE:
+                _PREV_ORDERBOOK_CACHE.pop(next(iter(_PREV_ORDERBOOK_CACHE)), None)
+            _PREV_ORDERBOOK_CACHE[pair] = book
     except Exception:
         pass
 
-    # Statistical Hurst Exponent H & Variance Ratio VR(q) on deep 1,000x 15m bars (honest neutral defaults if unavailable)
+    # Align 15m Perpetual klines strictly to CLOSED bars (drop trailing forming bar if close_time > now_ms)
+    _now_ms_l1 = int(time.time() * 1000)
+    kl_15m_closed = _drop_unclosed_klines(kl_15m, now_ms=_now_ms_l1)
+    if not kl_15m_closed:
+        kl_15m_closed = list(kl_15m)
+
+    # Statistical Hurst Exponent H & Variance Ratio VR(q) on deep 1,000x closed 15m bars (honest neutral defaults if unavailable)
     hurst_h = 0.50
     vr_q = 1.00
     vr_z = 0.00
     stat_regime = str(qf_raw.get("regime", "NORMAL"))
-    closes_15m = [float(x[4]) for x in kl_15m if len(x) > 4]
-    highs_15m = [float(x[2]) for x in kl_15m if len(x) > 4]
-    lows_15m = [float(x[3]) for x in kl_15m if len(x) > 4]
-    vols_15m = [float(x[5]) for x in kl_15m if len(x) > 5]
+    closes_15m = [float(x[4]) for x in kl_15m_closed if len(x) > 4]
+    highs_15m = [float(x[2]) for x in kl_15m_closed if len(x) > 4]
+    lows_15m = [float(x[3]) for x in kl_15m_closed if len(x) > 4]
+    vols_15m = [float(x[5]) for x in kl_15m_closed if len(x) > 5]
     try:
         if closes_15m:
             from features.regime import hurst_exponent, variance_ratio, detect_market_regime
             hurst_h = hurst_exponent(closes_15m)
             vr_q, vr_z = variance_ratio(closes_15m, lag=4)
-            reg_obj = detect_market_regime(kl_15m)
+            reg_obj = detect_market_regime(kl_15m_closed)
             if isinstance(reg_obj, dict) and reg_obj.get("regime"):
                 stat_regime = reg_obj["regime"]
     except Exception as exc:
         logger.warning("15m regime analysis failed for %s: %s", symbol, exc)
 
-    # Multi-Timeframe 538-Factor Quant Matrix (15m Execution + 1H Tactical + 4H Structural = 1,614 factor evaluations!)
+    # Multi-Timeframe 538-Factor Quant Matrix (15m Execution + 1H Tactical + 4H Structural = 1,614 factor evaluations)
     qf_15m = None
     try:
         if len(closes_15m) >= 60 and len(vols_15m) == len(closes_15m):
@@ -1440,6 +1615,7 @@ def layer1_scanning(symbol: str):
                 funding_data=data_1h.get("funding_rate"),
                 open_interest_data=data_1h.get("open_interest"),
                 long_short_data=data_1h.get("long_short_ratio"),
+                timeframe="15m",
             )
             qf_15m = {
                 "composite_quant_score": _q15.get("composite_quant_score", 50.0),
@@ -1615,20 +1791,23 @@ def layer1_scanning(symbol: str):
                 for t_s, side_t, val_usd in parsed_tr:
                     if val_usd >= sweep_thresh:
                         hk.update_event(t_s, side_t, val_usd)
-                # Evaluate at last_t + 0.5s (non-zero dt) & enforce true directional asymmetry!
-                raw_hk = hk.evaluate(t_sec=last_t + 0.5, ofi_20=obi_20)
+                # Evaluate strictly at `last_t` (NOT `last_t + 0.5` where empty-interval decay kills d_lambda!)
+                # and align state checks with `features/hawkes.py`'s exact `CASCADE_ACCELERATING` contract!
+                raw_hk = hk.evaluate(t_sec=last_t, ofi_20=obi_20)
                 if isinstance(raw_hk, dict):
                     rm = float(raw_hk.get("ratio_minus", 1.0) or 1.0)
                     rp = float(raw_hk.get("ratio_plus", 1.0) or 1.0)
                     # Balanced high-volume activity (both sides high) is NOT a one-sided cascade!
                     if raw_hk.get("block_long") and not (rm > 4.0 and rm > rp * 1.8):
                         raw_hk["block_long"] = False
-                        if raw_hk.get("state") == "SELL_CASCADE_ACCELERATING":
-                            raw_hk["state"] = "BASELINE"
                     if raw_hk.get("block_short") and not (rp > 4.0 and rp > rm * 1.8):
                         raw_hk["block_short"] = False
-                        if raw_hk.get("state") == "BUY_CASCADE_ACCELERATING":
-                            raw_hk["state"] = "BASELINE"
+                    if (
+                        raw_hk.get("state") == "CASCADE_ACCELERATING"
+                        and not raw_hk.get("block_long")
+                        and not raw_hk.get("block_short")
+                    ):
+                        raw_hk["state"] = "BASELINE"
                     hawkes_info = raw_hk
     except Exception:
         pass
@@ -1644,31 +1823,45 @@ def layer1_scanning(symbol: str):
     except Exception:
         pass
 
-    # H3 Fix: data_1h["volatility"] is a string label (e.g. "MODERATE"), not a dict — compute real annualized vol
+    # Compute real 24h short RV, multi-day long RV, and BTC 24h RV for apples-to-apples Options Surface / VRP
+    def _ann_rv_from_15m(px_list: list, default_rv: float = 45.0) -> float:
+        if not px_list or len(px_list) < 12:
+            return default_rv
+        lrets = [
+            math.log(px_list[i] / px_list[i - 1])
+            for i in range(1, len(px_list))
+            if px_list[i - 1] > 0 and px_list[i] > 0
+        ]
+        if len(lrets) < 10:
+            return default_rv
+        mu_l = sum(lrets) / len(lrets)
+        var_l = sum((r - mu_l) ** 2 for r in lrets) / max(1, len(lrets) - 1)
+        return round(min(180.0, max(12.0, math.sqrt(var_l * 35040.0) * 100.0)), 2)
+
     vol_pct_24h = 45.0
+    vol_pct_long = None
+    btc_rv_24h = None
     try:
         vol_obj = data_1h.get("volatility")
         atr_v = float(data_1h.get("atr_pct") or 1.2)
         if isinstance(vol_obj, dict) and vol_obj.get("annualized_vol_pct") is not None:
             vol_pct_24h = float(vol_obj["annualized_vol_pct"])
         elif len(closes_15m) >= 20:
-            log_rets_15m = [
-                math.log(closes_15m[i] / closes_15m[i - 1])
-                for i in range(1, len(closes_15m))
-                if closes_15m[i - 1] > 0 and closes_15m[i] > 0
-            ]
-            if len(log_rets_15m) >= 10:
-                mean_r = sum(log_rets_15m) / len(log_rets_15m)
-                var_r = sum((r - mean_r) ** 2 for r in log_rets_15m) / max(1, len(log_rets_15m) - 1)
-                # 96 bars/day * 365 days = 35040 15m bars/year
-                vol_pct_24h = round(min(180.0, max(15.0, math.sqrt(var_r * 35040.0) * 100.0)), 2)
-            else:
-                vol_pct_24h = round(min(140.0, max(20.0, atr_v * 38.0)), 2)
+            vol_pct_24h = _ann_rv_from_15m(closes_15m[-96:], default_rv=round(min(140.0, max(20.0, atr_v * 38.0)), 2))
+            if len(closes_15m) >= 160:
+                vol_pct_long = _ann_rv_from_15m(closes_15m[-672:], default_rv=vol_pct_24h)
         else:
             vol_pct_24h = round(min(140.0, max(20.0, atr_v * 38.0)), 2)
+        if btc_closes_15m and len(btc_closes_15m) >= 20:
+            btc_rv_24h = _ann_rv_from_15m(btc_closes_15m[-96:], default_rv=None)
     except Exception:
         vol_pct_24h = 45.0
-    options_info = _fetch_cached_options_surface(symbol, realized_vol_pct=vol_pct_24h)
+    options_info = _fetch_cached_options_surface(
+        symbol,
+        realized_vol_pct=vol_pct_24h,
+        rv_long_pct=vol_pct_long,
+        btc_rv_pct=btc_rv_24h,
+    )
 
     liq_heatmap = {"nearest_long_liq_magnet": None, "nearest_short_liq_magnet": None, "oi_real_available": False}
     try:
@@ -1683,18 +1876,24 @@ def layer1_scanning(symbol: str):
     # =========================================================================
     # 7 ORTHOGONAL INSTITUTIONAL ALPHA MODULES (ALL WIRED, ZERO FAKE DATA)
     # =========================================================================
-    # 1. Spot vs Perpetual CVD Divergence (Pilar 10)
+    # 1. Spot vs Perpetual CVD Divergence (Pilar 10 — strictly closed-bar aligned!)
     spot_perp_info = {"available": False, "signal_regime": "UNAVAILABLE", "d_sp": 0.0, "veto_long": False, "veto_short": False, "leveraged_bull_trap": False, "stealth_accumulation": False}
+    _oi_delta_pct = None
+    if len(oi_series) >= 5 and oi_series[-5] > 0:
+        _oi_delta_pct = ((oi_series[-1] - oi_series[-5]) / oi_series[-5]) * 100.0
     try:
-        if len(spot_kl_15m) >= 24 and len(kl_15m) >= 24:
+        _sp_aligned, _pp_aligned = _align_closed_spot_perp_klines(spot_kl_15m, kl_15m_closed, now_ms=_now_ms_l1)
+        if len(_sp_aligned) >= 24 and len(_pp_aligned) >= 24:
             from features.spot_perp_leadlag import compute_spot_perp_divergence
-            _oi_delta_pct = None
-            if len(oi_series) >= 5 and oi_series[-5] > 0:
-                _oi_delta_pct = ((oi_series[-1] - oi_series[-5]) / oi_series[-5]) * 100.0
-            _px_delta_pct = ((closes_15m[-1] - closes_15m[-5]) / closes_15m[-5] * 100.0) if len(closes_15m) >= 5 and closes_15m[-5] > 0 else None
+            _pp_closes_al = [float(r[4]) for r in _pp_aligned if len(r) > 4]
+            _px_delta_pct = (
+                ((_pp_closes_al[-1] - _pp_closes_al[-5]) / _pp_closes_al[-5] * 100.0)
+                if len(_pp_closes_al) >= 5 and _pp_closes_al[-5] > 0
+                else None
+            )
             _sp_res = compute_spot_perp_divergence(
-                spot_kl_15m[-120:], kl_15m[-120:],
-                z_window=min(48, len(spot_kl_15m), len(kl_15m)),
+                _sp_aligned[-120:], _pp_aligned[-120:],
+                z_window=min(48, len(_sp_aligned), len(_pp_aligned)),
                 delta_oi_pct=_oi_delta_pct,
                 delta_price_pct=_px_delta_pct,
             )
@@ -1875,7 +2074,72 @@ def layer1_scanning(symbol: str):
         "spillover_selling_active": bool(hlp_info.get("spillover_selling_active", False)),
     }
 
+    # Primary Quantitative Alpha Engine: Volatility-Managed Orthogonal 20-Factor Engine (`features/orthogonal.py`)
+    # Replaces collinear 538-factor anti-predictive score as the primary `s_quant` driver!
+    ofi_eff = float(spoof_info.get("obi_clean", obi_20)) if spoof_info.get("available") else obi_20
+    ortho_engine_res = {
+        "available": False,
+        "orthogonal_score": 50.0,
+        "alpha_signed": 0.0,
+        "direction_bias": "NEUTRAL",
+        "vol_regime_scalar": 1.0,
+        "effective_rank": 1.0,
+        "max_pairwise_corr": 0.0,
+        "factor_zscores": {},
+    }
+    try:
+        if len(kl_15m_closed) >= 20:
+            from features.orthogonal import compute_orthogonal_alpha
+            # Resample closed 15m bars into exact 1h OHLCV bars (every 4 consecutive closed 15m bars)
+            _bars_1h_ortho = []
+            _n15_c = len(kl_15m_closed)
+            _rem = _n15_c % 4
+            _aligned_15 = kl_15m_closed[_rem:] if _n15_c >= 60 else kl_15m_closed
+            if len(_aligned_15) >= 60:
+                for _idx in range(0, len(_aligned_15) - 3, 4):
+                    _grp = _aligned_15[_idx : _idx + 4]
+                    _o1 = float(_grp[0][1])
+                    _h1 = max(float(g[2]) for g in _grp)
+                    _l1 = min(float(g[3]) for g in _grp)
+                    _c1 = float(_grp[-1][4])
+                    _v1 = sum(float(g[5]) for g in _grp)
+                    _tb1 = sum(float(g[9]) for g in _grp if len(g) > 9)
+                    _bars_1h_ortho.append({
+                        "open": _o1, "high": _h1, "low": _l1, "close": _c1,
+                        "volume": _v1, "taker_buy_base": _tb1 if _tb1 > 0 else _v1 * 0.5,
+                    })
+            _df_1h_in = _bars_1h_ortho if len(_bars_1h_ortho) >= 20 else None
+            _df_15m_in = kl_15m_closed
+            _oi_chg_ortho = _oi_delta_pct
+            if _oi_chg_ortho is None and isinstance(data_1h.get("open_interest"), dict):
+                _oi_chg_ortho = data_1h["open_interest"].get("oi_change_24h", data_1h["open_interest"].get("oi_delta_pct"))
+            ortho_engine_res = compute_orthogonal_alpha(
+                df_1h=_df_1h_in,
+                df_15m=_df_15m_in,
+                funding_rate=funding_raw,
+                oi_change_pct=_oi_chg_ortho,
+                orderbook_imbalance=ofi_eff,
+                regime=stat_regime,
+            )
+    except Exception as _oe_exc:
+        logger.debug("features.orthogonal engine fallback for %s: %s", symbol, _oe_exc)
+
+    ortho_score = float(ortho_engine_res.get("orthogonal_score", 50.0) or 50.0)
+    ortho_dir_bias = str(ortho_engine_res.get("direction_bias", "NEUTRAL") or "NEUTRAL").upper()
+    vol_regime_scalar = float(ortho_engine_res.get("vol_regime_scalar", 1.0) or 1.0)
+    # Primary quantitative score `s_quant` uses orthogonal_score when available (graceful fallback to legacy c_score)
+    s_quant = ortho_score if ortho_engine_res.get("available") else c_score
+
+    # Refine math_dir using Orthogonal Alpha Engine whenever available and directional
+    if ortho_engine_res.get("available") and ortho_dir_bias in ("LONG", "SHORT"):
+        math_dir = ortho_dir_bias
+
     orthogonal_alpha = {
+        "orthogonal_engine": ortho_engine_res,
+        "orthogonal_score": ortho_score,
+        "direction_bias": ortho_dir_bias,
+        "vol_regime_scalar": vol_regime_scalar,
+        "factor_zscores": ortho_engine_res.get("factor_zscores", {}),
         "spot_perp": spot_perp_info,
         "fracdiff": fracdiff_info,
         "kyle_lambda": kyle_info,
@@ -1938,56 +2202,99 @@ def layer1_scanning(symbol: str):
         "meets_institutional_depth": _total_raw_pts >= 1500,
     }
 
-    dir_sign = 1.0 if math_dir == "LONG" else -1.0
-    # Signed directional 538-factor qscore edge (NEVER reward bearish qscore on LONG or bullish qscore on SHORT!)
-    base_edge = max(-12.0, min(22.0, dir_sign * (c_score - 50.0) * 1.45))
-    ofi_eff = float(spoof_info.get("obi_clean", obi_20)) if spoof_info.get("available") else obi_20
-    ofi_bonus = max(-10.0, min(12.0, dir_sign * ofi_eff * 24.0))
-    hurst_bonus = 7.0 if hurst_h >= 0.55 else (5.0 if hurst_h <= 0.44 else -3.0)
-    adx_bonus = 6.0 if _adx_14_val >= 25.0 else (3.0 if _adx_14_val >= 20.0 else (-3.0 if (0.0 < _adx_14_val < 14.0) else 0.0))
-    mtf_bonus = 7.0 if ((math_dir == "LONG" and "BULL" in daily_tr) or (math_dir == "SHORT" and "BEAR" in daily_tr)) else (2.0 if "NEUTRAL" in daily_tr else -3.0)
-    if (math_dir == "LONG" and _mtf_q_consensus == "ALIGNED_BULL") or (math_dir == "SHORT" and _mtf_q_consensus == "ALIGNED_BEAR"):
-        mtf_bonus += 3.0
-    news_bonus = max(-5.0, min(5.0, dir_sign * (news_score - 50.0) * 0.18))
-    crowd_penalty = -10.0 if (math_dir == "LONG" and ls_ratio > 2.6 and "DISTRIBUTION" in vol_tr) else 0.0
+    # Direction-aware P_Math calculator starting strictly from unbiased 50.0 prior (NOT 54.0!)
+    # Uses Volatility-Managed Orthogonal Alpha (`s_quant`) as primary quant signal.
+    def _eval_directional_p_math(target_dir: str) -> dict:
+        d_u = "SHORT" if str(target_dir).upper() == "SHORT" else "LONG"
+        d_sgn = 1.0 if d_u == "LONG" else -1.0
+        b_edge = max(-18.0, min(22.0, d_sgn * (s_quant - 50.0) * 0.90))
+        o_bon = max(-10.0, min(12.0, d_sgn * ofi_eff * 24.0))
+        h_bon = 6.0 if hurst_h >= 0.55 else (4.0 if hurst_h <= 0.44 else -3.0)
+        a_bon = 5.0 if _adx_14_val >= 25.0 else (2.5 if _adx_14_val >= 20.0 else (-3.0 if (0.0 < _adx_14_val < 14.0) else 0.0))
+        m_bon = 6.0 if ((d_u == "LONG" and "BULL" in daily_tr) or (d_u == "SHORT" and "BEAR" in daily_tr)) else (0.0 if "NEUTRAL" in daily_tr else -4.0)
+        if (d_u == "LONG" and _mtf_q_consensus == "ALIGNED_BULL") or (d_u == "SHORT" and _mtf_q_consensus == "ALIGNED_BEAR"):
+            m_bon += 3.0
+        elif (d_u == "LONG" and _mtf_q_consensus == "ALIGNED_BEAR") or (d_u == "SHORT" and _mtf_q_consensus == "ALIGNED_BULL"):
+            m_bon -= 3.0
+        n_bon = max(-4.0, min(4.0, d_sgn * (news_score - 50.0) * 0.14))
+        c_pen = 0.0
+        if d_u == "LONG" and ls_ratio > 2.6 and "DISTRIBUTION" in vol_tr:
+            c_pen = -10.0
+        elif d_u == "SHORT" and ls_ratio < 0.45 and "ACCUMULATION" in vol_tr:
+            c_pen = -10.0
 
-    # Orthogonal institutional alpha adjustment (strictly bounded [-8, +8]; 0.0 when source unavailable)
-    ortho_bonus = 0.0
-    if spot_perp_info.get("available"):
-        if math_dir == "LONG" and spot_perp_info.get("stealth_accumulation"):
-            ortho_bonus += 3.5
-        elif math_dir == "LONG" and spot_perp_info.get("leveraged_bull_trap"):
-            ortho_bonus -= 5.0
-        elif math_dir == "SHORT" and spot_perp_info.get("veto_short"):
-            ortho_bonus -= 4.0
-    if top_traders.get("available"):
-        if (math_dir == "LONG" and whale_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT") or (math_dir == "SHORT" and whale_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP"):
-            ortho_bonus += 3.0
-        elif (math_dir == "LONG" and whale_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP") or (math_dir == "SHORT" and whale_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT"):
-            ortho_bonus -= 4.5
-    if taker_info.get("available"):
-        _tk_tr = str(taker_info.get("taker_trend") or "")
-        if (math_dir == "LONG" and _tk_tr == "AGGRESSIVE_BUYING") or (math_dir == "SHORT" and _tk_tr == "AGGRESSIVE_SELLING"):
-            ortho_bonus += 2.5
-        elif (math_dir == "LONG" and _tk_tr == "AGGRESSIVE_SELLING") or (math_dir == "SHORT" and _tk_tr == "AGGRESSIVE_BUYING"):
-            ortho_bonus -= 2.5
-    if path_sig_info.get("available"):
-        if path_sig_info.get("flow_led_move"):
-            ortho_bonus += 2.0
-        elif path_sig_info.get("exhaustion_trap"):
-            ortho_bonus -= 3.0
-    if _global_radar_compact.get("available"):
-        if math_dir == "LONG" and _global_radar_compact.get("us_institutional_buying"):
-            ortho_bonus += 2.0
-        elif math_dir == "LONG" and _global_radar_compact.get("asia_retail_trap"):
-            ortho_bonus -= 2.5
-    ortho_bonus = round(max(-8.0, min(8.0, ortho_bonus)), 2)
+        ob = 0.0
+        if spot_perp_info.get("available"):
+            if d_u == "LONG" and spot_perp_info.get("stealth_accumulation"):
+                ob += 3.5
+            elif d_u == "LONG" and spot_perp_info.get("leveraged_bull_trap"):
+                ob -= 5.0
+            elif d_u == "SHORT" and spot_perp_info.get("veto_short"):
+                ob -= 4.0
+            elif d_u == "SHORT" and spot_perp_info.get("leveraged_bull_trap"):
+                ob += 3.0
+        if top_traders.get("available"):
+            if (d_u == "LONG" and whale_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT") or (d_u == "SHORT" and whale_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP"):
+                ob += 3.0
+            elif (d_u == "LONG" and whale_div == "WHALE_SHORT_VS_RETAIL_LONG_TRAP") or (d_u == "SHORT" and whale_div == "WHALE_ACCUMULATION_VS_RETAIL_SHORT"):
+                ob -= 4.5
+        if taker_info.get("available"):
+            _tk_tr = str(taker_info.get("taker_trend") or "")
+            if (d_u == "LONG" and _tk_tr == "AGGRESSIVE_BUYING") or (d_u == "SHORT" and _tk_tr == "AGGRESSIVE_SELLING"):
+                ob += 2.5
+            elif (d_u == "LONG" and _tk_tr == "AGGRESSIVE_SELLING") or (d_u == "SHORT" and _tk_tr == "AGGRESSIVE_BUYING"):
+                ob -= 2.5
+        if path_sig_info.get("available"):
+            if path_sig_info.get("flow_led_move"):
+                ob += 2.0
+            elif path_sig_info.get("exhaustion_trap"):
+                ob -= 3.0
+        if _global_radar_compact.get("available"):
+            if d_u == "LONG" and _global_radar_compact.get("us_institutional_buying"):
+                ob += 2.0
+            elif d_u == "LONG" and _global_radar_compact.get("asia_retail_trap"):
+                ob -= 2.5
+            elif d_u == "SHORT" and _global_radar_compact.get("asia_retail_trap"):
+                ob += 2.0
+            elif d_u == "SHORT" and _global_radar_compact.get("us_institutional_buying"):
+                ob -= 2.5
+        ob = round(max(-8.0, min(8.0, ob)), 2)
 
-    p_math_score = round(max(25.0, min(96.0, 54.0 + base_edge + ofi_bonus + hurst_bonus + adx_bonus + mtf_bonus + news_bonus + crowd_penalty + ortho_bonus)), 2)
+        raw_score = 50.0 + b_edge + o_bon + h_bon + a_bon + m_bon + n_bon + c_pen + ob
+        return {
+            "p_math": round(max(10.0, min(95.0, raw_score)), 2),
+            "base_edge": round(b_edge, 2),
+            "ofi_bonus": round(o_bon, 2),
+            "hurst_bonus": round(h_bon, 2),
+            "adx_bonus": round(a_bon, 2),
+            "mtf_bonus": round(m_bon, 2),
+            "news_bonus": round(n_bon, 2),
+            "ortho_bonus": ob,
+            "crowd_penalty": round(c_pen, 2),
+        }
+
+    _pm_long = _eval_directional_p_math("LONG")
+    _pm_short = _eval_directional_p_math("SHORT")
+    _pm_pref = _pm_long if math_dir == "LONG" else _pm_short
+    p_math_score = _pm_pref["p_math"]
+    ofi_bonus = _pm_pref["ofi_bonus"]
+    hurst_bonus = _pm_pref["hurst_bonus"]
+    mtf_bonus = _pm_pref["mtf_bonus"]
+    news_bonus = _pm_pref["news_bonus"]
+    ortho_bonus = _pm_pref["ortho_bonus"]
+    crowd_penalty = _pm_pref["crowd_penalty"]
 
     math_proof = {
         "p_math_pct": p_math_score,
+        "p_math_long_pct": _pm_long["p_math"],
+        "p_math_short_pct": _pm_short["p_math"],
         "preferred_direction": math_dir,
+        "s_quant": round(s_quant, 2),
+        "orthogonal_score": round(ortho_score, 2),
+        "orthogonal_direction_bias": ortho_dir_bias,
+        "vol_regime_scalar": round(vol_regime_scalar, 4),
+        "orthogonal_effective_rank": ortho_engine_res.get("effective_rank", 1.0),
+        "orthogonal_factors": ortho_engine_res.get("factor_zscores", {}),
         "hurst_exponent": round(hurst_h, 4),
         "hurst_interpretation": "PERSISTENT_TREND" if hurst_h > 0.55 else ("MEAN_REVERTING" if hurst_h < 0.45 else "RANDOM_WALK_NOISE"),
         "variance_ratio_q4": round(vr_q, 4),
@@ -2005,6 +2312,8 @@ def layer1_scanning(symbol: str):
         "taker_trend": taker_info.get("taker_trend", "UNAVAILABLE"),
         "rsi_15m": micro_15m.get("rsi_15m"),
         "dist_ema20_atr_15m": micro_15m.get("dist_ema20_atr_15m"),
+        "ofi_raw": round(float(ofi_info.get("ofi_raw", 0.0) or 0.0), 5),
+        "ofi_source": str(ofi_info.get("ofi_source", "none")),
         "obi_weighted_20": round(obi_20, 4),
         "obi_clean_spoof_filtered": spoof_info.get("obi_clean"),
         "obi_depth_100": round(float(ofi_info.get("obi_depth_100", obi_20) or 0), 4),
@@ -2024,10 +2333,12 @@ def layer1_scanning(symbol: str):
         "hmm_squeeze_score": hmm_info.get("squeeze_risk_score", 15.0),
         "options_dvol": options_info.get("dvol"),
         "options_vrp": options_info.get("vrp"),
+        "options_vrp_source": options_info.get("vrp_source", "unknown"),
         "options_skew_25d": options_info.get("skew_25d"),
         "options_surface": {
             "dvol": options_info.get("dvol"),
             "vrp": options_info.get("vrp"),
+            "vrp_source": options_info.get("vrp_source", "unknown"),
             "skew_25d": options_info.get("skew_25d"),
             "dealer_gamma_regime": options_info.get("dealer_gamma_regime", "UNKNOWN"),
         },
@@ -2058,7 +2369,7 @@ def layer1_scanning(symbol: str):
         "news_contribution_pts": round(news_bonus, 2),
         "ortho_contribution_pts": ortho_bonus,
         "crowd_trap_penalty_pts": round(crowd_penalty, 2),
-        "formula": "P_Math = clip(54 + BaseEdge_538 + OFI_Clean + Hurst + ADX + MTF_15m1H4H1D + News + Orthogonal_Alpha - Crowd_Trap)",
+        "formula": "P_Math(dir) = clip(50.0 + BaseEdge_Orthogonal(dir) + OFI_Clean(dir) + Hurst + ADX + MTF(dir) + News(dir) + OrthoModules(dir) - CrowdTrap(dir))",
     }
     data_1h["math_proof"] = math_proof
     data_1h["data_audit"] = data_audit
@@ -2313,6 +2624,16 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "btc_4h_pct": btc_ctx.get("btc_4h_pct"),
         "btc_12h_pct": btc_ctx.get("btc_12h_pct"),
         "qscore": (scan_data.get("quant_factors") or {}).get("composite_quant_score"),
+        "ortho_score": mp.get("orthogonal_score"),
+        "ortho_dir": mp.get("orthogonal_direction_bias"),
+        "vol_scalar": mp.get("vol_regime_scalar"),
+        "ortho_top_factors": dict(
+            sorted(
+                ((mp.get("orthogonal_factors") or {}).items()),
+                key=lambda kv: abs(float(kv[1] or 0.0)),
+                reverse=True,
+            )[:4]
+        ) if isinstance(mp.get("orthogonal_factors"), dict) and mp.get("orthogonal_factors") else None,
         "mtf_q": scan_data.get("mtf_quant_matrix"),
         "whale_ratio": mp.get("whale_position_ratio"),
         "whale_div": mp.get("whale_retail_divergence"),
@@ -2344,11 +2665,22 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "2-4 concrete confluences and calibrated probability_pct (65-88).\n"
         "- In MEAN_REVERT/sideways markets, DO NOT chase mid-range breakouts — only take MEAN_REVERSION_BOUNCE / "
         "SMC_LIQUIDITY_SWEEP / RSI_DIVERGENCE at extreme S/R.\n"
+        "- EMPIRICAL DESK EDGE (240D Binance OOS): Highest-expectancy setups are (1) MTF Extreme Dip/Spike Reversion "
+        "(buying deeply oversold 1H pullback with reversal confirmation inside HTF uptrend, or shorting overbought 1H spike "
+        "inside HTF downtrend) and (2) High-Volume Liquidation Wick Sweep rejections at key levels. Avoid chasing late 1H "
+        "breakouts or shallow mid-trend touches with poor RRR.\n"
         "- Treat AI_MEMORY as ADVISORY coaching to refine entry timing & SL placement. NEVER output NO_CLEAR_SETUP just because AI_MEMORY is COLD_START (0 trades) or has a small sample (<4 trades); only lower confidence modestly (-3 to -6 pts) if n>=4 shows weak history on the same setup.\n"
         "- ONLY output NO_CLEAR_SETUP (direction=NONE) when market is truly flat mid-range chop (ADX<18, RSI 42-58) or signals directly conflict.\n"
-        "Example JSON format: {\"setup_name\":\"TREND_CONTINUATION\",\"direction\":\"SHORT\","
-        "\"confluence_count\":3,\"confluences\":[\"STRONG_BEARISH EMA\",\"MACD bearish\",\"ADX 35 trend\"],"
-        "\"probability_pct\":76,\"explanation_id\":\"Tren turun terkonfirmasi EMA, MACD, dan ADX.\"}"
+        "Balanced example JSON formats (choose ONLY the direction supported by live data):\n"
+        "- LONG: {\"setup_name\":\"EMA_PULLBACK_ENTRY\",\"direction\":\"LONG\","
+        "\"confluence_count\":3,\"confluences\":[\"STRONG_BULLISH EMA\",\"OrthoScore bullish\",\"Positive OBI & CVD\"],"
+        "\"probability_pct\":74,\"explanation_id\":\"Pullback tren naik terkonfirmasi EMA, Orthogonal Alpha, dan orderflow.\"}\n"
+        "- SHORT: {\"setup_name\":\"TREND_CONTINUATION\",\"direction\":\"SHORT\","
+        "\"confluence_count\":3,\"confluences\":[\"STRONG_BEARISH EMA\",\"OrthoScore bearish\",\"ADX 32 trend\"],"
+        "\"probability_pct\":74,\"explanation_id\":\"Tren turun terkonfirmasi EMA, Orthogonal Alpha, dan ADX.\"}\n"
+        "- WAIT/NO_TRADE: {\"setup_name\":\"NO_CLEAR_SETUP\",\"direction\":\"NONE\","
+        "\"confluence_count\":0,\"confluences\":[],\"probability_pct\":50,"
+        "\"explanation_id\":\"Pasar choppy atau sinyal saling bertentangan — tunggu konfluensi lebih jelas.\"}"
     )
 
     mem_line = f"\nPast Trade Learning Memory: {memory_context}" if memory_context else ""
@@ -2394,7 +2726,7 @@ def predict_tp_time(current_price: float, take_profit: float,
     direction = "LONG" if take_profit >= current_price else "SHORT"
     tp_dist_pct = abs(take_profit - current_price) / current_price * 100.0
     sl_dist_pct = abs(stop_loss - current_price) / current_price * 100.0 if stop_loss else max(tp_dist_pct * 0.5, 0.8)
-    _tp1_r_fpt = float(((get_trading_config().get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
+    _tp1_r_fpt = float(((get_trading_config().get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 1.25)
     if tp1_price and tp1_price > 0:
         tp1_dist_pct = abs(tp1_price - current_price) / current_price * 100.0
     else:
@@ -2466,13 +2798,33 @@ def predict_tp_time(current_price: float, take_profit: float,
         rem_h = hrs % 24
         return f"{days}d {rem_h}h"
 
-    # 6. First-Passage Probability P(tau_TP < tau_SL) via Drift-Diffusion Peclet formula
-    p_math = float(mp.get("p_math_pct", 65.0) or 65.0) / 100.0
-    peclet = max(0.15, (p_math - 0.35) * 2.4 + (hurst_h - 0.50) * 2.0 + dir_sign * obi_20 * 0.8)
+    # 6. First-Passage Probability P(tau_TP < tau_SL) via exact analytical Drift-Diffusion Peclet formula
+    # ZERO artificial upward floors (no Peclet>=0.15, no FPT>=45%/38%!) so far/adverse targets report honest probabilities!
+    _dir_pm_key = "p_math_long_pct" if direction == "LONG" else "p_math_short_pct"
+    _pm_raw_fpt = mp.get(_dir_pm_key) if mp.get(_dir_pm_key) is not None else mp.get("p_math_pct", 50.0)
+    p_math = float(_pm_raw_fpt if _pm_raw_fpt is not None else 50.0) / 100.0
+    # Unbiased Peclet centered strictly at p_math=0.50 (positive drift > 0, zero drift = 0, adverse drift < 0)
+    hurst_drift_term = (hurst_h - 0.50) * 1.5 * (1.0 if p_math >= 0.50 else -1.0)
+    peclet = max(-8.0, min(8.0, (p_math - 0.50) * 4.0 + hurst_drift_term + dir_sign * obi_20 * 0.8))
+
+    def _exact_fpt_prob(pe: float, u_frac: float) -> float:
+        u_c = max(0.0, min(1.0, float(u_frac)))
+        if abs(pe) < 1e-5:
+            return u_c
+        # Numerically stable evaluation of (1 - exp(-pe * u)) / (1 - exp(-pe)) for both pe > 0 and pe < 0
+        if pe > 0.0:
+            num = 1.0 - _m.exp(-pe * u_c)
+            den = 1.0 - _m.exp(-pe)
+            return max(0.0, min(1.0, num / max(den, 1e-12)))
+        a_pe = -pe
+        num = _m.exp(a_pe * u_c) - 1.0
+        den = _m.exp(a_pe) - 1.0
+        return max(0.0, min(1.0, num / max(den, 1e-12)))
+
     u_tp1 = sl_dist_pct / max(sl_dist_pct + tp1_dist_pct, 1e-6)
     u_tp2 = sl_dist_pct / max(sl_dist_pct + tp_dist_pct, 1e-6)
-    p_fpt_tp1 = round(min(0.96, max(0.45, (1.0 - _m.exp(-2.2 * peclet * u_tp1)) / max(1.0 - _m.exp(-2.2 * peclet), 1e-6))) * 100.0, 1)
-    p_fpt_tp2 = round(min(0.92, max(0.38, (1.0 - _m.exp(-1.8 * peclet * u_tp2)) / max(1.0 - _m.exp(-1.8 * peclet), 1e-6))) * 100.0, 1)
+    p_fpt_tp1 = round(min(0.98, max(0.01, _exact_fpt_prob(peclet, u_tp1))) * 100.0, 1)
+    p_fpt_tp2 = round(min(0.95, max(0.01, _exact_fpt_prob(peclet, u_tp2))) * 100.0, 1)
 
     # 7. Build 8-step Trajectory Projection Cone for Bloomberg Terminal Visual Chart
     cone = []
@@ -2576,8 +2928,8 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
     _max_sl_cfg = float(_cfg_l3.get("max_sl_pct", 2.25) or 2.25)
     _min_rrr_cfg = float(_cfg_l3.get("min_risk_reward_ratio", 1.8) or 1.8)
     _sniper_l3 = _cfg_l3.get("sniper_75_mode") or {}
-    _tp1_r_l3 = float(_sniper_l3.get("tp1_lock_trigger_r", 0.90) or 0.90)
-    _tp2_r_l3 = float(_sniper_l3.get("tp2_runner_target_r", 2.00) or 2.00)
+    _tp1_r_l3 = float(_sniper_l3.get("tp1_lock_trigger_r", 1.25) or 1.25)
+    _tp2_r_l3 = float(_sniper_l3.get("tp2_runner_target_r", 2.25) or 2.25)
     safe_sl_pct = min(_max_sl_cfg - 0.05, max(atr_pct * 1.6, max(1.10, _min_sl_cfg)))
     safe_tp_pct = max(atr_pct * 3.2, safe_sl_pct * max(_min_rrr_cfg, _tp2_r_l3), 2.0)
     if direction == "LONG":
@@ -2646,11 +2998,42 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
             return fallback
 
     dir_sign = -1.0 if direction == "SHORT" else 1.0
+    if not result.get("order_type"):
+        result["order_type"] = "MAKER_FIRST_GTX"
+    _ord_type_l3 = str(result.get("order_type") or "MAKER_FIRST_GTX").upper().strip()
+    _is_immediate_exec = _ord_type_l3 != "LIMIT"
+
     ent_px = _num(result.get("entry_price"), 0.0)
     if ent_px <= 0.0:
         ent_px = _round_px(current_price)
     else:
         ent_px = _round_px(ent_px)
+
+    # Entry-Price Proximity Validation: reject wildly hallucinated entries (>5%) and snap/reject
+    # stale immediate-execution entries deviating > 1.5% OR > 1.0 * ATR from live price!
+    if current_price > 0.0 and ent_px > 0.0:
+        _entry_dev_pct = abs(ent_px - current_price) / current_price * 100.0
+        _atr_lim_pct = float(atr_pct) if (atr_pct and atr_pct > 0) else 1.5
+        _prox_limit_pct = min(1.5, _atr_lim_pct) if _is_immediate_exec else max(1.5, min(3.0, _atr_lim_pct * 1.5))
+        if _entry_dev_pct > 5.0:
+            result["action"] = "SKIP"
+            result["entry_proximity_rejected"] = True
+            result["llm_raw_entry_price"] = ent_px
+            result["reasoning"] = (
+                f"ENTRY_PROXIMITY_REJECT: LLM entry {_fmt_px(ent_px)} deviates {_entry_dev_pct:.2f}% "
+                f"from live price {_fmt_px(current_price)} (>5% hallucination guard)"
+            )
+            print(f"[ENTRY PROXIMITY REJECT] {symbol}: {result['reasoning']}", flush=True)
+        elif _is_immediate_exec and (_entry_dev_pct > 1.5 or _entry_dev_pct > _atr_lim_pct):
+            result["llm_raw_entry_price"] = ent_px
+            result["entry_snapped_to_live"] = True
+            print(
+                f"[ENTRY PROXIMITY] {symbol}: LLM entry {_fmt_px(ent_px)} deviates {_entry_dev_pct:.2f}% "
+                f"(>{_prox_limit_pct:.2f}% / 1.0*ATR) from live {_fmt_px(current_price)} -> snapped to live price",
+                flush=True,
+            )
+            ent_px = _round_px(current_price)
+
     result["entry_price"] = ent_px
 
     sl_px_cur = _num(result.get("stop_loss"), 0.0)
@@ -2659,11 +3042,9 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
     if tp2 <= 0 and tp1 > 0:
         tp2 = tp1
 
-    if not result.get("order_type"):
-        result["order_type"] = "MAKER_FIRST_GTX"
-    if str(result["order_type"]).upper() == "LIMIT" and not _num(result.get("limit_price"), 0.0):
+    if _ord_type_l3 == "LIMIT" and not _num(result.get("limit_price"), 0.0):
         result["limit_price"] = ent_px
-    elif str(result["order_type"]).upper() != "LIMIT":
+    elif _ord_type_l3 != "LIMIT":
         result["limit_price"] = ent_px
 
     # Preserve active Gear leverage (G1=20x, G2=12x, G3=8x)
@@ -2937,7 +3318,8 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
     mp_l5 = scan_data.get("math_proof") or market_data.get("math_proof") or {}
     _fz_l5 = float(mp_l5.get("funding_zscore_30d") or 0.0)
     ortho_l5 = (
-        f" WhaleDiv={mp_l5.get('whale_retail_divergence', 'N/A')}, Taker4h={mp_l5.get('taker_ratio_4h', 'N/A')}, "
+        f" OrthoScore={mp_l5.get('orthogonal_score', 'N/A')}({mp_l5.get('orthogonal_direction_bias', 'NEUTRAL')}, VolScale={mp_l5.get('vol_regime_scalar', 1.0)}), "
+        f"WhaleDiv={mp_l5.get('whale_retail_divergence', 'N/A')}, Taker4h={mp_l5.get('taker_ratio_4h', 'N/A')}, "
         f"FundZ30d={_fz_l5:+.2f}, SpotPerp={mp_l5.get('spot_perp_regime', 'N/A')}, "
         f"Path={mp_l5.get('path_causality', 'N/A')}, Spoof={mp_l5.get('spoof_side', 'NONE')}, "
         f"Macro={mp_l5.get('live_macro_regime', 'N/A')}."
@@ -3125,19 +3507,22 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         except Exception as exc:
             logger.warning("Gate 8 RRR check error: %s", exc)
 
-    # Gate 9: Quant score directional alignment veto (real 538-factor qscore spans ~35..65)
+    # Gate 9: Quantitative directional alignment veto (prefers Orthogonal Alpha score when available, fallback composite_quant_score)
     quant_matrix = scan_data.get("quant_factors") or market_data.get("quant_factors")
-    if quant_matrix and isinstance(quant_matrix, dict) and "composite_quant_score" in quant_matrix:
-        c_score = float(quant_matrix.get("composite_quant_score", 50.0) or 50.0)
+    _mp_g9 = scan_data.get("math_proof") or market_data.get("math_proof") or {}
+    _ortho_g9 = _mp_g9.get("orthogonal_score")
+    if _ortho_g9 is not None or (quant_matrix and isinstance(quant_matrix, dict) and "composite_quant_score" in quant_matrix):
+        c_score = float(_ortho_g9 if _ortho_g9 is not None else (quant_matrix.get("composite_quant_score", 50.0) or 50.0))
+        _g9_label = "Orthogonal Alpha" if _ortho_g9 is not None else "Quant Score"
         direction = result.get("direction", "NONE")
         _rsi_g9 = float(scan_data.get("rsi_14_1h", 50.0) or 50.0)
         _sw_g9 = str(((scan_data.get("smc") or {}).get("liquidity_sweep")) or "").upper()
         if direction == "LONG" and c_score < 42.0 and not (_rsi_g9 < 28.0 and "BULLISH" in _sw_g9):
             result["status"] = "REJECTED"
-            reasons.append(f"Quant Score {c_score:.1f}/100 bearish (<42) — tidak mendukung LONG")
+            reasons.append(f"{_g9_label} {c_score:.1f}/100 bearish (<42) — tidak mendukung LONG")
         elif direction == "SHORT" and c_score > 58.0 and not (_rsi_g9 > 72.0 and "BEARISH" in _sw_g9):
             result["status"] = "REJECTED"
-            reasons.append(f"Quant Score {c_score:.1f}/100 bullish (>58) — tidak mendukung SHORT")
+            reasons.append(f"{_g9_label} {c_score:.1f}/100 bullish (>58) — tidak mendukung SHORT")
 
     # Gate 10: SL corridor [min_sl_pct .. max_sl_pct] aligned strictly with HardRiskEngine (+0.02 tolerance, blocks zero prices!)
     min_sl = float(cfg.get("min_sl_pct", 0.90) or 0.90)
@@ -3160,6 +3545,24 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             elif sl_dist_pct < max(0.35, min_sl - 0.02):
                 result["status"] = "REJECTED"
                 reasons.append(f"SL distance {sl_dist_pct:.2f}% terlalu sempit di bawah koridor SOP ({min_sl}%) — rawan stop-hunt")
+        # Gate 10b: Entry-Price Proximity Guard against live mark/spot price for immediate execution setups
+        _live_px_g10 = float(
+            market_data.get("live_price")
+            or scan_data.get("live_price")
+            or market_data.get("current_price")
+            or scan_data.get("price")
+            or 0.0
+        )
+        _ord_t_g10 = str(result.get("order_type") or plan_result.get("order_type") or "MARKET").upper().strip()
+        if result.get("direction", "NONE") in ("LONG", "SHORT") and entry > 0 and _live_px_g10 > 0 and _ord_t_g10 != "LIMIT":
+            _dev_g10 = abs(entry - _live_px_g10) / _live_px_g10 * 100.0
+            _atr_g10 = float(scan_data.get("atr_pct") or market_data.get("atr_pct") or 1.5)
+            if _dev_g10 > 1.5 or (_atr_g10 > 0 and _dev_g10 > _atr_g10):
+                result["status"] = "REJECTED"
+                reasons.append(
+                    f"Entry price ${_fmt_px(entry)} menyimpang {_dev_g10:.2f}% dari live price ${_fmt_px(_live_px_g10)} "
+                    f"(batas 1.5% / 1.0*ATR={_atr_g10:.2f}%)"
+                )
     except Exception as exc:
         logger.warning("Gate 10 SL distance check error: %s", exc)
 
@@ -3207,7 +3610,12 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         ema_1h = str(scan_data.get("ema_trend_1h") or market_data.get("ema_trend") or "").upper()
         h4_tr = str(scan_data.get("h4_trend") or "").upper()
         daily_tr = str(scan_data.get("daily_trend") or "").upper()
-        c_q = float((quant_matrix or {}).get("composite_quant_score", 50.0) or 50.0)
+        _mp_12b = (market_data.get("math_proof") if isinstance(market_data, dict) else None) or {}
+        c_q = float(
+            _mp_12b.get("orthogonal_score")
+            if _mp_12b.get("orthogonal_score") is not None
+            else ((quant_matrix or {}).get("composite_quant_score", 50.0) or 50.0)
+        )
         rsi_1h = float(scan_data.get("rsi_14_1h", 50.0) or 50.0)
         liq_sw = str(((scan_data.get("smc") or {}).get("liquidity_sweep")) or "").upper()
         if direction == "LONG" and (("BEARISH" in ema_1h and "BEARISH" in daily_tr and c_q < 45.0) or ("BEARISH" in h4_tr and "BEARISH" in daily_tr and "BULL" not in ema_1h)):
@@ -3721,7 +4129,11 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
         _stat_reg_pre = str(_mp_pre.get("statistical_regime") or "NORMAL")
         try:
             from features.hmm_drift import extract_quant_feature_vector, load_episodic_memory
-            _pre_qvec = extract_quant_feature_vector(_mp_pre, scan_summary)
+            _pre_qvec = extract_quant_feature_vector(
+                _mp_pre,
+                scan_summary,
+                direction=str(_mp_pre.get("preferred_direction") or ""),
+            )
             _pre_ep = load_episodic_memory(feature_dim=len(_pre_qvec))
             if len(getattr(_pre_ep, "_vectors_list", [])) >= 12:
                 _pre_q = _pre_ep.query(_pre_qvec, regime=_stat_reg_pre)
@@ -3841,18 +4253,28 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 cfg_v2 = get_trading_config()
                 sniper_cfg = cfg_v2.get("sniper_75_mode", {})
                 mp = scan_summary.get("math_proof") or market_data.get("math_proof") or {}
-                p_math_pct = float(mp.get("p_math_pct", 50.0) or 50.0)
+                _fc_dir_v3 = str(final_call.get("direction") or setup_result.get("direction") or "").upper().strip()
+
+                # Direction-aware P_Math aligned strictly with `final_call["direction"]` (LONG vs SHORT)!
+                if _fc_dir_v3 == "LONG" and mp.get("p_math_long_pct") is not None:
+                    p_math_pct = float(mp["p_math_long_pct"])
+                elif _fc_dir_v3 == "SHORT" and mp.get("p_math_short_pct") is not None:
+                    p_math_pct = float(mp["p_math_short_pct"])
+                else:
+                    p_math_pct = float(mp.get("p_math_pct", 50.0) or 50.0)
+                mp["p_math_pct"] = round(p_math_pct, 2)
+                mp["p_math_direction"] = _fc_dir_v3 or str(mp.get("preferred_direction") or "")
 
                 fc_conf = final_call.get("confidence_score")
                 p_ai_pct = float(fc_conf) if fc_conf is not None else 50.0
 
-                # Hybrid Mathematical x AI Collaboration Score: S_Hybrid = 0.55 * P_Math + 0.45 * P_AI
+                # Hybrid Mathematical x AI Collaboration Score: S_Hybrid = 0.55 * P_Math(dir) + 0.45 * P_AI
                 s_hybrid_pct = round(0.55 * p_math_pct + 0.45 * p_ai_pct, 2)
                 raw_p = s_hybrid_pct / 100.0
 
                 # 3-Brain Neuro-Symbolic Stack (TabularMetaModel + EpisodicMarketMemory + LLM)
                 p_quant_ml = round(p_math_pct / 100.0, 4)
-                p_knn = round(max(0.45, min(0.92, (p_math_pct + p_ai_pct) / 200.0)), 4)
+                p_knn = round(max(0.15, min(0.92, (p_math_pct + p_ai_pct) / 200.0)), 4)
                 p_llm = round(p_ai_pct / 100.0, 4)
                 quant_feat_vec = None
                 knn_note = None
@@ -3863,19 +4285,19 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                         load_episodic_memory,
                         load_ensemble_weights,
                     )
-                    quant_feat_vec = extract_quant_feature_vector(mp, scan_summary)
-                    p_math_prior = round(max(0.15, min(0.92, p_math_pct / 100.0)), 4)
+                    quant_feat_vec = extract_quant_feature_vector(mp, scan_summary, direction=_fc_dir_v3)
+                    p_math_prior = round(max(0.10, min(0.92, p_math_pct / 100.0)), 4)
 
-                    # Brain 1: Bayesian sample-size-scaled shrinkage so small noisy streaks refine P_Math smoothly without hijacking it
+                    # Brain 1: Bayesian sample-size-scaled shrinkage (respects downward corrections cleanly!)
                     tab_model = load_tabular_meta_model(feature_dim=len(quant_feat_vec))
                     n_tab = int(getattr(tab_model, "n_updates", 0) or 0)
                     if n_tab >= 10:
                         p_tab_raw = float(tab_model.predict_proba(quant_feat_vec))
-                        p_tab_bounded = max(0.25, min(0.85, p_tab_raw)) if n_tab < 30 else max(0.15, min(0.90, p_tab_raw))
-                        w_tab = min(0.45, float(n_tab) / 60.0)
-                        p_quant_ml = round(max(0.15, min(0.92, w_tab * p_tab_bounded + (1.0 - w_tab) * p_math_prior)), 4)
+                        p_tab_bounded = max(0.10, min(0.88, p_tab_raw)) if n_tab < 30 else max(0.05, min(0.92, p_tab_raw))
+                        w_tab = min(0.55, float(n_tab) / 50.0)
+                        p_quant_ml = round(max(0.05, min(0.92, w_tab * p_tab_bounded + (1.0 - w_tab) * p_math_prior)), 4)
 
-                    # Brain 2: Laplace-shrunk Beta-Binomial k-NN prior (prior_weight=5.0 around P_Math) so memory guides, never nukes log-odds!
+                    # Brain 2: Laplace-shrunk Beta-Binomial k-NN prior (respects negative historical edge cleanly!)
                     ep_mem = load_episodic_memory(feature_dim=len(quant_feat_vec))
                     if len(getattr(ep_mem, "_vectors_list", [])) >= 12:
                         q_knn = ep_mem.query(quant_feat_vec, regime=mp.get("statistical_regime"))
@@ -3884,19 +4306,19 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                             p_knn_raw = float(q_knn["p_knn"])
                             prior_w = 5.0
                             p_knn_shrunk = (k_eff * p_knn_raw + prior_w * p_math_prior) / (k_eff + prior_w)
-                            p_knn = round(max(0.25, min(0.85, p_knn_shrunk)), 4)
+                            p_knn = round(max(0.10, min(0.88, p_knn_shrunk)), 4)
                             knn_note = q_knn.get("prompt_summary")
 
                     ens = load_ensemble_weights()
                     comb = ens.combine_probabilities(p_quant_ml=p_quant_ml, p_knn=p_knn, p_llm=p_llm)
-                    if isinstance(comb, dict) and comb.get("p_hybrid"):
+                    if isinstance(comb, dict) and comb.get("p_hybrid") is not None:
                         raw_p = float(comb["p_hybrid"])
                 except Exception:
                     try:
                         from ai.hybrid_ensemble import NeuroSymbolicEnsemble
                         ens = NeuroSymbolicEnsemble()
                         comb = ens.combine_probabilities(p_quant_ml=p_quant_ml, p_knn=p_knn, p_llm=p_llm)
-                        if isinstance(comb, dict) and comb.get("p_hybrid"):
+                        if isinstance(comb, dict) and comb.get("p_hybrid") is not None:
                             raw_p = float(comb["p_hybrid"])
                     except Exception as ens_exc:
                         logger.warning("Fallback NeuroSymbolicEnsemble failed: %s", ens_exc)
@@ -3905,34 +4327,41 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 if knn_note:
                     mp["episodic_knn_note"] = knn_note
 
+                # PAVA Isotonic Calibration — downward probability corrections are GENUINELY RESPECTED (NO _conf_floor!)
                 cal_p = round(raw_p, 4)
                 try:
                     from features.hmm_drift import load_calibrator
                     _cal_obj = load_calibrator()
-                    # Require >= 15 real outcomes before PAVA isotonic regression shifts raw_p (avoids noisy step-drops on tiny samples)
                     if getattr(_cal_obj, "_is_fitted", False) and len(getattr(_cal_obj, "history_y", [])) >= 15:
-                        _cal_iso = _cal_obj.calibrate_prob(raw_p)
-                        _w_cal = min(0.45, len(_cal_obj.history_y) / 45.0)
-                        cal_p = round((1.0 - _w_cal) * raw_p + _w_cal * _cal_iso, 4)
+                        _cal_iso = float(_cal_obj.calibrate_prob(raw_p))
+                        _w_cal = min(0.60, len(_cal_obj.history_y) / 40.0)
+                        cal_p = round(max(0.01, min(0.99, (1.0 - _w_cal) * raw_p + _w_cal * _cal_iso)), 4)
                 except Exception as cal_exc:
                     logger.warning("Calibrator loading/evaluation failed: %s", cal_exc)
 
                 _min_p_cfg = float(sniper_cfg.get("min_calibrated_p_tp1", 0.70))
                 conformal_ok = True
-                conformal_set = ["WIN"]
+                # None = conformal filter disabled; [] = conformal enabled AND returned empty/uncertain set (fail-closed!)
+                conformal_set = None
                 try:
                     if bool(sniper_cfg.get("conformal_enabled", False)):
+                        conformal_set = []
                         from features.hmm_drift import load_conformal_filter
                         sg = load_conformal_filter(alpha_target=float(sniper_cfg.get("conformal_alpha_target", 0.18)))
                         _c_ok, _c_reason, _c_info = sg.evaluate_gate(cal_p)
-                        # Preserve empty set [] explicitly — NEVER turn empty-set ambiguity into fake ["WIN"]!
                         conformal_set = list(_c_info["prediction_set"]) if isinstance(_c_info, dict) and "prediction_set" in _c_info else []
-                        conformal_ok = bool(_c_ok)
+                        conformal_ok = bool(_c_ok) and (len(conformal_set) > 0)
                         if not conformal_ok and final_call.get("status") == "APPROVED":
                             final_call["status"] = "REJECTED"
-                            final_call["final_reason"] = f"{final_call.get('final_reason', '')} [CONFORMAL VETO: {_c_reason or 'AMBIGUOUS_SET'}]"
+                            final_call["final_reason"] = f"{final_call.get('final_reason', '')} [CONFORMAL VETO: {_c_reason or 'EMPTY_OR_AMBIGUOUS_SET'}]"
                 except Exception as conf_exc:
                     logger.warning("Conformal filter evaluation failed: %s", conf_exc)
+                    if bool(sniper_cfg.get("conformal_enabled", False)):
+                        conformal_ok = False
+                        conformal_set = []
+                        if final_call.get("status") == "APPROVED":
+                            final_call["status"] = "REJECTED"
+                            final_call["final_reason"] = f"{final_call.get('final_reason', '')} [CONFORMAL VETO: FAIL_CLOSED_ERROR]"
 
                 # T3.15 / C6 Fix: Dynamic Funding & Macro Shock Shield expects epoch MILLISECONDS (int(time.time()*1000))
                 macro_shield = {"blocked": False, "block_new_entries": False, "reason": "CLEAR"}
@@ -3951,10 +4380,10 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 except Exception as macro_exc:
                     logger.warning("Macro shield check failed: %s", macro_exc)
 
-                # Gate 13: Hybrid Math x AI x First-Passage Time Sniper Veto
+                # Gate 13: Hybrid Math x AI x Calibrated Meta-Label x First-Passage Time Sniper Veto
                 if final_call.get("status") == "APPROVED":
                     _tp_pred_check = plan_result.get("tp_time_prediction") or {}
-                    _p_tp1_sl = float(_tp_pred_check.get("p_hit_tp1_before_sl_pct", 80.0) or 80.0)
+                    _p_tp1_sl = float(_tp_pred_check.get("p_hit_tp1_before_sl_pct", 50.0) or 50.0)
                     _pref_dir = str(mp.get("preferred_direction", "")).upper()
                     _fc_dir = str(final_call.get("direction", "")).upper()
                     _obi20 = float(mp.get("obi_weighted_20", 0.0) or 0.0)
@@ -3963,41 +4392,45 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     sniper_min_hybrid = min(min_conf_gate, float(sniper_cfg.get("min_hybrid_pct", 65.0) or 65.0))
                     _veto_reasons = []
                     if p_math_pct < sniper_min_math:
-                        _veto_reasons.append(f"P_Math {p_math_pct:.1f}% < {sniper_min_math:.0f}% (bukti matematika belum cukup kuat)")
+                        _veto_reasons.append(f"P_Math({ _fc_dir or 'DIR' }) {p_math_pct:.1f}% < {sniper_min_math:.0f}% (bukti matematika belum cukup kuat)")
                     if s_hybrid_pct < sniper_min_hybrid:
                         _veto_reasons.append(f"S_Hybrid {s_hybrid_pct:.1f}% < {sniper_min_hybrid:.0f}% (kolaborasi Math+AI di bawah ambang Sniper)")
+                    if cal_p < _min_p_cfg:
+                        _veto_reasons.append(f"Calibrated P_win {cal_p:.3f} < min_calibrated_p_tp1 {_min_p_cfg:.3f} (3-Brain ML/PAVA meta-label rejection)")
                     fpt_min_p = float(sniper_cfg.get("min_first_passage_pct", 58.0) or 58.0)
                     if _p_tp1_sl < fpt_min_p:
                         _veto_reasons.append(f"First-Passage P(TP1<SL) {_p_tp1_sl:.1f}% < {fpt_min_p:.0f}%")
-                    _c_score_g13 = float(((scan_summary.get("quant_factors") or {}).get("composite_quant_score", 50.0)) or 50.0)
-                    # Signed directional conflict: block LONG only when OFI/QScore is genuinely BEARISH (and SHORT only when BULLISH!)
+                    _q_ref_g13 = (
+                        mp.get("orthogonal_score")
+                        if mp.get("orthogonal_score") is not None
+                        else ((scan_summary.get("quant_factors") or {}).get("composite_quant_score", 50.0))
+                    )
+                    _c_score_g13 = float(_q_ref_g13 if _q_ref_g13 is not None else 50.0)
+                    # Signed directional conflict: block LONG only when OFI/Alpha is genuinely BEARISH (and SHORT only when BULLISH!)
                     _signed_conflict = (
                         (_fc_dir == "LONG" and (_obi20 < -0.12 or _c_score_g13 <= 46.0))
                         or (_fc_dir == "SHORT" and (_obi20 > 0.12 or _c_score_g13 >= 54.0))
                     )
                     if _pref_dir in ("LONG", "SHORT") and _fc_dir in ("LONG", "SHORT") and _pref_dir != _fc_dir and _signed_conflict:
-                        _veto_reasons.append(f"Konflik arah AI ({_fc_dir}) vs Matematika ({_pref_dir}, QScore={_c_score_g13:.1f}, OFI={_obi20:+.2f})")
+                        _veto_reasons.append(f"Konflik arah AI ({_fc_dir}) vs Matematika ({_pref_dir}, Alpha={_c_score_g13:.1f}, OFI={_obi20:+.2f})")
                     if _veto_reasons:
                         final_call["status"] = "REJECTED"
                         final_call["final_reason"] = f"{final_call.get('final_reason', '')} [SNIPER MATH VETO: {'; '.join(_veto_reasons)}]"
 
-                _tp_pred_for_ptp1 = plan_result.get("tp_time_prediction") or {}
-                _p_tp1_fp_raw = float(_tp_pred_for_ptp1.get("p_hit_tp1_before_sl_pct", 0.0) or 0.0)
-                _conf_floor = max(raw_p, s_hybrid_pct / 100.0)
-                if _p_tp1_fp_raw > 0.0:
-                    _p_tp1_est = round(max(cal_p, _conf_floor, min(0.95, 0.50 * max(cal_p, _conf_floor) + 0.50 * (_p_tp1_fp_raw / 100.0))), 4)
-                else:
-                    _p_tp1_est = round(max(cal_p, _conf_floor), 4)
+                # Keep p_tp1 aligned 1:1 with calibrated probability (First-Passage >=58% is already enforced
+                # independently at Gate 13 above; blending a 58% metric 50/50 into a 65% gate caused post-Committee vetoes).
+                _p_tp1_est = round(max(0.01, min(0.95, cal_p)), 4)
 
                 mp["p_ai_pct"] = round(p_ai_pct, 2)
                 mp["s_hybrid_pct"] = round(s_hybrid_pct, 2)
                 final_call["math_score_pct"] = p_math_pct
                 final_call["ai_score_pct"] = p_ai_pct
                 final_call["hybrid_score_pct"] = s_hybrid_pct
-                final_call["confidence_score"] = int(round(s_hybrid_pct))
-                final_call["calibrated_prob"] = round(max(cal_p, _conf_floor), 4)
+                final_call["confidence_score"] = int(round(cal_p * 100.0))
+                final_call["raw_confidence"] = round(raw_p, 4)
+                final_call["calibrated_prob"] = round(cal_p, 4)
                 final_call["p_tp1"] = _p_tp1_est
-                final_call["p_hybrid"] = round(max(raw_p, _conf_floor), 4)
+                final_call["p_hybrid"] = round(raw_p, 4)
                 final_call["conformal_set"] = conformal_set
                 final_call["macro_shield"] = macro_shield
                 final_call["neuro_symbolic_3brain"] = {
@@ -4007,17 +4440,19 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                     "brain2_episodic_knn_prob_pct": round(p_knn * 100.0, 1),
                     "brain3_llm_meta_prob": p_llm,
                     "brain3_llm_prob_pct": round(p_llm * 100.0, 1),
+                    "raw_confidence": round(raw_p, 4),
                     "hybrid_bayesian_prob": round(raw_p, 4),
                     "hybrid_linear_score_pct": s_hybrid_pct,
                     "calibrated_pava_prob": round(cal_p, 4),
+                    "min_calibrated_p_tp1": _min_p_cfg,
                     "conformal_prediction_set": conformal_set,
-                    "formula": "S_Hybrid = 0.55*P_Math + 0.45*P_AI | logit(P_3Brain) = w_ML*logit(P_Math) + w_kNN*logit(P_kNN) + w_LLM*logit(P_AI)"
+                    "formula": "S_Hybrid = 0.55*P_Math(dir) + 0.45*P_AI | logit(P_3Brain) = w_ML*logit(P_ML) + w_kNN*logit(P_kNN) + w_LLM*logit(P_AI) -> PAVA(raw_confidence)"
                 }
                 final_call["sniper_75_plan"] = {
                     "enabled": bool(sniper_cfg.get("enabled", True)),
-                    "scratch_guard_r": float(sniper_cfg.get("stage0_be_trigger_r", 0.65)),
-                    "tp1_lock_trigger_r": float(sniper_cfg.get("tp1_lock_trigger_r", 0.90)),
-                    "sl_lock_after_tp1_r": float(sniper_cfg.get("sl_lock_after_tp1_r", 0.35)),
+                    "scratch_guard_r": float(sniper_cfg.get("stage0_be_trigger_r", 1.00)),
+                    "tp1_lock_trigger_r": float(sniper_cfg.get("tp1_lock_trigger_r", 1.25)),
+                    "sl_lock_after_tp1_r": float(sniper_cfg.get("sl_lock_after_tp1_r", 0.55)),
                     "tp2_runner_r": float(sniper_cfg.get("tp2_runner_target_r", sniper_cfg.get("tp2_runner_r", 2.00))),
                 }
                 final_call["tp_time_prediction"] = plan_result.get("tp_time_prediction")
@@ -4036,7 +4471,7 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None):
                 _dir_str = str(final_call.get("direction") if final_call.get("direction") in ("LONG", "SHORT") else plan_result.get("action", "LONG")).upper()
                 _d_sign = -1.0 if _dir_str == "SHORT" else 1.0
                 _sl_d_abs = abs(_entry_px - _sl_px) if (_entry_px > 0 and _sl_px > 0) else (_entry_px * 0.012)
-                _tp1_r_proj = float(sniper_cfg.get("tp1_lock_trigger_r", 0.90) or 0.90)
+                _tp1_r_proj = float(sniper_cfg.get("tp1_lock_trigger_r", 1.25) or 1.25)
                 if _entry_px > 0 and _tp2_px > 0 and (_tp1_px <= 0 or abs(_tp2_px - _tp1_px) < max(1e-8, _entry_px * 0.0015)):
                     _tp1_px = round(_entry_px + _d_sign * _tp1_r_proj * _sl_d_abs, 6)
                 _lev = float(plan_result.get("leverage") or final_call.get("leverage") or FIXED_LEVERAGE or 20)

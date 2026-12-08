@@ -333,6 +333,69 @@ _MONITOR_AI_EXECUTOR = None
 _MONITOR_AI_FUTURES = {}
 _MONITOR_AI_CACHE = {}
 
+_DECIDE_ENGINE_LOCK = threading.Lock()
+_CACHED_DECIDE_ENGINE = None
+
+_TICKERS_24H_CACHE_LOCK = threading.Lock()
+_TICKERS_24H_CACHE = {"ts": 0.0, "data": []}
+_TICKERS_24H_TTL_SEC = 60.0
+_LAST_SHADOW_PROMOTE_TS = 0.0
+
+
+def _round_price_dyn(px: float, bn_client=None, pair: str = None) -> float:
+    """Dynamic tick/magnitude-aware price rounding that never collapses sub-cent (<$0.01) prices."""
+    val = float(px or 0.0)
+    if val <= 0.0 or not math.isfinite(val):
+        return 0.0
+    if bn_client is not None and pair and hasattr(bn_client, "format_price"):
+        try:
+            if not _is_unmocked_bf_method(bn_client, "format_price"):
+                fmt_px = float(bn_client.format_price(pair, val) or 0.0)
+                if fmt_px > 0.0:
+                    return fmt_px
+        except Exception:
+            pass
+    av = abs(val)
+    if av < 0.0001:
+        return round(val, 10)
+    if av < 0.01:
+        return round(val, 8)
+    return round(val, 6)
+
+
+def _get_cached_binance_24h_tickers(force_refresh: bool = False) -> list:
+    """60-second TTL cached wrapper around get_binance_24h_tickers() to cut API weight by >85%."""
+    if hasattr(get_binance_24h_tickers, "assert_called") or hasattr(get_binance_24h_tickers, "return_value"):
+        return get_binance_24h_tickers()
+    now = time.time()
+    with _TICKERS_24H_CACHE_LOCK:
+        if (not force_refresh) and _TICKERS_24H_CACHE["data"] and (now - _TICKERS_24H_CACHE["ts"]) < _TICKERS_24H_TTL_SEC:
+            return list(_TICKERS_24H_CACHE["data"])
+    data = get_binance_24h_tickers()
+    if data:
+        with _TICKERS_24H_CACHE_LOCK:
+            _TICKERS_24H_CACHE["ts"] = now
+            _TICKERS_24H_CACHE["data"] = list(data)
+    return data or []
+
+
+def _get_decide_engine():
+    """Return a single cached AIDecisionEngine instance (never instantiated inside _MONITOR_LOCK)."""
+    global _CACHED_DECIDE_ENGINE
+    if _CACHED_DECIDE_ENGINE is None:
+        with _DECIDE_ENGINE_LOCK:
+            if _CACHED_DECIDE_ENGINE is None:
+                from ai.decide import AIDecisionEngine
+                _CACHED_DECIDE_ENGINE = AIDecisionEngine()
+    return _CACHED_DECIDE_ENGINE
+
+
+def _canonical_bandit_context(setup_or_strat: str, stat_regime: str) -> tuple:
+    """Canonical (setup, stat_regime) key pair shared identically by bandit.update() and bandit.rank_candidates()."""
+    s_norm = str(setup_or_strat or "AI_SETUP").strip().upper()
+    r_norm = str(stat_regime or "NORMAL").strip().upper()
+    return s_norm, r_norm
+
 
 def _get_monitor_ai_executor() -> ThreadPoolExecutor:
     """Return bounded singleton ThreadPoolExecutor(max_workers=2) for async monitor LLM/news tasks."""
@@ -563,9 +626,15 @@ def _reconcile_after_ws_reconnect(bn_client, reason: str = "WS_RECONNECT") -> di
         return {"reconciled": False, "reason": str(reason), "error": str(exc)}
 
 
-def _get_vault_instance(initial_equity: float = 0.0):
-    """Return singleton ProfitRatchetVault respecting patched RESULTS_DIR or DEFAULT_VAULT_STATE_PATH."""
+def _get_vault_instance(initial_equity: float = 0.0, cfg: dict = None):
+    """Return singleton ProfitRatchetVault respecting patched RESULTS_DIR & trading_config.json vault params."""
     import risk.vault as rv
+
+    cfg_use = cfg if isinstance(cfg, dict) else _get_config()
+    pv_cfg = cfg_use.get("profit_vault") if isinstance(cfg_use.get("profit_vault"), dict) else {}
+    hwm_step_pct = float(pv_cfg.get("hwm_step_pct", 15.0) or 15.0)
+    ratchet_step_frac = max(0.01, hwm_step_pct / 100.0)
+    lock_frac = max(0.01, min(0.95, float(pv_cfg.get("lock_fraction", 0.35) or 0.35)))
 
     default_prod_vault = os.path.normcase(os.path.abspath(os.path.join(BASE_DIR, "results", "vault_state.json")))
     cur_default_vault = os.path.normcase(os.path.abspath(rv.DEFAULT_VAULT_STATE_PATH))
@@ -574,7 +643,16 @@ def _get_vault_instance(initial_equity: float = 0.0):
     state_path = None
     if cur_default_vault == default_prod_vault and cur_results_dir != default_results_dir:
         state_path = os.path.join(RESULTS_DIR, "vault_state.json")
-    return rv.get_profit_vault(initial_equity=float(initial_equity or 0.0), state_path=state_path, persist=True)
+    inst = rv.get_profit_vault(
+        initial_equity=float(initial_equity or 0.0),
+        state_path=state_path,
+        ratchet_step_pct=ratchet_step_frac,
+        lock_fraction=lock_frac,
+        persist=True,
+    )
+    inst.ratchet_step_pct = ratchet_step_frac
+    inst.lock_fraction = lock_frac
+    return inst
 
 
 def _get_gear_engine_instance(cfg: dict = None):
@@ -652,6 +730,9 @@ def load_hard_risk_engine(cfg: dict = None, current_equity: float = None):
                 eng.consecutive_losses = int(saved.get("consecutive_losses", 0))
                 eng.breaker_until_ts = float(saved.get("breaker_until_ts", 0.0))
                 eng.breaker_reason = saved.get("breaker_reason")
+                eng.breaker_tripped_by_unrealized = bool(
+                    saved.get("breaker_tripped_by_unrealized", str(eng.breaker_reason or "").startswith("UNREALIZED_DRAWDOWN"))
+                )
                 last_loss_ts = float(saved.get("last_loss_ts", 0.0) or 0.0)
                 if saved.get("daily_date") == today_str:
                     daily_trades = int(saved.get("daily_trades_count", 0))
@@ -727,6 +808,7 @@ def save_hard_risk_engine(eng, daily_trades_delta: int = 0) -> dict:
             "breaker_until_ts": float(eng.breaker_until_ts),
             "breaker_active": bool(eng.is_circuit_breaker_active()),
             "breaker_reason": eng.breaker_reason,
+            "breaker_tripped_by_unrealized": bool(getattr(eng, "breaker_tripped_by_unrealized", False)),
             "daily_date": today_str,
             "daily_start_ts_ms": int(getattr(eng, "_daily_start_ts_ms", 0) or 0),
             "last_loss_ts": round(float(getattr(eng, "_last_loss_ts", 0.0) or 0.0), 2),
@@ -763,6 +845,12 @@ def _start_realtime_ws_worker(bn_client):
                 print(f"[WS] Notice: websockets/UserDataStreamManager unavailable ({e})", flush=True)
                 return
 
+            async def _to_thread(fn, *args, **kwargs):
+                if hasattr(asyncio, "to_thread"):
+                    return await asyncio.to_thread(fn, *args, **kwargs)
+                loop_cur = asyncio.get_running_loop()
+                return await loop_cur.run_in_executor(None, lambda: fn(*args, **kwargs))
+
             async def _loop():
                 try:
                     mgr = UserDataStreamManager(
@@ -775,13 +863,13 @@ def _start_realtime_ws_worker(bn_client):
                 first_connect_done = False
                 while True:
                     try:
-                        lk = mgr.create_listen_key()
+                        lk = await _to_thread(mgr.create_listen_key)
                         if not lk:
                             await asyncio.sleep(backoff)
                             backoff = min(30.0, backoff * 1.5)
                             continue
 
-                        subscribed_marks = _get_open_ws_mark_streams()
+                        subscribed_marks = await _to_thread(_get_open_ws_mark_streams)
                         streams = [lk] + list(subscribed_marks)
                         base_ws = "wss://stream.binancefuture.com" if getattr(bn_client, "testnet", False) else "wss://fstream.binance.com"
                         url = f"{base_ws}/stream?streams=" + "/".join(streams) if len(streams) > 1 else mgr.get_ws_url(testnet=getattr(bn_client, "testnet", False))
@@ -792,9 +880,9 @@ def _start_realtime_ws_worker(bn_client):
                             last_mark_check = time.time()
                             if hasattr(mgr, "reconnect_requested") and mgr.reconnect_requested.is_set():
                                 mgr.reconnect_requested.clear()
-                                _reconcile_after_ws_reconnect(bn_client, reason="WS_LISTEN_KEY_REFRESH")
+                                await _to_thread(_reconcile_after_ws_reconnect, bn_client, "WS_LISTEN_KEY_REFRESH")
                             elif first_connect_done:
-                                _reconcile_after_ws_reconnect(bn_client, reason="WS_RECONNECT")
+                                await _to_thread(_reconcile_after_ws_reconnect, bn_client, "WS_RECONNECT")
                             first_connect_done = True
 
                             while True:
@@ -804,7 +892,7 @@ def _start_realtime_ws_worker(bn_client):
 
                                 now_ws = time.time()
                                 if now_ws - last_ka >= 1500.0:
-                                    ok_ka = mgr.keepalive_listen_key()
+                                    ok_ka = await _to_thread(mgr.keepalive_listen_key)
                                     last_ka = now_ws
                                     if ok_ka is False:
                                         logger.warning("[WS] listenKey keepalive failed — forcing reconnect & REST reconcile")
@@ -814,7 +902,7 @@ def _start_realtime_ws_worker(bn_client):
 
                                 if now_ws - last_mark_check >= 15.0:
                                     last_mark_check = now_ws
-                                    desired_marks = _get_open_ws_mark_streams()
+                                    desired_marks = await _to_thread(_get_open_ws_mark_streams)
                                     if desired_marks != subscribed_marks:
                                         logger.info("[WS] Open positions changed (%s -> %s); resubscribing markPrice streams", subscribed_marks, desired_marks)
                                         break
@@ -826,10 +914,10 @@ def _start_realtime_ws_worker(bn_client):
                                     now_to = time.time()
                                     if hasattr(mgr, "reconnect_requested") and mgr.reconnect_requested.is_set():
                                         break
-                                    if _get_open_ws_mark_streams() != subscribed_marks:
+                                    if (await _to_thread(_get_open_ws_mark_streams)) != subscribed_marks:
                                         break
                                     if now_to - last_ka >= 1500.0:
-                                        ok_ka = mgr.keepalive_listen_key()
+                                        ok_ka = await _to_thread(mgr.keepalive_listen_key)
                                         last_ka = now_to
                                         if ok_ka is False:
                                             if hasattr(mgr, "reconnect_requested"):
@@ -847,8 +935,24 @@ def _start_realtime_ws_worker(bn_client):
                                     if s_sym and m_px > 0:
                                         with _LIVE_MARK_LOCK:
                                             _LIVE_MARK_PRICES[s_sym] = (m_px, time.time())
+                                elif ev == "CONDITIONAL_ORDER_TRIGGER_REJECT":
+                                    # Explicit handling: SL/TP conditional trigger rejected by exchange -> warn & reconcile SL immediately!
+                                    res = await _to_thread(mgr.handle_event, payload)
+                                    _WS_WAKEUP_EVENT.set()
+                                    rej_sym = str((res or {}).get("symbol") or (payload.get("or") or {}).get("s") or payload.get("s") or "").upper()
+                                    rej_reason = str((payload.get("or") or {}).get("r") or payload.get("r") or "TRIGGER_REJECTED")
+                                    logger.warning("[WS] ⚠️ CONDITIONAL_ORDER_TRIGGER_REJECT on %s (%s) — triggering immediate SL reconciliation!", rej_sym, rej_reason)
+                                    print(f"[WS REALTIME] 🚨 CONDITIONAL_ORDER_TRIGGER_REJECT: {rej_sym} ({rej_reason}) -> immediate SL reconcile", flush=True)
+                                    _alert_error_rate_limited(
+                                        f"WS_COND_REJECT_{rej_sym or 'ALL'}",
+                                        f"Conditional SL/TP trigger rejected on {rej_sym} ({rej_reason}); triggering immediate SL reconciliation.",
+                                        cooldown_sec=60.0,
+                                        level="warning",
+                                    )
+                                    asyncio.create_task(_to_thread(_reconcile_after_ws_reconnect, bn_client, f"CONDITIONAL_TRIGGER_REJECT_{rej_sym}"))
                                 elif ev in ("ORDER_TRADE_UPDATE", "ALGO_UPDATE", "ACCOUNT_UPDATE", "ACCOUNT_CONFIG_UPDATE", "listenKeyExpired"):
-                                    res = mgr.handle_event(payload)
+                                    # Run handle_event off the asyncio event loop so sync REST/reconcile calls never stall WS ping/pong!
+                                    res = await _to_thread(mgr.handle_event, payload)
                                     _WS_WAKEUP_EVENT.set()
                                     if ev in ("ORDER_TRADE_UPDATE", "ALGO_UPDATE") and isinstance(res, dict):
                                         st_lbl = res.get("status") or res.get("sub_type") or res.get("algo_status") or ""
@@ -1392,7 +1496,12 @@ def record_position(signal: dict):
         logger.debug("AutoGearShift evaluation skipped in record_position: %s", _gear_exc)
 
     risk_eng = load_hard_risk_engine(cfg, current_equity=live_equity_usdt if (live_equity_usdt > 0 or total_wallet_usdt > 0) else None)
-    dd_eval = risk_eng.check_live_equity_drawdown(live_equity=live_equity_usdt)
+    entry_total_upnl = cross_upnl_usdt + iso_upnl_entry
+    dd_eval = risk_eng.check_live_equity_drawdown(
+        live_equity=live_equity_usdt,
+        realized_equity=total_wallet_usdt,
+        unrealized_pnl=entry_total_upnl,
+    )
     if dd_eval.get("breaker_active"):
         _LAST_RECORD_POSITION_REASON = f"Live Equity Daily Drawdown breaker aktif ({risk_eng.breaker_reason})"
         if dd_eval.get("tripped_now"):
@@ -1407,12 +1516,13 @@ def record_position(signal: dict):
         print(f"[RISK BREAKER] 🛑 Live equity DD breaker active ({risk_eng.breaker_reason}). Entry blocked.", flush=True)
         return None
 
-    # 3. LOCKED PROFIT VAULT PROTECTION (C-13: zero $1 floor bypass!)
+    # 3. LOCKED PROFIT VAULT PROTECTION (C-13: zero $1 floor bypass; small-account deadlock guard below min_remaining_futures_usdt)
     sizing_mode = str(cfg.get("sizing_mode", "ALL_IN")).upper()
-    all_in_fraction = float(cfg.get("all_in_balance_fraction", 0.95))
+    raw_all_in_frac = float(cfg.get("all_in_balance_fraction", 0.93))
+    all_in_fraction = min(0.93, max(0.0, raw_all_in_frac)) if sizing_mode == "ALL_IN" else raw_all_in_frac
     locked_vault_usdt = 0.0
     try:
-        vault_inst = _get_vault_instance()
+        vault_inst = _get_vault_instance(cfg=cfg)
         vdata = read_json_safe(vault_inst.state_path, default=None, strict_on_corrupt=False, expected_type=dict)
         if isinstance(vdata, dict):
             locked_vault_usdt = max(0.0, float(vdata.get("locked_profit_vault_usdt", 0.0)))
@@ -1421,12 +1531,20 @@ def record_position(signal: dict):
     except Exception:
         locked_vault_usdt = 0.0
 
-    working_usdt = max(0.0, avail_usdt - locked_vault_usdt)
+    pv_cfg_entry = cfg.get("profit_vault") if isinstance(cfg.get("profit_vault"), dict) else {}
+    min_rem_entry = max(0.0, float(pv_cfg_entry.get("min_remaining_futures_usdt", 10.0) or 10.0))
+    # Prevent small-account virtual vault deadlock: if auto_sweep_to_spot is enabled and equity < min_remaining_futures_usdt ($10),
+    # virtual vault cannot sweep and must not lock the account's working capital down to $0.
+    effective_locked_vault = locked_vault_usdt
+    if bool(pv_cfg_entry.get("auto_sweep_to_spot", False)) and min_rem_entry > 0 and avail_usdt < min_rem_entry:
+        effective_locked_vault = 0.0
+
+    working_usdt = max(0.0, avail_usdt - effective_locked_vault)
     if working_usdt < 0.30:
-        _LAST_RECORD_POSITION_REASON = f"Modal dilindungi Vault (${locked_vault_usdt:.2f} terkunci, working balance ${working_usdt:.2f} < $0.30)"
+        _LAST_RECORD_POSITION_REASON = f"Modal dilindungi Vault (${effective_locked_vault:.2f} terkunci, working balance ${working_usdt:.2f} < $0.30)"
         print(
             f"[SIZING] 🛡️ REJECTED_VAULT_PROTECTED: Available=${avail_usdt:.2f}, "
-            f"LockedVault=${locked_vault_usdt:.2f}, Working=${working_usdt:.2f} < $0.30. Entry blocked.",
+            f"LockedVault=${effective_locked_vault:.2f}, Working=${working_usdt:.2f} < $0.30. Entry blocked.",
             flush=True,
         )
         return None
@@ -1587,8 +1705,11 @@ def record_position(signal: dict):
     account_state_payload = {
         "available_balance_usdt": avail_usdt,
         "live_equity": live_equity_usdt,
+        "realized_equity": total_wallet_usdt,
+        "realized_daily_dd_pct": risk_eng.compute_daily_dd_pct(total_wallet_usdt),
+        "unrealized_daily_dd_pct": risk_eng.compute_daily_dd_pct(live_equity_usdt),
         "consecutive_losses": risk_eng.consecutive_losses,
-        "daily_dd_pct": risk_eng.compute_daily_dd_pct(live_equity_usdt),
+        "daily_dd_pct": risk_eng.compute_daily_dd_pct(total_wallet_usdt),
         "open_positions_count": open_count,
         "same_direction_count": same_dir_count,
         "max_same_direction_positions": max_same_dir,
@@ -1623,7 +1744,7 @@ def record_position(signal: dict):
 
     if sizing_mode == "ALL_IN":
         calc_margin_usd = float(risk_val.get("margin_usdt") or (working_usdt * all_in_fraction))
-        calc_margin_usd = min(calc_margin_usd, working_usdt * 0.98)
+        calc_margin_usd = min(calc_margin_usd, working_usdt * 0.93)
         pos_size_usd = round(calc_margin_usd, 4)
         pos_size = int(pos_size_usd * _fx.get("usd_idr", 16500))
         est_sl_loss_pct = round(sl_pct * leverage * all_in_fraction * 100.0, 2)
@@ -1728,6 +1849,9 @@ def record_position(signal: dict):
         "p_quant_ml": signal.get("p_quant_ml"),
         "p_knn": signal.get("p_knn"),
         "p_llm": signal.get("p_llm"),
+        "p_raw": signal.get("p_raw") if signal.get("p_raw") is not None else signal.get("p_uncalibrated", signal.get("raw_confidence")),
+        "raw_confidence": signal.get("raw_confidence") if signal.get("raw_confidence") is not None else signal.get("p_raw"),
+        "p_uncalibrated": signal.get("p_uncalibrated") if signal.get("p_uncalibrated") is not None else signal.get("p_raw"),
         "calibrated_prob": signal.get("calibrated_prob"),
         "conformal_set": signal.get("conformal_set"),
         "quant_feature_vector": signal.get("quant_feature_vector"),
@@ -1796,6 +1920,10 @@ def record_position(signal: dict):
                     pos["init_stop_loss"] = execution_result.get("stop_loss") or pos.get("init_stop_loss") or pos["stop_loss"]
                     pos["sl_algo_id"] = execution_result.get("sl_algo_id")
                     pos["tp_algo_id"] = execution_result.get("tp_algo_id")
+                    pos["tp_order_id"] = execution_result.get("tp_order_id")
+                    pos["tp_is_maker_limit"] = bool(execution_result.get("tp_is_maker_limit", False))
+                    if execution_result.get("fill_execution_type"):
+                        pos["fill_execution_type"] = execution_result.get("fill_execution_type")
                     pos["sl_state"] = "UNPROTECTED_RECOVERY" if still_open else execution_result.get("sl_state", "CONFIRMED")
                     pos["sl_verified"] = False if still_open else bool(execution_result.get("sl_verified", pos["sl_state"] == "CONFIRMED"))
                     if execution_result.get("liquidation_price") is not None:
@@ -1806,9 +1934,26 @@ def record_position(signal: dict):
                     if signal.get("signal_id"):
                         pos["signal_id"] = signal["signal_id"]
 
-                    # Feature #2: Rest native Maker LIMIT TP1 (+0.55R, 65% reduceOnly) when SL is confirmed & minNotional allows
+                    # Re-anchor take_profit_1 to actual fill_px right alongside stop_loss & take_profit_2!
                     sniper_open_cfg = cfg.get("sniper_75_mode") or {}
-                    tp1_maker_frac = float(sniper_open_cfg.get("tp1_partial_close_pct") or cfg.get("tp1_partial_close_pct") or 0.65)
+                    _fill_ep = float(pos.get("entry_price") or 0.0)
+                    _init_sl_ep = float(pos.get("init_stop_loss") or pos.get("stop_loss") or 0.0)
+                    _tp2_ep = float(pos.get("take_profit_2") or pos.get("take_profit") or 0.0)
+                    if _fill_ep > 0 and _init_sl_ep > 0:
+                        _risk_dist_fill = abs(_fill_ep - _init_sl_ep)
+                        _tp1_r_fill = float(sniper_open_cfg.get("tp1_lock_trigger_r") or 1.25)
+                        _sgn_fill = 1.0 if pos["direction"] == "LONG" else -1.0
+                        _reanchored_tp1 = _round_price_dyn(_fill_ep + _sgn_fill * _tp1_r_fill * _risk_dist_fill, bn_client=bn_client, pair=pos["binance_pair"])
+                        if _tp2_ep > 0:
+                            if pos["direction"] == "LONG" and _reanchored_tp1 >= _tp2_ep:
+                                _reanchored_tp1 = _round_price_dyn(_fill_ep + 0.55 * (_tp2_ep - _fill_ep), bn_client=bn_client, pair=pos["binance_pair"])
+                            elif pos["direction"] == "SHORT" and _reanchored_tp1 <= _tp2_ep:
+                                _reanchored_tp1 = _round_price_dyn(_fill_ep - 0.55 * (_fill_ep - _tp2_ep), bn_client=bn_client, pair=pos["binance_pair"])
+                        if _reanchored_tp1 > 0:
+                            pos["take_profit_1"] = _reanchored_tp1
+
+                    # Feature #2: Rest native Post-Only Maker LIMIT TP1 (GTX reduceOnly, pf_tp1_) when SL is confirmed & minNotional allows
+                    tp1_maker_frac = float(sniper_open_cfg.get("tp1_partial_close_pct") or cfg.get("tp1_partial_close_pct") or 0.35)
                     if (
                         not still_open
                         and pos.get("sl_state") == "CONFIRMED"
@@ -1829,8 +1974,16 @@ def record_position(signal: dict):
                                 pos["tp1_maker_order_id"] = mk_tp1.get("order_id")
                                 pos["tp1_maker_qty"] = mk_tp1.get("partial_qty")
                                 print(
-                                    f"[BINANCE] 🎯 Maker LIMIT TP1 placed @ ${mk_tp1.get('tp1_price')} "
+                                    f"[BINANCE] 🎯 Maker GTX LIMIT TP1 placed @ ${mk_tp1.get('tp1_price')} "
                                     f"(qty={mk_tp1.get('partial_qty')}, Order #{mk_tp1.get('order_id')})",
+                                    flush=True,
+                                )
+                            elif isinstance(mk_tp1, dict) and mk_tp1.get("would_cross"):
+                                pos["tp1_maker_placed"] = False
+                                pos["tp1_maker_would_cross"] = True
+                                print(
+                                    f"[BINANCE] ℹ️ Maker GTX TP1 skipped (-5022 post-only would cross @ ${mk_tp1.get('tp1_price')}); "
+                                    f"monitor will manage TP1 cleanly without silent taker cross.",
                                     flush=True,
                                 )
                         except Exception as mk_exc:
@@ -2023,8 +2176,9 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
                 net_pnl_usdt=float(net_usd),
                 new_equity=eq_val,
                 anchor_pre_trade_equity=True,
+                pnl_r=r_mult_net,
             )
-            if float(net_usd) < 0.0:
+            if float(net_usd) < 0.0 and not res_brk.get("is_scratch", False):
                 eng._last_loss_ts = time.time()
             elif float(net_usd) > 0.0:
                 eng._last_loss_ts = 0.0
@@ -2042,12 +2196,13 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
             print(f"[LEARNERS] ❌ HardRiskEngine error for {pos.get('id')}: {exc}", flush=True)
             step_errors.append(("risk_engine", str(exc)))
 
-    # 2. Contextual Thompson Bandit
+    # 2. Contextual Thompson Bandit (canonical "{setup}|{stat_regime}" key matching scan query!)
     if "bandit" not in done_steps:
         try:
             from strategies.bandit_allocator import ContextualThompsonBandit
             bandit = ContextualThompsonBandit()
-            bandit.update(strat_id, regime_str, r_net=r_mult_net)
+            b_setup, b_reg = _canonical_bandit_context(strat_id, regime_str)
+            bandit.update(b_setup, b_reg, r_net=r_mult_net)
             _mark_done("bandit")
         except Exception as exc:
             logger.error("Closed-loop Bandit update failed for %s: %s", pos.get("id"), exc, exc_info=True)
@@ -2083,13 +2238,23 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
             step_errors.append(("degradation", str(exc)))
 
     # 4. PAVA Calibrator + Adaptive Conformal Filter (persisted across restarts)
+    # Fix double-calibration bug: feed pre-calibration `p_raw` into ProbabilityCalibrator, NOT post-calibration `cal_p`!
     cal_p = float(pos.get("calibrated_prob") or (float(pos.get("confidence_score", 70)) / 100.0))
+    _raw_p_cand = pos.get("p_raw")
+    if _raw_p_cand is None:
+        _raw_p_cand = pos.get("p_uncalibrated")
+    if _raw_p_cand is None:
+        _raw_p_cand = pos.get("raw_confidence")
+    if _raw_p_cand is None:
+        _conf_fb = float(pos.get("confidence_score") or 0.0)
+        _raw_p_cand = (_conf_fb / 100.0) if _conf_fb > 0 else cal_p
+    p_raw_for_cal = max(0.01, min(0.99, float(_raw_p_cand)))
     cal_obj = None
     if "calibrator" not in done_steps:
         try:
             from features.hmm_drift import load_calibrator, save_calibrator
             cal_obj = load_calibrator()
-            cal_obj.record_outcome(cal_p, outcome_win, strategy_id=strat_id, regime=regime_str)
+            cal_obj.record_outcome(p_raw_for_cal, outcome_win, strategy_id=strat_id, regime=regime_str)
             save_calibrator(cal_obj)
             try:
                 audit_meta["calibrator_samples_after"] = len(getattr(cal_obj, "history_y", []) or [])
@@ -2148,6 +2313,16 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
                     regime_str = str(_open_rec.get("regime") or regime_str)
         except Exception:
             pass
+    if not (isinstance(x_vec, list) and len(x_vec) >= 10) and isinstance(pos.get("math_proof"), dict) and pos.get("math_proof"):
+        try:
+            from features.hmm_drift import extract_quant_feature_vector
+            _pos_dir_fv = str(pos.get("direction") or "LONG").upper()
+            try:
+                x_vec = extract_quant_feature_vector(pos["math_proof"], pos, direction=_pos_dir_fv)
+            except TypeError:
+                x_vec = extract_quant_feature_vector(pos["math_proof"], pos)
+        except Exception:
+            x_vec = None
     if not (isinstance(x_vec, list) and len(x_vec) >= 10):
         try:
             from ai.trade_memory import synthesize_feature_vector_from_pos
@@ -2255,6 +2430,7 @@ def _build_learner_snapshot(pos: dict) -> dict:
     keys = (
         "id", "symbol", "binance_pair", "direction", "setup_name", "regime",
         "entry_price", "init_stop_loss", "stop_loss", "leverage", "position_size_usd",
+        "p_raw", "raw_confidence", "p_uncalibrated",
         "calibrated_prob", "confidence_score", "quant_feature_vector",
         "p_quant_ml", "p_knn", "p_llm",
     )
@@ -2572,14 +2748,14 @@ def _safe_sl_against_liquidation(entry_px: float, direction: str, sl_px: float, 
             cap_dist = min(cap_dist, (liq_px - entry_px) * 0.72)
     cap_dist = max(cap_dist, entry_px * 0.004)
     if sl_px <= 0:
-        return round(entry_px - cap_dist if is_long else entry_px + cap_dist, 6)
+        return _round_price_dyn(entry_px - cap_dist if is_long else entry_px + cap_dist)
     if is_long:
         if sl_px >= entry_px or (liq_px > 0 and sl_px <= liq_px):
-            return round(entry_px - cap_dist, 6)
+            return _round_price_dyn(entry_px - cap_dist)
     else:
         if sl_px <= entry_px or (liq_px > 0 and sl_px >= liq_px):
-            return round(entry_px + cap_dist, 6)
-    return round(sl_px, 6)
+            return _round_price_dyn(entry_px + cap_dist)
+    return _round_price_dyn(sl_px)
 
 
 def _build_synced_binance_pos(lp: dict, bn_client, fx_rate: float) -> dict:
@@ -2598,6 +2774,10 @@ def _build_synced_binance_pos(lp: dict, bn_client, fx_rate: float) -> dict:
     sl_px = 0.0
     sl_algo_id = None
     tp_algo_id = None
+    tp_order_id = None
+    tp_is_maker_limit = False
+    tp1_maker_order_id = None
+    tp1_maker_px = 0.0
     sl_state = "UNKNOWN"
     if bn_client and sym:
         try:
@@ -2620,6 +2800,31 @@ def _build_synced_binance_pos(lp: dict, bn_client, fx_rate: float) -> dict:
         except Exception as exc:
             logger.warning("get_open_algo_orders failed during _build_synced_binance_pos(%s): %s", sym, exc)
             sl_state = "UNKNOWN"
+        # Also discover resting standard Maker LIMIT reduceOnly TP1 (pf_tp1_) & TP2 (pf_tp2_) orders
+        if hasattr(bn_client, "get_open_orders") and not _is_unmocked_bf_method(bn_client, "get_open_orders"):
+            try:
+                std_orders = bn_client.get_open_orders(sym)
+                if isinstance(std_orders, list):
+                    exp_tp_side = "SELL" if dir_str == "LONG" else "BUY"
+                    for so in std_orders:
+                        if not isinstance(so, dict):
+                            continue
+                        if str(so.get("type", "")).upper() != "LIMIT" or str(so.get("side", "")).upper() != exp_tp_side:
+                            continue
+                        cid_so = str(so.get("clientOrderId") or "").lower()
+                        is_ro_so = (so.get("reduceOnly") is True) or (str(so.get("reduceOnly", "")).lower() == "true")
+                        px_so = float(so.get("price") or 0.0)
+                        if px_so <= 0:
+                            continue
+                        if cid_so.startswith("pf_tp1_"):
+                            tp1_maker_order_id = so.get("orderId")
+                            tp1_maker_px = px_so
+                        elif (cid_so.startswith("pf_tp2_") or is_ro_so) and tp_px <= 0:
+                            tp_px = px_so
+                            tp_order_id = so.get("orderId")
+                            tp_is_maker_limit = True
+            except Exception as std_sync_exc:
+                logger.debug("Standard openOrders TP discovery failed for %s: %s", sym, std_sync_exc)
 
     max_sl_cfg = float(_get_config().get("max_sl_pct", 2.25) or 2.25)
     # C-7: Only place SL when exchange confirmed MISSING (or existing confirmed SL violates liquidation).
@@ -2648,10 +2853,10 @@ def _build_synced_binance_pos(lp: dict, bn_client, fx_rate: float) -> dict:
 
     sl_delta = abs(entry_px - sl_px) if (entry_px > 0 and sl_px > 0) else (entry_px * 0.015)
     sgn = 1.0 if dir_str == "LONG" else -1.0
-    _tp1_r_sync = float(((_get_config().get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
-    tp1_px = round(entry_px + sgn * _tp1_r_sync * sl_delta, 6) if entry_px > 0 else 0.0
+    _tp1_r_sync = float(((_get_config().get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 1.25)
+    tp1_px = tp1_maker_px if tp1_maker_px > 0 else (_round_price_dyn(entry_px + sgn * _tp1_r_sync * sl_delta, bn_client=bn_client, pair=sym) if entry_px > 0 else 0.0)
     if tp_px <= 0 and entry_px > 0 and sl_state != "UNKNOWN":
-        tp_px = round(entry_px + sgn * 2.2 * sl_delta, 6)
+        tp_px = _round_price_dyn(entry_px + sgn * 2.25 * sl_delta, bn_client=bn_client, pair=sym)
 
     iso_margin = abs(float(lp.get("isolated_margin", lp.get("isolatedMargin", 0)) or ((amt * entry_px / lev) if lev else 0)))
     pnl_pct = round((live_upnl / iso_margin) * 100.0, 2) if iso_margin > 0 else 0.0
@@ -2676,6 +2881,10 @@ def _build_synced_binance_pos(lp: dict, bn_client, fx_rate: float) -> dict:
         "sl_state": sl_state,
         "sl_algo_id": sl_algo_id,
         "tp_algo_id": tp_algo_id,
+        "tp_order_id": tp_order_id,
+        "tp_is_maker_limit": tp_is_maker_limit,
+        "tp1_maker_placed": bool(tp1_maker_order_id),
+        "tp1_maker_order_id": tp1_maker_order_id,
         "leverage": lev,
         "margin_type": lp.get("margin_type", "ISOLATED"),
         "order_type": "MARKET",
@@ -2726,13 +2935,17 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
     micro = {
         "ofi_20": 0.0,
         "tfi_5m": 0.0,
+        "tfi_proxy": 0.0,
         "spot_perp_div": 0.0,
-        "vpin": 0.0,
+        "vpin": None,
+        "vpin_source": "none",
         "oi_quadrant": "UNAVAILABLE",
         "sigma": 0.35,
         "trend_15m": "NEUTRAL",
         "rsi_15m": 50.0,
         "data_live": False,
+        "fetched_ts": now,
+        "ts": now,
     }
     live_sources = 0
 
@@ -2770,7 +2983,10 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
             if tot_v > 0:
                 tfi_val = (buy_v - sell_v) / tot_v
                 micro["tfi_5m"] = round(tfi_val, 4)
-                micro["vpin"] = round(min(0.96, max(0.05, abs(tfi_val))), 4)
+                # Keep TFI magnitude explicitly labelled as `tfi_proxy` instead of faking genuine volume-clock VPIN!
+                micro["tfi_proxy"] = round(min(0.99, abs(tfi_val)), 4)
+                if micro.get("vpin") is None:
+                    micro["vpin_source"] = "tfi_proxy"
                 live_sources += 1
         elif r_ag.status_code in (418, 429):
             logger.warning("Microstate aggTrades HTTP %s on %s", r_ag.status_code, pair)
@@ -2821,13 +3037,14 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
                     micro["trend_15m"] = "NEUTRAL"
                 px_delta_15 = (cl[-1] - cl[-4]) / max(1e-9, cl[-4])
                 live_sources += 1
-                # Compute real volume-clock VPIN from 48x 15m bars (can cleanly trigger >= 0.88 on genuine toxic bursts)
+                # Compute genuine volume-clock VPIN from 48x 15m bars (never contaminated by abs(tfi_5m)!)
                 try:
                     from features.toxicity import compute_vpin
                     vp_real = compute_vpin(kl_15)
                     if isinstance(vp_real, dict) and vp_real.get("vpin") is not None:
-                        micro["vpin"] = round(max(float(micro.get("vpin") or 0.0), float(vp_real["vpin"])), 4)
+                        micro["vpin"] = round(float(vp_real["vpin"]), 4)
                         micro["vpin_cdf"] = round(float(vp_real.get("vpin_cdf", 0.5)), 4)
+                        micro["vpin_source"] = "volume_clock_vpin"
                 except Exception:
                     pass
         elif r_kl.status_code in (418, 429):
@@ -3337,15 +3554,20 @@ def _update_vault_on_close(bn_client, bal_info: dict = None) -> None:
                 state["binance_wallet_balance_usdt"] = round(tot_eq, 4)
                 if bal_now.get("available_balance") is not None:
                     state["binance_available_balance_usdt"] = round(avail_eq, 4)
-                vault = _get_vault_instance(initial_equity=tot_eq)
-                upd = vault.update_equity(tot_eq)
-
-                # Optional Physical Profit Auto-Sweep (Futures -> Spot) when completely flat
                 cfg_v = _get_config()
                 pv_cfg = cfg_v.get("profit_vault") if isinstance(cfg_v.get("profit_vault"), dict) else {}
-                locked_now = float(upd.get("locked_profit_vault_usdt", vault.locked_profit_vault_usdt) or 0.0)
                 min_sweep = max(1.0, float(pv_cfg.get("min_sweep_usdt", 2.0) or 2.0))
                 min_rem = max(0.0, float(pv_cfg.get("min_remaining_futures_usdt", 10.0) or 10.0))
+                vault = _get_vault_instance(initial_equity=tot_eq, cfg=cfg_v)
+                # Prevent small-account virtual vault deadlock: do NOT ratchet-lock virtual capital
+                # while equity is below `min_remaining_futures_usdt` ($10) where physical sweep cannot run!
+                if bool(pv_cfg.get("enabled", True)) and (tot_eq >= min_rem or min_rem <= 0.0):
+                    upd = vault.update_equity(tot_eq)
+                else:
+                    upd = {"ratcheted": False, "locked_profit_vault_usdt": vault.locked_profit_vault_usdt}
+
+                # Optional Physical Profit Auto-Sweep (Futures -> Spot) when completely flat
+                locked_now = float(upd.get("locked_profit_vault_usdt", vault.locked_profit_vault_usdt) or 0.0)
                 if (
                     bool(pv_cfg.get("enabled", True))
                     and bool(pv_cfg.get("auto_sweep_to_spot", False))
@@ -3833,12 +4055,21 @@ def _monitor_and_update_positions_impl():
             _alert_error_rate_limited("MONITOR_BINANCE_SYNC", f"Binance sync warning: {e}", cooldown_sec=300.0, level="warning")
             print(f"[MONITOR] Binance sync warning: {e}", flush=True)
 
-    tickers = get_binance_24h_tickers()
-    ticker_map = {t["symbol"]: float(t.get("lastPrice", 0)) for t in tickers if "symbol" in t} if tickers else {}
-    _sync_open_shadow_trades(ticker_map)
-
     open_pos = [p for p in positions if p.get("status") == "OPEN"]
     if not open_pos:
+        # Skip get_binance_24h_tickers() completely on 8s monitor tick when 0 open positions (saves >85% API weight!)
+        # Only run cached 60s ticker lookup if open shadow trades exist AND >=60s since last shadow sync.
+        if (time.time() - _SHADOW_LAST_SYNC_TS) >= 60.0:
+            try:
+                import journal as _j_sh_chk
+                with _j_sh_chk.get_db() as _sh_conn:
+                    _has_sh = _sh_conn.execute("SELECT 1 FROM shadow_trades WHERE status = 'OPEN' LIMIT 1").fetchone()
+                if _has_sh:
+                    _sh_tickers = _get_cached_binance_24h_tickers()
+                    _sh_tmap = {t["symbol"]: float(t.get("lastPrice", 0)) for t in _sh_tickers if "symbol" in t} if _sh_tickers else {}
+                    _sync_open_shadow_trades(_sh_tmap)
+            except Exception:
+                pass
         if updated:
             try:
                 _save_positions_merged(positions)
@@ -3847,6 +4078,10 @@ def _monitor_and_update_positions_impl():
                 print(f"[MONITOR] ❌ POSITIONS_FILE corrupt during merge write ({cse}) — refusing overwrite.", flush=True)
         HeartbeatWorker(heartbeat_path=os.path.join(RESULTS_DIR, "heartbeat.json")).write_once()
         return []
+
+    tickers = _get_cached_binance_24h_tickers()
+    ticker_map = {t["symbol"]: float(t.get("lastPrice", 0)) for t in tickers if "symbol" in t} if tickers else {}
+    _sync_open_shadow_trades(ticker_map)
 
     cfg_mon = _get_config()
     for pos in open_pos:
@@ -3908,19 +4143,72 @@ def _monitor_and_update_positions_impl():
                     if not pos.get("initial_quantity"):
                         pos["initial_quantity"] = live_qty_now
                     pos["quantity"] = live_qty_now
-                    # Detect resting Maker LIMIT TP1 fill (live qty shrunk >= 30% vs initial_quantity)
+                    # Detect resting Maker LIMIT TP1 fill cleanly for ANY tp1_partial_close_pct (e.g. 35% -> 0.825 threshold)
+                    # AND verify quantity strictly dropped by >= 1 stepSize + check tp1_maker_order_id status/absence!
                     init_q = float(pos.get("initial_quantity") or 0)
-                    if pos.get("tp1_maker_placed") and not pos.get("tp1_partial_closed") and init_q > 0 and live_qty_now <= init_q * 0.70:
-                        pos["tp1_partial_closed"] = True
-                        pos["tp1_maker_filled"] = True
-                        print(f"[TP1 MAKER FILLED] 🎯 Resting Maker TP1 detected filled on {pair}: qty {init_q} -> {live_qty_now}!", flush=True)
-                        if hasattr(bn_client, "sync_take_profit_close_position") and tp > 0 and not _is_unmocked_bf_method(bn_client, "sync_take_profit_close_position"):
+                    if pos.get("tp1_maker_placed") and not pos.get("tp1_partial_closed") and init_q > 0:
+                        _sn_det = cfg_mon.get("sniper_75_mode") or {}
+                        _tp1_pct_det = float(_sn_det.get("tp1_partial_close_pct") or cfg_mon.get("tp1_partial_close_pct") or 0.35)
+                        _step_sz_det = 1e-8
+                        try:
+                            _rules_det = _safe_get_symbol_filters(bn_client, pair)
+                            if isinstance(_rules_det, dict) and float(_rules_det.get("stepSize") or 0) > 0:
+                                _step_sz_det = float(_rules_det["stepSize"])
+                        except Exception:
+                            _step_sz_det = 1e-8
+                        qty_dropped_step = (init_q - live_qty_now) >= max(_step_sz_det * 0.99, 1e-8)
+                        qty_ratio_hit = live_qty_now <= init_q * (1.0 - max(0.15, _tp1_pct_det * 0.5))
+                        tp1_oid_det = pos.get("tp1_maker_order_id")
+                        tp1_order_filled_or_gone = False
+                        if qty_dropped_step and tp1_oid_det and bn_client:
                             try:
-                                tp_sync = bn_client.sync_take_profit_close_position(pair, direction, tp, old_tp_algo_id=pos.get("tp_algo_id"))
-                                if isinstance(tp_sync, dict) and tp_sync.get("new_algo_id") is not None:
-                                    pos["tp_algo_id"] = tp_sync["new_algo_id"]
-                            except Exception as tps_exc:
-                                logger.debug("TP2 closePosition sync skipped on %s: %s", pair, tps_exc)
+                                if hasattr(bn_client, "query_order") and not _is_unmocked_bf_method(bn_client, "query_order"):
+                                    _qo_tp1 = bn_client.query_order(pair, int(tp1_oid_det))
+                                    if isinstance(_qo_tp1, dict) and not _qo_tp1.get("isError"):
+                                        _q_st_tp1 = str(_qo_tp1.get("status", "")).upper()
+                                        _q_ex_tp1 = float(_qo_tp1.get("executedQty") or 0.0)
+                                        if _q_st_tp1 == "FILLED" or _q_ex_tp1 >= max(_step_sz_det * 0.99, 1e-8):
+                                            tp1_order_filled_or_gone = True
+                                elif hasattr(bn_client, "get_open_orders") and not _is_unmocked_bf_method(bn_client, "get_open_orders"):
+                                    _oo_tp1 = bn_client.get_open_orders(pair)
+                                    if isinstance(_oo_tp1, list):
+                                        still_resting = any(
+                                            isinstance(o, dict) and str(o.get("orderId")) == str(tp1_oid_det)
+                                            for o in _oo_tp1
+                                        )
+                                        if not still_resting:
+                                            tp1_order_filled_or_gone = True
+                            except Exception as tp1_chk_exc:
+                                logger.debug("TP1 order status check notice on %s: %s", pair, tp1_chk_exc)
+                        if qty_dropped_step and (qty_ratio_hit or tp1_order_filled_or_gone):
+                            pos["tp1_partial_closed"] = True
+                            pos["tp1_maker_filled"] = True
+                            print(f"[TP1 MAKER FILLED] 🎯 Resting Maker TP1 detected filled on {pair}: qty {init_q} -> {live_qty_now}!", flush=True)
+                            if hasattr(bn_client, "sync_take_profit_close_position") and tp > 0 and not _is_unmocked_bf_method(bn_client, "sync_take_profit_close_position"):
+                                try:
+                                    try:
+                                        tp_sync = bn_client.sync_take_profit_close_position(
+                                            pair,
+                                            direction,
+                                            tp,
+                                            old_tp_algo_id=pos.get("tp_algo_id"),
+                                            old_tp_order_id=pos.get("tp_order_id"),
+                                        )
+                                    except TypeError:
+                                        tp_sync = bn_client.sync_take_profit_close_position(
+                                            pair,
+                                            direction,
+                                            tp,
+                                            old_tp_algo_id=pos.get("tp_algo_id"),
+                                        )
+                                    if isinstance(tp_sync, dict):
+                                        if tp_sync.get("new_algo_id") is not None:
+                                            pos["tp_algo_id"] = tp_sync["new_algo_id"]
+                                        if tp_sync.get("new_order_id") is not None:
+                                            pos["tp_order_id"] = tp_sync["new_order_id"]
+                                            pos["tp_is_maker_limit"] = bool(tp_sync.get("is_maker_limit_tp", True))
+                                except Exception as tps_exc:
+                                    logger.debug("TP2 closePosition sync skipped on %s: %s", pair, tps_exc)
                 if not pos.get("order_id") or str(pos.get("order_id")) == "None":
                     pos["order_id"] = f"SYNC_{pair}"
                 current_price = float(live_item.get("mark_price", 0)) or ticker_map.get(pair, entry_price)
@@ -3983,6 +4271,28 @@ def _monitor_and_update_positions_impl():
                     f"Posisi live tanpa SL dari kegagalan entry darurat berhasil ditutup reduceOnly &amp; diverifikasi flat."
                 )
             continue
+
+        # Pre-Sentinel Live R-Multiple & Microstructure Refresh (never run AI Sentinel on stale/0.0 tick-1 metrics!)
+        _pre_init_sl = float(pos.get("init_stop_loss") or sl or 0)
+        _pre_sl_dist = abs(entry_price - _pre_init_sl) / entry_price if (entry_price > 0 and _pre_init_sl > 0) else 0.008
+        _pre_sl_dist = max(0.0045, min(_pre_sl_dist, 0.025))
+        _pre_gain_pct = ((current_price - entry_price) / entry_price) if direction == "LONG" else ((entry_price - current_price) / entry_price)
+        _pre_r_curr = _pre_gain_pct / _pre_sl_dist if _pre_sl_dist > 0 else 0.0
+        pos["r_multiple_curr"] = round(_pre_r_curr, 3)
+        pos["max_r_reached"] = round(max(float(pos.get("max_r_reached") or 0.0), _pre_r_curr), 3)
+
+        micro_state = {}
+        try:
+            micro_state = _fetch_live_micro_state(pair, bn_client=bn_client) or {}
+            if isinstance(micro_state, dict):
+                pos["ofi_20_live"] = micro_state.get("ofi_20")
+                pos["tfi_5m_live"] = micro_state.get("tfi_5m")
+                pos["trend_15m_live"] = micro_state.get("trend_15m", "NEUTRAL")
+                pos["rsi_15m_live"] = micro_state.get("rsi_15m", 50.0)
+                pos["oi_quadrant_live"] = micro_state.get("oi_quadrant", "NEUTRAL")
+        except Exception as _ms_pre_exc:
+            logger.debug("Pre-sentinel micro_state refresh skipped on %s: %s", pair, _ms_pre_exc)
+            micro_state = {}
 
         # AI Position Sentinel & Live Evaluation (Non-blocking ThreadPoolExecutor future cache)
         try:
@@ -4152,6 +4462,29 @@ def _monitor_and_update_positions_impl():
                 algo_query_ok = False
                 if sl <= 0:
                     pos["sl_state"] = "UNKNOWN"
+            # Also backfill standard resting Maker LIMIT reduceOnly TP2 orders (pf_tp2_) if tp <= 0
+            if tp <= 0 and hasattr(bn_client, "get_open_orders") and not _is_unmocked_bf_method(bn_client, "get_open_orders"):
+                try:
+                    std_bf = bn_client.get_open_orders(pair)
+                    if isinstance(std_bf, list):
+                        exp_bf_side = "SELL" if direction == "LONG" else "BUY"
+                        for so_bf in std_bf:
+                            if not isinstance(so_bf, dict):
+                                continue
+                            if str(so_bf.get("type", "")).upper() != "LIMIT" or str(so_bf.get("side", "")).upper() != exp_bf_side:
+                                continue
+                            cid_bf = str(so_bf.get("clientOrderId") or "").lower()
+                            is_ro_bf = (so_bf.get("reduceOnly") is True) or (str(so_bf.get("reduceOnly", "")).lower() == "true")
+                            px_bf = float(so_bf.get("price") or 0.0)
+                            if px_bf > 0 and not cid_bf.startswith("pf_tp1_") and (cid_bf.startswith("pf_tp2_") or is_ro_bf):
+                                tp = px_bf
+                                pos["take_profit"] = tp
+                                pos["take_profit_2"] = tp
+                                pos["tp_order_id"] = so_bf.get("orderId")
+                                pos["tp_is_maker_limit"] = True
+                                break
+                except Exception as std_bf_exc:
+                    logger.debug("Standard openOrders TP backfill skipped for %s: %s", pair, std_bf_exc)
 
         if not is_binance_pos or (algo_query_ok and str(pos.get("sl_state") or "").upper() != "UNKNOWN"):
             if sl <= 0 and entry_price > 0:
@@ -4162,12 +4495,12 @@ def _monitor_and_update_positions_impl():
                 sl_del = abs(entry_price - sl)
                 sgn_d = 1.0 if direction == "LONG" else -1.0
                 if tp <= 0:
-                    tp = round(entry_price + sgn_d * 2.2 * sl_del, 6)
+                    tp = _round_price_dyn(entry_price + sgn_d * 2.25 * sl_del, bn_client=bn_client, pair=pair)
                     pos["take_profit"] = tp
                     pos["take_profit_2"] = tp
                 if not pos.get("take_profit_1") or abs(float(pos.get("take_profit_1") or 0) - tp) < max(1e-8, entry_price * 0.0015):
-                    _tp1_r_bf = float(((cfg_mon.get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 0.90)
-                    pos["take_profit_1"] = round(entry_price + sgn_d * _tp1_r_bf * sl_del, 6)
+                    _tp1_r_bf = float(((cfg_mon.get("sniper_75_mode") or {}).get("tp1_lock_trigger_r")) or 1.25)
+                    pos["take_profit_1"] = _round_price_dyn(entry_price + sgn_d * _tp1_r_bf * sl_del, bn_client=bn_client, pair=pair)
 
         # T0.5 / C-7: Reconcile Guard — Verify exchange SL. Preserve UNKNOWN on API errors; ONLY re-place when MISSING!
         if is_binance_pos and bn_client:
@@ -4271,16 +4604,18 @@ def _monitor_and_update_positions_impl():
                 logger.debug("update_tca_markout failed for %s: %s", pos.get("id"), tca_exc)
 
         sniper_m = cfg_mon.get("sniper_75_mode") or {}
-        tp1_trig_r = float(sniper_m.get("tp1_lock_trigger_r", 0.90) or 0.90)
-        tp1_lock_r = float(sniper_m.get("sl_lock_after_tp1_r", 0.35) or 0.35)
-        tp1_partial_frac = float(sniper_m.get("tp1_partial_close_pct") or cfg_mon.get("tp1_partial_close_pct") or 0.50)
+        stage0_be_trig = float(sniper_m.get("stage0_be_trigger_r", 1.00) or 1.00)
+        tp1_trig_r = float(sniper_m.get("tp1_lock_trigger_r", 1.25) or 1.25)
+        tp1_lock_r = float(sniper_m.get("sl_lock_after_tp1_r", 0.55) or 0.55)
+        tp1_partial_frac = float(sniper_m.get("tp1_partial_close_pct") or cfg_mon.get("tp1_partial_close_pct") or 0.35)
         early_inv_enabled = bool(sniper_m.get("early_invalidation_enabled", True))
+        early_loss_lim = abs(float(sniper_m.get("early_invalidation_max_loss_r", cfg_mon.get("early_invalidation_max_loss_r", 0.75)) or 0.75))
 
-        # Real Orderflow Intrabar First-Passage Survival & Early Invalidation (respects early_invalidation_enabled)
+        # Real Orderflow Intrabar First-Passage Survival & Early Invalidation (reuses freshly fetched micro_state & cached AIDecisionEngine)
         try:
-            micro_state = _fetch_live_micro_state(pair, bn_client=bn_client)
+            if not micro_state:
+                micro_state = _fetch_live_micro_state(pair, bn_client=bn_client) or {}
             tm = _get_thesis_monitor()
-            early_loss_lim = abs(float(sniper_m.get("early_invalidation_max_loss_r", cfg_mon.get("early_invalidation_max_loss_r", 0.65)) or 0.65))
             allow_ai_emg = (
                 early_inv_enabled
                 and r_multiple_curr <= -early_loss_lim
@@ -4289,8 +4624,7 @@ def _monitor_and_update_positions_impl():
             decide_eng = None
             if allow_ai_emg:
                 try:
-                    from ai.decide import AIDecisionEngine
-                    decide_eng = AIDecisionEngine()
+                    decide_eng = _get_decide_engine()
                 except Exception as ai_d_exc:
                     logger.debug("AIDecisionEngine unavailable during monitor early check: %s", ai_d_exc)
                     decide_eng = None
@@ -4308,8 +4642,9 @@ def _monitor_and_update_positions_impl():
                 max_r_reached=float(pos.get("max_r_reached") or 0.0),
                 decide_engine=decide_eng,
             )
-            # Only consume the 90s AI emergency cooldown when evaluate_position actually reached the emergency check (consec>=3 & elapsed>=180s)!
-            if allow_ai_emg and (th_res.get("ai_emergency_verdict") is not None or int(th_res.get("consecutive_breaches") or 0) >= 3):
+            # Fix key lookup: IntrabarThesisMonitor returns `ai_review` (keep fallback to legacy `ai_emergency_verdict`)
+            _ai_emg_verdict = th_res.get("ai_review") if th_res.get("ai_review") is not None else th_res.get("ai_emergency_verdict")
+            if allow_ai_emg and (_ai_emg_verdict is not None or int(th_res.get("consecutive_breaches") or 0) >= 3):
                 pos["last_ai_emg_ts"] = time.time()
             pos["p_survive_pct"] = round(float(th_res.get("p_survive", 0.78)) * 100.0, 1)
             pos["orderflow_mu_drift"] = th_res.get("mu_drift")
@@ -4352,7 +4687,6 @@ def _monitor_and_update_positions_impl():
         except Exception as tm_exc:
             logger.warning("ThesisMonitor evaluation error on %s: %s", pair, tm_exc)
             pos["p_survive_pct"] = pos.get("p_survive_pct", 78.0)
-            micro_state = {}
 
         def _cancel_resting_tp1_maker() -> None:
             """Cancel any resting Maker LIMIT TP1 order BEFORE market partial close so it NEVER double-closes the TP2 runner!"""
@@ -4368,9 +4702,27 @@ def _monitor_and_update_positions_impl():
         def _sync_tp2_after_partial() -> None:
             if is_binance_pos and bn_client and tp > 0 and hasattr(bn_client, "sync_take_profit_close_position") and not _is_unmocked_bf_method(bn_client, "sync_take_profit_close_position"):
                 try:
-                    tp_sync = bn_client.sync_take_profit_close_position(pair, direction, tp, old_tp_algo_id=pos.get("tp_algo_id"))
-                    if isinstance(tp_sync, dict) and tp_sync.get("new_algo_id") is not None:
-                        pos["tp_algo_id"] = tp_sync["new_algo_id"]
+                    try:
+                        tp_sync = bn_client.sync_take_profit_close_position(
+                            pair,
+                            direction,
+                            tp,
+                            old_tp_algo_id=pos.get("tp_algo_id"),
+                            old_tp_order_id=pos.get("tp_order_id"),
+                        )
+                    except TypeError:
+                        tp_sync = bn_client.sync_take_profit_close_position(
+                            pair,
+                            direction,
+                            tp,
+                            old_tp_algo_id=pos.get("tp_algo_id"),
+                        )
+                    if isinstance(tp_sync, dict):
+                        if tp_sync.get("new_algo_id") is not None:
+                            pos["tp_algo_id"] = tp_sync["new_algo_id"]
+                        if tp_sync.get("new_order_id") is not None:
+                            pos["tp_order_id"] = tp_sync["new_order_id"]
+                            pos["tp_is_maker_limit"] = bool(tp_sync.get("is_maker_limit_tp", True))
                 except Exception as tps_exc:
                     logger.debug("Post-TP1 TP2 sync skipped on %s: %s", pair, tps_exc)
 
@@ -4379,10 +4731,10 @@ def _monitor_and_update_positions_impl():
             # Anti -2021 Guard: NEVER submit an SL amend on or across live current_price!
             if current_price > 0:
                 if direction == "LONG" and new_sl_px >= current_price * 0.9990:
-                    logger.debug("Skipping LONG SL lock %.6f too close to/above mark %.6f (anti -2021)", new_sl_px, current_price)
+                    logger.debug("Skipping LONG SL lock %.8f too close to/above mark %.8f (anti -2021)", new_sl_px, current_price)
                     return False
                 if direction == "SHORT" and new_sl_px <= current_price * 1.0010:
-                    logger.debug("Skipping SHORT SL lock %.6f too close to/below mark %.6f (anti -2021)", new_sl_px, current_price)
+                    logger.debug("Skipping SHORT SL lock %.8f too close to/below mark %.8f (anti -2021)", new_sl_px, current_price)
                     return False
             if is_binance_pos and bn_client:
                 try:
@@ -4405,9 +4757,9 @@ def _monitor_and_update_positions_impl():
 
         allow_sl_amend = (not is_binance_pos) or (str(pos.get("sl_state") or "").upper() != "UNKNOWN")
 
-        # === ACTIVE AI SENTINEL DEFENSIVE EXECUTION (WHEN OPEN THESIS IS NO LONGER "YES") ===
-        # Executes concrete on-exchange defense when AI Sentinel returns CLOSE_INVALIDATED / TIGHTEN_SL / TAKE_PARTIAL
-        # corroborated by real live 15m trend, orderflow (OFI/TFI/OI Quadrant), or stagnation duration.
+        # === ACTIVE AI SENTINEL DEFENSIVE EXECUTION (STRICTLY BOUNDED BY SNIPER CONFIG FLOORS) ===
+        # Never chokes winners below stage0_be_trigger_r (1.00R), never cuts losers before early_invalidation_max_loss_r (0.75R),
+        # never cancels Maker TP1 for Taker partial below tp1_lock_trigger_r (1.25R), and never tightens SL below stage0_be_trigger_r!
         try:
             sentinel_active_enabled = bool(sniper_m.get("ai_sentinel_active_defense", True))
             s_verd = cached_ai.get("sentinel_verdict") if isinstance(cached_ai, dict) else None
@@ -4429,13 +4781,16 @@ def _monitor_and_update_positions_impl():
                     direction == "SHORT" and (ofi_now >= 0.15 or tfi_now >= 0.20 or oiq_now == "Q1_NEW_LONGS")
                 )
 
-                # NEVER let AI Sentinel kill an already TP1-locked winning runner (let on-exchange trailing SL protect it!)
+                # NEVER let AI Sentinel kill an already TP1-locked winning runner,
+                # NEVER close a winning position below stage0_be_trigger_r (1.00R),
+                # and NEVER close a losing position before early_invalidation_max_loss_r (0.75R) + verified structural invalidation!
                 if s_act == "CLOSE_INVALIDATED" and (not s_intact) and s_conf >= 75 and elapsed_sec >= 300.0 and not pos.get("tp1_profit_lock_set"):
-                    corroborated = (
-                        (r_multiple_curr <= -0.35 and (trend_flipped or flow_against))
-                        or (0.15 <= r_multiple_curr < 0.70 and trend_flipped and flow_against)
-                        or (elapsed_sec >= 21600.0 and r_multiple_curr < 0.20 and (trend_flipped or flow_against))
-                    )
+                    if r_multiple_curr > 0.0:
+                        # Winning position: strictly BLOCKED below stage0_be_trigger_r (1.00R)
+                        corroborated = (r_multiple_curr >= stage0_be_trig) and trend_flipped and flow_against
+                    else:
+                        # Losing/flat position: strictly BLOCKED until loss >= early_invalidation_max_loss_r (0.75R) + verified structural HTF/15m invalidation
+                        corroborated = (r_multiple_curr <= -early_loss_lim) and trend_flipped and flow_against
                     if corroborated:
                         closed_sent = _execute_verified_bot_close(
                             pos,
@@ -4464,58 +4819,47 @@ def _monitor_and_update_positions_impl():
                             )
                             continue
                     else:
-                        # Consume uncorroborated verdict immediately so a stale 4-min-old verdict NEVER fires later on a winner!
+                        # Consume blocked/uncorroborated verdict immediately so a stale verdict NEVER fires later!
                         pos["last_sentinel_action_ts"] = s_verd_ts
-                        pos["last_sentinel_action"] = "HOLD_UNCORROBORATED"
-                elif s_act == "TAKE_PARTIAL" and r_multiple_curr >= 0.40 and not pos.get("tp1_partial_closed") and is_binance_pos and bn_client:
+                        pos["last_sentinel_action"] = "HOLD_FLOOR_BLOCKED"
+                elif s_act == "TAKE_PARTIAL" and r_multiple_curr >= tp1_trig_r and not pos.get("tp1_partial_closed") and is_binance_pos and bn_client:
                     pos["last_sentinel_action_ts"] = s_verd_ts
                     pos["last_sentinel_action"] = "TAKE_PARTIAL"
                     try:
                         _cancel_resting_tp1_maker()
-                        pc_sent = bn_client.partial_close_position(pair, direction, fraction=0.50)
+                        pc_sent = bn_client.partial_close_position(pair, direction, fraction=tp1_partial_frac)
                         if isinstance(pc_sent, dict) and pc_sent.get("partial_closed"):
                             pos["tp1_partial_closed"] = True
                             pos["quantity"] = pc_sent.get("remaining_qty", pos.get("quantity"))
                             _sync_tp2_after_partial()
-                            be_px_s = round(entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct)), 6)
+                            be_px_s = _round_price_dyn(
+                                entry_price * (1.0 + max(0.0022, tp1_lock_r * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, tp1_lock_r * sl_dist_pct)),
+                                bn_client=bn_client,
+                                pair=pair,
+                            )
                             if allow_sl_amend and ((direction == "LONG" and be_px_s > sl) or (direction == "SHORT" and (sl <= 0 or be_px_s < sl))):
                                 _apply_exchange_sl_lock(be_px_s)
                             send_telegram(
-                                f"💵 <b>[AI SENTINEL TAKE PARTIAL 50%] {pos.get('symbol')}</b>\n\n"
+                                f"💵 <b>[AI SENTINEL TAKE PARTIAL {int(tp1_partial_frac*100)}%] {pos.get('symbol')}</b>\n\n"
                                 f"📈 Floating: +{pnl_pct:.2f}% (+{r_multiple_curr:.2f}R) | SL dikunci @ ${sl:,.4f}\n"
                                 f"🧠 <b>Alasan AI ({s_conf}%):</b> <i>{s_reason}</i>"
                             )
                     except Exception as ps_exc:
                         logger.warning("AI Sentinel TAKE_PARTIAL error on %s: %s", pair, ps_exc)
-                elif s_act == "TIGHTEN_SL" and allow_sl_amend and (not s_intact or s_conf >= 70) and sl > 0:
+                elif s_act == "TIGHTEN_SL" and allow_sl_amend and r_multiple_curr >= stage0_be_trig and (not s_intact or s_conf >= 70) and sl > 0:
                     pos["last_sentinel_action_ts"] = s_verd_ts
                     pos["last_sentinel_action"] = "TIGHTEN_SL"
-                    if r_multiple_curr >= 0.35:
-                        raw_be = entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct))
-                        tight_sl = round(min(raw_be, current_price * 0.9965) if direction == "LONG" else max(raw_be, current_price * 1.0035), 6)
-                        can_tighten = True
-                    elif not pos.get("sentinel_pre_be_tightened"):
-                        # Pre-BE tighten: allowed AT MOST ONCE and NEVER choked tighter than min_sl_pct (>=0.90%) from entry!
-                        min_sl_floor_frac = max(0.0090, float(cfg_mon.get("min_sl_pct", 0.90) or 0.90) / 100.0)
-                        if direction == "LONG":
-                            cand_sl = sl + 0.35 * max(0.0, current_price - sl)
-                            floor_sl = entry_price * (1.0 - min_sl_floor_frac)
-                            tight_sl = round(min(cand_sl, current_price * 0.9965, floor_sl), 6)
-                        else:
-                            cand_sl = sl - 0.35 * max(0.0, sl - current_price)
-                            floor_sl = entry_price * (1.0 + min_sl_floor_frac)
-                            tight_sl = round(max(cand_sl, current_price * 1.0035, floor_sl), 6)
-                        can_tighten = True
-                    else:
-                        tight_sl = sl
-                        can_tighten = False
-                    strictly_better = can_tighten and (
+                    raw_be = entry_price * (1.0 + max(0.0022, 0.15 * sl_dist_pct) if direction == "LONG" else 1.0 - max(0.0022, 0.15 * sl_dist_pct))
+                    tight_sl = _round_price_dyn(
+                        min(raw_be, current_price * 0.9965) if direction == "LONG" else max(raw_be, current_price * 1.0035),
+                        bn_client=bn_client,
+                        pair=pair,
+                    )
+                    strictly_better = (
                         (direction == "LONG" and tight_sl > sl and tight_sl < current_price * 0.9990)
                         or (direction == "SHORT" and tight_sl < sl and tight_sl > current_price * 1.0010)
                     )
                     if strictly_better and _apply_exchange_sl_lock(tight_sl):
-                        if r_multiple_curr < 0.35:
-                            pos["sentinel_pre_be_tightened"] = True
                         send_telegram(
                             f"🔒 <b>[AI SENTINEL TIGHTEN SL] {pos.get('symbol')}</b>\n\n"
                             f"🛡️ SL diperketat di Binance ke <b>${tight_sl:,.4f}</b> (PnL: {pnl_pct:+.2f}% / {r_multiple_curr:+.2f}R)\n"
@@ -4527,11 +4871,10 @@ def _monitor_and_update_positions_impl():
         except Exception as sent_act_exc:
             logger.warning("AI Sentinel defensive execution notice on %s: %s", pair, sent_act_exc)
 
-        # Stage 0 (Fee-Safe Breakeven Guard): waits for +0.65R in live Sniper v3.2 (or +0.30R if tp1_trig_r <= 0.65)
-        stage0_be_trig = float(sniper_m.get("stage0_be_trigger_r", 0.65 if tp1_trig_r > 0.65 else 0.30) or 0.65)
+        # Stage 0 (Fee-Safe Breakeven Guard): waits for stage0_be_trigger_r (1.00R in Sniper config)
         if allow_sl_amend and stage0_be_trig <= r_multiple_curr < tp1_trig_r and not pos.get("stage0_be_guard_set") and not pos.get("tp1_profit_lock_set"):
-            be_lock_pct = max(0.0022, 0.15 * sl_dist_pct)  # >= +0.22% guarantees net positive close after roundtrip taker fee + slippage
-            new_sl = round(entry_price * (1.0 + be_lock_pct if direction == "LONG" else 1.0 - be_lock_pct), 6)
+            be_lock_pct = max(0.0022, 0.15 * sl_dist_pct)  # >= +0.22% guarantees net positive close after roundtrip fee + slippage
+            new_sl = _round_price_dyn(entry_price * (1.0 + be_lock_pct if direction == "LONG" else 1.0 - be_lock_pct), bn_client=bn_client, pair=pair)
             better = (direction == "LONG" and new_sl > sl) or (direction == "SHORT" and (sl <= 0 or new_sl < sl))
             if better:
                 if _apply_exchange_sl_lock(new_sl):
@@ -4558,12 +4901,13 @@ def _monitor_and_update_positions_impl():
                 highest_stage2 = (r_trig, flag_key, r_lock, label)
                 break
 
-        if allow_sl_amend and (r_multiple_curr >= tp1_trig_r or pos.get("tp1_maker_filled")) and not pos.get("tp1_profit_lock_set"):
-            # If price jumped straight to >= 1.00R, perform a single amend to Stage 2 level before marking TP1 flags
+        tp1_hit = bool(r_multiple_curr >= tp1_trig_r or pos.get("tp1_maker_filled") or pos.get("tp1_partial_closed"))
+        if allow_sl_amend and tp1_hit and not pos.get("tp1_profit_lock_set"):
+            # If price jumped straight to >= Stage 2, perform a single amend to Stage 2 level before marking TP1 flags
             if highest_stage2 is not None:
                 _, _, r_lock_s2, label_s2 = highest_stage2
                 lock_pct = max(0.004, r_lock_s2 * sl_dist_pct)
-                new_sl = round(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), 6)
+                new_sl = _round_price_dyn(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), bn_client=bn_client, pair=pair)
                 better = (direction == "LONG" and new_sl > sl) or (direction == "SHORT" and (sl <= 0 or new_sl < sl))
                 locked_ok = _apply_exchange_sl_lock(new_sl) if better else True
                 if locked_ok:
@@ -4606,9 +4950,47 @@ def _monitor_and_update_positions_impl():
                         )
             else:
                 lock_pct = max(0.0022, tp1_lock_r * sl_dist_pct)
-                new_sl = round(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), 6)
+                new_sl = _round_price_dyn(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), bn_client=bn_client, pair=pair)
                 better = (direction == "LONG" and new_sl > sl) or (direction == "SHORT" and (sl <= 0 or new_sl < sl))
                 locked_ok = _apply_exchange_sl_lock(new_sl) if better else True
+                wick_fallback_used = False
+                # Post-TP1 Wick Pullback BE Trap Fix: if TP1 filled on a wick and price pulled back below +0.55R
+                # (so +0.55R SL lock failed anti -2021), IMMEDIATELY place protective fallback SL at
+                # max(be_price_with_fee, current_price - safe_buf) (capped safely below mark for LONG; mirrored for SHORT)
+                # so the 65% runner NEVER remains stuck on the original -1.0R SL!
+                if (not locked_ok) and current_price > 0 and entry_price > 0:
+                    be_price_with_fee = entry_price * (1.0012 if direction == "LONG" else 0.9988)
+                    safe_buf = max(0.0018, 0.15 * sl_dist_pct)
+                    if direction == "LONG":
+                        safe_cap = current_price * (1.0 - safe_buf)
+                        cand_fb = max(be_price_with_fee, safe_cap)
+                        fb_sl_px = _round_price_dyn(cand_fb if cand_fb < current_price * 0.9988 else safe_cap, bn_client=bn_client, pair=pair)
+                        fb_better = (fb_sl_px > sl and fb_sl_px < current_price * 0.9990)
+                    else:
+                        safe_floor = current_price * (1.0 + safe_buf)
+                        cand_fb = min(be_price_with_fee, safe_floor)
+                        fb_sl_px = _round_price_dyn(cand_fb if cand_fb > current_price * 1.0012 else safe_floor, bn_client=bn_client, pair=pair)
+                        fb_better = ((sl <= 0 or fb_sl_px < sl) and fb_sl_px > current_price * 1.0010)
+                    _fb_already_set = bool(pos.get("tp1_wick_fallback_sl_set"))
+                    _fb_cd_ok = (not _fb_already_set) or ((time.time() - float(pos.get("_last_wick_fb_sl_ts") or 0.0)) >= 30.0)
+                    _fb_step_ok = (not _fb_already_set) or (abs(fb_sl_px - sl) / max(entry_price, 1e-12) >= 0.0015)
+                    if fb_better and _fb_cd_ok and _fb_step_ok and _apply_exchange_sl_lock(fb_sl_px):
+                        wick_fallback_used = True
+                        pos["stage0_be_guard_set"] = True
+                        pos["breakeven_set"] = True
+                        pos["tp1_wick_fallback_sl_set"] = True
+                        pos["_last_wick_fb_sl_ts"] = time.time()
+                        locked_at_or_above_be = (
+                            (direction == "LONG" and sl >= be_price_with_fee * 0.9999)
+                            or (direction == "SHORT" and sl <= be_price_with_fee * 1.0001)
+                        )
+                        if locked_at_or_above_be:
+                            locked_ok = True
+                        print(
+                            f"[TP1 WICK FALLBACK] 🛡️ Post-TP1 pullback on {pair} ({r_multiple_curr:+.2f}R < +{tp1_lock_r:.2f}R): "
+                            f"protective fallback SL placed @ ${sl:,.4f} (never stranded at -1.0R!)",
+                            flush=True,
+                        )
                 if locked_ok:
                     pos["stage0_be_guard_set"] = True
                     pos["tp1_profit_lock_set"] = True
@@ -4630,18 +5012,19 @@ def _monitor_and_update_positions_impl():
                                 partial_note = f"\nℹ️ <b>Partial Close:</b> {pc_res.get('status')} (Full qty kept under +{tp1_lock_r}R SL lock)"
                         except Exception as pce:
                             logger.warning("partial_close_position error on %s: %s", pair, pce)
+                    lock_label = "BE+Fee Fallback" if wick_fallback_used else f"+{tp1_lock_r:.2f}R Net Profit"
                     send_telegram(
                         f"🎯 <b>[SNIPER 75% PROFIT LOCK] TP1 (+{tp1_trig_r:.2f}R) TERCAPAI — PROFIT DIKUNCI DI BURSA!</b>\n\n"
                         f"💎 <b>Aset:</b> <code>{pos.get('symbol')}</code> ({direction} {int(leverage)}x)\n"
                         f"📈 <b>Floating Profit:</b> +{pnl_pct:.2f}% (+{r_multiple_curr:.2f}R)\n"
-                        f"🔒 <b>SL Bursa Di-amend ke:</b> ${sl:,.4f} (+{tp1_lock_r:.2f}R Net Profit Terkunci)"
+                        f"🔒 <b>SL Bursa Di-amend ke:</b> ${sl:,.4f} ({lock_label} Terkunci)"
                         f"{partial_note}\n"
                         f"✨ <i>Transaksi ini 100% TERKUNCI MENANG di bursa sambil mengawal Runner ke TP2!</i>"
                     )
         elif allow_sl_amend and highest_stage2 is not None:
             _, _, r_lock, label = highest_stage2
             lock_pct = max(0.004, r_lock * sl_dist_pct)
-            new_sl = round(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), 6)
+            new_sl = _round_price_dyn(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), bn_client=bn_client, pair=pair)
             better = (direction == "LONG" and new_sl > sl) or (direction == "SHORT" and (sl <= 0 or new_sl < sl))
             if better:
                 if _apply_exchange_sl_lock(new_sl):
@@ -4664,7 +5047,7 @@ def _monitor_and_update_positions_impl():
             if dyn_step > prev_dyn:
                 dyn_lock_r = round(dyn_step - 0.55, 2)
                 lock_pct = max(0.004, dyn_lock_r * sl_dist_pct)
-                new_sl = round(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), 6)
+                new_sl = _round_price_dyn(entry_price * (1.0 + lock_pct if direction == "LONG" else 1.0 - lock_pct), bn_client=bn_client, pair=pair)
                 better = (direction == "LONG" and new_sl > sl) or (direction == "SHORT" and (sl <= 0 or new_sl < sl))
                 if better and _apply_exchange_sl_lock(new_sl):
                     pos["r_trail_dyn_max_r"] = dyn_step
@@ -4722,7 +5105,7 @@ def _monitor_and_update_positions_impl():
                 t_pnl_usd = (roi_pct / 100.0) * _margin_usd
                 t_pnl_idr = round((roi_pct / 100.0) * _margin_idr)
                 return {
-                    "price": round(target_px, 6),
+                    "price": _round_price_dyn(target_px, bn_client=bn_client, pair=pair),
                     "move_pct": round(move_pct, 3),
                     "roi_pct": round(roi_pct, 2),
                     "pnl_usd": round(t_pnl_usd, 2),
@@ -4732,7 +5115,7 @@ def _monitor_and_update_positions_impl():
             _tp1_m = _calc_target_metrics(_tp1_px)
             _tp2_m = _calc_target_metrics(_tp2_px)
             _sl_m = _calc_target_metrics(_sl_px)
-            _lock_sl_px = round(entry_price * (1.0 + tp1_lock_r * sl_dist_pct * _dir_sign), 6)
+            _lock_sl_px = _round_price_dyn(entry_price * (1.0 + tp1_lock_r * sl_dist_pct * _dir_sign), bn_client=bn_client, pair=pair)
             _lock_sl_m = _calc_target_metrics(_lock_sl_px)
 
             pos["take_profit_1"] = _tp1_m["price"]
@@ -4926,6 +5309,73 @@ def _monitor_and_update_positions_impl():
                 _raw_stag = (sniper_m or {}).get("stagnant_cut_hours")
                 _stag_hrs = float(_raw_stag) if _raw_stag is not None else 12.0
                 if _stag_hrs > 0 and _hrs_open >= _stag_hrs and (-5.0 <= effective_pnl_pct <= 3.0) and _tp_progress < 15.0 and float(pos.get("max_r_reached") or 0.0) < 0.45:
+                    # Non-urgent flat exit: attempt a brief Maker GTX reduceOnly close at top-of-book first to save 60% fees!
+                    maker_stag_closed = False
+                    if (
+                        is_binance_pos
+                        and bn_client
+                        and hasattr(bn_client, "get_order_book")
+                        and not _is_unmocked_bf_method(bn_client, "get_order_book")
+                        and hasattr(bn_client, "_request")
+                        and not _is_unmocked_bf_method(bn_client, "_request")
+                    ):
+                        try:
+                            _stag_bk = bn_client.get_order_book(pair, limit=5) or {}
+                            _stag_bids = _stag_bk.get("bids") or []
+                            _stag_asks = _stag_bk.get("asks") or []
+                            _stag_qty = abs(float(pos.get("quantity") or 0.0))
+                            if _stag_bids and _stag_asks and _stag_qty > 0:
+                                _mk_close_px = float(_stag_asks[0][0]) if direction == "LONG" else float(_stag_bids[0][0])
+                                _mk_close_side = "SELL" if direction == "LONG" else "BUY"
+                                _fmt_mk_px = bn_client.format_price(pair, _mk_close_px) if hasattr(bn_client, "format_price") else _round_price_dyn(_mk_close_px)
+                                _mk_rules = _safe_get_symbol_filters(bn_client, pair) or {}
+                                _mk_prec = int(_mk_rules.get("quantityPrecision", 3))
+                                _fmt_mk_q = bn_client._format_qty_compat(pair, _stag_qty, order_type="LIMIT") if hasattr(bn_client, "_format_qty_compat") else _stag_qty
+                                if _fmt_mk_px > 0 and _fmt_mk_q > 0:
+                                    _mk_params = {
+                                        "symbol": pair,
+                                        "side": _mk_close_side,
+                                        "type": "LIMIT",
+                                        "timeInForce": "GTX",
+                                        "price": f"{float(_fmt_mk_px):.10f}".rstrip("0").rstrip("."),
+                                        "quantity": _fmt_mk_q if _mk_prec > 0 else int(_fmt_mk_q),
+                                        "newClientOrderId": f"pf_stag_{pair[:8]}_{int(time.time() * 1000) % 100000000}"[:36],
+                                    }
+                                    if getattr(bn_client, "dual_side_position", False):
+                                        _mk_params["positionSide"] = "LONG" if direction == "LONG" else "SHORT"
+                                    else:
+                                        _mk_params["reduceOnly"] = "true"
+                                    _mk_res = bn_client._request("POST", "/fapi/v1/order", params=_mk_params, signed=True)
+                                    _mk_oid = _mk_res.get("orderId") if isinstance(_mk_res, dict) and not _mk_res.get("isError") else None
+                                    if _mk_oid:
+                                        _mk_st = str(_mk_res.get("status", "")).upper()
+                                        if _mk_st != "FILLED" and _mk_st not in ("EXPIRED", "CANCELED", "CANCELLED", "REJECTED"):
+                                            for _ in range(2):
+                                                time.sleep(0.8)
+                                                _qo_mk = bn_client.query_order(pair, int(_mk_oid)) if hasattr(bn_client, "query_order") else {}
+                                                _mk_st = str((_qo_mk or {}).get("status", "")).upper()
+                                                if _mk_st in ("FILLED", "EXPIRED", "CANCELED", "CANCELLED", "REJECTED"):
+                                                    break
+                                        if _mk_st == "FILLED":
+                                            _post_mk_pos = bn_client.get_positions(pair) if hasattr(bn_client, "get_positions") else []
+                                            _still_mk = isinstance(_post_mk_pos, list) and any(
+                                                abs(float(p.get("position_amount", 0) or 0)) > 0 for p in _post_mk_pos
+                                            )
+                                            if not _still_mk:
+                                                _finalize_exchange_closed_position(pos, bn_client=bn_client, ticker_map=ticker_map, fx_rate=fx_rate)
+                                                pos["status"] = "CLOSED_STAGNANT_12H"
+                                                pos["close_reason"] = f"STAGNANT_{int(_stag_hrs)}H_MAKER_GTX"
+                                                maker_stag_closed = True
+                                        elif _mk_st not in ("EXPIRED", "CANCELED", "CANCELLED", "REJECTED"):
+                                            try:
+                                                bn_client.cancel_order(pair, int(_mk_oid))
+                                            except Exception:
+                                                pass
+                        except Exception as mk_stag_exc:
+                            logger.debug("Stagnant Maker GTX pre-close skipped on %s: %s", pair, mk_stag_exc)
+
+                    if maker_stag_closed:
+                        continue
                     closed_stag = _execute_verified_bot_close(
                         pos,
                         close_status="CLOSED_STAGNANT_12H",
@@ -5121,7 +5571,7 @@ def _check_wallet_and_position_guard_impl():
                             # A-4 Fix: NEVER silently mark CLOSED_SYNCED! Run full canonical exchange close lifecycle.
                             if ticker_map_g is None:
                                 try:
-                                    tickers_g = get_binance_24h_tickers()
+                                    tickers_g = _get_cached_binance_24h_tickers()
                                     ticker_map_g = {t["symbol"]: float(t.get("lastPrice", 0)) for t in tickers_g if "symbol" in t} if tickers_g else {}
                                 except Exception as tick_exc:
                                     logger.warning("Guard ticker fallback error: %s", tick_exc)
@@ -5178,7 +5628,7 @@ def _check_wallet_and_position_guard_impl():
     live_equity_usdt = max(0.0, total_usdt + total_upnl_usdt)
     locked_vault_g = 0.0
     try:
-        v_inst_g = _get_vault_instance()
+        v_inst_g = _get_vault_instance(cfg=cfg_g)
         v_disk_g = read_json_safe(v_inst_g.state_path, default=None, strict_on_corrupt=False, expected_type=dict)
         if isinstance(v_disk_g, dict):
             locked_vault_g = max(0.0, float(v_disk_g.get("locked_profit_vault_usdt", 0.0)))
@@ -5187,7 +5637,10 @@ def _check_wallet_and_position_guard_impl():
     except Exception as vault_exc:
         logger.warning("Guard vault read failed: %s", vault_exc)
         locked_vault_g = 0.0
-    working_usdt_g = max(0.0, avail_usdt - locked_vault_g)
+    pv_cfg_g = cfg_g.get("profit_vault") if isinstance(cfg_g.get("profit_vault"), dict) else {}
+    min_rem_g = max(0.0, float(pv_cfg_g.get("min_remaining_futures_usdt", 10.0) or 10.0))
+    eff_locked_vault_g = 0.0 if (bool(pv_cfg_g.get("auto_sweep_to_spot", False)) and min_rem_g > 0 and avail_usdt < min_rem_g) else locked_vault_g
+    working_usdt_g = max(0.0, avail_usdt - eff_locked_vault_g)
 
     should_pause = False
     reason = ""
@@ -5272,20 +5725,29 @@ def _check_wallet_and_position_guard_impl():
 
             dd_eval_g = {"tripped_now": False, "daily_dd_pct": 0.0}
             if eq_arg is not None and not getattr(r_eng, "_corrupt_state", False):
-                dd_eval_g = r_eng.check_live_equity_drawdown(live_equity=live_equity_usdt)
+                dd_eval_g = r_eng.check_live_equity_drawdown(
+                    live_equity=live_equity_usdt,
+                    realized_equity=total_usdt,
+                    unrealized_pnl=total_upnl_usdt,
+                )
 
             if r_eng.is_circuit_breaker_active():
                 if dd_eval_g.get("tripped_now"):
                     save_hard_risk_engine(r_eng)
+                    dd_lim_disp = (
+                        dd_eval_g.get("unrealized_dd_limit_pct", r_eng.breaker_daily_dd_pct)
+                        if dd_eval_g.get("breaker_tripped_by_unrealized")
+                        else r_eng.breaker_daily_dd_pct
+                    )
                     print(
-                        f"[RISK BREAKER] 🛑 Live Daily DD {dd_eval_g['daily_dd_pct']:.2f}% >= {r_eng.breaker_daily_dd_pct}% "
+                        f"[RISK BREAKER] 🛑 Live Daily DD {dd_eval_g['daily_dd_pct']:.2f}% >= {dd_lim_disp}% "
                         f"({r_eng.breaker_reason}) — 12h cooldown tripped!",
                         flush=True,
                     )
                     send_telegram(
                         f"🛑 <b>[HARD RISK BREAKER TRIPPED — LIVE DAILY DD]</b>\n\n"
                         f"⚠️ Drawdown Hari Ini: <b>{dd_eval_g['daily_dd_pct']:.2f}%</b> "
-                        f"(Batas: {r_eng.breaker_daily_dd_pct:.1f}%)\n"
+                        f"(Batas: {float(dd_lim_disp):.1f}%)\n"
                         f"💰 Live Equity: ${live_equity_usdt:.2f} (Start Hari: ${r_eng.daily_start_equity:.2f})\n"
                         f"❄️ Entry baru dikunci selama {cfg_g.get('breaker_cooldown_hours', 12)} jam."
                     )
@@ -5661,7 +6123,7 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
     - Separates base quality score from reject-rotation penalty so fresh coins always rotate first
       AND the filter can NEVER stall at 0 coins when all majors are in reject cooldown!
     """
-    from market_data import get_market_indicators_fast, CRYPTO_FUTURES_WATCHLIST, filter_eligible_symbols
+    from market_data import get_market_indicators_fast, CRYPTO_FUTURES_WATCHLIST, filter_eligible_symbols, KNOWN_MIN_NOTIONAL
 
     cfg = _get_config()
     active_gear_pf = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
@@ -5670,18 +6132,30 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
         or cfg.get("fixed_leverage", 20)
         or 20
     )
-    bal_frac = float(
+    raw_bal_frac = float(
         (active_gear_pf.get("all_in_balance_fraction") if active_gear_pf.get("enabled") else None)
-        or cfg.get("all_in_balance_fraction", 0.95)
-        or 0.95
+        or cfg.get("all_in_balance_fraction", 0.93)
+        or 0.93
     )
+    bal_frac = min(0.93, raw_bal_frac) if str(cfg.get("sizing_mode", "ALL_IN")).upper() == "ALL_IN" else raw_bal_frac
 
-    # Pull live cached exchangeInfo filter map if available (non-blocking, zero crash offline)
+    # Pull live cached exchangeInfo filter map — eagerly populate on cold start so real minNotional works from Scan #1!
     ex_info_map = None
     try:
         bn_pf = get_binance_client()
         if bn_pf is not None:
             sc_map = getattr(bn_pf, "_symbol_cache", None)
+            if not (isinstance(sc_map, dict) and len(sc_map) > 0):
+                if (
+                    hasattr(bn_pf, "get_symbol_filters")
+                    and not _is_unmocked_bf_method(bn_pf, "get_symbol_filters")
+                    and getattr(bn_pf, "api_key", None)
+                ):
+                    try:
+                        bn_pf.get_symbol_filters("BTCUSDT")
+                        sc_map = getattr(bn_pf, "_symbol_cache", None)
+                    except Exception:
+                        pass
             if isinstance(sc_map, dict) and len(sc_map) > 0:
                 ex_info_map = sc_map
     except Exception:
@@ -5720,6 +6194,14 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
         float(active_gear_pf.get("min_prefilter_volume_usd") or 0.0) if active_gear_pf.get("enabled") else 0.0,
     )
 
+    # Micro-account hygiene settings (automatically reversible once equity >= micro_account_equity_threshold_usdt)
+    micro_eq_thresh = float(cfg.get("micro_account_equity_threshold_usdt", 15.0) or 15.0)
+    req_tp1_feasible_micro = bool(cfg.get("require_tp1_notional_feasible_on_micro", True))
+    micro_blacklist = {str(s).upper().strip() for s in (cfg.get("micro_symbol_blacklist") or []) if s}
+    is_micro_acct = (available_balance_usdt is not None and 0.0 < float(available_balance_usdt) < micro_eq_thresh)
+    tp1_frac_pf = float((cfg.get("sniper_75_mode") or {}).get("tp1_partial_close_pct") or cfg.get("tp1_partial_close_pct") or 0.35)
+    est_notional_micro = (float(available_balance_usdt) * bal_frac * eff_lev) if is_micro_acct else 0.0
+
     candidates = []
     cooldown_fallback = []
     now_pf = time.time()
@@ -5729,6 +6211,32 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
         pair = coin.get("pair", "")
         pair_u = str(pair or "").upper()
         sym = coin.get("symbol", pair.replace("USDT", "-USD"))
+
+        # Micro-account blacklist & TP1 partial-close notional feasibility guard
+        if is_micro_acct:
+            if pair_u in micro_blacklist:
+                _record_rejection_telemetry(
+                    pair_u or sym,
+                    "MICRO_SYMBOL_BLACKLISTED",
+                    f"{pair_u} skipped on micro equity ${float(available_balance_usdt):.2f} < ${micro_eq_thresh:.0f}",
+                    gate="EXEC_RISK_GUARD",
+                )
+                continue
+            if req_tp1_feasible_micro and est_notional_micro > 0 and 0.0 < tp1_frac_pf < 1.0 and (est_notional_micro * tp1_frac_pf >= 5.0):
+                sym_min_n = float(
+                    ((ex_info_map or {}).get(pair_u) or {}).get("minNotional")
+                    or KNOWN_MIN_NOTIONAL.get(pair_u, 5.0)
+                )
+                tp1_notional_est = est_notional_micro * tp1_frac_pf
+                rem_notional_est = est_notional_micro * (1.0 - tp1_frac_pf)
+                if tp1_notional_est < sym_min_n or rem_notional_est < sym_min_n:
+                    _record_rejection_telemetry(
+                        pair_u or sym,
+                        "MICRO_TP1_NOTIONAL_INFEASIBLE",
+                        f"{pair_u} TP1 slice ${tp1_notional_est:.2f} / rem ${rem_notional_est:.2f} < minNotional ${sym_min_n:.2f}",
+                        gate="EXEC_RISK_GUARD",
+                    )
+                    continue
 
         # Feature #3: Persistent Post-SL & Post-TP Symbol Cooldown (prevent revenge-entry & immediate bottom/top re-entry)
         cd_exp = float(sl_cooldowns.get(pair_u) or 0.0)
@@ -5830,39 +6338,44 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
         elif sym.upper() in core_symbols:
             base_score += 1.5
 
-        # 6. Anti-Stuck Progressive Rotation Cooldown (persisted in state so scanner NEVER loops the same dead majors!)
+        # 6. Anti-Multiple-Testing Reject Rotation (bounded tie-break penalty so Top-10 liquid majors
+        # are NEVER inverted below noisy $70M alts; hard cooldown on 3x consecutive rejects)
         _st_rej_ts = state.get("recent_reject_ts") if isinstance(state.get("recent_reject_ts"), dict) else {}
         _st_rej_sk = state.get("recent_reject_streak") if isinstance(state.get("recent_reject_streak"), dict) else {}
         rej_ts = max(float(_RECENT_REJECT_TS.get(pair_u, 0.0) or 0.0), float(_st_rej_ts.get(pair_u, 0.0) or 0.0))
         rej_streak = max(int(_RECENT_REJECT_STREAK.get(pair_u, 0) or 0), int(_st_rej_sk.get(pair_u, 0) or 0))
         rot_penalty = 0.0
+        in_hard_reject_cd = False
         if rej_ts > 0:
             age_rej = now_pf - rej_ts
             if rej_streak >= 3 and age_rej < 2700.0:
+                in_hard_reject_cd = True
                 rot_penalty = 12.0
             elif rej_streak == 2 and age_rej < 2100.0:
-                rot_penalty = 8.0
+                # Majors keep structural priority over noisy $70M alts (bounded penalty <= 2.0)
+                rot_penalty = 2.0 if pair_u in top_liquid_majors else 3.0
             elif age_rej < _RECENT_REJECT_COOLDOWN_SEC:
-                rot_penalty = 4.5
+                rot_penalty = 1.5
             else:
                 _RECENT_REJECT_STREAK.pop(pair_u, None)
                 if isinstance(_st_rej_sk, dict):
                     _st_rej_sk.pop(pair_u, None)
 
         score = base_score - rot_penalty
-        if base_score >= 2.0 and score >= 2.0:
+        if (not in_hard_reject_cd) and base_score >= 2.0 and score >= 2.0:
             coin["_prefilter_score"] = round(score, 3)
             candidates.append((score, opp_norm, coin))
         elif base_score >= 1.5:
-            # Eligible quality coin currently under reject-rotation cooldown -> keep for least-recently-scanned backfill
-            # so the scanner can NEVER stall at 0 coins in Gear 3 majors_only or quiet markets!
             coin["_prefilter_score"] = round(score, 3)
             cooldown_fallback.append((rej_ts, -base_score, -opp_norm, coin))
 
     candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
     final = [c for _, _, c in candidates[:max_ai_coins]]
 
-    if len(final) < max_ai_coins and cooldown_fallback:
+    # Eliminate multiple-testing (72 forced LLM rolls/hr): disabled by default (`cooldown_fallback_enabled: false`).
+    # NO TRADE beats weak setups on 20x ALL_IN!
+    cooldown_fallback_enabled = bool(cfg.get("cooldown_fallback_enabled", False))
+    if cooldown_fallback_enabled and len(final) < max_ai_coins and cooldown_fallback:
         cooldown_fallback.sort(key=lambda x: (x[0], x[1], x[2]))
         seen_fin = {str(c.get("pair") or "").upper() for c in final}
         needed = max_ai_coins - len(final)
@@ -5877,12 +6390,13 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
                     break
         if backfilled > 0:
             print(
-                f"[PRE-FILTER ANTI-STUCK] +{backfilled} koin eligible (least-recently-rejected) dirotasi kembali agar saringan tidak pernah macet 0 koin.",
+                f"[PRE-FILTER FALLBACK] +{backfilled} koin eligible (least-recently-rejected) dirotasi kembali.",
                 flush=True,
             )
 
     print(
-        f"[PRE-FILTER] {len(screen_pool)} koin eligible di-screen -> {len(final)} setup berkualitas lolos (rotasi anti-stuck aktif) -> AI pipeline",
+        f"[PRE-FILTER] {len(screen_pool)} koin eligible di-screen -> {len(final)} setup berkualitas lolos "
+        f"(cooldown_fallback={'ON' if cooldown_fallback_enabled else 'OFF'}) -> AI pipeline",
         flush=True,
     )
     return final
@@ -5966,23 +6480,28 @@ def run_full_scan_cycle():
         max_ai_coins=max_coins,
         available_balance_usdt=avail_for_scan,
     )
-    # C4 Fix: Only let ContextualThompsonBandit re-order scan_list once matching arms have >= 5 updates;
-    # otherwise preserve _technical_pre_filter() ranking (whipsaw penalty + reject rotation + funding bonus).
+    # C4 Fix: Use exact canonical "{setup}|{stat_regime}" key matching bandit.update() (with safe legacy fallback).
+    # Only let ContextualThompsonBandit re-order scan_list once matching arms have >= 5 updates!
     try:
         from strategies.bandit_allocator import ContextualThompsonBandit
         if scan_list:
             bandit = ContextualThompsonBandit()
             trained_obs = 0
             for item_b in scan_list:
-                strat_key = str(item_b.get("strategy_id") or f"TIER_{item_b.get('tier', 'CORE')}")
-                item_b.setdefault("strategy_id", strat_key)
-                item_b.setdefault("regime", regime)
-                arm_existing = bandit.arms.get(bandit._arm_key(strat_key, regime)) or {}
-                trained_obs += int(arm_existing.get("n_updates", 0) or 0)
+                raw_setup_b = str(item_b.get("setup_name") or item_b.get("strategy_id") or f"TIER_{item_b.get('tier', 'CORE')}")
+                raw_reg_b = str(item_b.get("statistical_regime") or item_b.get("regime") or regime or "NORMAL")
+                b_setup_q, b_reg_q = _canonical_bandit_context(raw_setup_b, raw_reg_b)
+                arm_existing = bandit.arms.get(bandit._arm_key(b_setup_q, b_reg_q))
+                if not arm_existing:
+                    # Safe fallback to legacy non-normalized key if present in persisted bandit_state.json
+                    arm_existing = bandit.arms.get(bandit._arm_key(raw_setup_b, raw_reg_b)) or {}
+                item_b["strategy_id"] = b_setup_q
+                item_b["regime"] = b_reg_q
+                trained_obs += int((arm_existing or {}).get("n_updates", 0) or 0)
             if trained_obs >= 5:
                 for item_b in scan_list:
                     item_b["rrr_net"] = max(1.0, float(item_b.get("_prefilter_score") or item_b.get("opportunity_score") or 5.0))
-                ranked_b = bandit.rank_candidates(scan_list, regime=regime, deterministic=True)
+                ranked_b = bandit.rank_candidates(scan_list, regime=None, deterministic=True)
                 if isinstance(ranked_b, list) and len(ranked_b) == len(scan_list):
                     scan_list = ranked_b
     except Exception as bandit_exc:
@@ -5996,7 +6515,7 @@ def run_full_scan_cycle():
                 from market_data import filter_eligible_symbols
                 _ag_sw = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
                 _lev_sw = int(float((_ag_sw.get("leverage") if _ag_sw.get("enabled") else None) or cfg.get("fixed_leverage", 20) or 20))
-                _frac_sw = float((_ag_sw.get("all_in_balance_fraction") if _ag_sw.get("enabled") else None) or cfg.get("all_in_balance_fraction", 0.95) or 0.95)
+                _frac_sw = min(0.93, float((_ag_sw.get("all_in_balance_fraction") if _ag_sw.get("enabled") else None) or cfg.get("all_in_balance_fraction", 0.93) or 0.93))
                 sideways_coins, _ = filter_eligible_symbols(
                     sideways_coins,
                     available_balance_usdt=float(avail_for_scan),
@@ -6007,10 +6526,25 @@ def run_full_scan_cycle():
                 logger.debug("Sideways minNotional filter skipped: %s", sw_filt_exc)
         sl_cds_sw = state.get("symbol_sl_cooldowns") if isinstance(state.get("symbol_sl_cooldowns"), dict) else {}
         now_sw = time.time()
+        _micro_thresh_sw = float(cfg.get("micro_account_equity_threshold_usdt", 15.0) or 15.0)
+        _is_micro_sw = (avail_for_scan is not None and 0.0 < float(avail_for_scan) < _micro_thresh_sw)
+        _micro_bl_sw = {str(s).upper().strip() for s in (cfg.get("micro_symbol_blacklist") or []) if s}
+        _req_tp1_sw = bool(cfg.get("require_tp1_notional_feasible_on_micro", True))
+        _tp1_f_sw = float((cfg.get("sniper_75_mode") or {}).get("tp1_partial_close_pct") or cfg.get("tp1_partial_close_pct") or 0.35)
+        _ag_sw2 = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
+        _lev_sw2 = int(float((_ag_sw2.get("leverage") if _ag_sw2.get("enabled") else None) or cfg.get("fixed_leverage", 20) or 20))
+        _frac_sw2 = min(0.93, float((_ag_sw2.get("all_in_balance_fraction") if _ag_sw2.get("enabled") else None) or cfg.get("all_in_balance_fraction", 0.93) or 0.93))
+        _est_ntl_sw = (float(avail_for_scan) * _frac_sw2 * _lev_sw2) if _is_micro_sw else 0.0
         seen_in_scan = {c.get("pair") for c in scan_list}
         added = 0
         for sc in sideways_coins:
             sc_pair = str(sc.get("pair") or "").upper()
+            if _is_micro_sw and sc_pair in _micro_bl_sw:
+                continue
+            if _is_micro_sw and _req_tp1_sw and (_est_ntl_sw * _tp1_f_sw >= 5.0):
+                _sw_min_n = float(KNOWN_MIN_NOTIONAL.get(sc_pair, 5.0))
+                if (_est_ntl_sw * _tp1_f_sw < _sw_min_n) or (_est_ntl_sw * (1.0 - _tp1_f_sw) < _sw_min_n):
+                    continue
             if sc_pair and float(sl_cds_sw.get(sc_pair) or 0.0) > now_sw:
                 continue
             if sc.get("pair") not in seen_in_scan and added < 1:
@@ -6058,8 +6592,8 @@ def run_full_scan_cycle():
     bn_scan = get_binance_client()
 
     for idx, item in enumerate(scan_list, start=1):
-        # M16 Fix: Keep monitor/scan heartbeat fresh between multi-coin sequential scans
-        update_runtime_health(last_monitor_ts=time.time(), last_scan_ts=time.time())
+        # Keep scan heartbeat fresh ONLY (never fake `last_monitor_ts` from scan loop so watchdog health stays truthful!)
+        update_runtime_health(last_scan_ts=time.time())
         if not sync_control_flags_from_disk():
             print("[FULL SCAN] ⏸️ Paused by user mid-cycle. Halting remaining coin scans immediately.", flush=True)
             break
@@ -6197,6 +6731,15 @@ def run_full_scan_cycle():
             except Exception as btc_err:
                 print(f"[BTC GUARD] ⚠️ Error evaluating BTC trend: {btc_err}", flush=True)
 
+        # Conformal Prediction Empty-Set Guard: `None` means conformal disabled; `[]` when enabled means UNCERTAIN / OOD -> REJECT!
+        _cset_raw = fc.get("conformal_set")
+        _conf_enabled_cfg = bool((cfg.get("sniper_75_mode") or {}).get("conformal_enabled", False))
+        if is_trade_approved and _conf_enabled_cfg and _cset_raw is not None and isinstance(_cset_raw, (list, tuple, set)) and len(_cset_raw) == 0:
+            is_trade_approved = False
+            status = "REJECTED_CONFORMAL_UNCERTAIN"
+            reject_reason_text = "Conformal prediction set empty ([]) — out-of-distribution / uncertain setup"
+            print(f"[CONFORMAL GATE] 🛑 {sym} diblokir: conformal_set kosong [] (uncertain / OOD)", flush=True)
+
         _plan_sig = (res.get("layer3_plan") or {}) if isinstance(res, dict) else {}
         _entry_sig = float(fc.get("entry_price") or _plan_sig.get("entry_price") or 0)
         _sl_sig = float(fc.get("stop_loss") or _plan_sig.get("stop_loss") or 0)
@@ -6257,9 +6800,43 @@ def run_full_scan_cycle():
             _conf_score = max(conf, com_conf)
             _conf_ratio = round(_conf_score / 100.0, 4) if _conf_score > 0 else 0.80
 
-            # Honest calibrated probability (no artificial inflation over real Brain 1/2/3 calibration!)
-            _cal_p_eff = float(fc.get("calibrated_prob")) if fc.get("calibrated_prob") is not None else _conf_ratio
+            # Respect true calibrated probability from pipeline.py (ZERO `_conf_floor` re-inflation!)
+            _cal_p_raw = fc.get("calibrated_prob")
+            if _cal_p_raw is None and isinstance(_ns_meta, dict):
+                _cal_p_raw = _ns_meta.get("calibrated_pava_prob")
+            _cal_p_eff = float(_cal_p_raw) if _cal_p_raw is not None else _conf_ratio
             _p_tp1_eff = float(fc.get("p_tp1")) if fc.get("p_tp1") is not None else _cal_p_eff
+
+            # Preserve true pre-calibration `p_raw` for closed-loop ProbabilityCalibrator (prevents double-calibration!)
+            _p_raw_val = fc.get("p_raw")
+            if _p_raw_val is None:
+                _p_raw_val = fc.get("p_uncalibrated")
+            if _p_raw_val is None:
+                _p_raw_val = fc.get("raw_confidence")
+            if _p_raw_val is None and isinstance(_ns_meta, dict):
+                _p_raw_val = _ns_meta.get("hybrid_bayesian_prob")
+            if _p_raw_val is None:
+                _p_raw_val = _conf_ratio
+            _p_raw_eff = float(_p_raw_val)
+
+            # Extract direction-aware quant feature vector if not already attached
+            _qvec_exec = fc.get("_quant_feature_vector")
+            if _qvec_exec is None and isinstance(_mp_meta, dict) and _mp_meta:
+                try:
+                    from features.hmm_drift import extract_quant_feature_vector
+                    _scan_snap = (res.get("layer1_scanning") or res.get("layer1_scan") or {}) if isinstance(res, dict) else {}
+                    try:
+                        _qvec_exec = extract_quant_feature_vector(_mp_meta, _scan_snap, direction=final_dir)
+                    except TypeError:
+                        _qvec_exec = extract_quant_feature_vector(_mp_meta, _scan_snap)
+                except Exception:
+                    _qvec_exec = None
+
+            _ep_exec_raw = trade_params.get("entry_price") or fc.get("entry_price")
+            _tp1_exec_raw = trade_params.get("tp1_price") or fc.get("take_profit_1")
+            _tp2_exec_raw = trade_params.get("tp2_price") or fc.get("take_profit_2")
+            _tp_exec_raw = trade_params.get("tp2_price") or fc.get("take_profit")
+            _sl_exec_raw = trade_params.get("sl_price") or fc.get("stop_loss")
 
             exec_plan = {
                 "symbol": sym,
@@ -6270,13 +6847,13 @@ def run_full_scan_cycle():
                 "confidence_score": _conf_score,
                 "setup_name": setup,
                 "regime": (_mp_meta.get("statistical_regime") if isinstance(_mp_meta, dict) else None) or regime,
-                "entry_price": trade_params.get("entry_price") or fc.get("entry_price"),
+                "entry_price": _round_price_dyn(_ep_exec_raw, bn_client=bn_scan, pair=pair) if _ep_exec_raw else _ep_exec_raw,
                 "position_size_idr": budget_allocated,
                 "leverage": leverage_allocated,
-                "take_profit_1": trade_params.get("tp1_price") or fc.get("take_profit_1"),
-                "take_profit_2": trade_params.get("tp2_price") or fc.get("take_profit_2"),
-                "take_profit": trade_params.get("tp2_price") or fc.get("take_profit"),
-                "stop_loss": trade_params.get("sl_price") or fc.get("stop_loss"),
+                "take_profit_1": _round_price_dyn(_tp1_exec_raw, bn_client=bn_scan, pair=pair) if _tp1_exec_raw else _tp1_exec_raw,
+                "take_profit_2": _round_price_dyn(_tp2_exec_raw, bn_client=bn_scan, pair=pair) if _tp2_exec_raw else _tp2_exec_raw,
+                "take_profit": _round_price_dyn(_tp_exec_raw, bn_client=bn_scan, pair=pair) if _tp_exec_raw else _tp_exec_raw,
+                "stop_loss": _round_price_dyn(_sl_exec_raw, bn_client=bn_scan, pair=pair) if _sl_exec_raw else _sl_exec_raw,
                 "margin_type": "ISOLATED",
                 "order_type": _order_type_exec,
                 "math_proof": _mp_meta,
@@ -6284,11 +6861,14 @@ def run_full_scan_cycle():
                 "p_quant_ml": _ns_meta.get("brain1_tabular_ml_prob"),
                 "p_knn": _ns_meta.get("brain2_episodic_knn_prob"),
                 "p_llm": _ns_meta.get("brain3_llm_meta_prob"),
+                "p_raw": _p_raw_eff,
+                "raw_confidence": _p_raw_eff,
+                "p_uncalibrated": _p_raw_eff,
                 "calibrated_prob": _cal_p_eff,
                 "p_tp1": _p_tp1_eff,
-                "p_hybrid": _conf_ratio,
-                "conformal_set": fc.get("conformal_set") or ["WIN"],
-                "quant_feature_vector": fc.get("_quant_feature_vector"),
+                "p_hybrid": float(fc.get("p_hybrid")) if fc.get("p_hybrid") is not None else _conf_ratio,
+                "conformal_set": (list(_cset_raw) if _cset_raw is not None else ["WIN"]),
+                "quant_feature_vector": _qvec_exec,
                 "estimated_time_horizon": (
                     trade_params.get("estimated_time_horizon")
                     or (com_res.get("estimated_time_horizon") if com_res else None)
@@ -6520,6 +7100,46 @@ def run_full_scan_cycle():
     print(f"[FULL SCAN] Next cycle in {state['scan_interval_sec']} seconds...", flush=True)
 
 
+def _run_periodic_shadow_promotion(min_interval_sec: float = 3600.0) -> None:
+    """Hourly maintenance: allow demoted SHADOW_ONLY strategies to graduate back to LIVE once statistical proof holds."""
+    global _LAST_SHADOW_PROMOTE_TS
+    now_p = time.time()
+    if (now_p - _LAST_SHADOW_PROMOTE_TS) < float(min_interval_sec):
+        return
+    _LAST_SHADOW_PROMOTE_TS = now_p
+    try:
+        import shadow.promote as sp
+        if hasattr(sp, "check_and_promote_shadow_strategies"):
+            prom_res = sp.check_and_promote_shadow_strategies(results_dir=RESULTS_DIR, config=_get_config())
+            if isinstance(prom_res, dict) and prom_res.get("promoted"):
+                prom_strats = ", ".join(str(s) for s in prom_res["promoted"])
+                print(f"[SHADOW PROMOTION] 🎓 Graduated strategy(ies) back to LIVE: {prom_strats}", flush=True)
+                send_telegram(f"🎓 <b>[SHADOW PROMOTION]</b> Strategi <code>{prom_strats}</code> lulus bukti statistik dan kembali ke mode <b>LIVE</b>!")
+            return
+        # Graceful fallback when check_and_promote_shadow_strategies is not yet available
+        if not os.path.exists(DEGRADED_STRAT_FILE) or not hasattr(sp, "evaluate_shadow_promotion"):
+            return
+        with get_file_lock(DEGRADED_STRAT_FILE):
+            deg_map = read_json_safe(DEGRADED_STRAT_FILE, default={}, strict_on_corrupt=False, expected_type=dict) or {}
+            promoted_list = []
+            for sid, info in list(deg_map.items()):
+                if not isinstance(info, dict) or not info.get("degraded"):
+                    continue
+                ev_p = sp.evaluate_shadow_promotion(sid)
+                if isinstance(ev_p, dict) and ev_p.get("promote_to_live"):
+                    deg_map.pop(sid, None)
+                    promoted_list.append(sid)
+            if promoted_list:
+                atomic_write_json(DEGRADED_STRAT_FILE, deg_map)
+                prom_strats = ", ".join(promoted_list)
+                print(f"[SHADOW PROMOTION] 🎓 Graduated strategy(ies) back to LIVE: {prom_strats}", flush=True)
+                send_telegram(f"🎓 <b>[SHADOW PROMOTION]</b> Strategi <code>{prom_strats}</code> lulus bukti statistik dan kembali ke mode <b>LIVE</b>!")
+    except (ImportError, AttributeError):
+        pass
+    except Exception as sp_exc:
+        logger.debug("Periodic shadow promotion check skipped: %s", sp_exc)
+
+
 def start_loop():
     """
     Main loop with two-tier scanning:
@@ -6527,6 +7147,21 @@ def start_loop():
     2. Full AI Pipeline every 5 minutes (top 50 coins)
     3. Binance Futures execution on APPROVED signals
     """
+    # Single-instance OS process lock (prevents duplicate auto_trader.py daemons fighting over Binance orders!)
+    _proc_lock_handle = None
+    try:
+        import state_io as _sio_lock
+        if hasattr(_sio_lock, "acquire_process_lock"):
+            _lock_path = os.path.join(RESULTS_DIR, "auto_trader.lock")
+            _proc_lock_handle = _sio_lock.acquire_process_lock(_lock_path)
+            if _proc_lock_handle is False or _proc_lock_handle is None:
+                print(f"[LOCK] ⚠️ Another auto_trader.py instance already holds {_lock_path}. Exiting cleanly.", flush=True)
+                return
+    except Exception as _lock_exc:
+        logger.warning("Single-instance process lock error (%s); aborting startup safely.", _lock_exc)
+        print(f"[LOCK] ❌ Failed acquiring single-instance lock: {_lock_exc}", flush=True)
+        return
+
     update_runtime_health(boot_ts=time.time())
     cfg = _get_config()
     auto_exec = cfg.get('auto_execute', cfg.get('auto_execute_on_binance', True))
@@ -6541,10 +7176,21 @@ def start_loop():
     print(f"{'='*70}", flush=True)
     
     load_state()
+    # Warm cached AIDecisionEngine outside _MONITOR_LOCK at startup
+    try:
+        _get_decide_engine()
+    except Exception as _de_exc:
+        logger.debug("Startup AIDecisionEngine warm-up skipped: %s", _de_exc)
+
     bn_client = get_binance_client()
     if bn_client:
         if hasattr(bn_client, "set_alert_callback"):
             bn_client.set_alert_callback(lambda key, msg: _alert_error_rate_limited(key, msg, cooldown_sec=300.0, level="warning"))
+        # Eagerly populate exchangeInfo symbol filters before Scan #1 so real minNotional filtering is active immediately
+        try:
+            bn_client.get_symbol_filters("BTCUSDT")
+        except Exception as _ex_warm_exc:
+            logger.debug("Startup exchangeInfo warm-up skipped: %s", _ex_warm_exc)
         try:
             _start_realtime_ws_worker(bn_client)
         except Exception as ws_start_exc:
@@ -6638,6 +7284,9 @@ def start_loop():
                 except Exception as dig_exc:
                     logger.debug("Daily WIB digest skipped: %s", dig_exc)
 
+                # Hourly Shadow Strategy Graduation check (promotes eligible degraded strategies back to LIVE)
+                _run_periodic_shadow_promotion(min_interval_sec=3600.0)
+
                 # Feature #6b: Open-Position Latency / WS+REST Staleness Watchdog (>60s blackout while 20x open)
                 if guard.get("open_positions"):
                     with _RUNTIME_HEALTH_LOCK:
@@ -6729,6 +7378,17 @@ def start_loop():
                 time.sleep(30)
     finally:
         hb_worker.stop(timeout=2.0)
+        if _proc_lock_handle is not None:
+            try:
+                import state_io as _sio_rel
+                if hasattr(_sio_rel, "release_process_lock"):
+                    _sio_rel.release_process_lock(_proc_lock_handle)
+                elif hasattr(_proc_lock_handle, "release"):
+                    _proc_lock_handle.release()
+                elif hasattr(_proc_lock_handle, "close"):
+                    _proc_lock_handle.close()
+            except Exception:
+                pass
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--once":

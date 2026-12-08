@@ -160,7 +160,7 @@ class TestDecision1BAndDecision4Mandates(unittest.TestCase):
             live_cfg = json.load(f)
         self.assertEqual(live_cfg["fixed_leverage"], 20)
         self.assertEqual(live_cfg["sizing_mode"], "ALL_IN")
-        self.assertAlmostEqual(live_cfg["all_in_balance_fraction"], 0.95)
+        self.assertAlmostEqual(live_cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
         self.assertEqual(live_cfg["breaker_daily_dd_pct"], 15.0)
         self.assertEqual(live_cfg["circuit_breaker_consecutive_losses"], 2)
         self.assertEqual(live_cfg["breaker_cooldown_hours"], 12)
@@ -495,17 +495,23 @@ class TestLiveEquityDrawdownB8(unittest.TestCase):
                     self.assertFalse(g1["pause_scanning"])
                     self.assertAlmostEqual(g1["live_equity"], 100.0, places=3)
 
-                    # Simulate -16.5% unrealized drawdown without realizing close yet
+                    # Dec-8 audit: on 20x ALL_IN a -16.5% unrealized dip is only ~-0.87% price (< min_sl 0.90%)
+                    # -> must NOT trip the 12h breaker (it is a normal wick inside the stop)
                     bal_state["upnl"] = -16.5
+                    g_wick = at.check_wallet_and_position_guard()
+                    self.assertFalse(g_wick["pause_scanning"], f"Normal 20x wick must not trip breaker: {g_wick}")
+
+                    # Extreme unrealized DD (>= 35% on 20x ALL_IN) still trips the 12h breaker
+                    bal_state["upnl"] = -36.0
                     g2 = at.check_wallet_and_position_guard()
                     self.assertTrue(g2["pause_scanning"])
-                    self.assertAlmostEqual(g2["live_equity"], 83.5, places=3)
-                    self.assertIn("DAILY_DRAWDOWN", g2["reason"])
+                    self.assertAlmostEqual(g2["live_equity"], 64.0, places=3)
+                    self.assertIn("DRAWDOWN", g2["reason"])
                     self.assertTrue(mock_tg.called)
 
                 brk_disk = state_io.read_json_safe(at.RISK_BREAKER_FILE, default={}, strict_on_corrupt=True)
                 self.assertTrue(brk_disk["breaker_active"])
-                self.assertGreaterEqual(brk_disk["daily_dd_pct"], 16.0)
+                self.assertGreaterEqual(brk_disk["daily_dd_pct"], 35.0)
             finally:
                 _restore_env(saved)
 

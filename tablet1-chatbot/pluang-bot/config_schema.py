@@ -25,7 +25,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "fixed_leverage": 20,
     "margin_type": "ISOLATED",
     "sizing_mode": "ALL_IN",
-    "all_in_balance_fraction": 0.95,
+    "all_in_balance_fraction": 0.93,
     "risk_pct": 5.0,
     "probation_risk_pct": 2.0,
     "max_sl_pct": 2.25,
@@ -569,7 +569,7 @@ def save_validated_trading_config(
         current = load_trading_config(target)
         merged = copy.deepcopy(current)
         for k, v in updates.items():
-            if k in ("sniper_75_mode", "profit_vault") and isinstance(v, dict) and isinstance(merged.get(k), dict):
+            if k in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "auto_gear_system") and isinstance(v, dict) and isinstance(merged.get(k), dict):
                 merged[k].update(v)
             else:
                 merged[k] = v

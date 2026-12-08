@@ -62,13 +62,15 @@ def evaluate(
 
     ms = infer_micro_state(arr, micro_state)
     funding_z = float(ms.get("funding_zscore", 0.0) or 0.0)
+    funding_rate_raw = float(ms.get("funding_rate", ms.get("funding_rate_raw", 0.0)) or 0.0)
     tfi_5m = float(ms.get("tfi_5m", 0.0) or 0.0)
     bull_abs = bool(ms.get("bullish_absorption", False))
     bear_abs = bool(ms.get("bearish_absorption", False))
 
-    # Candidate SHORT: Extreme Long Crowding (Z_funding >= +2.0) or Outer Upper Band (> 2.2 sigma)
+    # Candidate SHORT: Genuine Extreme Long Crowding (Z_funding >= +2.0 or funding >= +0.05%/8h)
+    # aligned with outer upper band exhaustion (no boolean tautology!).
     touched_upper = (curr_high >= upper_22 or float(highs[-2]) >= upper_22)
-    crowded_long = (funding_z >= 2.0) or touched_upper
+    crowded_long = (funding_z >= 2.0) or (funding_rate_raw >= 0.0005)
     failed_new_high = (curr_close < curr_open) or (curr_close < float(highs[-1]) - 0.40 * (curr_high - curr_low))
 
     if crowded_long and touched_upper and failed_new_high and (bear_abs or tfi_5m <= -0.05):
@@ -80,6 +82,8 @@ def evaluate(
         tags: List[str] = ["MEAN_REVERT_UPPER_2.2SIGMA", "CVD_BEARISH_ABSORPTION"]
         if funding_z >= 2.0:
             tags.append(f"EXTREME_POSITIVE_FUNDING_Z_{funding_z:.1f}")
+        elif funding_rate_raw >= 0.0005:
+            tags.append(f"EXTREME_POSITIVE_FUNDING_RATE_{funding_rate_raw*100:.3f}PCT")
 
         return build_sniper_candidate(
             strategy_id=STRATEGY_ID,
@@ -98,9 +102,10 @@ def evaluate(
             symbol=symbol,
         )
 
-    # Candidate LONG: Extreme Short Crowding (Z_funding <= -2.0) or Outer Lower Band (< -2.2 sigma)
+    # Candidate LONG: Genuine Extreme Short Crowding (Z_funding <= -2.0 or funding <= -0.03%/8h)
+    # aligned with outer lower band exhaustion (no boolean tautology!).
     touched_lower = (curr_low <= lower_22 or float(lows[-2]) <= lower_22)
-    crowded_short = (funding_z <= -2.0) or touched_lower
+    crowded_short = (funding_z <= -2.0) or (funding_rate_raw <= -0.0003)
     failed_new_low = (curr_close > curr_open) or (curr_close > float(lows[-1]) + 0.40 * (curr_high - curr_low))
 
     if crowded_short and touched_lower and failed_new_low and (bull_abs or tfi_5m >= 0.05):
@@ -112,6 +117,8 @@ def evaluate(
         tags = ["MEAN_REVERT_LOWER_2.2SIGMA", "CVD_BULLISH_ABSORPTION"]
         if funding_z <= -2.0:
             tags.append(f"EXTREME_NEGATIVE_FUNDING_Z_{funding_z:.1f}")
+        elif funding_rate_raw <= -0.0003:
+            tags.append(f"EXTREME_NEGATIVE_FUNDING_RATE_{funding_rate_raw*100:.3f}PCT")
 
         return build_sniper_candidate(
             strategy_id=STRATEGY_ID,

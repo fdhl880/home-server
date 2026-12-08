@@ -43,11 +43,19 @@ function writeFileAtomicSync(filePath, content, mode = 0o644) {
     const dir = path.dirname(filePath);
     fs.mkdirSync(dir, { recursive: true });
     const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    let fd = null;
     try {
-        fs.writeFileSync(tmpPath, content, { encoding: 'utf8', mode });
+        fd = fs.openSync(tmpPath, 'w', mode);
+        fs.writeSync(fd, content, 0, 'utf8');
+        try { fs.fsyncSync(fd); } catch (_) {}
+        fs.closeSync(fd);
+        fd = null;
         fs.renameSync(tmpPath, filePath);
         try { fs.chmodSync(filePath, mode); } catch (_) {}
     } catch (err) {
+        if (fd !== null) {
+            try { fs.closeSync(fd); } catch (_) {}
+        }
         try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
         throw err;
     }
@@ -155,6 +163,7 @@ const TRADING_CONFIG_NUM_SPECS = {
     fixed_leverage: { min: 1, max: 20, int: true },
     min_confidence_score: { min: 0, max: 100 },
     min_risk_reward_ratio: { min: 0.5, max: 20 },
+    min_rrr_net: { min: 0.5, max: 20 },
     min_ev_r: { min: -1, max: 10 },
     risk_pct: { min: 0.1, max: 100 },
     probation_risk_pct: { min: 0.1, max: 50 },
@@ -163,14 +172,19 @@ const TRADING_CONFIG_NUM_SPECS = {
     min_liq_to_sl_ratio: { min: 1.0, max: 20 },
     max_drawdown_pct: { min: 1, max: 100 },
     breaker_daily_dd_pct: { min: 1, max: 100 },
+    breaker_unrealized_dd_pct_all_in: { min: 1, max: 100 },
     circuit_breaker_consecutive_losses: { min: 1, max: 20, int: true },
     breaker_consecutive_losses: { min: 1, max: 20, int: true },
     breaker_cooldown_hours: { min: 0.5, max: 168 },
+    global_post_loss_cooldown_min: { min: 0, max: 240 },
     post_sl_symbol_cooldown_hours: { min: 0.25, max: 48 },
+    post_tp_symbol_cooldown_hours: { min: 0, max: 48 },
+    min_prefilter_volume_usd: { min: 0, max: 100_000_000_000 },
     max_concurrent_positions: { min: 1, max: 20, int: true },
     max_daily_trades: { min: 1, max: 200, int: true },
     all_in_balance_fraction: { min: 0.05, max: 0.98 },
     tp1_close_pct: { min: 1, max: 100 },
+    micro_account_equity_threshold_usdt: { min: 0, max: 100_000 },
     maker_gtx_cycles: { min: 1, max: 5, int: true },
     maker_gtx_poll_sec: { min: 0.05, max: 5.0 },
     maker_max_spread_bps_for_taker_fallback: { min: 0.5, max: 100.0 }
@@ -187,8 +201,57 @@ const TRADING_CONFIG_ENUM_SPECS = {
 const TRADING_CONFIG_BOOL_KEYS = new Set([
     'tp1_move_sl_to_breakeven', 'auto_execute_on_pluang', 'auto_execute',
     'auto_execute_on_binance', 'committee_enabled', 'ai_manages_execution',
-    'ai_manages_leverage', 'ai_manages_order_type', 'enforce_backtest_gate'
+    'ai_manages_leverage', 'ai_manages_order_type', 'enforce_backtest_gate',
+    'prefer_maker_entries', 'cooldown_fallback_enabled',
+    'require_tp1_notional_feasible_on_micro'
 ]);
+
+function isPlainObject(val) {
+    return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function deepMergeConfig(base, patch) {
+    const out = isPlainObject(base) ? { ...base } : {};
+    if (!isPlainObject(patch)) return out;
+    for (const [k, v] of Object.entries(patch)) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+        if (isPlainObject(v) && isPlainObject(out[k])) {
+            out[k] = deepMergeConfig(out[k], v);
+        } else if (Array.isArray(v)) {
+            out[k] = v.map(item => (isPlainObject(item) ? { ...item } : item));
+        } else if (isPlainObject(v)) {
+            out[k] = deepMergeConfig({}, v);
+        } else {
+            out[k] = v;
+        }
+    }
+    return out;
+}
+
+function validateNestedObjectFields(parentKey, obj, allowedSpec) {
+    const out = {};
+    for (const [sk, sv] of Object.entries(obj)) {
+        if (sk === '__proto__' || sk === 'constructor' || sk === 'prototype') {
+            const e = new Error(`Forbidden config key in ${parentKey}`); e.statusCode = 400; throw e;
+        }
+        const rule = allowedSpec[sk];
+        if (!rule) {
+            const e = new Error(`Unsupported ${parentKey} field: ${sk}`); e.statusCode = 400; throw e;
+        }
+        if (rule === 'bool') {
+            if (typeof sv !== 'boolean') {
+                const e = new Error(`Expected boolean for ${parentKey}.${sk}`); e.statusCode = 400; throw e;
+            }
+            out[sk] = sv;
+        } else {
+            if (typeof sv !== 'number' || !Number.isFinite(sv) || sv < rule[0] || sv > rule[1]) {
+                const e = new Error(`Invalid ${parentKey}.${sk}`); e.statusCode = 400; throw e;
+            }
+            out[sk] = sv;
+        }
+    }
+    return out;
+}
 
 function validateTradingConfigPatch(patch) {
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
@@ -199,7 +262,7 @@ function validateTradingConfigPatch(patch) {
         if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
             const e = new Error('Forbidden config key'); e.statusCode = 400; throw e;
         }
-        if (k === 'updated_at') continue;
+        if (k === 'updated_at' || k === 'updated_by') continue;
         if (Object.prototype.hasOwnProperty.call(TRADING_CONFIG_NUM_SPECS, k)) {
             const spec = TRADING_CONFIG_NUM_SPECS[k];
             if (typeof v !== 'number' || !Number.isFinite(v)) {
@@ -220,6 +283,19 @@ function validateTradingConfigPatch(patch) {
                 const e = new Error(`Expected boolean for ${k}`); e.statusCode = 400; throw e;
             }
             clean[k] = v;
+        } else if (k === 'micro_symbol_blacklist') {
+            if (!Array.isArray(v) || v.length > 200) {
+                const e = new Error('micro_symbol_blacklist must be an array (max 200 symbols)'); e.statusCode = 400; throw e;
+            }
+            const cleanSyms = [];
+            for (const item of v) {
+                const sym = validateSymbol(item);
+                if (!sym) {
+                    const e = new Error(`Invalid symbol in micro_symbol_blacklist: ${item}`); e.statusCode = 400; throw e;
+                }
+                if (!cleanSyms.includes(sym)) cleanSyms.push(sym);
+            }
+            clean[k] = cleanSyms;
         } else if (k === 'trading_mode') {
             if (typeof v !== 'string' || !/^[A-Za-z0-9_\-]{1,50}$/.test(v.trim())) {
                 const e = new Error('Invalid trading_mode'); e.statusCode = 400; throw e;
@@ -231,43 +307,109 @@ function validateTradingConfigPatch(patch) {
             }
             clean[k] = v;
         } else if (k === 'sniper_75_mode' && v && typeof v === 'object' && !Array.isArray(v)) {
-            const sObj = {};
             const sAllowed = {
-                enabled: 'bool', min_calibrated_p_tp1: [0.5, 0.99], conformal_alpha_target: [0.01, 0.5],
-                tp1_lock_trigger_r: [0.1, 5], tp1_partial_close_pct: [0.05, 1.0],
-                sl_lock_after_tp1_r: [0.0, 5], tp2_runner_target_r: [0.5, 20], early_invalidation_max_loss_r: [0.1, 2]
+                enabled: 'bool',
+                conformal_enabled: 'bool',
+                min_calibrated_p_tp1: [0.05, 0.99],
+                min_math_pct: [0, 100],
+                min_hybrid_pct: [0, 100],
+                min_first_passage_pct: [0, 100],
+                require_singleton_win: 'bool',
+                conformal_alpha_target: [0.01, 0.5],
+                stage0_be_trigger_r: [0.05, 5],
+                tp1_lock_trigger_r: [0.1, 10],
+                tp1_partial_close_pct: [0.0, 1.0],
+                sl_lock_after_tp1_r: [0.0, 10],
+                tp2_runner_target_r: [0.5, 20],
+                early_invalidation_enabled: 'bool',
+                early_invalidation_max_loss_r: [0.05, 2],
+                ai_sentinel_active_defense: 'bool',
+                stagnant_cut_hours: [0.5, 168]
             };
-            for (const [sk, sv] of Object.entries(v)) {
-                const rule = sAllowed[sk];
-                if (!rule) { const e = new Error(`Unsupported sniper_75_mode field: ${sk}`); e.statusCode = 400; throw e; }
-                if (rule === 'bool') {
-                    if (typeof sv !== 'boolean') { const e = new Error(`Expected boolean for sniper_75_mode.${sk}`); e.statusCode = 400; throw e; }
-                    sObj[sk] = sv;
-                } else {
-                    if (typeof sv !== 'number' || !Number.isFinite(sv) || sv < rule[0] || sv > rule[1]) {
-                        const e = new Error(`Invalid sniper_75_mode.${sk}`); e.statusCode = 400; throw e;
-                    }
-                    sObj[sk] = sv;
-                }
-            }
-            clean[k] = sObj;
+            clean[k] = validateNestedObjectFields('sniper_75_mode', v, sAllowed);
         } else if (k === 'profit_vault' && v && typeof v === 'object' && !Array.isArray(v)) {
-            const pvObj = {};
-            const pvAllowed = { enabled: 'bool', hwm_step_pct: [1, 100], lock_fraction: [0.05, 0.9] };
-            for (const [pk, pv] of Object.entries(v)) {
-                const rule = pvAllowed[pk];
-                if (!rule) { const e = new Error(`Unsupported profit_vault field: ${pk}`); e.statusCode = 400; throw e; }
-                if (rule === 'bool') {
-                    if (typeof pv !== 'boolean') { const e = new Error(`Expected boolean for profit_vault.${pk}`); e.statusCode = 400; throw e; }
-                    pvObj[pk] = pv;
-                } else {
-                    if (typeof pv !== 'number' || !Number.isFinite(pv) || pv < rule[0] || pv > rule[1]) {
-                        const e = new Error(`Invalid profit_vault.${pk}`); e.statusCode = 400; throw e;
+            const pvAllowed = {
+                enabled: 'bool',
+                hwm_step_pct: [1, 200],
+                lock_fraction: [0.05, 0.95],
+                auto_sweep_to_spot: 'bool',
+                min_sweep_usdt: [0, 100000],
+                min_remaining_futures_usdt: [0, 1000000]
+            };
+            clean[k] = validateNestedObjectFields('profit_vault', v, pvAllowed);
+        } else if (k === 'macro_event_blackout' && v && typeof v === 'object' && !Array.isArray(v)) {
+            const mbAllowed = {
+                enabled: 'bool',
+                pre_event_hours: [0, 24],
+                post_event_hours: [0, 24]
+            };
+            clean[k] = validateNestedObjectFields('macro_event_blackout', v, mbAllowed);
+        } else if (k === 'auto_gear_system' && v && typeof v === 'object' && !Array.isArray(v)) {
+            const agObj = {};
+            const gearNumSpecs = {
+                gear: [1, 10],
+                min_equity_usdt: [0, 1e12],
+                max_equity_usdt: [0, 1e12],
+                leverage: [1, 20],
+                all_in_balance_fraction: [0.05, 0.98],
+                risk_pct: [0.1, 100],
+                vault_lock_fraction: [0.05, 0.95],
+                min_prefilter_volume_usd: [0, 1e12]
+            };
+            for (const [ak, av] of Object.entries(v)) {
+                if (ak === '__proto__' || ak === 'constructor' || ak === 'prototype') {
+                    const e = new Error('Forbidden config key in auto_gear_system'); e.statusCode = 400; throw e;
+                }
+                if (ak === 'enabled') {
+                    if (typeof av !== 'boolean') { const e = new Error('Expected boolean for auto_gear_system.enabled'); e.statusCode = 400; throw e; }
+                    agObj[ak] = av;
+                } else if (ak === 'downshift_hysteresis_pct') {
+                    if (typeof av !== 'number' || !Number.isFinite(av) || av < 0 || av > 0.5) {
+                        const e = new Error('Invalid auto_gear_system.downshift_hysteresis_pct'); e.statusCode = 400; throw e;
                     }
-                    pvObj[pk] = pv;
+                    agObj[ak] = av;
+                } else if (ak === 'gears') {
+                    if (!Array.isArray(av) || av.length > 10) {
+                        const e = new Error('Invalid auto_gear_system.gears'); e.statusCode = 400; throw e;
+                    }
+                    agObj.gears = av.map(g => {
+                        if (!isPlainObject(g)) { const e = new Error('Invalid gear entry'); e.statusCode = 400; throw e; }
+                        const cg = {};
+                        for (const [gk, gv] of Object.entries(g)) {
+                            if (gk === '__proto__' || gk === 'constructor' || gk === 'prototype') {
+                                const e = new Error('Forbidden key in auto_gear_system.gears'); e.statusCode = 400; throw e;
+                            }
+                            if (Object.prototype.hasOwnProperty.call(gearNumSpecs, gk)) {
+                                const [lo, hi] = gearNumSpecs[gk];
+                                if (typeof gv !== 'number' || !Number.isFinite(gv) || gv < lo || gv > hi) {
+                                    const e = new Error(`Invalid auto_gear_system.gears.${gk}`); e.statusCode = 400; throw e;
+                                }
+                                cg[gk] = (gk === 'gear' || gk === 'leverage') ? Math.round(gv) : gv;
+                            } else if (gk === 'majors_only') {
+                                if (typeof gv !== 'boolean') { const e = new Error('Invalid gears.majors_only'); e.statusCode = 400; throw e; }
+                                cg[gk] = gv;
+                            } else if (gk === 'margin_type') {
+                                const norm = typeof gv === 'string' ? gv.trim().toUpperCase() : '';
+                                if (!TRADING_CONFIG_ENUM_SPECS.margin_type.includes(norm)) { const e = new Error('Invalid gears.margin_type'); e.statusCode = 400; throw e; }
+                                cg[gk] = norm;
+                            } else if (gk === 'sizing_mode') {
+                                const norm = typeof gv === 'string' ? gv.trim().toUpperCase() : '';
+                                if (!TRADING_CONFIG_ENUM_SPECS.sizing_mode.includes(norm)) { const e = new Error('Invalid gears.sizing_mode'); e.statusCode = 400; throw e; }
+                                cg[gk] = norm;
+                            } else if (gk === 'code' || gk === 'label') {
+                                if (typeof gv !== 'string' || gv.length > 120) { const e = new Error(`Invalid gears.${gk}`); e.statusCode = 400; throw e; }
+                                cg[gk] = gv.trim();
+                            } else {
+                                const e = new Error(`Unsupported auto_gear_system.gears field: ${gk}`); e.statusCode = 400; throw e;
+                            }
+                        }
+                        return cg;
+                    });
+                } else {
+                    const e = new Error(`Unsupported auto_gear_system field: ${ak}`); e.statusCode = 400; throw e;
                 }
             }
-            clean[k] = pvObj;
+            clean[k] = agObj;
         } else {
             const e = new Error(`Unsupported config field: ${k}`); e.statusCode = 400; throw e;
         }
@@ -3143,7 +3285,16 @@ function getLocalTradingConfig() {
 function saveLocalTradingConfig(newCfg) {
     const cleanPatch = validateTradingConfigPatch(newCfg);
     const cur = getLocalTradingConfig();
-    const merged = { ...cur, ...cleanPatch, updated_at: new Date().toISOString() };
+    const merged = deepMergeConfig(cur, cleanPatch);
+    // Keep breaker alias pair synchronized so config_schema.py never sees conflicting values
+    const hasCb = Object.prototype.hasOwnProperty.call(cleanPatch, 'circuit_breaker_consecutive_losses');
+    const hasBr = Object.prototype.hasOwnProperty.call(cleanPatch, 'breaker_consecutive_losses');
+    if (hasCb && !hasBr) {
+        merged.breaker_consecutive_losses = cleanPatch.circuit_breaker_consecutive_losses;
+    } else if (hasBr && !hasCb) {
+        merged.circuit_breaker_consecutive_losses = cleanPatch.breaker_consecutive_losses;
+    }
+    merged.updated_at = new Date().toISOString();
     writeJsonAtomicSync(configPath, merged);
     return merged;
 }
@@ -3199,7 +3350,16 @@ if (!testMode) {
     } catch (e) {}
 }
 
-// Real-Time Binance Futures Wallet & Position Sync (persisted + live polled via BinanceFuturesClient)
+// Real-Time Binance Futures Wallet & Position Sync
+// Ownership contract: `autotrader_state.json` is owned exclusively by `auto_trader.py`.
+// server.js NEVER overwrites `autotrader_state.json` from background polling.
+// When `auto_trader.py` is alive (heartbeat/state fresh <= 60s), server.js reads directly
+// from `autotrader_state.json` & `active_positions.json` with ZERO python3 spawns.
+// Only when `auto_trader.py` is stopped/stale (> 60s) or on explicit force refresh does
+// server.js poll Binance (throttled to 60s) and cache in memory + `terminal_live_cache.json`.
+const heartbeatPath = path.join(resultsDir, 'heartbeat.json');
+const terminalLiveCachePath = path.join(resultsDir, 'terminal_live_cache.json');
+
 let liveBinanceWalletCache = {
     total_wallet_balance: 0,
     available_balance: 0,
@@ -3211,6 +3371,29 @@ let liveBinancePositionsCache = {
     syncedOk: false,
     updated_at: 0
 };
+let binanceRefreshInFlight = false;
+
+function isAutoTraderFresh(maxAgeMs = 60000) {
+    const now = Date.now();
+    try {
+        if (fs.existsSync(heartbeatPath)) {
+            const hbStat = fs.statSync(heartbeatPath);
+            if ((now - hbStat.mtimeMs) <= maxAgeMs) return true;
+            const hb = readJsonSafeSync(heartbeatPath, null);
+            const hbTsMs = hb && typeof hb.timestamp === 'number'
+                ? (hb.timestamp < 1e11 ? hb.timestamp * 1000 : hb.timestamp)
+                : 0;
+            if (hbTsMs > 0 && (now - hbTsMs) <= maxAgeMs) return true;
+        }
+    } catch (_) {}
+    try {
+        if (fs.existsSync(statePath)) {
+            const stStat = fs.statSync(statePath);
+            if ((now - stStat.mtimeMs) <= maxAgeMs) return true;
+        }
+    } catch (_) {}
+    return false;
+}
 
 function getRealBinanceWallet() {
     try {
@@ -3222,13 +3405,28 @@ function getRealBinanceWallet() {
             if (st && typeof st.binance_available_balance_usdt === 'number' && !isNaN(st.binance_available_balance_usdt)) {
                 liveBinanceWalletCache.available_balance = Number(st.binance_available_balance_usdt);
             }
+            if (st && typeof st.binance_unrealized_pnl_usdt === 'number' && !isNaN(st.binance_unrealized_pnl_usdt)) {
+                liveBinanceWalletCache.cross_unrealized_pnl = Number(st.binance_unrealized_pnl_usdt);
+            }
+        } else if (fs.existsSync(terminalLiveCachePath)) {
+            const lc = readJsonSafeSync(terminalLiveCachePath, null);
+            if (lc && lc.wallet && typeof lc.wallet.total_wallet_balance === 'number') {
+                liveBinanceWalletCache = { ...liveBinanceWalletCache, ...lc.wallet };
+            }
         }
     } catch (e) {}
     return liveBinanceWalletCache;
 }
 
-function refreshRealBinanceState() {
+function refreshRealBinanceState(options = {}) {
+    const force = Boolean(options && options.force);
     getRealBinanceWallet();
+    // Skip spawning python3 when auto_trader.py is alive & keeping state fresh!
+    if (!force && isAutoTraderFresh(60000)) {
+        return;
+    }
+    if (binanceRefreshInFlight) return;
+    binanceRefreshInFlight = true;
     const pyCmd = process.platform === 'win32' ? 'python' : 'python3';
     const script = [
         "import sys, json; sys.path.insert(0, '.')",
@@ -3244,6 +3442,7 @@ function refreshRealBinanceState() {
         "print(json.dumps({'bal': bal, 'pos': pos if isinstance(pos, list) else None, 'algos': algos}))"
     ].join("; ");
     execFile(pyCmd, ['-c', script], { cwd: pluangDir, timeout: 12000 }, (err, stdout) => {
+        binanceRefreshInFlight = false;
         if (err || !stdout) return;
         try {
             const lines = stdout.trim().split(/\r?\n/);
@@ -3254,15 +3453,6 @@ function refreshRealBinanceState() {
                 liveBinanceWalletCache.available_balance = Number((bal.available_balance ?? bal.total_wallet_balance).toFixed(4));
                 liveBinanceWalletCache.cross_unrealized_pnl = Number((bal.cross_unrealized_pnl || 0).toFixed(4));
                 liveBinanceWalletCache.updated_at = new Date().toISOString();
-                if (fs.existsSync(statePath)) {
-                    const st = readJsonSafeSync(statePath, null);
-                    if (st && typeof st === 'object') {
-                        st.binance_wallet_balance_usdt = liveBinanceWalletCache.total_wallet_balance;
-                        st.binance_available_balance_usdt = liveBinanceWalletCache.available_balance;
-                        st.binance_unrealized_pnl_usdt = liveBinanceWalletCache.cross_unrealized_pnl;
-                        writeJsonAtomicSync(statePath, st);
-                    }
-                }
             }
             if (Array.isArray(parsed && parsed.pos)) {
                 const algosBySym = parsed.algos || {};
@@ -3283,10 +3473,21 @@ function refreshRealBinanceState() {
                     updated_at: Date.now()
                 };
             }
+            // Persist UI fallback cache to its own server-owned file (NEVER autotrader_state.json!)
+            if (!testMode) {
+                try {
+                    writeJsonAtomicSync(terminalLiveCachePath, {
+                        wallet: liveBinanceWalletCache,
+                        positions: liveBinancePositionsCache.positions,
+                        syncedOk: liveBinancePositionsCache.syncedOk,
+                        updated_at: new Date().toISOString()
+                    });
+                } catch (_) {}
+            }
         } catch (e) {}
     });
 }
-registerBgJob(refreshRealBinanceState, 10000, true);
+registerBgJob(refreshRealBinanceState, 60000, false);
 
 function computeRoiPnlProjection({ entryPrice, tp1Price, tp2Price, slPrice, initSlPrice, direction = 'LONG', leverage = 20, marginIdr = 0, marginUsd = 0 }) {
     const entry = Number(entryPrice) || 0;
@@ -3421,7 +3622,12 @@ function getLocalPositions() {
     try {
         const list = getAllStoredPositions();
         const openStored = list.filter(p => p && p.status === 'OPEN' && (p.binance_synced === true || p.pluang_synced === true));
-        const liveArr = liveBinancePositionsCache.syncedOk ? liveBinancePositionsCache.positions : null;
+        const liveCacheAgeMs = Date.now() - (liveBinancePositionsCache.updated_at || 0);
+        const liveArr = (
+            liveBinancePositionsCache.syncedOk
+            && liveCacheAgeMs >= 0
+            && (liveCacheAgeMs < 15000 || (!isAutoTraderFresh(60000) && liveCacheAgeMs < 120000))
+        ) ? liveBinancePositionsCache.positions : null;
 
         if (Array.isArray(liveArr)) {
             const liveMap = new Map(liveArr.map(lp => [String(lp.symbol || '').toUpperCase(), lp]));
@@ -4279,7 +4485,7 @@ app.post(['/api/crypto-futures/positions/close', '/api/positions/close'], (req, 
             return p;
         });
         writeJsonAtomicSync(positionsPath, updated);
-        if (!testMode) refreshRealBinanceState();
+        if (!testMode) refreshRealBinanceState({ force: true });
     };
 
     // C8 Fix: Close FIRST -> verify flat via get_positions(pair) -> cancel orders ONLY AFTER flat confirmed!
@@ -4386,7 +4592,7 @@ app.post(['/api/crypto-futures/positions/sync-sl', '/api/positions/sync-sl'], (r
         } catch (e) {
             return res.status(500).json({ success: false, error: 'Failed to save synced SL state' });
         }
-        if (!testMode) refreshRealBinanceState();
+        if (!testMode) refreshRealBinanceState({ force: true });
         res.json({ success: true, pair, stop_loss: safeSl, sl_state: 'CONFIRMED', binance: parsed });
     });
 });
@@ -4699,16 +4905,8 @@ app.post(['/api/crypto-futures/auto/toggle', '/api/crypto-futures/auto/pause', '
     else if (req.path.endsWith('/resume')) nextRunning = true;
     else if (req.body && typeof req.body.running === 'boolean') nextRunning = req.body.running;
 
-    state.is_running = nextRunning;
-    state.control_updated_at = new Date().toISOString();
-    try {
-        writeJsonAtomicSync(statePath, state);
-    } catch (e) {
-        return res.status(500).json({ status: 'ERROR', error: 'Failed saving autotrader state' });
-    }
-
     if (nextRunning) {
-        // C8 Fix: Do NOT silently delete panic_lock.json from /auto/resume without explicit CONFIRM_UNPANIC!
+        // HIGH-6 Fix: Check panic_lock.json BEFORE mutating autotrader_state.json on disk!
         const panicPath = path.join(resultsDir, 'panic_lock.json');
         if (fs.existsSync(panicPath)) {
             if (req.body && req.body.confirm === 'CONFIRM_UNPANIC') {
@@ -4722,7 +4920,18 @@ app.post(['/api/crypto-futures/auto/toggle', '/api/crypto-futures/auto/pause', '
                 });
             }
         }
-        if (!testMode) startBackgroundAutoTrader();
+    }
+
+    state.is_running = nextRunning;
+    state.control_updated_at = new Date().toISOString();
+    try {
+        writeJsonAtomicSync(statePath, state);
+    } catch (e) {
+        return res.status(500).json({ status: 'ERROR', error: 'Failed saving autotrader state' });
+    }
+
+    if (nextRunning && !testMode) {
+        startBackgroundAutoTrader();
     }
     res.json({ status: "SUCCESS", is_running: state.is_running, autonomous_running: state.is_running });
 });
@@ -5085,6 +5294,11 @@ function startBackgroundAutoTrader() {
             _autoTraderPid = null;
             if (_autoTraderStopping || process.env.DISABLE_INTERNAL_AUTOTRADER === '1') return;
             const aliveMs = Date.now() - startedAt;
+            // HIGH-6 Fix: If auto_trader exited cleanly (code 0) within <10s, another single-instance supervisor (e.g. start_termux.sh) already holds auto_trader.lock — do not spam respawn!
+            if (code === 0 && aliveMs < 10000) {
+                console.log('[AUTOTRADER] Clean fast exit (external supervisor likely active); skipping internal respawn.');
+                return;
+            }
             _autoTraderBackoffMs = aliveMs > 30000 ? 2000 : Math.min(60000, _autoTraderBackoffMs * 2);
             const delayMs = _autoTraderBackoffMs;
             console.log(`[AUTOTRADER] Worker exited with code ${code}. Auto-restarting in ${Math.round(delayMs / 1000)}s...`);

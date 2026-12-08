@@ -396,12 +396,12 @@ def _causal_zscore(series: np.ndarray, window: int = 30, clip_limit: float = 4.0
     return out
 
 
-def _causal_decorrelate_columns(z_mat: np.ndarray, max_corr: float = 0.60) -> np.ndarray:
+def _causal_decorrelate_columns(z_mat: np.ndarray, max_corr: float = 0.55) -> np.ndarray:
     """
     Ensure every column in `z_mat` has pairwise correlation |rho| < `max_corr`
-    using strictly causal Gram-Schmidt residualization when any pair exceeds `max_corr`.
-    Wait: to ensure strict no-lookahead at every timestep t, if we residualize at the end
-    for the current snapshot `T`, only history `0..T` is used!
+    using strictly causal multi-pass Gram-Schmidt residualization over history `0..T`.
+    Multi-pass refinement guarantees that removing correlation against later column `m`
+    never re-introduces collinearity with earlier non-orthogonal columns `k < m`.
     """
     n_obs, n_cols = z_mat.shape
     if n_obs < 8 or n_cols <= 1:
@@ -410,26 +410,29 @@ def _causal_decorrelate_columns(z_mat: np.ndarray, max_corr: float = 0.60) -> np
     out = z_mat.copy()
     for j in range(n_cols):
         v = out[:, j].copy()
-        v_mean = float(np.mean(v))
         v_std = float(np.std(v))
         if v_std < 1e-12:
             continue
-        v = (v - v_mean) / v_std
+        v = (v - float(np.mean(v))) / v_std
 
-        # Check correlation against all earlier columns 0..j-1
-        for m in range(j):
-            u = out[:, m]
-            u_std = float(np.std(u))
-            if u_std < 1e-12:
-                continue
-            u_norm = (u - float(np.mean(u))) / u_std
-            rho = float(np.mean(v * u_norm))
-            if abs(rho) >= max_corr:
-                # Project out the correlated component so |rho| drops below threshold
-                v = v - rho * u_norm
-                v_std_new = float(np.std(v))
-                if v_std_new > 1e-12:
-                    v = (v - float(np.mean(v))) / v_std_new
+        # Up to 3 refinement passes so max_{m < j} |rho(v, out[:, m])| stays strictly < max_corr
+        for _pass in range(3):
+            changed = False
+            for m in range(j):
+                u = out[:, m]
+                u_std = float(np.std(u))
+                if u_std < 1e-12:
+                    continue
+                u_norm = (u - float(np.mean(u))) / u_std
+                rho = float(np.mean(v * u_norm))
+                if abs(rho) >= max_corr:
+                    v = v - rho * u_norm
+                    v_std_new = float(np.std(v))
+                    if v_std_new > 1e-12:
+                        v = (v - float(np.mean(v))) / v_std_new
+                    changed = True
+            if not changed:
+                break
 
         out[:, j] = np.clip(v, -4.0, 4.0)
     return out
@@ -455,10 +458,10 @@ def compute_orthogonal_alpha_features(
       - Pairwise correlation |rho| < 0.65 and Participation Ratio `effective_rank` >= 12.0.
       - `regime_conditioned_alpha_score` adapts weights to `regime`.
     """
-    c = np.asarray(closes, dtype=float)
-    h = np.asarray(highs, dtype=float)
-    l = np.asarray(lows, dtype=float)
-    v = np.asarray(volumes, dtype=float)
+    c = np.nan_to_num(np.asarray(closes, dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
+    h = np.nan_to_num(np.asarray(highs, dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
+    l = np.nan_to_num(np.asarray(lows, dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
+    v = np.nan_to_num(np.asarray(volumes, dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
     n = min(len(c), len(h), len(l), len(v))
 
     if n < 10:
@@ -680,18 +683,19 @@ def compute_orthogonal_alpha_features(
     z_mat = np.column_stack(z_cols)
 
     # Apply causal Gram-Schmidt correlation capping (|rho| < 0.60) across the historical window
-    ortho_mat = _causal_decorrelate_columns(z_mat, max_corr=0.55)
+    ortho_mat = np.nan_to_num(_causal_decorrelate_columns(z_mat, max_corr=0.55), nan=0.0, posinf=4.0, neginf=-4.0)
 
     # If live `micro_state` is provided, blend it into `micro_derivative_impulse_z` at the latest bar
     if micro_state and isinstance(micro_state, dict):
-        obi = float(micro_state.get("obi_weighted_20", micro_state.get("obi_20", 0.0)))
-        tfi = float(micro_state.get("tfi_15m", micro_state.get("tfi_5m", 0.0)))
-        oi_z = float(micro_state.get("oi_zscore", 0.0))
-        fund_z = float(micro_state.get("funding_zscore", 0.0))
+        obi = float(micro_state.get("obi_weighted_20", micro_state.get("obi_20", 0.0)) or 0.0)
+        tfi = float(micro_state.get("tfi_15m", micro_state.get("tfi_5m", 0.0)) or 0.0)
+        oi_z = float(micro_state.get("oi_zscore", 0.0) or 0.0)
+        fund_z = float(micro_state.get("funding_zscore", 0.0) or 0.0)
         live_micro_z = float(np.clip(1.5 * obi + 1.5 * tfi + 0.3 * oi_z - 0.25 * fund_z, -4.0, 4.0))
-        ortho_mat[-1, 19] = live_micro_z
+        if math.isfinite(live_micro_z):
+            ortho_mat[-1, 19] = live_micro_z
 
-    latest_vec = ortho_mat[-1, :]
+    latest_vec = np.nan_to_num(ortho_mat[-1, :], nan=0.0, posinf=4.0, neginf=-4.0)
     features_dict: Dict[str, float] = {
         name: float(latest_vec[idx]) for idx, name in enumerate(ORTHOGONAL_20_FACTOR_NAMES)
     }
@@ -710,7 +714,7 @@ def compute_orthogonal_alpha_features(
             weight_norm += abs(w)
         raw_z = weighted_sum / max(weight_norm, 1e-6)
         # Smoothly map z-score into [-1.0, +1.0] via tanh
-        alpha_score = float(math.tanh(0.85 * raw_z))
+        alpha_score = float(math.tanh(0.85 * raw_z)) if math.isfinite(raw_z) else 0.0
         trade_allowed = True
 
     # Compute diagnostics on the active window (excluding first 5 warm-up rows if n >= 25)
@@ -720,9 +724,9 @@ def compute_orthogonal_alpha_features(
     stds = np.std(eval_mat, axis=0)
     means = np.mean(eval_mat, axis=0)
     norm_eval = np.where(stds > 1e-12, (eval_mat - means) / np.maximum(stds, 1e-12), 0.0)
-    corr_mat = np.clip((norm_eval.T @ norm_eval) / float(len(eval_mat)), -1.0, 1.0)
+    corr_mat = np.clip((norm_eval.T @ norm_eval) / float(max(1, len(eval_mat))), -1.0, 1.0)
     np.fill_diagonal(corr_mat, 0.0)
-    max_pair_corr = float(np.max(np.abs(corr_mat)))
+    max_pair_corr = float(np.max(np.abs(corr_mat))) if corr_mat.size else 0.0
 
     return {
         "features": features_dict,
@@ -734,4 +738,298 @@ def compute_orthogonal_alpha_features(
         "effective_rank": float(eff_rank),
         "max_pairwise_corr": float(max_pair_corr),
         "feature_matrix": ortho_mat,
+    }
+
+
+def _extract_ohlcv_arrays(data: Any, max_bars: int = 300) -> Optional[Dict[str, np.ndarray]]:
+    """
+    Extract strictly finite OHLCV (+ optional taker_buy_base) numpy arrays from:
+      - pandas DataFrame (columns: open, high, low, close, volume[, taker_buy_base])
+      - sequence of Binance kline lists [open_time, o, h, l, c, v, ..., taker_buy_base]
+      - sequence of candle dicts {"open", "high", "low", "close", "volume"[, "taker_buy_base"]}
+      - dict of arrays {"closes": ..., "highs": ..., "lows": ..., "volumes": ...[, "opens": ...]}
+    """
+    if data is None:
+        return None
+
+    opens = highs = lows = closes = volumes = tbv = None
+
+    # 1. pandas DataFrame / Series-mapping duck-typing (avoid hard pandas dependency on Termux)
+    if hasattr(data, "columns") and hasattr(data, "__getitem__"):
+        cols = {str(col).lower(): col for col in data.columns}
+        c_key = cols.get("close") or cols.get("c")
+        h_key = cols.get("high") or cols.get("h")
+        l_key = cols.get("low") or cols.get("l")
+        v_key = cols.get("volume") or cols.get("v")
+        o_key = cols.get("open") or cols.get("o")
+        tb_key = cols.get("taker_buy_base") or cols.get("taker_buy_volume")
+        if c_key is None or h_key is None or l_key is None or v_key is None:
+            return None
+        closes = np.asarray(data[c_key], dtype=float)
+        highs = np.asarray(data[h_key], dtype=float)
+        lows = np.asarray(data[l_key], dtype=float)
+        volumes = np.asarray(data[v_key], dtype=float)
+        opens = np.asarray(data[o_key], dtype=float) if o_key is not None else None
+        tbv = np.asarray(data[tb_key], dtype=float) if tb_key is not None else None
+    elif isinstance(data, dict):
+        c_raw = data.get("closes", data.get("close"))
+        h_raw = data.get("highs", data.get("high"))
+        l_raw = data.get("lows", data.get("low"))
+        v_raw = data.get("volumes", data.get("volume"))
+        o_raw = data.get("opens", data.get("open"))
+        tb_raw = data.get("taker_buy_volumes", data.get("taker_buy_base"))
+        if c_raw is None or h_raw is None or l_raw is None or v_raw is None:
+            return None
+        closes = np.asarray(c_raw, dtype=float)
+        highs = np.asarray(h_raw, dtype=float)
+        lows = np.asarray(l_raw, dtype=float)
+        volumes = np.asarray(v_raw, dtype=float)
+        opens = np.asarray(o_raw, dtype=float) if o_raw is not None else None
+        tbv = np.asarray(tb_raw, dtype=float) if tb_raw is not None else None
+    elif isinstance(data, (list, tuple)) and len(data) > 0:
+        first = data[0]
+        if isinstance(first, dict):
+            closes = np.asarray([float(r.get("close", r.get("c", 0.0))) for r in data], dtype=float)
+            highs = np.asarray([float(r.get("high", r.get("h", 0.0))) for r in data], dtype=float)
+            lows = np.asarray([float(r.get("low", r.get("l", 0.0))) for r in data], dtype=float)
+            volumes = np.asarray([float(r.get("volume", r.get("v", 0.0))) for r in data], dtype=float)
+            if "open" in first or "o" in first:
+                opens = np.asarray([float(r.get("open", r.get("o", 0.0))) for r in data], dtype=float)
+            if "taker_buy_base" in first or "taker_buy_volume" in first:
+                tbv = np.asarray([float(r.get("taker_buy_base", r.get("taker_buy_volume", 0.0))) for r in data], dtype=float)
+        elif isinstance(first, (list, tuple)) and len(first) >= 6:
+            opens = np.asarray([float(r[1]) for r in data if len(r) >= 6], dtype=float)
+            highs = np.asarray([float(r[2]) for r in data if len(r) >= 6], dtype=float)
+            lows = np.asarray([float(r[3]) for r in data if len(r) >= 6], dtype=float)
+            closes = np.asarray([float(r[4]) for r in data if len(r) >= 6], dtype=float)
+            volumes = np.asarray([float(r[5]) for r in data if len(r) >= 6], dtype=float)
+            if all(len(r) > 9 for r in data):
+                tbv = np.asarray([float(r[9]) for r in data], dtype=float)
+        else:
+            return None
+    else:
+        return None
+
+    n = min(len(closes), len(highs), len(lows), len(volumes))
+    if n < 2:
+        return None
+    start = max(0, n - int(max_bars))
+    closes = np.nan_to_num(closes[start:n], nan=0.0, posinf=0.0, neginf=0.0)
+    highs = np.nan_to_num(highs[start:n], nan=0.0, posinf=0.0, neginf=0.0)
+    lows = np.nan_to_num(lows[start:n], nan=0.0, posinf=0.0, neginf=0.0)
+    volumes = np.maximum(np.nan_to_num(volumes[start:n], nan=0.0, posinf=0.0, neginf=0.0), 1e-12)
+    valid_mask = closes > 0.0
+    if int(np.sum(valid_mask)) < 2:
+        return None
+    closes = closes[valid_mask]
+    highs = np.maximum(highs[valid_mask], closes)
+    lows = np.minimum(np.where(lows[valid_mask] > 0.0, lows[valid_mask], closes), closes)
+    volumes = volumes[valid_mask]
+    if opens is not None and len(opens) >= n:
+        opens = np.nan_to_num(opens[start:n], nan=0.0, posinf=0.0, neginf=0.0)[valid_mask]
+        opens = np.where(opens > 0.0, opens, closes)
+    else:
+        opens = np.concatenate(([closes[0]], closes[:-1]))
+    if tbv is not None and len(tbv) >= n:
+        tbv = np.maximum(np.nan_to_num(tbv[start:n], nan=0.0, posinf=0.0, neginf=0.0)[valid_mask], 0.0)
+    else:
+        tbv = None
+
+    return {
+        "opens": opens,
+        "highs": highs,
+        "lows": lows,
+        "closes": closes,
+        "volumes": volumes,
+        "taker_buy_volumes": tbv,
+    }
+
+
+def _infer_causal_regime(closes: np.ndarray) -> str:
+    """Strictly causal lightweight statistical regime inference when caller omits `regime`."""
+    n = len(closes)
+    if n < 22:
+        return "TREND_BULL"
+    log_p = np.log(np.maximum(closes, 1e-12))
+    rets = np.diff(log_p)
+    win = min(24, n - 1)
+    net_move = abs(float(closes[-1] - closes[-1 - win]))
+    path_len = float(np.sum(np.abs(np.diff(closes[-1 - win:]))))
+    eff_ratio = net_move / max(path_len, 1e-12)
+
+    # Local Variance Ratio VR(4)
+    r_seg = rets[-min(48, len(rets)):]
+    v1 = float(np.var(r_seg))
+    vr4 = 1.0
+    if v1 > 1e-12 and len(r_seg) >= 12:
+        r4 = log_p[-len(r_seg) + 4:] - log_p[-len(r_seg):-4]
+        if len(r4) >= 4:
+            vr4 = float(np.var(r4)) / (4.0 * v1)
+
+    ema20 = float(np.mean(closes[-20:]))
+    if eff_ratio >= 0.30 or vr4 >= 1.15:
+        return "TREND_BULL" if closes[-1] >= ema20 else "TREND_BEAR"
+    if vr4 <= 0.85:
+        return "MEAN_REVERT"
+    return "TREND_BULL" if closes[-1] >= ema20 else "TREND_BEAR"
+
+
+def compute_orthogonal_alpha(
+    df_1h: Any,
+    df_15m: Any = None,
+    funding_rate: Optional[float] = None,
+    oi_change_pct: Optional[float] = None,
+    orderbook_imbalance: Optional[float] = None,
+    regime: Optional[str] = None,
+    target_ann_vol: float = 0.60,
+) -> Dict[str, Any]:
+    """
+    Primary Volatility-Managed Orthogonal Alpha Engine (Moreira & Muir 2017 + AFML).
+
+    Replaces collinear anti-predictive factor aggregation with 20 Gram-Schmidt decorrelated,
+    stationary, zero-lookahead factors modulated by volatility regime scalar and live
+    derivatives microstructure (funding centered at 0.01% baseline, OI velocity, OBI).
+
+    Returns a zero-NaN dict with:
+      - `orthogonal_score`: float in [0.0, 100.0], strictly centered at 50.0
+      - `direction_bias`: "LONG" | "SHORT" | "NEUTRAL"
+      - `vol_regime_scalar`: Moreira-Muir volatility-managed exposure scalar in [0.35, 1.50]
+      - `factor_zscores`: dict of all 20 orthogonal factor z-scores
+      - `effective_rank`, `max_pairwise_corr`, `regime`, `available`
+    """
+    arr_1h = _extract_ohlcv_arrays(df_1h, max_bars=300)
+    arr_15m = _extract_ohlcv_arrays(df_15m, max_bars=300) if df_15m is not None else None
+
+    primary = arr_1h if (arr_1h is not None and len(arr_1h["closes"]) >= 15) else arr_15m
+    is_15m_primary = (arr_1h is None or len(arr_1h["closes"]) < 15) and (arr_15m is not None)
+    if primary is None or len(primary["closes"]) < 15:
+        return {
+            "available": False,
+            "orthogonal_score": 50.0,
+            "alpha_signed": 0.0,
+            "direction_bias": "NEUTRAL",
+            "vol_regime_scalar": 1.0,
+            "realized_vol_short_ann": 50.0,
+            "realized_vol_long_ann": 50.0,
+            "regime": str(regime or "NORMAL").upper(),
+            "effective_rank": 1.0,
+            "max_pairwise_corr": 0.0,
+            "factor_zscores": {k: 0.0 for k in ORTHOGONAL_20_FACTOR_NAMES},
+            "score_1h": 50.0,
+            "score_15m": None,
+            "funding_zscore": 0.0,
+            "oi_zscore": 0.0,
+            "orderbook_imbalance": 0.0,
+        }
+
+    # Build clean live microstructure overlay (funding centered strictly at standard 0.0001 neutral!)
+    obi_val = 0.0
+    if orderbook_imbalance is not None and math.isfinite(float(orderbook_imbalance)):
+        obi_val = float(np.clip(float(orderbook_imbalance), -1.0, 1.0))
+
+    fund_z = 0.0
+    if funding_rate is not None and math.isfinite(float(funding_rate)):
+        fr_f = float(funding_rate)
+        # Auto-normalize if caller accidentally passed percentage instead of decimal
+        if abs(fr_f) >= 0.01:
+            fr_f = fr_f / 100.0
+        fund_z = float(np.clip((fr_f - 0.0001) / 0.00015, -4.0, 4.0))
+
+    oi_z = 0.0
+    if oi_change_pct is not None and math.isfinite(float(oi_change_pct)):
+        oi_z = float(np.clip(float(oi_change_pct) / 2.5, -3.5, 3.5))
+
+    micro_state = {
+        "obi_weighted_20": obi_val,
+        "oi_zscore": oi_z,
+        "funding_zscore": fund_z,
+    }
+
+    # Infer or normalize regime
+    reg_raw = str(regime or "").upper().strip()
+    if reg_raw in ("TREND_BULL", "TREND_BEAR", "MEAN_REVERT", "CASCADE_EXHAUSTION", "CHOP_NO_TRADE"):
+        eff_regime = reg_raw
+    else:
+        eff_regime = _infer_causal_regime(primary["closes"])
+
+    # Moreira & Muir (2017) Volatility-Managed Scalar (strictly causal)
+    bars_yr = 35040.0 if is_15m_primary else 8760.0
+    log_rets = np.diff(np.log(np.maximum(primary["closes"], 1e-12)))
+    short_w = min(len(log_rets), 96 if is_15m_primary else 24)
+    long_w = min(len(log_rets), 288 if is_15m_primary else 168)
+    sigma_short = max(float(np.std(log_rets[-short_w:])) * math.sqrt(bars_yr), 0.05) if short_w >= 4 else 0.50
+    sigma_long = max(float(np.std(log_rets[-long_w:])) * math.sqrt(bars_yr), 0.05) if long_w >= 8 else sigma_short
+    vol_ratio = sigma_short / max(sigma_long, 0.05)
+    target_ratio = float(target_ann_vol) / max(sigma_short, 0.15)
+    vol_regime_scalar = float(np.clip(0.50 * (1.0 / max(vol_ratio, 0.45)) + 0.50 * min(target_ratio, 1.50), 0.35, 1.50))
+
+    res_primary = compute_orthogonal_alpha_features(
+        primary["closes"],
+        primary["highs"],
+        primary["lows"],
+        primary["volumes"],
+        regime=eff_regime,
+        micro_state=micro_state,
+        opens=primary["opens"],
+        taker_buy_volumes=primary["taker_buy_volumes"],
+    )
+    alpha_1h = float(res_primary["regime_conditioned_alpha_score"])
+    if not math.isfinite(alpha_1h):
+        alpha_1h = 0.0
+
+    alpha_15m: Optional[float] = None
+    if (not is_15m_primary) and arr_15m is not None and len(arr_15m["closes"]) >= 20:
+        res_15m = compute_orthogonal_alpha_features(
+            arr_15m["closes"],
+            arr_15m["highs"],
+            arr_15m["lows"],
+            arr_15m["volumes"],
+            regime=eff_regime,
+            micro_state=micro_state,
+            opens=arr_15m["opens"],
+            taker_buy_volumes=arr_15m["taker_buy_volumes"],
+        )
+        a15 = float(res_15m["regime_conditioned_alpha_score"])
+        alpha_15m = a15 if math.isfinite(a15) else 0.0
+        alpha_blended = 0.65 * alpha_1h + 0.35 * alpha_15m
+    else:
+        alpha_blended = alpha_1h
+
+    # Volatility-managed composite signed alpha in [-1.0, +1.0], centered strictly at 0.0 -> score 50.0
+    alpha_vm = float(np.clip(alpha_blended * min(1.25, vol_regime_scalar), -1.0, 1.0))
+    if not math.isfinite(alpha_vm):
+        alpha_vm = 0.0
+    orthogonal_score = round(float(np.clip(50.0 + 50.0 * alpha_vm, 0.0, 100.0)), 2)
+
+    if eff_regime == "CHOP_NO_TRADE":
+        direction_bias = "NEUTRAL"
+    elif orthogonal_score >= 54.0:
+        direction_bias = "LONG"
+    elif orthogonal_score <= 46.0:
+        direction_bias = "SHORT"
+    else:
+        direction_bias = "NEUTRAL"
+
+    factor_zscores = {
+        k: round(float(v) if math.isfinite(float(v)) else 0.0, 4)
+        for k, v in res_primary["features"].items()
+    }
+
+    return {
+        "available": True,
+        "orthogonal_score": orthogonal_score,
+        "alpha_signed": round(alpha_vm, 4),
+        "direction_bias": direction_bias,
+        "vol_regime_scalar": round(vol_regime_scalar, 4),
+        "realized_vol_short_ann": round(sigma_short * 100.0, 2),
+        "realized_vol_long_ann": round(sigma_long * 100.0, 2),
+        "regime": eff_regime,
+        "effective_rank": round(float(res_primary["effective_rank"]), 3),
+        "max_pairwise_corr": round(float(res_primary["max_pairwise_corr"]), 4),
+        "factor_zscores": factor_zscores,
+        "score_1h": round(float(np.clip(50.0 + 50.0 * alpha_1h, 0.0, 100.0)), 2),
+        "score_15m": round(float(np.clip(50.0 + 50.0 * alpha_15m, 0.0, 100.0)), 2) if alpha_15m is not None else None,
+        "funding_zscore": round(fund_z, 3),
+        "oi_zscore": round(oi_z, 3),
+        "orderbook_imbalance": round(obi_val, 4),
     }
