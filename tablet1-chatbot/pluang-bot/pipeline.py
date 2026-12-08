@@ -3058,6 +3058,17 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
     else:
         sl_safe = _round_px(current_price * (1 + safe_sl_pct / 100))
         tp_safe = _round_px(current_price * (1 - safe_tp_pct / 100))
+    # Anchor Layer 3 suggested SL/TP2 directly to deterministic Quant Primary S4/S1/S3 wick levels when aligned
+    _qp_l3 = ((market_data.get("math_proof") if isinstance(market_data, dict) else None) or {}).get("quant_primary") or {}
+    if _qp_l3.get("triggered") and str(_qp_l3.get("direction", "")).upper() == str(direction).upper():
+        _qp_sl = float(_qp_l3.get("suggested_sl_price") or 0.0)
+        _qp_tp2 = float(_qp_l3.get("suggested_tp2_price") or 0.0)
+        if _qp_sl > 0 and current_price > 0:
+            _qp_sl_pct = abs(current_price - _qp_sl) / current_price * 100.0
+            if _min_sl_cfg <= _qp_sl_pct <= _max_sl_cfg:
+                sl_safe = _round_px(_qp_sl)
+                if _qp_tp2 > 0:
+                    tp_safe = _round_px(_qp_tp2)
     sl_dist_pct = abs(current_price - sl_safe) / current_price * 100 if current_price else safe_sl_pct
     tp_dist_pct = abs(tp_safe - current_price) / current_price * 100 if current_price else safe_tp_pct
 

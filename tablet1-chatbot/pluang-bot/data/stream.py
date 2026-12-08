@@ -1177,6 +1177,7 @@ class BinanceFuturesStreamManager:
                     logger.debug("websockets.sync public loop reconnect (%s): %s", pub_url, exc)
                 finally:
                     mkt_stop.set()
+                    mkt_thr.join(timeout=3.0)
                     self._connected = False
                     self._ws_app = None
                 if not self._running:
