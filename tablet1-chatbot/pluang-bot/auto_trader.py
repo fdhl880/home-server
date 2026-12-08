@@ -5996,7 +5996,7 @@ def _is_blocked_high_beta_pair(pair_u: str, last_price: float, is_major_liq: boo
         return True
     if pair_u.startswith("1000") or pair_u.startswith("1000000"):
         return True
-    if float(eff_lev or 20.0) >= 15.0:
+    if float(eff_lev or 12.0) >= 8.0:
         if pair_u in _HIGH_BETA_MEME_BLACKLIST:
             return True
         if (not is_major_liq) and 0.0 < float(last_price or 0.0) < 0.01:
