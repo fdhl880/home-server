@@ -546,6 +546,10 @@ class TestDec8DeepAuditFixes(unittest.TestCase):
         from risk.gears import AutoGearShiftEngine
 
         cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
+        import pipeline as pl
+        pl_cfg = pl.get_trading_config()
+        self.assertEqual(pl_cfg["fixed_leverage"], 12, "pipeline.get_trading_config() must respect trading_config.json 12x (no 20x hardcoded override!)")
+        self.assertEqual(pl_cfg["max_leverage"], 12)
         self.assertEqual(cfg["fixed_leverage"], 12)
         self.assertAlmostEqual(cfg["max_sl_pct"], 1.50, places=2)
         for bad_sym in ("ETHUSDT", "ADAUSDT", "XRPUSDT", "DOGEUSDT"):

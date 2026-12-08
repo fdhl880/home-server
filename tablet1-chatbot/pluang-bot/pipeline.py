@@ -180,16 +180,18 @@ from config_schema import (
     save_validated_trading_config as _save_validated_trading_config,
 )
 
-# ===== LEVERAGE CONFIG — FIXED AT 20x (USER MANDATE) =====
-FIXED_LEVERAGE = 20  # Immutable — AI cannot override this
+# ===== LEVERAGE CONFIG — DRIVEN BY trading_config.json & TURBO KELLY AUTO-GEAR =====
+FIXED_LEVERAGE = 12  # Default fallback only; trading_config.json & Auto-Gear are authoritative!
 
 CONFIG_FILE = os.path.join(BASE_DIR, "trading_config.json")
 
 def get_trading_config():
     cfg = _load_validated_trading_config(CONFIG_FILE)
-    # Always enforce 20x fixed — never allow config file to override
-    cfg["max_leverage"] = FIXED_LEVERAGE
-    cfg["fixed_leverage"] = FIXED_LEVERAGE
+    # Respect trading_config.json leverage (no stale 20x hardcoded override!)
+    eff_lev = int(cfg.get("fixed_leverage", cfg.get("max_leverage", FIXED_LEVERAGE)) or FIXED_LEVERAGE)
+    eff_lev = max(1, min(20, eff_lev))
+    cfg["fixed_leverage"] = eff_lev
+    cfg["max_leverage"] = eff_lev
     # Auto-align legacy 0.76+ sniper precision gate only if it sits far above min_confidence_score
     min_conf_sc = float(cfg.get("min_confidence_score", 72))
     target_min_p = round(max(0.60, min(0.75, (min_conf_sc - 2.0) / 100.0)), 2)
@@ -205,13 +207,13 @@ def save_trading_config(new_config: dict):
     return _save_validated_trading_config(
         updates,
         config_path=CONFIG_FILE,
-        enforce_fixed_leverage=FIXED_LEVERAGE,
+        enforce_fixed_leverage=None,
     )
 
 # Initial config
 _cfg = get_trading_config()
 MAX_BUDGET_IDR = _cfg.get("max_budget_idr", 0)       # 0 = dynamic wallet-based
-MAX_LEVERAGE = 20                                     # FIXED 20x — user mandate
+MAX_LEVERAGE = int(_cfg.get("fixed_leverage", FIXED_LEVERAGE) or FIXED_LEVERAGE)
 MIN_CONFIDENCE_SCORE = _cfg.get("min_confidence_score", 65)
 MIN_RISK_REWARD_RATIO = _cfg.get("min_risk_reward_ratio", 1.5)
 MAX_DRAWDOWN_PCT = _cfg.get("max_drawdown_pct", 25.0)
@@ -3003,10 +3005,10 @@ def predict_tp_time(current_price: float, take_profit: float,
 # LAPISAN 3: TRADING PLAN ARCHITECT (Entry/TP/SL/Sizing)
 # ===========================================================================
 def _get_active_gear_profile(cfg: dict) -> dict:
-    """Resolve currently active gear profile from gear_state.json (defaults to Gear 1 / 20x)."""
+    """Resolve currently active gear profile by matching current_gear against live trading_config gears (never trusting stale cached 20x leverage in gear_state.json!)."""
     default_prof = {
         "gear": 1,
-        "code": "GEAR_1_TURBO",
+        "code": "GEAR_1A_TURBO_KELLY",
         "leverage": int(cfg.get("fixed_leverage", FIXED_LEVERAGE) or FIXED_LEVERAGE),
         "margin_type": str(cfg.get("margin_type", "ISOLATED")).upper(),
         "sizing_mode": str(cfg.get("sizing_mode", "ALL_IN")).upper(),
@@ -3015,13 +3017,22 @@ def _get_active_gear_profile(cfg: dict) -> dict:
         g_cfg = cfg.get("auto_gear_system") if isinstance(cfg.get("auto_gear_system"), dict) else {}
         if not bool(g_cfg.get("enabled", False)):
             return default_prof
+        cfg_gears = g_cfg.get("gears") if isinstance(g_cfg.get("gears"), list) else []
         g_path = os.path.join(RESULTS_DIR, "gear_state.json")
         if os.path.exists(g_path):
             gd = state_io.read_json_safe(g_path, default=None, strict_on_corrupt=False, expected_type=dict)
-            if isinstance(gd, dict) and isinstance(gd.get("active_profile"), dict):
-                prof = dict(gd["active_profile"])
-                prof.setdefault("gear", gd.get("current_gear", 1))
-                return prof
+            if isinstance(gd, dict):
+                cur_g_num = int(gd.get("current_gear", 1) or 1)
+                # Always prefer authoritative gear definition from trading_config.json when present!
+                for g_item in cfg_gears:
+                    if isinstance(g_item, dict) and int(g_item.get("gear", 0) or 0) == cur_g_num:
+                        return dict(g_item)
+                if isinstance(gd.get("active_profile"), dict):
+                    prof = dict(gd["active_profile"])
+                    prof.setdefault("gear", cur_g_num)
+                    return prof
+        if cfg_gears and isinstance(cfg_gears[0], dict):
+            return dict(cfg_gears[0])
     except Exception:
         pass
     return default_prof

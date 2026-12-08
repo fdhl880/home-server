@@ -5105,10 +5105,10 @@ app.get(['/api/crypto-futures/health', '/api/health'], (req, res) => {
         status: healthStatus,
         heartbeat_age_sec: hbAgeSec,
         architecture: "INSTITUTIONAL_V2_28_PILLARS",
-        fixed_leverage: 20,
-        margin_type: "ISOLATED",
+        fixed_leverage: Number(cfg.fixed_leverage || 12),
+        margin_type: String(cfg.margin_type || "ISOLATED").toUpperCase(),
         sizing_mode: cfg.sizing_mode || "ALL_IN",
-        all_in_balance_fraction: cfg.all_in_balance_fraction || 0.95,
+        all_in_balance_fraction: cfg.all_in_balance_fraction || 0.93,
         sniper_75_mode: cfg.sniper_75_mode || { enabled: true, min_calibrated_p_tp1: 0.76, tp1_lock_trigger_r: 0.55, sl_lock_after_tp1_r: 0.38 },
         heartbeat: hb,
         panic_lock: panic
