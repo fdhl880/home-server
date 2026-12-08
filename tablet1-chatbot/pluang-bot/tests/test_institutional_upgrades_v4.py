@@ -1353,7 +1353,7 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         # 1) Live trading_config.json preserves Gear 1 20x ALL_IN + upgraded positive-skew Sniper payoff
         cfg_path = os.path.join(BOT_DIR, "trading_config.json")
         live_cfg = config_schema.load_trading_config(cfg_path)
-        self.assertEqual(live_cfg["fixed_leverage"], 20)
+        self.assertEqual(live_cfg["fixed_leverage"], 12)  # Dec-8 Turbo Kelly Exact Peak (12x -> 10x -> 8x -> G2)
         self.assertEqual(live_cfg["sizing_mode"], "ALL_IN")
         self.assertEqual(live_cfg["maker_gtx_cycles"], 3)
         sn = live_cfg["sniper_75_mode"]

@@ -967,7 +967,7 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
         l3_sys = captured[0][1]
         l4_sys, l4_usr = captured[1][1], captured[1][2]
         self.assertIn("0.90%", l3_sys)
-        self.assertIn("2.25%", l3_sys)
+        self.assertIn("1.50%", l3_sys)
         self.assertIn("1.80", l3_sys)
         self.assertIn("MAKER_FIRST_GTX", l3_sys)
         self.assertIn("BTC_4H=+1.20%", l4_usr)

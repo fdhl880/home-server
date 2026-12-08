@@ -308,8 +308,8 @@ class HardRiskEngine:
         self.realized_daily_dd_pct = realized_daily_dd_pct
         self.unrealized_daily_dd_pct = unrealized_daily_dd_pct
 
-        is_all_in_high_lev = (self.sizing_mode == "ALL_IN" and self.fixed_leverage >= 15)
-        unreal_limit = max(35.0, self.breaker_daily_dd_pct * 2.0, self.breaker_unrealized_dd_pct_all_in) if is_all_in_high_lev else self.breaker_daily_dd_pct
+        is_all_in_high_lev = (self.sizing_mode == "ALL_IN" and self.fixed_leverage >= 10)
+        unreal_limit = max(30.0, self.breaker_daily_dd_pct * 1.6, self.breaker_unrealized_dd_pct_all_in) if is_all_in_high_lev else self.breaker_daily_dd_pct
 
         was_active = self.is_circuit_breaker_active(now)
         # HIGH-3 Fix: Auto-clear an UNREALIZED_DRAWDOWN-only breaker once equity recovers (e.g. after close/restart)
@@ -446,8 +446,8 @@ class HardRiskEngine:
         live_eq_arg = account_state.get("live_equity")
         real_eq_arg = account_state.get("realized_equity")
         live_dd_pct = self.compute_daily_dd_pct(float(live_eq_arg)) if live_eq_arg is not None else self.compute_daily_dd_pct()
-        is_all_in_high_lev = (self.sizing_mode == "ALL_IN" and self.fixed_leverage >= 15)
-        unreal_limit = max(35.0, self.breaker_daily_dd_pct * 2.0, self.breaker_unrealized_dd_pct_all_in) if is_all_in_high_lev else self.breaker_daily_dd_pct
+        is_all_in_high_lev = (self.sizing_mode == "ALL_IN" and self.fixed_leverage >= 10)
+        unreal_limit = max(30.0, self.breaker_daily_dd_pct * 1.6, self.breaker_unrealized_dd_pct_all_in) if is_all_in_high_lev else self.breaker_daily_dd_pct
         if acct_consec_losses >= self.breaker_consecutive_losses:
             self.trip_circuit_breaker(f"CONSECUTIVE_LOSSES_{acct_consec_losses}", now_ts=now, tripped_by_unrealized=False)
         elif real_eq_arg is not None or account_state.get("realized_daily_dd_pct") is not None:

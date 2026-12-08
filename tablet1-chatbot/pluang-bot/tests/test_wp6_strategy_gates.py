@@ -97,7 +97,7 @@ class TestConfigAndDecision2B(unittest.TestCase):
         cfg = config_schema.load_trading_config()
         self.assertIn("enforce_backtest_gate", cfg)
         self.assertFalse(cfg["enforce_backtest_gate"])
-        self.assertEqual(cfg["fixed_leverage"], 20)
+        self.assertEqual(cfg["fixed_leverage"], 12)  # Turbo Kelly Exact Peak (12x -> 10x -> 8x -> G2)
         self.assertEqual(cfg["sizing_mode"], "ALL_IN")
         self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
         self.assertEqual(cfg["margin_type"], "ISOLATED")
