@@ -604,7 +604,7 @@ class HardRiskEngine:
             tp1_pct_ev = max(0.0, min(1.0, float(sniper_cfg.get("tp1_partial_close_pct", 0.35))))
             lock_r_ev = float(sniper_cfg.get("sl_lock_after_tp1_r", 0.55))
             tp2_r_cfg = float(sniper_cfg.get("tp2_runner_target_r", 2.25))
-            tp2_r_ev = max(tp2_r_cfg, d_tp_frac / max(1e-9, d_sl_frac))
+            tp2_r_ev = min(tp2_r_cfg + 0.15, max(tp1_r_ev + 0.1, d_tp_frac / max(1e-9, d_sl_frac)))
             fee_r = fee_roundtrip / max(1e-9, d_sl_frac)
             p_run_given_tp1 = min(0.55, max(0.25, tp1_r_ev / max(tp2_r_ev, tp1_r_ev + 0.1)))
             win_r = tp1_pct_ev * tp1_r_ev + (1.0 - tp1_pct_ev) * (
@@ -727,11 +727,13 @@ class HardRiskEngine:
         if direction == "LONG":
             tp1_price = entry_price + tp1_r * risk_dist_px
             sl_lock_after_tp1_price = entry_price + sl_lock_r * risk_dist_px
-            tp2_runner_price = max(tp_price, entry_price + tp2_r * risk_dist_px)
+            tp2_cap_px = entry_price + tp2_r * risk_dist_px
+            tp2_runner_price = min(tp_price, tp2_cap_px) if tp_price >= entry_price + self.min_rrr_net * risk_dist_px else tp2_cap_px
         else:
             tp1_price = entry_price - tp1_r * risk_dist_px
             sl_lock_after_tp1_price = entry_price - sl_lock_r * risk_dist_px
-            tp2_runner_price = min(tp_price, entry_price - tp2_r * risk_dist_px)
+            tp2_cap_px = entry_price - tp2_r * risk_dist_px
+            tp2_runner_price = max(tp_price, tp2_cap_px) if tp_price <= entry_price - self.min_rrr_net * risk_dist_px else tp2_cap_px
 
         sizing_result = {
             "allowed": True,

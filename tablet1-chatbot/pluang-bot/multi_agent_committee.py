@@ -142,6 +142,7 @@ def _extract_json_obj(raw_text: str) -> Optional[Dict[str, Any]]:
 def _resolve_active_gear_profile(config: Dict[str, Any], pipeline_context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     if isinstance(pipeline_context, dict) and isinstance(pipeline_context.get("active_gear"), dict):
         return dict(pipeline_context["active_gear"])
+    _cfg_gears = ((config.get("auto_gear_system") or {}).get("gears")) if isinstance(config, dict) else None
     try:
         g_path = os.path.join(RESULTS_DIR, "gear_state.json")
         if state_io is not None and os.path.exists(g_path):
@@ -149,15 +150,27 @@ def _resolve_active_gear_profile(config: Dict[str, Any], pipeline_context: Optio
             if isinstance(gd, dict) and isinstance(gd.get("active_profile"), dict):
                 prof = dict(gd["active_profile"])
                 prof.setdefault("gear", gd.get("current_gear", 1))
+                # Refresh gear leverage/sizing from live trading_config.json so stale 20x gear_state never overrides 12x!
+                if isinstance(_cfg_gears, list) and _cfg_gears:
+                    _g_num = int(prof.get("gear", 1) or 1)
+                    _g_code = str(prof.get("code") or "")
+                    _match = next(
+                        (g for g in _cfg_gears if isinstance(g, dict) and (g.get("code") == _g_code or int(g.get("gear", -1) or -1) == _g_num)),
+                        None,
+                    )
+                    if isinstance(_match, dict):
+                        prof.update(_match)
                 return prof
     except Exception:
         pass
+    if isinstance(_cfg_gears, list) and _cfg_gears and isinstance(_cfg_gears[0], dict):
+        return dict(_cfg_gears[0])
     return {
         "gear": 1,
-        "code": "GEAR_1_TURBO",
-        "leverage": int(config.get("fixed_leverage", 20) or 20),
+        "code": "GEAR_1A_TURBO_KELLY",
+        "leverage": int(config.get("fixed_leverage", 12) or 12),
         "sizing_mode": str(config.get("sizing_mode", "ALL_IN")).upper(),
-        "all_in_balance_fraction": float(config.get("all_in_balance_fraction", 0.95) or 0.95),
+        "all_in_balance_fraction": float(config.get("all_in_balance_fraction", 0.93) or 0.93),
         "risk_pct": float(config.get("risk_pct", 5.0) or 5.0),
     }
 
@@ -179,6 +192,7 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     bb_width = (high_24h - low_24h) / price * 100 if price > 0 else 5.0
 
     mp = market_data.get("math_proof") if isinstance(market_data.get("math_proof"), dict) else {}
+    qp = mp.get("quant_primary") if isinstance(mp.get("quant_primary"), dict) else {}
     hurst = float(mp.get("hurst_exponent", 0.50) or 0.50)
     adx14 = float(mp.get("adx_14", 0.0) or 0.0)
     obi20 = float(mp.get("obi_clean_spoof_filtered") if mp.get("obi_clean_spoof_filtered") is not None else (mp.get("obi_weighted_20", 0.0) or 0.0))
@@ -190,6 +204,17 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     spoof_wall = bool(mp.get("spoof_wall_detected", False))
     spoof_side = str(mp.get("spoof_side") or "NONE")
     book_fragile = bool(mp.get("is_book_fragile", False))
+    h4_trend = str(market_data.get("h4_trend") or qp.get("h4_trend_computed") or "UNKNOWN").upper()
+    daily_trend = str(market_data.get("daily_trend") or "UNKNOWN").upper()
+    z20_1h = float(qp.get("z_score_20_1h") or 0.0) if qp.get("available") else None
+    dist_atr_1h = float(qp.get("dist_ema20_atr") or 0.0) if qp.get("available") else None
+    qp_triggered = bool(qp.get("triggered", False))
+    qp_setup_id = str(qp.get("setup_id") or "NONE")
+    qp_dir = str(qp.get("direction") or "NONE").upper()
+    qp_is_rev = bool(qp.get("is_reversion_setup", False))
+    block_chase_long = bool(qp.get("block_chase_long", False))
+    block_chase_short = bool(qp.get("block_chase_short", False))
+    anti_chase_warn = str(qp.get("anti_chase_warning") or "")
 
     trend_score = 0
     signals: List[str] = []
@@ -264,6 +289,17 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
         "hurst": hurst,
         "adx_14": adx14,
         "stat_regime": stat_reg,
+        "h4_trend": h4_trend,
+        "daily_trend": daily_trend,
+        "z_score_20_1h": z20_1h,
+        "dist_ema20_atr": dist_atr_1h,
+        "quant_primary_triggered": qp_triggered,
+        "quant_primary_setup_id": qp_setup_id,
+        "quant_primary_direction": qp_dir,
+        "quant_primary_is_reversion": qp_is_rev,
+        "block_chase_long": block_chase_long,
+        "block_chase_short": block_chase_short,
+        "anti_chase_warning": anti_chase_warn,
         "analysis": analysis,
     }
 
@@ -397,7 +433,10 @@ def run_macro_analyst(symbol: str, market_data: dict, btc_macro: Optional[dict] 
     change_24h = float(market_data.get("change_24h_pct", 0) or 0)
     btc_m = btc_macro if isinstance(btc_macro, dict) else {}
     btc_4h = float(btc_m.get("btc_4h_pct", 0.0) or 0.0)
+    btc_12h = float(btc_m.get("btc_12h_pct", 0.0) or 0.0)
     btc_tr = str(btc_m.get("btc_1h_trend", "UNKNOWN")).upper()
+    btc_daily_reg = str(btc_m.get("btc_daily_regime", "UNKNOWN")).upper()
+    btc_daily_rsi = float(btc_m.get("btc_daily_rsi14", 50.0) if btc_m.get("btc_daily_rsi14") is not None else 50.0)
 
     if abs(btc_4h) >= 1.6:
         regime = "RISK_ON" if btc_4h > 0 else "RISK_OFF"
@@ -433,7 +472,10 @@ def run_macro_analyst(symbol: str, market_data: dict, btc_macro: Optional[dict] 
         "macro_regime": regime,
         "macro_score": macro_score,
         "btc_4h_pct": btc_4h,
+        "btc_12h_pct": btc_12h,
         "btc_trend": btc_tr,
+        "btc_daily_regime": btc_daily_reg,
+        "btc_daily_rsi14": btc_daily_rsi,
         "live_macro_regime": live_mc.get("macro_risk_regime", "UNAVAILABLE"),
         "dxy_change_5d_pct": live_mc.get("dxy_change_5d_pct"),
         "btc_dominance_pct": live_mc.get("btc_dominance_pct"),
@@ -513,10 +555,31 @@ def run_bear_researcher(
     risks: List[str] = []
     for r in analyst_reports:
         rsi_v = float(r.get("rsi", 50) or 50)
-        if dir_u == "LONG" and rsi_v > 68:
-            risks.append(f"RSI Overbought ({rsi_v:.1f}) rawan koreksi")
-        elif dir_u == "SHORT" and rsi_v < 32:
-            risks.append(f"RSI Oversold ({rsi_v:.1f}) rawan short-cover bounce")
+        qp_tr_r = bool(r.get("quant_primary_triggered", False))
+        qp_dir_r = str(r.get("quant_primary_direction") or "NONE").upper()
+        qp_rev_r = bool(r.get("quant_primary_is_reversion", False) and qp_tr_r and qp_dir_r == dir_u)
+
+        if dir_u == "LONG" and rsi_v > 64 and not qp_rev_r:
+            risks.append(f"RSI Overbought ({rsi_v:.1f}) rawan koreksi / kejar puncak")
+        elif dir_u == "SHORT" and rsi_v < 36 and not qp_rev_r:
+            risks.append(f"RSI Oversold ({rsi_v:.1f}) rawan short-cover bounce di lantai")
+
+        # Unified 1-Track Anti-Chase & 4H Structural Alignment Red-Team Checks
+        z20_r = r.get("z_score_20_1h")
+        dist_r = r.get("dist_ema20_atr")
+        if dir_u == "SHORT" and (r.get("block_chase_short") or (z20_r is not None and float(z20_r) <= -1.35) or (dist_r is not None and float(dist_r) <= -1.30)):
+            risks.append(f"ANTI-CHASE FATAL: SHORT di dasar oversold (Z20={z20_r}, DistEMA20={dist_r}xATR) — rawan short squeeze!")
+        elif dir_u == "LONG" and (r.get("block_chase_long") or (z20_r is not None and float(z20_r) >= 1.35) or (dist_r is not None and float(dist_r) >= 1.30)):
+            risks.append(f"ANTI-CHASE FATAL: LONG di puncak overbought (Z20={z20_r}, DistEMA20={dist_r}xATR) — rawan flush!")
+
+        h4_r = str(r.get("h4_trend") or "").upper()
+        if dir_u == "SHORT" and "BULL" in h4_r and not qp_rev_r:
+            risks.append(f"Counter-4H FATAL: SHORT melawan tren 4H {h4_r}")
+        elif dir_u == "LONG" and "BEAR" in h4_r and not qp_rev_r:
+            risks.append(f"Counter-4H FATAL: LONG melawan tren 4H {h4_r}")
+
+        if r.get("agent") == "TechnicalAnalyst" and not qp_tr_r:
+            risks.append("Non-Primary Discretionary Setup: Quant Primary Engine (S4/Wyckoff/S3) tidak terpicu")
 
         fb = str(r.get("fundamental_bias", ""))
         if dir_u == "LONG" and fb == "BEARISH":
@@ -525,11 +588,16 @@ def run_bear_researcher(
             risks.append("Funding sangat negatif — risiko short squeeze")
 
         btc_4h = float(r.get("btc_4h_pct", 0.0) or 0.0)
+        btc_12h = float(r.get("btc_12h_pct", 0.0) or 0.0)
+        btc_d_reg = str(r.get("btc_daily_regime") or "").upper()
+        btc_d_rsi = float(r.get("btc_daily_rsi14", 50.0) if r.get("btc_daily_rsi14") is not None else 50.0)
         if not str(symbol or "").upper().startswith("BTC"):
-            if dir_u == "LONG" and btc_4h <= -1.5:
-                risks.append(f"BTC 4H melemah ({btc_4h:+.2f}%) — headwind untuk LONG")
-            elif dir_u == "SHORT" and btc_4h >= 1.5:
-                risks.append(f"BTC 4H menguat ({btc_4h:+.2f}%) — headwind untuk SHORT")
+            if dir_u == "LONG" and (btc_4h <= -1.5 or btc_12h <= -2.0):
+                risks.append(f"BTC Macro melemah (4H={btc_4h:+.2f}%, 12H={btc_12h:+.2f}%) — headwind untuk LONG")
+            elif dir_u == "SHORT" and (btc_4h >= 1.5 or btc_12h >= 2.0):
+                risks.append(f"BTC Macro menguat (4H={btc_4h:+.2f}%, 12H={btc_12h:+.2f}%) — headwind untuk SHORT")
+        if dir_u == "SHORT" and btc_d_reg == "STRONG_BEAR" and btc_d_rsi <= 32.0 and not qp_rev_r:
+            risks.append(f"Daniel-Moskowitz Capitulation Squeeze Risk: BTC Daily RSI={btc_d_rsi:.1f} sangat oversold")
 
         if float(r.get("bb_width_pct", 0) or 0) > 14:
             risks.append("Volatilitas 24h ekstrem (>14%) — risiko wick stop-hunt")
@@ -714,11 +782,15 @@ def run_risk_officer(
       re-fetching Binance balance or inventing conflicting SL/TP prices!
     """
     gear_prof = _resolve_active_gear_profile(config, pipeline_context)
-    leverage = int(gear_prof.get("leverage") or config.get("fixed_leverage", 20) or 20)
+    leverage = int(gear_prof.get("leverage") or config.get("fixed_leverage", 12) or 12)
     sizing_mode = str(gear_prof.get("sizing_mode") or config.get("sizing_mode", "ALL_IN")).upper()
     min_rrr = float(config.get("min_risk_reward_ratio", 1.8) or 1.8)
     min_sl_pct = float(config.get("min_sl_pct", 0.90) or 0.90)
     max_sl_pct = float(config.get("max_sl_pct", 2.25) or 2.25)
+    _sn_ro = config.get("sniper_75_mode") if isinstance(config.get("sniper_75_mode"), dict) else {}
+    _tp1_r_ro = float(_sn_ro.get("tp1_lock_trigger_r", 1.25) or 1.25)
+    _tp2_r_ro = float(_sn_ro.get("tp2_runner_target_r", 2.25) or 2.25)
+    max_rrr_ro = max(min_rrr + 0.25, _tp2_r_ro + 0.30)
 
     change_24h = abs(float(market_data.get("change_24h_pct", 3) or 3))
     bb_width = float(market_data.get("bb_width_pct", 5) or 5)
@@ -738,7 +810,7 @@ def run_risk_officer(
         reward_pp = abs(tp2 - entry_px) if tp2 > 0 else abs(tp1 - entry_px)
         actual_rrr = (reward_pp / risk_pp) if risk_pp > 1e-12 else 0.0
         sl_ok = (max(0.35, min_sl_pct - 0.03)) <= sl_dist_pct <= (max_sl_pct + 0.03)
-        rrr_ok = actual_rrr >= (min_rrr - 0.05)
+        rrr_ok = (min_rrr - 0.05) <= actual_rrr <= max_rrr_ro
         risk_approved = bool(sl_ok and rrr_ok and direction in ("LONG", "SHORT") and confidence >= 55.0)
         budget_idr = int(src.get("position_size_idr") or 0)
         available_usdt = 0.0
@@ -747,7 +819,7 @@ def run_risk_officer(
         risk_note = (
             f"Audit-Only Gear {gear_prof.get('gear', 1)} ({leverage}x {sizing_mode}): "
             f"SL={sl_dist_pct:.2f}% ({'OK' if sl_ok else 'OUT_OF_CORRIDOR'}), "
-            f"RRR=1:{actual_rrr:.2f} ({'OK' if rrr_ok else 'LOW'})"
+            f"RRR=1:{actual_rrr:.2f} ({'OK' if rrr_ok else 'OUT_OF_BOUNDS'})"
         )
     else:
         # Standalone committee call fallback (non-pipeline)
@@ -757,12 +829,12 @@ def run_risk_officer(
         atr_pct = max(0.95, min(2.0, volatility * 0.5))
         if direction == "LONG":
             sl = price * (1.0 - atr_pct / 100.0)
-            tp1 = price * (1.0 + atr_pct / 100.0 * 0.90)
-            tp2 = price * (1.0 + atr_pct / 100.0 * max(2.0, min_rrr))
+            tp1 = price * (1.0 + atr_pct / 100.0 * _tp1_r_ro)
+            tp2 = price * (1.0 + atr_pct / 100.0 * max(_tp2_r_ro, min_rrr))
         elif direction == "SHORT":
             sl = price * (1.0 + atr_pct / 100.0)
-            tp1 = price * (1.0 - atr_pct / 100.0 * 0.90)
-            tp2 = price * (1.0 - atr_pct / 100.0 * max(2.0, min_rrr))
+            tp1 = price * (1.0 - atr_pct / 100.0 * _tp1_r_ro)
+            tp2 = price * (1.0 - atr_pct / 100.0 * max(_tp2_r_ro, min_rrr))
         else:
             sl = tp1 = tp2 = price
         risk_pp = abs(price - sl)
@@ -843,8 +915,10 @@ def run_portfolio_manager(
     decision = f"VETOED: PM_FAIL_CLOSED_NO_VERDICT ({symbol})"
 
     ctx = pipeline_context if isinstance(pipeline_context, dict) else {}
-    mp = (ctx.get("scan_summary") or {}).get("math_proof") or {}
-    btc_m = (ctx.get("scan_summary") or {}).get("btc_macro") or {}
+    sc_pm = ctx.get("scan_summary") or {}
+    mp = sc_pm.get("math_proof") or {}
+    qp_pm = mp.get("quant_primary") or {}
+    btc_m = sc_pm.get("btc_macro") or {}
     fc = ctx.get("final_call") or {}
     dir_u = str(fc.get("direction") or trader_report.get("direction") or "LONG").upper()
     setup_u = str((ctx.get("setup_result") or {}).get("setup_name") or fc.get("setup_name") or "AI_SETUP")
@@ -852,18 +926,23 @@ def run_portfolio_manager(
     sys_pm = (
         "You are the Supreme Portfolio Manager (Veto-Only Judge) of a crypto futures desk.\n"
         "This setup ALREADY passed 5 quant+AI layers, math gates, and SL/RRR validation.\n"
-        "Your job: review the Advocate vs Red-Team debate, BTC 4H macro, microstructure, and AI_MEMORY.\n"
+        "Your job: review the Advocate vs Red-Team debate, Quant Primary trigger, 4H trend, Z-Score anti-chase, BTC macro, microstructure, and AI_MEMORY.\n"
         "RULES:\n"
         "- Output APPROVE unless there is a CONCRETE, live price-action/orderflow FATAL FLAW (clear fakeout trap, "
-        "strong opposite BTC 4H impulse >=1.6%, severe exhaustion, OR AI_MEMORY flags '[ADVISORY_CAUTION' with >=4 live trades AND <35% WR AND live confluence is weak).\n"
+        "bottom-shorting/top-longing anti-chase violation, counter-4H trend clash, strong opposite BTC 4H/12H impulse, severe exhaustion, OR AI_MEMORY flags '[ADVISORY_CAUTION' with >=4 live trades AND <35% WR AND live confluence is weak).\n"
         "- NEVER veto simply because AI_MEMORY is COLD_START (0 trades), small sample (n<4), or minor past stop-hunts when live SOP is strong.\n"
         "- Respond ONLY in JSON: {\"verdict\":\"APPROVE\" or \"VETO\",\"confidence_pct\":78,\"fatal_flaw\":\"\",\"decision\":\"1 sentence in Indonesian\"}"
     )
     usr_pm = (
-        f"Candidate: {dir_u} {symbol} ({setup_u}), Layer5Conf={fc.get('confidence_score', trader_report.get('confidence_pct', 70))}%, "
+        f"Candidate: {dir_u} {symbol} ({setup_u}), QP={qp_pm.get('setup_id', 'NONE')}/{qp_pm.get('direction', 'NONE')} "
+        f"(triggered={bool(qp_pm.get('triggered'))}), H4={sc_pm.get('h4_trend') or qp_pm.get('h4_trend_computed', 'N/A')}, "
+        f"Z20={qp_pm.get('z_score_20_1h', 0)}, DistEMA20={qp_pm.get('dist_ema20_atr', 0)}xATR, "
+        f"AntiChase={qp_pm.get('anti_chase_warning') or 'CLEAR'}, "
+        f"Layer5Conf={fc.get('confidence_score', trader_report.get('confidence_pct', 70))}%, "
         f"P_Math={mp.get('p_math_pct', 50)}%, OrthoScore={mp.get('orthogonal_score', 'N/A')}, OBI20={mp.get('obi_weighted_20', 0)}, "
         f"Hurst={mp.get('hurst_exponent', 0.5)}, Regime={mp.get('statistical_regime', 'NORMAL')}, "
-        f"BTC_4H={btc_m.get('btc_4h_pct', 0)}% ({btc_m.get('btc_1h_trend', 'UNKNOWN')}).\n"
+        f"BTC_4H={btc_m.get('btc_4h_pct', 0)}% BTC_12H={btc_m.get('btc_12h_pct', 0)}% ({btc_m.get('btc_1h_trend', 'UNKNOWN')}), "
+        f"BTC_Daily={btc_m.get('btc_daily_regime', 'UNKNOWN')}(RSI={btc_m.get('btc_daily_rsi14', 50)}).\n"
         f"RiskAudit: {risk_report.get('risk_note', 'OK')}\n"
         f"ProAdvocate: {(bull_report or {}).get('argument', '')[:180]}\n"
         f"RedTeamAdversary: {(bear_report or {}).get('argument', '')[:180]}\n"
@@ -1028,6 +1107,10 @@ def run_multi_agent_committee(
             market_data["math_proof"] = scan_summary["math_proof"]
         if "news_macro" in scan_summary and "news_macro" not in market_data:
             market_data["news_macro"] = scan_summary["news_macro"]
+        if scan_summary.get("h4_trend") and "h4_trend" not in market_data:
+            market_data["h4_trend"] = scan_summary["h4_trend"]
+        if scan_summary.get("daily_trend") and "daily_trend" not in market_data:
+            market_data["daily_trend"] = scan_summary["daily_trend"]
 
     price = float(
         ((pipeline_context or {}).get("final_call") or {}).get("entry_price")

@@ -1605,6 +1605,20 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
     highs = klines["highs"]
     lows = klines["lows"]
     volumes = klines["volumes"]
+    opens = klines.get("opens") or closes
+    taker_buy_base = klines.get("taker_buy_base") or []
+    _n_1h_keep = min(len(closes), 260)
+    _klines_1h_closed = [
+        {
+            "open": float(opens[-_n_1h_keep + i]),
+            "high": float(highs[-_n_1h_keep + i]),
+            "low": float(lows[-_n_1h_keep + i]),
+            "close": float(closes[-_n_1h_keep + i]),
+            "volume": float(volumes[-_n_1h_keep + i]),
+            "taker_buy_base": float(taker_buy_base[-_n_1h_keep + i]) if len(taker_buy_base) == len(closes) else float(volumes[-_n_1h_keep + i]) * 0.5,
+        }
+        for i in range(_n_1h_keep)
+    ]
 
     # Prefer live forming-bar price over stale closed 1h candle close (B-10)
     raw_live_px = klines.get("live_price")
@@ -1767,7 +1781,8 @@ def get_market_indicators_fast(binance_pair="BTCUSDT", yahoo_symbol=None):
         # Meta
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "data_quality": "COMPLETE",
-        "data_source": "BINANCE_FUTURES"
+        "data_source": "BINANCE_FUTURES",
+        "_klines_1h_closed": _klines_1h_closed,
     }
 
 
@@ -1929,9 +1944,21 @@ def get_multi_timeframe(symbol="BTC-USD"):
             klines_4h = get_binance_klines(binance_pair, "4h", 300)
             if klines_4h and klines_4h["closes"]:
                 c4 = klines_4h["closes"]
+                o4 = klines_4h.get("opens") or c4
                 h4 = klines_4h.get("highs") or c4
                 l4 = klines_4h.get("lows") or c4
                 v4 = klines_4h.get("volumes") or [1.0] * len(c4)
+                _n4_keep = min(len(c4), 100)
+                _klines_4h_closed = [
+                    {
+                        "open": float(o4[-_n4_keep + i]),
+                        "high": float(h4[-_n4_keep + i]),
+                        "low": float(l4[-_n4_keep + i]),
+                        "close": float(c4[-_n4_keep + i]),
+                        "volume": float(v4[-_n4_keep + i]),
+                    }
+                    for i in range(_n4_keep)
+                ]
                 e20_4 = calculate_ema(c4, 20)
                 e50_4 = calculate_ema(c4, 50)
                 e200_4 = calculate_ema(c4, 200) if len(c4) >= 200 else calculate_ema(c4, min(len(c4), 100))
@@ -1961,6 +1988,7 @@ def get_multi_timeframe(symbol="BTC-USD"):
                     "trend": tr_4,
                     "candles_count": len(c4),
                     "quant_factors_4h": qf_4h,
+                    "_klines_4h_closed": _klines_4h_closed,
                 }
             return {"error": "No 4H data", "candles_count": 0}
         except Exception as e:

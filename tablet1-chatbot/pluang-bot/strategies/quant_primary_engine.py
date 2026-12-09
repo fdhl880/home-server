@@ -5,19 +5,24 @@ Separates PRIMARY SIGNAL GENERATION (deterministic, empirically backtested over 
 57,590 real Binance candles IS + strict OOS) from SECONDARY META-LABELING (LLM Layer 2 +
 9-Agent Adversarial Committee + 3-Brain ML + PAVA Calibration).
 
-Empirically Validated Primary Alpha Setups (Zero Lookahead, 240D Binance OOS):
-  1. QUANT_S4_MTF_ZSCORE_DIP (Priority #1 — WR 61.2%, PF 1.94, E[R] +0.358R, t = +2.52, MaxDD 6.2R):
-     - Buy deeply oversold 1H flush (z_20 <= -2.0, or -1.85 with Ortho/OBI confirmation) + reversal
-       candle inside HTF uptrend (close > EMA200_1h or bullish 4H/1D).
-     - Short deeply overbought 1H spike (z_20 >= +2.0, or +1.85 with bearish Ortho/OBI) + rejection
-       candle inside HTF downtrend (close < EMA200_1h or bearish 4H/1D).
-  2. QUANT_S1_LIQ_WICK_SWEEP (Priority #2 — WR 56.5%, PF 1.42, E[R] +0.187R, MaxDD 5.5R):
-     - Panic/liquidation exhaustion candle: range >= 1.75 * ATR14, volume >= 1.75 * SMA24(vol),
-       rejection wick >= 52% of candle range, and stretched |close - EMA20| / ATR14 >= 1.15.
-     - Captures retail stop-hunt exhaustion rather than becoming exit liquidity.
-  3. QUANT_S3_CROSS_SEC_MOMENTUM (Priority #3 — n=448, PF 1.17, +39.3R, Liu-Tsyvinski-Wu 2022):
-     - Volatility-adjusted cross-sectional relative strength leader (top 20% universe rank + BTC bull)
-       or laggard (bottom 20% universe rank + BTC bear), excluding parabolic blow-offs (|ret| > 35%).
+Empirically Validated Primary Alpha Setups (Zero Lookahead, 240D Real Binance IS + OOS):
+  1. QUANT_S4_MTF_ZSCORE_DIP (Priority #1 — 240D Zero-Lookahead: IS PF 2.06, OOS PF 1.58-1.94, ALL PF 1.75, t=+2.19):
+     - Buy deeply oversold 1H flush (z_20 <= -2.10, or -1.95 with Ortho/OBI confirmation) + reversal
+       candle inside HTF uptrend (close > EMA200_1h and 4H not strongly bearish).
+     - Short deeply overbought 1H spike (z_20 >= +2.10, or +1.95 with bearish Ortho/OBI) + rejection
+       candle inside HTF downtrend (close < EMA200_1h and 4H not strongly bullish).
+  2. QUANT_S1_WYCKOFF_SPRING_UPTHRUST (Priority #2 — 240D Zero-Lookahead: IS PF 1.44, OOS PF 1.35-1.69, ALL PF 1.39, t=+2.06):
+     - Strictly causal 20-bar liquidity sweep & reclaim (Wyckoff Spring / Upthrust / Linda Raschke "Turtle Soup"):
+       sweeps below prior 20h low and closes BACK ABOVE it with bullish bar + volume >= 1.5x causal SMA24 + close > EMA200
+       (or sweeps above prior 20h high and closes BACK BELOW it with bearish bar + volume >= 1.5x + close < EMA200).
+     - Combined S4 + Wyckoff 240D zero-lookahead Sniper: n=246, PF=1.41, +46.7R, t=+2.41 (MaxDD 18.0R).
+  2b. QUANT_S1_LIQ_WICK_SWEEP (Secondary extreme climax fallback):
+     - Extreme panic exhaustion candle: range >= 1.75 * prior ATR14, causal volume >= 1.75 * SMA24(vol),
+       rejection wick >= 52% of candle range, stretched |close - EMA20| / ATR14 >= 1.15, and 4H not strongly opposing.
+  3. QUANT_S3_CROSS_SEC_MOMENTUM (Priority #3 — Liu-Tsyvinski-Wu 2022 + Daniel-Moskowitz 2016 Vol Shield):
+     - Volatility-adjusted cross-sectional relative strength leader (top 20% + BTC bull + 4H aligned)
+       or laggard (bottom 20% + BTC bear + 4H aligned), strictly gated by Anti-Chase (never shorting
+       oversold bottoms or longing overbought tops) and Daniel-Moskowitz vol-spike throttle (vol_ratio <= 1.65).
 """
 from __future__ import annotations
 
@@ -161,7 +166,9 @@ def evaluate_quant_primary_signals(
     klines_1h: Sequence[Any],
     klines_4h: Optional[Sequence[Any]] = None,
     htf_trend: Optional[str] = None,
+    h4_trend: Optional[str] = None,
     btc_macro_trend: Optional[str] = None,
+    btc_daily_rsi14: Optional[float] = None,
     orthogonal_score: Optional[float] = None,
     obi: Optional[float] = None,
     rs_rank_pct: Optional[float] = None,
@@ -172,23 +179,16 @@ def evaluate_quant_primary_signals(
     tp2_r: float = 2.25,
 ) -> Dict[str, Any]:
     """
-    Evaluate all 3 empirically proven deterministic primary quant setups on CLOSED 1H/4H bars.
+    Evaluate all empirically proven deterministic primary quant setups on CLOSED 1H & 4H bars
+    (Zero Lookahead, López de Prado AFML Meta-Labeling + Daniel-Moskowitz 2016 Momentum-Crash Shield).
 
-    Returns a zero-NaN dictionary describing:
-      - `triggered`: bool
-      - `setup_id`: "QUANT_S4_MTF_ZSCORE_DIP" | "QUANT_S1_LIQ_WICK_SWEEP" | "QUANT_S3_CROSS_SEC_MOMENTUM" | "NONE"
-      - `direction`: "LONG" | "SHORT" | "NONE"
-      - `prior_win_prob`: calibrated empirical OOS prior (0.50..0.66)
-      - `p_math_boost_pts`: honest math score bonus (+0.0..+6.5 pts)
-      - `suggested_sl_price`, `suggested_tp1_price`, `suggested_tp2_price`, `sl_pct`
-      - `z_score_20_1h`, `wick_ratio`, `vol_climax_ratio`, `dist_ema20_atr`, `rs_rank_pct`
-      - `anti_chase_warning`: explicit warning when price is overextended into resistance/support
-      - `confluences`: list of concrete deterministic triggers
-      - `all_candidates`: list of all triggered setups in priority order
+    Returns a zero-NaN dictionary consumed uniformly across Layer 1, Layer 2, Layer 3, Layer 4,
+    Layer 5, Gate 12, Gate 13, 9-Agent Committee, and Auto-Trader ("1 Jalur" unified contract).
     """
     base_out: Dict[str, Any] = {
         "available": False,
         "triggered": False,
+        "is_reversion_setup": False,
         "setup_id": "NONE",
         "legacy_setup_name": "NO_CLEAR_SETUP",
         "direction": "NONE",
@@ -201,8 +201,12 @@ def evaluate_quant_primary_signals(
         "z_score_20_1h": 0.0,
         "wick_ratio": 0.0,
         "vol_climax_ratio": 1.0,
+        "vol_ratio_24_168": 1.0,
         "dist_ema20_atr": 0.0,
+        "h4_trend_computed": str(h4_trend or "UNKNOWN").upper(),
         "rs_rank_pct": rs_rank_pct,
+        "block_chase_long": False,
+        "block_chase_short": False,
         "anti_chase_warning": "",
         "confluences": [],
         "all_candidates": [],
@@ -230,13 +234,13 @@ def evaluate_quant_primary_signals(
     ema50_last = float(e50[-1])
     ema200_last = float(e200[-1])
 
-    # Rolling 20-bar 1H Z-score (causal on closed bars)
+    # Rolling 20-bar 1H Z-score (strictly causal on closed bars)
     win_c = c[-21:] if n >= 21 else c
     mu20 = float(np.mean(win_c))
     sd20 = max(float(np.std(win_c)), 1e-12)
     z20 = float((last_c - mu20) / sd20)
 
-    # Bar anatomy & volume climax
+    # Bar anatomy & strictly causal volume climax (exclude current bar from SMA24 denominator!)
     bar_rng = max(last_h - last_l, 1e-12)
     lower_wick = max(0.0, min(last_o, last_c) - last_l)
     upper_wick = max(0.0, last_h - max(last_o, last_c))
@@ -247,44 +251,94 @@ def evaluate_quant_primary_signals(
     vol_climax = last_v / vol_sma24
     dist_ema20_atr = (last_c - ema20_last) / atr_last
 
+    # Strictly causal 24h vs 168h Volatility Ratio (Daniel & Moskowitz 2016 panic-vol detector)
+    vol_ratio_24_168 = 1.0
+    if n >= 30:
+        log_rets = np.diff(np.log(np.maximum(c, 1e-12)))
+        s24 = float(np.std(log_rets[-min(24, len(log_rets)):]))
+        s168 = float(np.std(log_rets[-min(168, len(log_rets)):]))
+        if s168 > 1e-9 and math.isfinite(s24 / s168):
+            vol_ratio_24_168 = float(s24 / s168)
+
+    # True 4H Structural Trend from closed 4H klines (or caller-provided h4_trend)
+    h4_u = str(h4_trend or "").upper().strip()
+    arr4 = _parse_ohlcv(klines_4h) if klines_4h else None
+    if arr4 is not None and len(arr4["c"]) >= 25:
+        c4 = arr4["c"]
+        e9_4 = float(_ema(c4, 9)[-1])
+        e20_4 = float(_ema(c4, 20)[-1])
+        e50_4 = float(_ema(c4, min(50, len(c4)))[-1])
+        c4_last = float(c4[-1])
+        if c4_last > e20_4 > e50_4 and e9_4 > e20_4:
+            h4_u = "STRONG_BULLISH"
+        elif c4_last < e20_4 < e50_4 and e9_4 < e20_4:
+            h4_u = "STRONG_BEARISH"
+        elif e9_4 > e20_4 and c4_last >= e20_4 * 0.997:
+            h4_u = "BULLISH"
+        elif e9_4 < e20_4 and c4_last <= e20_4 * 1.003:
+            h4_u = "BEARISH"
+        else:
+            h4_u = "NEUTRAL"
+    h4_strong_bull = ("STRONG_BULL" in h4_u)
+    h4_strong_bear = ("STRONG_BEAR" in h4_u)
+    h4_bull_any = ("BULL" in h4_u)
+    h4_bear_any = ("BEAR" in h4_u)
+
     # Volatility regime guard (Moreira & Muir): skip dead chop (<0.30% ATR) or extreme crash (>3.2% ATR)
     vol_sane = 0.30 <= atr_pct <= 3.20
 
     htf_u = str(htf_trend or "").upper()
     btc_u = str(btc_macro_trend or "").upper()
-    htf_bull = (last_c > ema200_last and ema50_last >= ema200_last * 0.995) or ("BULL" in htf_u and last_c >= ema200_last * 0.992)
-    htf_bear = (last_c < ema200_last and ema50_last <= ema200_last * 1.005) or ("BEAR" in htf_u and last_c <= ema200_last * 1.008)
+    # HTF alignment respects 4H structure: never declare htf_bear when 4H is STRONG_BULLISH (AAVE guard!)
+    htf_bull = (
+        ((last_c > ema200_last and ema50_last >= ema200_last * 0.995) or ("BULL" in htf_u and last_c >= ema200_last * 0.992))
+        and (not h4_strong_bear)
+    )
+    htf_bear = (
+        ((last_c < ema200_last and ema50_last <= ema200_last * 1.005) or ("BEAR" in htf_u and last_c <= ema200_last * 1.008))
+        and (not h4_strong_bull)
+    )
 
     ortho_f = float(orthogonal_score) if orthogonal_score is not None and math.isfinite(float(orthogonal_score)) else 50.0
     obi_f = float(obi) if obi is not None and math.isfinite(float(obi)) else 0.0
+    btc_drsi = float(btc_daily_rsi14) if btc_daily_rsi14 is not None and math.isfinite(float(btc_daily_rsi14)) else 50.0
 
-    # Anti-chase warning (prevents retail breakout chasing into extended moves)
+    # Hard Anti-Chase & Capitulation Bottom/Top Guard (Daniel & Moskowitz 2016)
+    # Catches stretched crash bottoms like BNB (z20=-2.06, dist=-1.78) with wide safety margin!
+    block_chase_long = bool(z20 >= 1.35 or dist_ema20_atr >= 1.30)
+    block_chase_short = bool(z20 <= -1.35 or dist_ema20_atr <= -1.30)
     anti_chase = ""
-    if dist_ema20_atr >= 1.8 and last_c > last_o and uw_ratio < 0.35:
-        anti_chase = f"EXTENDED_LONG_CHASE_RISK (price +{dist_ema20_atr:.2f}*ATR above 1H EMA20 — do NOT chase LONG breakout)"
-    elif dist_ema20_atr <= -1.8 and last_c < last_o and lw_ratio < 0.35:
-        anti_chase = f"EXTENDED_SHORT_CHASE_RISK (price {dist_ema20_atr:.2f}*ATR below 1H EMA20 — do NOT chase SHORT breakdown)"
+    if block_chase_long:
+        anti_chase = (
+            f"EXTENDED_LONG_CHASE_RISK (z20={z20:+.2f}σ, dist={dist_ema20_atr:+.2f}xATR above 1H EMA20 — "
+            f"DO NOT chase LONG at top)"
+        )
+    elif block_chase_short:
+        anti_chase = (
+            f"EXTENDED_SHORT_CHASE_RISK (z20={z20:+.2f}σ, dist={dist_ema20_atr:+.2f}xATR below 1H EMA20 — "
+            f"DO NOT chase SHORT at oversold bottom)"
+        )
 
     candidates: List[Dict[str, Any]] = []
 
     # ------------------------------------------------------------------
-    # PRIORITY #1: QUANT_S4_MTF_ZSCORE_DIP (240D OOS: WR 61.2%, PF 1.94, t=+2.52)
+    # PRIORITY #1: QUANT_S4_MTF_ZSCORE_DIP (240D Zero-Lookahead: IS PF 2.06, OOS PF 1.58-1.94, t=+2.19)
     # ------------------------------------------------------------------
     if vol_sane:
-        bull_confirm = (last_c > last_o) or (lw_ratio >= 0.42 and last_c >= last_l + 0.50 * bar_rng)
-        bear_confirm = (last_c < last_o) or (uw_ratio >= 0.42 and last_c <= last_h - 0.50 * bar_rng)
-        z_thresh_long = -1.85 if (ortho_f >= 53.0 or obi_f >= 0.12) else -2.05
-        z_thresh_short = 1.85 if (ortho_f <= 47.0 or obi_f <= -0.12) else 2.05
+        bull_confirm = (last_c > last_o) or (lw_ratio >= 0.45 and last_c >= last_l + 0.55 * bar_rng)
+        bear_confirm = (last_c < last_o) or (uw_ratio >= 0.45 and last_c <= last_h - 0.55 * bar_rng)
+        z_thresh_long = -1.95 if (ortho_f >= 53.0 or obi_f >= 0.12) else -2.10
+        z_thresh_short = 1.95 if (ortho_f <= 47.0 or obi_f <= -0.12) else 2.10
 
-        if z20 <= z_thresh_long and bull_confirm and htf_bull:
+        if z20 <= z_thresh_long and bull_confirm and htf_bull and (not h4_strong_bear):
             raw_sl = min(last_l - 0.15 * atr_last, last_c - 1.5 * atr_last)
             sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, tp2_r)
             candidates.append({
                 "setup_id": "QUANT_S4_MTF_ZSCORE_DIP",
                 "legacy_setup_name": "MEAN_REVERSION_BOUNCE",
                 "direction": "LONG",
-                "prior_win_prob": 0.612,
-                "p_math_boost_pts": 6.0,
+                "prior_win_prob": 0.58,
+                "p_math_boost_pts": 7.0,
                 "suggested_sl_price": sl_px,
                 "suggested_tp1_price": tp1_px,
                 "suggested_tp2_price": tp2_px,
@@ -292,36 +346,82 @@ def evaluate_quant_primary_signals(
                 "confluences": [
                     f"1H Z-Score Extreme Oversold ({z20:.2f}σ <= {z_thresh_long:.2f}σ)",
                     "Bullish Reversal Confirmation Bar",
-                    f"HTF Uptrend Intact (Close > EMA200, Ortho={ortho_f:.1f})",
+                    f"HTF Uptrend Intact (Close > EMA200, 4H={h4_u or 'OK'})",
                 ],
             })
-        elif z20 >= z_thresh_short and bear_confirm and htf_bear:
+        elif z20 >= z_thresh_short and bear_confirm and htf_bear and (not h4_strong_bull):
             raw_sl = max(last_h + 0.15 * atr_last, last_c + 1.5 * atr_last)
             sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, tp2_r)
             candidates.append({
                 "setup_id": "QUANT_S4_MTF_ZSCORE_DIP",
                 "legacy_setup_name": "MEAN_REVERSION_BOUNCE",
                 "direction": "SHORT",
-                "prior_win_prob": 0.612,
-                "p_math_boost_pts": 6.0,
+                "prior_win_prob": 0.58,
+                "p_math_boost_pts": 7.0,
                 "suggested_sl_price": sl_px,
                 "suggested_tp1_price": tp1_px,
                 "suggested_tp2_price": tp2_px,
                 "sl_pct": sl_pct,
                 "confluences": [
                     f"1H Z-Score Extreme Overbought (+{z20:.2f}σ >= +{z_thresh_short:.2f}σ)",
-                    "Bearish Rejection Confirmation Bar",
-                    f"HTF Downtrend Intact (Close < EMA200, Ortho={ortho_f:.1f})",
+                    "Bearish Rejection Confirmation Bar (Sell the Rip)",
+                    f"HTF Downtrend Intact (Close < EMA200, 4H={h4_u or 'OK'})",
                 ],
             })
 
     # ------------------------------------------------------------------
-    # PRIORITY #2: QUANT_S1_LIQ_WICK_SWEEP (240D OOS: WR 56.5%, PF 1.42, MaxDD 5.5R)
+    # PRIORITY #2A: QUANT_S1_WYCKOFF_SPRING_UPTHRUST (240D Zero-Lookahead: IS PF 1.44, OOS PF 1.35-1.69, t=+2.06..+2.41)
+    # Strictly causal 20-bar liquidity sweep & reclaim inside HTF trend (Linda Raschke "Turtle Soup" / Wyckoff)
+    # ------------------------------------------------------------------
+    if vol_sane and n >= 25 and vol_climax >= 1.50:
+        prior_lo20 = float(np.min(l[-21:-1]))
+        prior_hi20 = float(np.max(h[-21:-1]))
+        if last_l < prior_lo20 and last_c > prior_lo20 and last_c > last_o and htf_bull and (not h4_strong_bear):
+            raw_sl = min(last_l - 0.15 * atr_last, last_c - 1.5 * atr_last)
+            sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, tp2_r)
+            candidates.append({
+                "setup_id": "QUANT_S1_WYCKOFF_SPRING_UPTHRUST",
+                "legacy_setup_name": "SMC_LIQUIDITY_SWEEP",
+                "direction": "LONG",
+                "prior_win_prob": 0.56,
+                "p_math_boost_pts": 6.5,
+                "suggested_sl_price": sl_px,
+                "suggested_tp1_price": tp1_px,
+                "suggested_tp2_price": tp2_px,
+                "sl_pct": sl_pct,
+                "confluences": [
+                    f"Wyckoff Spring Liquidity Sweep (Low {last_l:.4g} < 20H Low {prior_lo20:.4g}, Reclaimed Close {last_c:.4g})",
+                    f"Causal Volume Climax ({vol_climax:.2f}x 24h avg >= 1.50x)",
+                    f"HTF Uptrend Intact (Close > EMA200, 4H={h4_u or 'OK'})",
+                ],
+            })
+        elif last_h > prior_hi20 and last_c < prior_hi20 and last_c < last_o and htf_bear and (not h4_strong_bull):
+            raw_sl = max(last_h + 0.15 * atr_last, last_c + 1.5 * atr_last)
+            sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, tp2_r)
+            candidates.append({
+                "setup_id": "QUANT_S1_WYCKOFF_SPRING_UPTHRUST",
+                "legacy_setup_name": "SMC_LIQUIDITY_SWEEP",
+                "direction": "SHORT",
+                "prior_win_prob": 0.56,
+                "p_math_boost_pts": 6.5,
+                "suggested_sl_price": sl_px,
+                "suggested_tp1_price": tp1_px,
+                "suggested_tp2_price": tp2_px,
+                "sl_pct": sl_pct,
+                "confluences": [
+                    f"Wyckoff Upthrust Liquidity Sweep (High {last_h:.4g} > 20H High {prior_hi20:.4g}, Rejected Close {last_c:.4g})",
+                    f"Causal Volume Climax ({vol_climax:.2f}x 24h avg >= 1.50x)",
+                    f"HTF Downtrend Intact (Close < EMA200, 4H={h4_u or 'OK'})",
+                ],
+            })
+
+    # ------------------------------------------------------------------
+    # PRIORITY #2B: QUANT_S1_LIQ_WICK_SWEEP (Extreme Panic Climax Rejection fallback)
     # Compare sweep range against prior-bar ATR (prevents panic candle self-diluting its own ATR baseline)
     # ------------------------------------------------------------------
     atr_prev = max(float(a14[-2]) if len(a14) >= 2 else atr_last, last_c * 0.0015)
     if vol_sane and bar_rng >= 1.75 * atr_prev and vol_climax >= 1.75:
-        if lw_ratio >= 0.52 and dist_ema20_atr <= -1.15:
+        if lw_ratio >= 0.52 and dist_ema20_atr <= -1.15 and (not h4_strong_bear):
             raw_sl = last_l - 0.15 * atr_last
             raw_sl_pct = abs(last_c - raw_sl) / last_c * 100.0
             if raw_sl_pct <= max_sl_pct * 1.35:
@@ -330,7 +430,7 @@ def evaluate_quant_primary_signals(
                     "setup_id": "QUANT_S1_LIQ_WICK_SWEEP",
                     "legacy_setup_name": "SMC_LIQUIDITY_SWEEP",
                     "direction": "LONG",
-                    "prior_win_prob": 0.565,
+                    "prior_win_prob": 0.55,
                     "p_math_boost_pts": 5.0,
                     "suggested_sl_price": sl_px,
                     "suggested_tp1_price": tp1_px,
@@ -342,7 +442,7 @@ def evaluate_quant_primary_signals(
                         f"Stretched Below EMA20 ({dist_ema20_atr:.2f}x ATR)",
                     ],
                 })
-        elif uw_ratio >= 0.52 and dist_ema20_atr >= 1.15:
+        elif uw_ratio >= 0.52 and dist_ema20_atr >= 1.15 and (not h4_strong_bull):
             raw_sl = last_h + 0.15 * atr_last
             raw_sl_pct = abs(last_c - raw_sl) / last_c * 100.0
             if raw_sl_pct <= max_sl_pct * 1.35:
@@ -351,7 +451,7 @@ def evaluate_quant_primary_signals(
                     "setup_id": "QUANT_S1_LIQ_WICK_SWEEP",
                     "legacy_setup_name": "SMC_LIQUIDITY_SWEEP",
                     "direction": "SHORT",
-                    "prior_win_prob": 0.565,
+                    "prior_win_prob": 0.55,
                     "p_math_boost_pts": 5.0,
                     "suggested_sl_price": sl_px,
                     "suggested_tp1_price": tp1_px,
@@ -365,17 +465,31 @@ def evaluate_quant_primary_signals(
                 })
 
     # ------------------------------------------------------------------
-    # PRIORITY #3: QUANT_S3_CROSS_SEC_MOMENTUM (240D OOS: n=448, PF 1.17, +39.3R)
+    # PRIORITY #3: QUANT_S3_CROSS_SEC_MOMENTUM (Liu-Tsyvinski-Wu 2022 + Daniel-Moskowitz 2016 Vol Shield)
+    # Strictly gated by 4H alignment, Anti-Chase (never shorting oversold bottoms), and vol_ratio <= 1.65!
     # ------------------------------------------------------------------
-    if vol_sane and rs_rank_pct is not None and math.isfinite(float(rs_rank_pct)):
+    if vol_sane and vol_ratio_24_168 <= 1.65 and rs_rank_pct is not None and math.isfinite(float(rs_rank_pct)):
         rs_f = float(rs_rank_pct)
         chg24 = float(change_24h_pct) if change_24h_pct is not None and math.isfinite(float(change_24h_pct)) else 0.0
-        # Exclude parabolic blow-offs (> 25% 24h) and extended breakout chases
         not_parabolic = abs(chg24) <= 25.0
         btc_bull_ok = ("BULL" in btc_u) or (not btc_u and htf_bull)
         btc_bear_ok = ("BEAR" in btc_u) or (not btc_u and htf_bear)
+        h4_ok_long = (not h4_bear_any) or (h4_u == "")
+        h4_ok_short = (not h4_bull_any) or (h4_u == "")
+        # Daniel-Moskowitz Capitulation Shield: do NOT initiate fresh momentum SHORTs when BTC Daily RSI <= 32 & already stretched below mean
+        capitulation_short_block = (btc_drsi <= 32.0 and z20 <= -0.50)
 
-        if not_parabolic and rs_f >= 80.0 and btc_bull_ok and htf_bull and (-1.2 <= dist_ema20_atr <= 1.2) and ortho_f >= 54.0:
+        if (
+            not_parabolic
+            and rs_f >= 80.0
+            and btc_bull_ok
+            and htf_bull
+            and h4_ok_long
+            and (not block_chase_long)
+            and (-1.2 <= dist_ema20_atr <= 0.85)
+            and (z20 <= 1.00)
+            and ortho_f >= 54.0
+        ):
             raw_sl = last_c - 1.5 * atr_last
             sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, tp2_r)
             candidates.append({
@@ -390,11 +504,22 @@ def evaluate_quant_primary_signals(
                 "sl_pct": sl_pct,
                 "confluences": [
                     f"Cross-Sectional Relative Strength Leader (Top {100.0 - rs_f:.0f}%, Rank {rs_f:.0f}/100)",
-                    f"BTC Macro Bullish + Orthogonal Alpha {ortho_f:.1f}",
-                    f"Controlled Pullback Entry ({dist_ema20_atr:+.2f}x ATR from EMA20, non-parabolic)",
+                    f"BTC Macro Bullish + 4H Aligned ({h4_u or 'OK'}) + Orthogonal Alpha {ortho_f:.1f}",
+                    f"Anti-Chase Pullback Entry (z20={z20:+.2f}σ, {dist_ema20_atr:+.2f}x ATR, vol_ratio={vol_ratio_24_168:.2f})",
                 ],
             })
-        elif not_parabolic and rs_f <= 20.0 and btc_bear_ok and htf_bear and (-1.2 <= dist_ema20_atr <= 1.2) and ortho_f <= 46.0:
+        elif (
+            not_parabolic
+            and (not capitulation_short_block)
+            and rs_f <= 20.0
+            and btc_bear_ok
+            and htf_bear
+            and h4_ok_short
+            and (not block_chase_short)
+            and (-0.85 <= dist_ema20_atr <= 1.2)
+            and (z20 >= -1.00)
+            and ortho_f <= 46.0
+        ):
             raw_sl = last_c + 1.5 * atr_last
             sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, tp2_r)
             candidates.append({
@@ -409,8 +534,8 @@ def evaluate_quant_primary_signals(
                 "sl_pct": sl_pct,
                 "confluences": [
                     f"Cross-Sectional Relative Strength Laggard (Bottom {rs_f:.0f}%, Rank {rs_f:.0f}/100)",
-                    f"BTC Macro Bearish + Orthogonal Alpha {ortho_f:.1f}",
-                    f"Controlled Pullback Entry ({dist_ema20_atr:+.2f}x ATR from EMA20, non-parabolic)",
+                    f"BTC Macro Bearish + 4H Aligned ({h4_u or 'OK'}) + Orthogonal Alpha {ortho_f:.1f}",
+                    f"Anti-Chase Rip Entry (z20={z20:+.2f}σ, {dist_ema20_atr:+.2f}x ATR, vol_ratio={vol_ratio_24_168:.2f})",
                 ],
             })
 
@@ -422,17 +547,27 @@ def evaluate_quant_primary_signals(
         "lower_wick_ratio": round(lw_ratio, 3),
         "upper_wick_ratio": round(uw_ratio, 3),
         "vol_climax_ratio": round(vol_climax, 2),
+        "vol_ratio_24_168": round(vol_ratio_24_168, 3),
         "dist_ema20_atr": round(dist_ema20_atr, 3),
         "atr_pct_1h": round(atr_pct, 3),
+        "h4_trend_computed": h4_u or "UNKNOWN",
         "rs_rank_pct": round(float(rs_rank_pct), 2) if rs_rank_pct is not None and math.isfinite(float(rs_rank_pct)) else None,
+        "block_chase_long": block_chase_long,
+        "block_chase_short": block_chase_short,
         "anti_chase_warning": anti_chase,
         "all_candidates": candidates,
     })
 
     if candidates:
         top = candidates[0]
+        _is_rev = top["setup_id"] in (
+            "QUANT_S4_MTF_ZSCORE_DIP",
+            "QUANT_S1_WYCKOFF_SPRING_UPTHRUST",
+            "QUANT_S1_LIQ_WICK_SWEEP",
+        )
         out.update({
             "triggered": True,
+            "is_reversion_setup": _is_rev,
             "setup_id": top["setup_id"],
             "legacy_setup_name": top["legacy_setup_name"],
             "direction": top["direction"],

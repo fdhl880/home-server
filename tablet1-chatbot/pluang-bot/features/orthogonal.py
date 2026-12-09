@@ -713,6 +713,21 @@ def compute_orthogonal_alpha_features(
             weighted_sum += w * val
             weight_norm += abs(w)
         raw_z = weighted_sum / max(weight_norm, 1e-6)
+        # Daniel & Moskowitz (2016) Overextension Exhaustion Damping:
+        # In TREND_BEAR / TREND_BULL, prevent chasing extreme stretched crash bottoms or parabolic tops.
+        # When short-horizon price stretch (vwap_dev_z, bb_pct_b_resid_z, ret_mom_fast_z) is already
+        # >= 1.35 sigma in the SAME direction as `raw_z`, attenuate `raw_z` smoothly toward 0.0 (neutral 50)
+        # so an oversold -2.06 sigma crash bottom NEVER emits a strong SHORT chase score!
+        if regime_upper in ("TREND_BULL", "TREND_BEAR"):
+            _stretch_z = (
+                float(features_dict.get("ret_mom_fast_z", 0.0))
+                + float(features_dict.get("vwap_dev_z", 0.0))
+                + float(features_dict.get("bb_pct_b_resid_z", 0.0))
+            ) / 3.0
+            if (raw_z < 0.0 and _stretch_z <= -1.10) or (raw_z > 0.0 and _stretch_z >= 1.10):
+                _excess = abs(_stretch_z) - 1.10
+                _damp = max(0.10, math.exp(-1.6 * _excess))
+                raw_z = raw_z * _damp
         # Smoothly map z-score into [-1.0, +1.0] via tanh
         alpha_score = float(math.tanh(0.85 * raw_z)) if math.isfinite(raw_z) else 0.0
         trade_allowed = True

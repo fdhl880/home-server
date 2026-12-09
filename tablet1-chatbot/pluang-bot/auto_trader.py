@@ -1845,6 +1845,10 @@ def record_position(signal: dict):
         "risk_reward_ratio": signal.get("risk_reward_ratio", "1:2.0"),
         "confidence_score": signal.get("confidence_score", 0),
         "setup_name": signal.get("setup_name", "N/A"),
+        "quant_primary_id": signal.get("quant_primary_id", "NONE"),
+        "primary_signal_source": signal.get("primary_signal_source", "LLM_DISCRETIONARY"),
+        "ws_micro_live": bool(signal.get("ws_micro_live", False)),
+        "h4_trend": signal.get("h4_trend", "N/A"),
         "regime": signal.get("regime", "NORMAL"),
         "p_quant_ml": signal.get("p_quant_ml"),
         "p_knn": signal.get("p_knn"),
@@ -1934,6 +1938,14 @@ def record_position(signal: dict):
                     if signal.get("signal_id"):
                         pos["signal_id"] = signal["signal_id"]
 
+                    # Sync post-fill re-anchored SL & TP2 from execute_full_trade before re-anchoring TP1
+                    if float(execution_result.get("stop_loss") or 0) > 0:
+                        pos["stop_loss"] = float(execution_result["stop_loss"])
+                        pos["init_stop_loss"] = float(execution_result["stop_loss"])
+                    if float(execution_result.get("take_profit") or 0) > 0:
+                        pos["take_profit"] = float(execution_result["take_profit"])
+                        pos["take_profit_2"] = float(execution_result["take_profit"])
+
                     # Re-anchor take_profit_1 to actual fill_px right alongside stop_loss & take_profit_2!
                     sniper_open_cfg = cfg.get("sniper_75_mode") or {}
                     _fill_ep = float(pos.get("entry_price") or 0.0)
@@ -1973,6 +1985,10 @@ def record_position(signal: dict):
                                 pos["tp1_maker_placed"] = True
                                 pos["tp1_maker_order_id"] = mk_tp1.get("order_id")
                                 pos["tp1_maker_qty"] = mk_tp1.get("partial_qty")
+                                if mk_tp1.get("tp2_order_id") is not None:
+                                    pos["tp_order_id"] = mk_tp1.get("tp2_order_id")
+                                if mk_tp1.get("tp2_algo_id") is not None:
+                                    pos["tp_algo_id"] = mk_tp1.get("tp2_algo_id")
                                 print(
                                     f"[BINANCE] 🎯 Maker GTX LIMIT TP1 placed @ ${mk_tp1.get('tp1_price')} "
                                     f"(qty={mk_tp1.get('partial_qty')}, Order #{mk_tp1.get('order_id')})",
@@ -4385,9 +4401,14 @@ def _monitor_and_update_positions_impl():
                 def _run_ai_sentinel_task(
                     _pair=pair,
                     _dir=direction,
+                    _lev=int(leverage or 12),
+                    _setup=str(pos.get("setup_name") or "N/A"),
+                    _qp_id=str(pos.get("quant_primary_id") or "NONE"),
+                    _h4_tr=str(pos.get("h4_trend") or "N/A"),
                     _entry=entry_price,
                     _cur=current_price,
                     _pnl=pnl_pct,
+                    _tp1=float(pos.get("take_profit_1") or 0.0),
                     _tp=tp,
                     _sl=sl,
                     _r_now=float(pos.get("r_multiple_curr") or 0.0),
@@ -4420,9 +4441,9 @@ def _monitor_and_update_positions_impl():
                         try:
                             ai_review = _c_fn(
                                 prompt=(
-                                    f"Posisi futures {_pair} ({_dir} 20x) aktif {_hrs_o:.1f} jam. "
+                                    f"Posisi futures {_pair} ({_dir} {_lev}x, Setup={_setup}, QP={_qp_id}, H4={_h4_tr}) aktif {_hrs_o:.1f} jam. "
                                     f"Entry=${_entry:,.4f}, Harga=${_cur:,.4f}, PnL={_pnl:+.2f}% ({_r_now:+.2f}R, MaxR={_max_r:+.2f}R). "
-                                    f"TP=${_tp:,.4f}, SL=${_sl:,.4f}. "
+                                    f"TP1=${_tp1:,.4f}, TP2=${_tp:,.4f}, SL=${_sl:,.4f}. "
                                     f"Live 15m: Trend={_tr15}, RSI15m={_rsi15:.1f}, OFI={_ofi:+.2f}, TFI={_tfi:+.2f}, "
                                     f"OI_Quad={_oiq}, P(Survive)={_psurv:.1f}%, News={out.get('news_sentiment','NEUTRAL')}. "
                                     f"Jika tesis masih valid jawab action=HOLD. Jika tesis rusak/berbalik arah pilih TIGHTEN_SL, TAKE_PARTIAL (jika profit), "
@@ -4661,13 +4682,18 @@ def _monitor_and_update_positions_impl():
                     logger.debug("AIDecisionEngine unavailable during monitor early check: %s", ai_d_exc)
                     decide_eng = None
 
+            _tp_surv_ref = (
+                float(pos.get("take_profit_1") or 0.0)
+                if (not pos.get("tp1_hit") and float(pos.get("take_profit_1") or 0.0) > 0)
+                else (tp if tp > 0 else entry_price * (1.02 if direction == "LONG" else 0.98))
+            )
             th_res = tm.evaluate_position(
                 symbol=pair,
                 direction=direction,
                 entry_price=entry_price,
                 current_price=current_price,
                 sl_price=sl if sl > 0 else init_sl,
-                tp_price=tp if tp > 0 else entry_price * (1.02 if direction == "LONG" else 0.98),
+                tp_price=_tp_surv_ref,
                 elapsed_sec=elapsed_sec,
                 micro_state=micro_state,
                 sigma=float(micro_state.get("sigma", 0.35)),
@@ -6602,7 +6628,11 @@ def run_full_scan_cycle():
     _universe_rs_ranks = {}
     try:
         from strategies.quant_primary_engine import compute_universe_rs_ranks
-        _universe_rs_ranks = compute_universe_rs_ranks(all_candidates)
+        _rs_valid_cands = [
+            c for c in (all_candidates or [])
+            if isinstance(c, dict) and float(c.get("volume_24h_usd") or c.get("quoteVolume") or 0.0) > 0.0
+        ]
+        _universe_rs_ranks = compute_universe_rs_ranks(_rs_valid_cands or all_candidates)
     except Exception:
         _universe_rs_ranks = {}
 
@@ -6892,11 +6922,13 @@ def run_full_scan_cycle():
                 except Exception:
                     _qvec_exec = None
 
-            _ep_exec_raw = trade_params.get("entry_price") or fc.get("entry_price")
-            _tp1_exec_raw = trade_params.get("tp1_price") or fc.get("take_profit_1")
-            _tp2_exec_raw = trade_params.get("tp2_price") or fc.get("take_profit_2")
-            _tp_exec_raw = trade_params.get("tp2_price") or fc.get("take_profit")
-            _sl_exec_raw = trade_params.get("sl_price") or fc.get("stop_loss")
+            # Strict Veto-Only Committee Contract: ALWAYS prefer Layer 3/5 validated `fc` levels over Committee `trade_params`!
+            _ep_exec_raw = fc.get("entry_price") or trade_params.get("entry_price")
+            _tp1_exec_raw = fc.get("take_profit_1") or trade_params.get("tp1_price")
+            _tp2_exec_raw = fc.get("take_profit_2") or fc.get("take_profit") or trade_params.get("tp2_price")
+            _tp_exec_raw = _tp2_exec_raw
+            _sl_exec_raw = fc.get("stop_loss") or trade_params.get("sl_price")
+            _scan_meta_ep = (res.get("layer1_scanning") or res.get("layer1_scan") or {}) if isinstance(res, dict) else {}
 
             exec_plan = {
                 "symbol": sym,
@@ -6906,6 +6938,11 @@ def run_full_scan_cycle():
                 "action": final_dir,
                 "confidence_score": _conf_score,
                 "setup_name": setup,
+                "quant_primary_id": fc.get("quant_primary_id", "NONE"),
+                "primary_signal_source": fc.get("primary_signal_source", "LLM_DISCRETIONARY"),
+                "ws_micro_live": bool(fc.get("ws_micro_live", False)),
+                "risk_reward_ratio": fc.get("risk_reward_ratio") or f"1:{trade_params.get('actual_rrr', 2.0)}",
+                "h4_trend": _scan_meta_ep.get("h4_trend") or ((_mp_meta.get("quant_primary") or {}).get("h4_trend_computed") if isinstance(_mp_meta, dict) else None) or "N/A",
                 "regime": (_mp_meta.get("statistical_regime") if isinstance(_mp_meta, dict) else None) or regime,
                 "entry_price": _round_price_dyn(_ep_exec_raw, bn_client=bn_scan, pair=pair) if _ep_exec_raw else _ep_exec_raw,
                 "position_size_idr": budget_allocated,

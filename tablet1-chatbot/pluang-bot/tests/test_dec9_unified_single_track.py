@@ -1,0 +1,316 @@
+"""
+Comprehensive Regression Test Suite for the Dec 9, 2026 Unified Single-Track ("1 Jalur") Overhaul.
+
+Locks down every empirical & architectural fix discovered from the Dec 9 live Binance forensics
+(BNBUSDT bottom-shorting @ z20=-2.06 & AAVEUSDT counter-4H short + 3.13R TP2) and the 240-day
+zero-lookahead institutional alpha study (S4 MTF Z-Score Extreme + Wyckoff Spring/Upthrust +
+Daniel-Moskowitz 2016 Capitulation Squeeze Shield + strict López de Prado Meta-Labeling).
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+BOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BOT_DIR not in sys.path:
+    sys.path.insert(0, BOT_DIR)
+
+
+class TestDec9UnifiedSingleTrack(unittest.TestCase):
+    def test_1_bnb_bottom_short_and_aave_counter_4h_short_are_hard_blocked(self):
+        import pipeline as pl
+        import multi_agent_committee as mac
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+        from features.orthogonal import compute_orthogonal_alpha
+
+        # --- REPLAY 1: BNBUSDT @ 00:08 WIB (z20=-2.06, dist=-1.78xATR, RSI=33.3, BTC STRONG_BEAR RSI=28.1) ---
+        kl_bnb = []
+        px = 460.0
+        for i in range(200):
+            px -= 0.05  # steady bear trend -> EMA200 above
+            kl_bnb.append([i * 3600000, px + 0.3, px + 0.8, px - 0.8, px, 1000.0])
+        # Sharp 3-hour flush into oversold bottom (z20 <= -2.0, dist <= -1.7x ATR)
+        for j in range(4):
+            px -= 3.2
+            kl_bnb.append([(200 + j) * 3600000, px + 2.8, px + 3.0, px - 0.6, px, 2200.0])
+
+        ortho_bnb = compute_orthogonal_alpha(kl_bnb)
+        qp_bnb = evaluate_quant_primary_signals(
+            kl_bnb, htf_trend="BEARISH", btc_macro_trend="BEARISH",
+            btc_daily_rsi14=28.1, orthogonal_score=ortho_bnb["orthogonal_score"],
+        )
+        self.assertTrue(qp_bnb["available"])
+        self.assertFalse(qp_bnb["triggered"], f"BNB bottom flush must NOT trigger a SHORT primary signal: {qp_bnb}")
+        self.assertTrue(qp_bnb["block_chase_short"], f"BNB bottom flush MUST set block_chase_short=True: {qp_bnb}")
+        self.assertIn("EXTENDED_SHORT_CHASE_RISK", qp_bnb["anti_chase_warning"])
+        # Orthogonal overextension damping prevents extreme 35-score bottom-short chasing
+        self.assertGreater(ortho_bnb["orthogonal_score"], 42.0,
+                           f"Overextension damping must pull crash-bottom orthogonal_score toward neutral: {ortho_bnb}")
+
+        # Gate 12 hard-blocks BNB bottom-short even if LLM tried to approve it!
+        cfg = pl.get_trading_config()
+        scan_bnb = {
+            "symbol": "BNB-USD", "price": 439.56, "rsi_14_1h": 33.3, "ema_trend_1h": "STRONG_BEARISH",
+            "h4_trend": "BEARISH", "daily_trend": "BEARISH",
+            "btc_macro": {"btc_1h_trend": "BEARISH", "btc_1h_pct": 0.2, "btc_4h_pct": -1.5, "btc_12h_pct": -1.3,
+                          "btc_daily_regime": "STRONG_BEAR", "btc_daily_rsi14": 28.1},
+            "math_proof": {
+                "p_math_pct": 66.0, "p_math_short_pct": 66.0, "orthogonal_score": 45.0,
+                "obi_weighted_20": -0.05, "hurst_exponent": 0.56, "adx_14": 26.0,
+                "quant_primary": qp_bnb,
+            },
+        }
+        res_bnb = pl._apply_safety_gates(
+            result={"status": "APPROVED", "direction": "SHORT", "confidence_score": 76,
+                    "entry_price": 439.56, "stop_loss": 446.06, "take_profit": 425.07, "take_profit_2": 425.07,
+                    "risk_reward_ratio": "1:2.23", "final_reason": "LLM discretionary short"},
+            scan_data=scan_bnb,
+            setup_result={"setup_name": "TREND_CONTINUATION", "direction": "SHORT", "confluence_count": 3},
+            plan_result={"entry_price": 439.56, "stop_loss": 446.06, "take_profit": 425.07, "take_profit_2": 425.07},
+            risk_result={"total_score": 7, "max_score": 8, "critical_failures": []},
+            market_data={"math_proof": scan_bnb["math_proof"], "ema_trend": "STRONG_BEARISH"},
+        )
+        self.assertEqual(res_bnb["status"], "REJECTED", f"Gate 12 MUST reject BNB bottom-short: {res_bnb}")
+        self.assertIn("Anti-Chase SHORT", res_bnb["final_reason"])
+
+        # Committee BearResearcher also flags Anti-Chase + Capitulation Squeeze on BNB!
+        tech_bnb = mac.run_technical_analyst("BNB-USD", {
+            "price": 439.56, "rsi_14": 33.3, "ema_trend": "STRONG_BEARISH", "h4_trend": "BEARISH",
+            "math_proof": scan_bnb["math_proof"],
+        }, use_llm=False)
+        macro_bnb = mac.run_macro_analyst("BNB-USD", {"change_24h_pct": -2.0}, btc_macro=scan_bnb["btc_macro"])
+        with patch.object(mac, "call_ai", return_value="Red-team veto."):
+            bear_bnb = mac.run_bear_researcher("BNB-USD", [tech_bnb, macro_bnb], proposed_direction="SHORT")
+        risks_joined = " | ".join(bear_bnb["risk_factors"])
+        self.assertIn("ANTI-CHASE FATAL", risks_joined)
+        self.assertIn("Capitulation Squeeze", risks_joined)
+
+        # --- REPLAY 2: AAVEUSDT @ 10:42 WIB (4H STRONG_BULLISH, 1D BEARISH, TP2=83.53 = 3.13R!) ---
+        kl_4h_bull = [[i * 14400000, 80 + i * 0.2, 80.5 + i * 0.2, 79.6 + i * 0.2, 80.2 + i * 0.2, 5000.0] for i in range(60)]
+        qp_aave = evaluate_quant_primary_signals(
+            kl_bnb, klines_4h=kl_4h_bull, htf_trend="BEARISH", btc_macro_trend="BULLISH",
+        )
+        self.assertEqual(qp_aave["h4_trend_computed"], "STRONG_BULLISH")
+        self.assertFalse(qp_aave["triggered"])
+
+        scan_aave = {
+            "symbol": "AAVE-USD", "price": 87.65, "rsi_14_1h": 44.5, "ema_trend_1h": "BEARISH_CROSSOVER",
+            "h4_trend": "STRONG_BULLISH", "daily_trend": "BEARISH",
+            "btc_macro": {"btc_1h_trend": "BULLISH", "btc_1h_pct": 0.4, "btc_4h_pct": 0.25, "btc_12h_pct": 2.30,
+                          "btc_daily_regime": "STRONG_BEAR", "btc_daily_rsi14": 28.1},
+            "math_proof": {
+                "p_math_pct": 65.0, "p_math_short_pct": 65.0, "orthogonal_score": 44.0,
+                "obi_weighted_20": 0.0, "hurst_exponent": 0.52, "adx_14": 22.0,
+                "quant_primary": {
+                    "available": True, "triggered": False, "is_reversion_setup": False,
+                    "setup_id": "NONE", "direction": "NONE", "z_score_20_1h": -1.07,
+                    "dist_ema20_atr": -1.02, "h4_trend_computed": "STRONG_BULLISH",
+                    "block_chase_long": False, "block_chase_short": False, "anti_chase_warning": "",
+                },
+            },
+        }
+        res_aave = pl._apply_safety_gates(
+            result={"status": "APPROVED", "direction": "SHORT", "confidence_score": 74,
+                    "entry_price": 87.65, "stop_loss": 88.96, "take_profit": 83.53, "take_profit_2": 83.53,
+                    "risk_reward_ratio": "1:3.14", "final_reason": "AAVE counter-4H short"},
+            scan_data=scan_aave,
+            setup_result={"setup_name": "TREND_CONTINUATION", "direction": "SHORT", "confluence_count": 3},
+            plan_result={"entry_price": 87.65, "stop_loss": 88.96, "take_profit": 83.53, "take_profit_2": 83.53},
+            risk_result={"total_score": 7, "max_score": 8, "critical_failures": []},
+            market_data={"math_proof": scan_aave["math_proof"], "ema_trend": "BEARISH_CROSSOVER"},
+        )
+        self.assertEqual(res_aave["status"], "REJECTED", f"Gate 12b MUST block AAVE SHORT vs 4H STRONG_BULLISH: {res_aave}")
+        self.assertIn("Counter-trend MTF SHORT", res_aave["final_reason"])
+        # Gate 8 ALSO capped the unreachable 3.14R TP2 (83.53) down to 2.25R (~84.70)!
+        self.assertGreater(res_aave["take_profit_2"], 84.50,
+                           f"Gate 8 must cap 3.14R TP2 (83.53) to 2.25R: got {res_aave['take_profit_2']}")
+
+        # Independently verify unconditional BTC 12H >= +2.0% blocks altcoin SHORT even when 4H is NEUTRAL!
+        scan_btc12 = dict(scan_aave, h4_trend="NEUTRAL")
+        scan_btc12["math_proof"] = dict(scan_aave["math_proof"], quant_primary=dict(scan_aave["math_proof"]["quant_primary"], h4_trend_computed="NEUTRAL"))
+        res_btc12 = pl._apply_safety_gates(
+            result={"status": "APPROVED", "direction": "SHORT", "confidence_score": 74,
+                    "entry_price": 87.65, "stop_loss": 88.96, "take_profit": 84.70, "take_profit_2": 84.70,
+                    "risk_reward_ratio": "1:2.25", "final_reason": "SHORT into BTC +2.3% 12h rally"},
+            scan_data=scan_btc12,
+            setup_result={"setup_name": "TREND_CONTINUATION", "direction": "SHORT", "confluence_count": 3},
+            plan_result={"entry_price": 87.65, "stop_loss": 88.96, "take_profit": 84.70, "take_profit_2": 84.70},
+            risk_result={"total_score": 7, "max_score": 8, "critical_failures": []},
+            market_data={"math_proof": scan_btc12["math_proof"], "ema_trend": "BEARISH_CROSSOVER"},
+        )
+        self.assertEqual(res_btc12["status"], "REJECTED", f"Unconditional BTC 12H >= +2% must block SHORT: {res_btc12}")
+        self.assertIn("BTC Macro Divergence", res_btc12["final_reason"])
+
+        # Committee RiskOfficer vetoes out-of-bounds 3.14R TP2 & BearResearcher flags Counter-4H FATAL
+        tech_aave = mac.run_technical_analyst("AAVE-USD", {
+            "price": 87.65, "rsi_14": 44.5, "ema_trend": "BEARISH_CROSSOVER", "h4_trend": "STRONG_BULLISH",
+            "math_proof": scan_aave["math_proof"],
+        }, use_llm=False)
+        macro_aave = mac.run_macro_analyst("AAVE-USD", {"change_24h_pct": -1.39}, btc_macro=scan_aave["btc_macro"])
+        with patch.object(mac, "call_ai", return_value="Red-team veto."):
+            bear_aave = mac.run_bear_researcher("AAVE-USD", [tech_aave, macro_aave], proposed_direction="SHORT")
+        self.assertIn("Counter-4H FATAL", " | ".join(bear_aave["risk_factors"]))
+        ro_aave = mac.run_risk_officer(
+            "AAVE-USD", 87.65, "SHORT", 74.0, {"change_24h_pct": -1.39, "bb_width_pct": 4.0}, cfg,
+            pipeline_context={"final_call": {"entry_price": 87.65, "stop_loss": 88.96, "take_profit_2": 83.53}},
+        )
+        self.assertFalse(ro_aave["risk_approved"], f"Committee RiskOfficer must reject 3.14R out-of-bounds TP2: {ro_aave}")
+
+    def test_2_wyckoff_spring_upthrust_fires_and_is_not_self_sabotaged_by_gates(self):
+        import pipeline as pl
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+
+        # Build 210 steady downtrend bars (EMA200 far above), then 20-bar tight range [100..102],
+        # then Upthrust bar sweeping above 20h high (102.5 > 102.0) and rejecting BACK BELOW (close=101.2 < open=101.9) on 2x volume!
+        kl = []
+        px = 140.0
+        for i in range(190):
+            px -= 0.20
+            kl.append([i * 3600000, px + 0.2, px + 0.5, px - 0.5, px, 1000.0])
+        for i in range(190, 210):
+            # Realistic oscillating range [100..102] so z20 stays moderate (<1.5) and isolates Wyckoff Upthrust cleanly!
+            c_i = 100.4 if (i % 2 == 0) else 101.6
+            kl.append([i * 3600000, 101.0, 102.0, 100.0, c_i, 1000.0])
+        # Wyckoff Upthrust bar (sweeps above 102.0 high to 102.8, closes back below 102.0 at 101.1 < open 101.8, 2.2x vol)
+        kl.append([210 * 3600000, 101.8, 102.8, 100.9, 101.1, 2200.0])
+
+        qp = evaluate_quant_primary_signals(kl, htf_trend="BEARISH", h4_trend="BEARISH", max_sl_pct=1.50)
+        self.assertTrue(qp["triggered"], f"Wyckoff Upthrust must trigger: {qp}")
+        self.assertEqual(qp["setup_id"], "QUANT_S1_WYCKOFF_SPRING_UPTHRUST")
+        self.assertEqual(qp["direction"], "SHORT")
+        self.assertTrue(qp["is_reversion_setup"])
+
+        # Verify Gate 9, Gate 12c (15m Counter-Surge), and Gate 12d (Hurst/ADX MEAN_REVERSION) DO NOT self-sabotage!
+        cfg = pl.get_trading_config()
+        scan_wy = {
+            "symbol": "SOL-USD", "price": 101.1, "rsi_14_1h": 62.0, "ema_trend_1h": "BULLISH_CROSSOVER",
+            "h4_trend": "BEARISH", "daily_trend": "BEARISH",
+            "btc_macro": {"btc_1h_trend": "BEARISH", "btc_1h_pct": -0.2, "btc_4h_pct": -0.5, "btc_12h_pct": -0.8,
+                          "btc_daily_regime": "STRONG_BEAR", "btc_daily_rsi14": 28.1},
+            "math_proof": {
+                "p_math_pct": 66.0, "p_math_short_pct": 66.0, "orthogonal_score": 61.0,  # momentum tilted bullish at rip top!
+                "obi_weighted_20": -0.05, "hurst_exponent": 0.58, "adx_14": 30.0,
+                "quant_primary": qp,
+            },
+        }
+        res_wy = pl._apply_safety_gates(
+            result={"status": "APPROVED", "direction": "SHORT", "confidence_score": 76,
+                    "entry_price": 101.1, "stop_loss": 102.5, "take_profit": 97.95, "take_profit_2": 97.95,
+                    "risk_reward_ratio": "1:2.25", "final_reason": "Wyckoff Upthrust Sell-the-Rip"},
+            scan_data=scan_wy,
+            setup_result={"setup_name": "MEAN_REVERSION_BOUNCE", "direction": "SHORT", "confluence_count": 3},
+            plan_result={"entry_price": 101.1, "stop_loss": 102.5, "take_profit": 97.95, "take_profit_2": 97.95},
+            risk_result={"total_score": 7, "max_score": 8, "critical_failures": []},
+            market_data={
+                "math_proof": scan_wy["math_proof"],
+                "ema_trend": "BULLISH_CROSSOVER",
+                "_micro_15m": {"available": True, "rsi_15m": 64.0, "dist_ema20_atr_15m": 0.65},
+            },
+        )
+        self.assertEqual(res_wy["status"], "APPROVED",
+                         f"Verified Wyckoff Upthrust SHORT must NOT be self-sabotaged by Gate 9/12c/12d: {res_wy}")
+
+    def test_3_strict_quant_primary_short_circuit_fifo_queue_reanchor_and_gear_sync(self):
+        import pipeline as pl
+        import multi_agent_committee as mac
+        import config_schema
+        from binance_futures import BinanceFuturesClient
+
+        # 1) Live trading_config.json enforces strict_quant_primary_only=True & maker_gtx_preserve_queue=True
+        live_cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
+        self.assertTrue(live_cfg["strict_quant_primary_only"])
+        self.assertTrue(live_cfg["maker_gtx_preserve_queue"])
+
+        # 2) Strict Quant Primary fast-path short-circuits BEFORE calling Layer 2 LLM when triggered=False!
+        l2_called = []
+        mock_md = {
+            "current_price": 100.0, "live_price": 100.0, "atr_pct": 1.2,
+            "math_proof": {"preferred_direction": "SHORT", "p_math_pct": 55.0,
+                           "quant_primary": {"available": True, "triggered": False, "setup_id": "NONE",
+                                             "direction": "NONE", "z_score_20_1h": -0.5, "dist_ema20_atr": -0.4}},
+        }
+        mock_scan = {"symbol": "SOL-USD", "price": 100.0, "math_proof": mock_md["math_proof"]}
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            orig_res = pl.RESULTS_DIR
+            try:
+                pl.RESULTS_DIR = tmp
+                with patch.object(pl, "layer1_scanning", return_value=(mock_md, mock_scan)), \
+                     patch.object(pl, "layer2_setup_hunter", side_effect=lambda *a, **k: l2_called.append(True)):
+                    out = pl.run_5_layer_pipeline("SOL-USD")
+            finally:
+                pl.RESULTS_DIR = orig_res
+        self.assertEqual(out["status"], "REJECTED")
+        self.assertEqual(len(l2_called), 0, "Strict Quant Primary fast-path must skip Layer 2 LLM when triggered=False!")
+
+        # 3) Committee _resolve_active_gear_profile refreshes 12x from live config even if gear_state.json says 20x!
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            orig_mac_res = mac.RESULTS_DIR
+            try:
+                mac.RESULTS_DIR = tmp
+                with open(os.path.join(tmp, "gear_state.json"), "w", encoding="utf-8") as f:
+                    json.dump({"current_gear": 1, "active_profile": {"gear": 1, "code": "GEAR_1A_TURBO_KELLY", "leverage": 20}}, f)
+                prof = mac._resolve_active_gear_profile(live_cfg, pipeline_context=None)
+            finally:
+                mac.RESULTS_DIR = orig_mac_res
+        self.assertEqual(prof["leverage"], 12, f"Committee must refresh 12x from live config, not stale 20x: {prof}")
+
+        # 4) Maker GTX FIFO queue preservation (no cancel/re-submit at same BBO) + post-fill SL/TP2 re-anchoring!
+        client = BinanceFuturesClient(api_key="k", api_secret="s", testnet=True)
+        sym_filters = {
+            "symbol": "AAVEUSDT", "status": "TRADING", "pricePrecision": 2,
+            "quantityPrecision": 1, "tickSize": 0.01, "stepSize": 0.1,
+            "minQty": 0.1, "minNotional": 5.0,
+        }
+        open_calls = []
+        cancel_calls = []
+        sl_placed = []
+        tp_placed = []
+        q_seq = [
+            {"orderId": 7001, "status": "NEW", "executedQty": "0.0"},
+            {"orderId": 7001, "status": "NEW", "executedQty": "0.0"},
+            {"orderId": 7001, "status": "NEW", "executedQty": "0.0"},
+            # Cycle 2 poll 1 fills the SAME resting order #7001 (preserving FIFO queue priority!)
+            {"orderId": 7001, "status": "FILLED", "executedQty": "0.1", "avgPrice": "87.66"},
+        ]
+
+        with patch("binance_futures.time.sleep"), \
+             patch.object(client, "check_account_modes", return_value={"dualSidePosition": False, "multiAssetsMargin": False, "ok": True}), \
+             patch.object(client, "get_symbol_filters", return_value=sym_filters), \
+             patch.object(client, "get_balance", return_value={"available_balance": 1.15, "total_balance": 1.15}), \
+             patch.object(client, "_get_locked_vault_usdt", return_value=0.0), \
+             patch.object(client, "get_positions", return_value=[]), \
+             patch.object(client, "get_market_price", return_value=87.65), \
+             patch.object(client, "get_order_book", return_value={"bids": [["87.65", "20.0"]], "asks": [["87.66", "20.0"]]}), \
+             patch.object(client, "set_margin_type", return_value={"msg": "success"}), \
+             patch.object(client, "set_leverage", return_value={"leverage": 12}), \
+             patch.object(client, "open_position", side_effect=lambda **kw: (open_calls.append(kw) or {"orderId": 7001, "status": "NEW", "executedQty": "0.0"})), \
+             patch.object(client, "query_order", side_effect=q_seq), \
+             patch.object(client, "cancel_order", side_effect=lambda *a, **k: (cancel_calls.append(a) or {"status": "CANCELED"})), \
+             patch.object(client, "wait_for_position_open", return_value={"symbol": "AAVEUSDT", "position_amount": 0.1, "entry_price": 87.66, "leverage": 12, "margin_type": "isolated", "liquidation_price": 94.5}), \
+             patch.object(client, "set_stop_loss", side_effect=lambda sym, d, trigger_price: (sl_placed.append(trigger_price) or {"algoId": 8001, "algoStatus": "NEW"})), \
+             patch.object(client, "set_take_profit", side_effect=lambda sym, d, trigger_price, **kw: (tp_placed.append(trigger_price) or {"orderId": 8002, "status": "NEW"})):
+            ex_res = client.execute_full_trade(
+                {
+                    "symbol": "AAVEUSDT", "direction": "SHORT",
+                    "entry_price": 87.65, "stop_loss": 88.96, "take_profit": 83.53,  # deliberately inflated 3.14R TP2!
+                    "order_type": "MAKER_FIRST_GTX",
+                },
+                {
+                    "fixed_leverage": 12, "margin_type": "ISOLATED", "sizing_mode": "ALL_IN",
+                    "all_in_balance_fraction": 0.93, "min_sl_pct": 0.90, "max_sl_pct": 1.50,
+                    "maker_gtx_cycles": 3, "maker_gtx_preserve_queue": True,
+                    "sniper_75_mode": {"tp2_runner_target_r": 2.25},
+                },
+            )
+        self.assertTrue(ex_res["binance_synced"], f"Execution must succeed: {ex_res}")
+        self.assertEqual(len(open_calls), 1, f"FIFO queue preservation must keep 1 resting order at unchanged BBO 87.66, got {len(open_calls)} opens")
+        self.assertEqual(len(cancel_calls), 0, f"Must NOT cancel resting order when BBO unchanged, got {cancel_calls}")
+        self.assertTrue(sl_placed and tp_placed)
+        # Verify post-fill TP2 was strictly capped to 2.25R (~84.74) instead of unreachable 83.53 (3.14R)!
+        self.assertGreater(tp_placed[0], 84.50, f"Post-fill TP2 must be capped to 2.25R (~84.74), got {tp_placed[0]}")
+
+
+if __name__ == "__main__":
+    unittest.main()

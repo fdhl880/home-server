@@ -2133,27 +2133,38 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
         "max_pairwise_corr": 0.0,
         "factor_zscores": {},
     }
+    _kl_1h_true = data_1h.get("_klines_1h_closed") if isinstance(data_1h.get("_klines_1h_closed"), list) else []
+    _kl_4h_true = data_4h.get("_klines_4h_closed") if (isinstance(data_4h, dict) and isinstance(data_4h.get("_klines_4h_closed"), list)) else []
+    _h4_tr_l1 = str(data_4h.get("trend") or "").upper() if isinstance(data_4h, dict) else ""
+    _btc_macro_l1 = _get_btc_macro_context()
+
     try:
-        if len(kl_15m_closed) >= 20:
+        if len(_kl_1h_true) >= 20 or len(kl_15m_closed) >= 20:
             from features.orthogonal import compute_orthogonal_alpha
-            # Resample closed 15m bars into exact 1h OHLCV bars (every 4 consecutive closed 15m bars)
-            _bars_1h_ortho = []
-            _n15_c = len(kl_15m_closed)
-            _rem = _n15_c % 4
-            _aligned_15 = kl_15m_closed[_rem:] if _n15_c >= 60 else kl_15m_closed
-            if len(_aligned_15) >= 60:
-                for _idx in range(0, len(_aligned_15) - 3, 4):
-                    _grp = _aligned_15[_idx : _idx + 4]
-                    _o1 = float(_grp[0][1])
-                    _h1 = max(float(g[2]) for g in _grp)
-                    _l1 = min(float(g[3]) for g in _grp)
-                    _c1 = float(_grp[-1][4])
-                    _v1 = sum(float(g[5]) for g in _grp)
-                    _tb1 = sum(float(g[9]) for g in _grp if len(g) > 9)
-                    _bars_1h_ortho.append({
-                        "open": _o1, "high": _h1, "low": _l1, "close": _c1,
-                        "volume": _v1, "taker_buy_base": _tb1 if _tb1 > 0 else _v1 * 0.5,
-                    })
+            # Prefer true UTC-aligned closed 1H bars from market_data (500-bar EMA convergence);
+            # fallback to UTC-hour-aligned 15m resampling ONLY if _klines_1h_closed is absent.
+            _bars_1h_ortho = list(_kl_1h_true) if len(_kl_1h_true) >= 20 else []
+            if not _bars_1h_ortho and len(kl_15m_closed) >= 60:
+                _hour_buckets = {}
+                for _row15 in kl_15m_closed:
+                    try:
+                        _hk = int(int(_row15[0]) // 3_600_000)
+                        _hour_buckets.setdefault(_hk, []).append(_row15)
+                    except Exception:
+                        continue
+                for _hk in sorted(_hour_buckets.keys()):
+                    _grp = _hour_buckets[_hk]
+                    if len(_grp) == 4:
+                        _o1 = float(_grp[0][1])
+                        _h1 = max(float(g[2]) for g in _grp)
+                        _l1 = min(float(g[3]) for g in _grp)
+                        _c1 = float(_grp[-1][4])
+                        _v1 = sum(float(g[5]) for g in _grp)
+                        _tb1 = sum(float(g[9]) for g in _grp if len(g) > 9)
+                        _bars_1h_ortho.append({
+                            "open": _o1, "high": _h1, "low": _l1, "close": _c1,
+                            "volume": _v1, "taker_buy_base": _tb1 if _tb1 > 0 else _v1 * 0.5,
+                        })
             _df_1h_in = _bars_1h_ortho if len(_bars_1h_ortho) >= 20 else None
             _df_15m_in = kl_15m_closed
             _oi_chg_ortho = _oi_delta_pct
@@ -2168,6 +2179,7 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
                 regime=stat_regime,
             )
     except Exception as _oe_exc:
+        _bars_1h_ortho = list(_kl_1h_true)
         logger.debug("features.orthogonal engine fallback for %s: %s", symbol, _oe_exc)
 
     ortho_score = float(ortho_engine_res.get("orthogonal_score", 50.0) or 50.0)
@@ -2182,25 +2194,33 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
 
     # === DETERMINISTIC QUANT PRIMARY SIGNAL ENGINE (LOPEZ DE PRADO META-LABELING) ===
     quant_primary = {
-        "available": False, "triggered": False, "setup_id": "NONE", "direction": "NONE",
-        "prior_win_prob": 0.50, "p_math_boost_pts": 0.0, "anti_chase_warning": "",
+        "available": False, "triggered": False, "is_reversion_setup": False,
+        "setup_id": "NONE", "direction": "NONE",
+        "prior_win_prob": 0.50, "p_math_boost_pts": 0.0,
+        "block_chase_long": False, "block_chase_short": False, "anti_chase_warning": "",
+        "h4_trend_computed": _h4_tr_l1 or "UNKNOWN",
         "confluences": [], "meta_label_mode": "DISCRETIONARY_NO_PRIMARY_TRIGGER",
     }
     try:
         from strategies.quant_primary_engine import evaluate_quant_primary_signals
         _cfg_qp = get_trading_config()
         _sn_qp = _cfg_qp.get("sniper_75_mode") or {}
-        _kl_1h_for_qp = _bars_1h_ortho if len(_bars_1h_ortho) >= 25 else (data_1h.get("klines_raw") or data_1h.get("klines") or [])
-        _btc_tr_qp = str((data_1h.get("btc_context") or {}).get("btc_1h_trend") or daily_tr or "").upper()
+        _kl_1h_for_qp = _kl_1h_true if len(_kl_1h_true) >= 25 else (_bars_1h_ortho if len(_bars_1h_ortho) >= 25 else [])
+        _btc_tr_qp = str(_btc_macro_l1.get("btc_1h_trend") or "").upper()
+        _btc_drsi_qp = _btc_macro_l1.get("btc_daily_rsi14")
+        _chg24_qp = data_1h.get("change_24h_pct") if data_1h.get("change_24h_pct") is not None else data_1h.get("price_change_24h_pct")
         if len(_kl_1h_for_qp) >= 25:
             quant_primary = evaluate_quant_primary_signals(
                 klines_1h=_kl_1h_for_qp,
+                klines_4h=_kl_4h_true if len(_kl_4h_true) >= 25 else None,
                 htf_trend=daily_tr,
+                h4_trend=_h4_tr_l1,
                 btc_macro_trend=_btc_tr_qp,
+                btc_daily_rsi14=_btc_drsi_qp,
                 orthogonal_score=ortho_score,
                 obi=ofi_eff,
                 rs_rank_pct=rs_rank_pct,
-                change_24h_pct=data_1h.get("price_change_24h_pct"),
+                change_24h_pct=_chg24_qp,
                 min_sl_pct=float(_cfg_qp.get("min_sl_pct", 0.90) or 0.90),
                 max_sl_pct=float(_cfg_qp.get("max_sl_pct", 1.50) or 1.50),
                 tp1_r=float(_sn_qp.get("tp1_lock_trigger_r", 1.25) or 1.25),
@@ -2286,11 +2306,25 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
     def _eval_directional_p_math(target_dir: str) -> dict:
         d_u = "SHORT" if str(target_dir).upper() == "SHORT" else "LONG"
         d_sgn = 1.0 if d_u == "LONG" else -1.0
+        _qp_aligned_dir = bool(quant_primary.get("triggered") and str(quant_primary.get("direction", "")).upper() == d_u)
+        _qp_is_rev_dir = bool(_qp_aligned_dir and quant_primary.get("is_reversion_setup"))
         b_edge = max(-18.0, min(22.0, d_sgn * (s_quant - 50.0) * 0.90))
+        # Reversion primary setups (S4 / Wyckoff) intentionally fade stretched spikes into HTF trend;
+        # do NOT let momentum-tilted s_quant penalize verified reversion triggers below 0.0!
+        if _qp_is_rev_dir and b_edge < 0.0:
+            b_edge = 0.0
         o_bon = max(-10.0, min(12.0, d_sgn * ofi_eff * 24.0))
         h_bon = 6.0 if hurst_h >= 0.55 else (4.0 if hurst_h <= 0.44 else -3.0)
         a_bon = 5.0 if _adx_14_val >= 25.0 else (2.5 if _adx_14_val >= 20.0 else (-3.0 if (0.0 < _adx_14_val < 14.0) else 0.0))
-        m_bon = 6.0 if ((d_u == "LONG" and "BULL" in daily_tr) or (d_u == "SHORT" and "BEAR" in daily_tr)) else (0.0 if "NEUTRAL" in daily_tr else -4.0)
+        m_bon = 4.5 if ((d_u == "LONG" and "BULL" in daily_tr) or (d_u == "SHORT" and "BEAR" in daily_tr)) else (0.0 if "NEUTRAL" in daily_tr else -3.5)
+        # Unified 4H structural alignment (prevents counter-4H shorts like AAVE from getting inflated P_Math!)
+        _h4_eff_pm = str(quant_primary.get("h4_trend_computed") or _h4_tr_l1 or "").upper()
+        if (d_u == "LONG" and "BULL" in _h4_eff_pm) or (d_u == "SHORT" and "BEAR" in _h4_eff_pm):
+            m_bon += 3.5
+        elif (d_u == "LONG" and "STRONG_BEAR" in _h4_eff_pm) or (d_u == "SHORT" and "STRONG_BULL" in _h4_eff_pm):
+            m_bon -= 6.0
+        elif (d_u == "LONG" and "BEAR" in _h4_eff_pm) or (d_u == "SHORT" and "BULL" in _h4_eff_pm):
+            m_bon -= 3.5
         if (d_u == "LONG" and _mtf_q_consensus == "ALIGNED_BULL") or (d_u == "SHORT" and _mtf_q_consensus == "ALIGNED_BEAR"):
             m_bon += 3.0
         elif (d_u == "LONG" and _mtf_q_consensus == "ALIGNED_BEAR") or (d_u == "SHORT" and _mtf_q_consensus == "ALIGNED_BULL"):
@@ -2301,6 +2335,12 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
             c_pen = -10.0
         elif d_u == "SHORT" and ls_ratio < 0.45 and "ACCUMULATION" in vol_tr:
             c_pen = -10.0
+        # Hard 1H Anti-Chase penalty (prevents bottom-shorting BNB at z20=-2.06 from inflating P_Math!)
+        if (not _qp_aligned_dir) and (
+            (d_u == "SHORT" and bool(quant_primary.get("block_chase_short")))
+            or (d_u == "LONG" and bool(quant_primary.get("block_chase_long")))
+        ):
+            c_pen -= 14.0
 
         ob = 0.0
         if spot_perp_info.get("available"):
@@ -2533,7 +2573,7 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
         "low_365d": data_1d.get("low_365d") if isinstance(data_1d, dict) else None,
         "daily_macd": data_1d.get("macd") if isinstance(data_1d, dict) else None,
         "news_macro": news_macro,
-        "btc_macro": _get_btc_macro_context(),
+        "btc_macro": _btc_macro_l1,
     }
 
     return data_1h, scan_summary
@@ -2617,24 +2657,31 @@ def _get_btc_macro_context() -> dict:
         **daily_ctx,
     }
     try:
-        kl_b = _fetch_binance_fapi_json("/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=26", timeout=2.5)
+        # Fetch 100 1H bars for true EMA20/EMA9 convergence, separating closed bars from live forming price
+        kl_b = _fetch_binance_fapi_json("/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=100", timeout=2.5)
         if isinstance(kl_b, list) and kl_b:
-            cl_b = [float(x[4]) for x in kl_b if len(x) > 4]
+            now_ms_b = int(time.time() * 1000)
+            live_px_b = float(kl_b[-1][4]) if len(kl_b[-1]) > 4 else 0.0
+            kl_b_closed = _drop_unclosed_klines(kl_b, now_ms=now_ms_b)
+            if len(kl_b_closed) < 20:
+                kl_b_closed = kl_b
+            cl_b = [float(x[4]) for x in kl_b_closed if len(x) > 4]
             if len(cl_b) >= 6 and cl_b[-5] > 0:
-                chg_1h = round((cl_b[-1] - cl_b[-2]) / cl_b[-2] * 100.0, 2) if (len(cl_b) >= 2 and cl_b[-2] > 0) else 0.0
-                chg_4h = round((cl_b[-1] - cl_b[-5]) / cl_b[-5] * 100.0, 2)
-                chg_12h = round((cl_b[-1] - cl_b[-13]) / cl_b[-13] * 100.0, 2) if (len(cl_b) >= 13 and cl_b[-13] > 0) else chg_4h
+                px_ref = live_px_b if live_px_b > 0 else cl_b[-1]
+                chg_1h = round((px_ref - cl_b[-1]) / cl_b[-1] * 100.0, 2) if (live_px_b > 0 and cl_b[-1] > 0 and abs(px_ref - cl_b[-1]) > 1e-9) else (round((cl_b[-1] - cl_b[-2]) / cl_b[-2] * 100.0, 2) if (len(cl_b) >= 2 and cl_b[-2] > 0) else 0.0)
+                chg_4h = round((px_ref - cl_b[-4]) / cl_b[-4] * 100.0, 2) if cl_b[-4] > 0 else 0.0
+                chg_12h = round((px_ref - cl_b[-12]) / cl_b[-12] * 100.0, 2) if (len(cl_b) >= 12 and cl_b[-12] > 0) else chg_4h
                 from market_data import calculate_ema, calculate_rsi
                 ema9_b = float(calculate_ema(cl_b, 9))
                 ema20_b = float(calculate_ema(cl_b, 20))
                 rsi_b = float(calculate_rsi(cl_b, 14))
-                above_20 = bool(ema20_b > 0 and cl_b[-1] > ema20_b)
-                below_20 = bool(ema20_b > 0 and cl_b[-1] < ema20_b)
+                above_20 = bool(ema20_b > 0 and px_ref > ema20_b)
+                below_20 = bool(ema20_b > 0 and px_ref < ema20_b)
                 e9_gt_20 = bool(ema20_b > 0 and ema9_b > ema20_b)
                 e9_lt_20 = bool(ema20_b > 0 and ema9_b < ema20_b)
-                if (above_20 and (chg_4h >= 0.4 or chg_1h >= 0.5 or (e9_gt_20 and chg_12h >= 1.5))):
+                if (above_20 and (chg_4h >= 0.4 or chg_1h >= 0.5 or chg_12h >= 1.5)) or chg_12h >= 2.0:
                     tr_b = "BULLISH"
-                elif (below_20 and (chg_4h <= -0.4 or chg_1h <= -0.5 or (e9_lt_20 and chg_12h <= -1.5))):
+                elif (below_20 and (chg_4h <= -0.4 or chg_1h <= -0.5 or chg_12h <= -1.5)) or chg_12h <= -2.0:
                     tr_b = "BEARISH"
                 else:
                     tr_b = "NEUTRAL"
@@ -2744,16 +2791,24 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "ws_ofi_zscore": mp.get("ws_ofi_zscore"),
         "quant_primary": {
             "triggered": bool((mp.get("quant_primary") or {}).get("triggered", False)),
+            "is_reversion_setup": bool((mp.get("quant_primary") or {}).get("is_reversion_setup", False)),
             "setup_id": (mp.get("quant_primary") or {}).get("setup_id", "NONE"),
             "direction": (mp.get("quant_primary") or {}).get("direction", "NONE"),
             "prior_win_prob": (mp.get("quant_primary") or {}).get("prior_win_prob", 0.50),
             "z_score_20_1h": (mp.get("quant_primary") or {}).get("z_score_20_1h"),
+            "dist_ema20_atr": (mp.get("quant_primary") or {}).get("dist_ema20_atr"),
+            "vol_ratio_24_168": (mp.get("quant_primary") or {}).get("vol_ratio_24_168"),
             "wick_ratio": (mp.get("quant_primary") or {}).get("wick_ratio"),
             "vol_climax_ratio": (mp.get("quant_primary") or {}).get("vol_climax_ratio"),
             "rs_rank_pct": (mp.get("quant_primary") or {}).get("rs_rank_pct"),
+            "h4_trend_computed": (mp.get("quant_primary") or {}).get("h4_trend_computed"),
+            "block_chase_long": bool((mp.get("quant_primary") or {}).get("block_chase_long", False)),
+            "block_chase_short": bool((mp.get("quant_primary") or {}).get("block_chase_short", False)),
             "anti_chase_warning": (mp.get("quant_primary") or {}).get("anti_chase_warning", ""),
             "confluences": (mp.get("quant_primary") or {}).get("confluences", []),
         },
+        "btc_daily_regime": btc_ctx.get("btc_daily_regime"),
+        "btc_daily_rsi14": btc_ctx.get("btc_daily_rsi14"),
         "news": (scan_data.get("news_macro") or {}).get("market_sentiment"),
     }
     compact_json = json.dumps(compact, ensure_ascii=False)
@@ -2764,14 +2819,14 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         _meta_label_directive = (
             f"\n- PRIMARY QUANT TRIGGER FIRED (LOPEZ DE PRADO META-LABELING MODE): "
             f"{_qp_l2.get('setup_id')} {_qp_l2.get('direction')} "
-            f"(240D OOS Prior WR={float(_qp_l2.get('prior_win_prob', 0.56))*100:.1f}%, "
+            f"(240D Zero-Lookahead Prior WR={float(_qp_l2.get('prior_win_prob', 0.56))*100:.1f}%, "
             f"Confluences={_qp_l2.get('confluences')}). "
             f"Your role is META-LABELING: CONFIRM this exact direction with calibrated probability_pct (68-88) "
             f"if live microstructure/OFI/macro does NOT contradict it, OR VETO with NO_CLEAR_SETUP if you detect "
             f"a genuine liquidity trap/adverse cascade. NEVER flip to the opposite direction!"
         )
     elif _qp_l2.get("anti_chase_warning"):
-        _meta_label_directive = f"\n- ANTI-CHASE GUARD: {_qp_l2.get('anti_chase_warning')}. Refuse chasing extended moves."
+        _meta_label_directive = f"\n- HARD ANTI-CHASE GUARD: {_qp_l2.get('anti_chase_warning')}. Output NO_CLEAR_SETUP instead of chasing extended bottoms/tops."
 
     system = (
         "Crypto futures setup analyst & Meta-Labeling judge (precision trading desk). Respond ONLY in valid JSON. Start directly with '{'.\n"
@@ -2780,29 +2835,24 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "MEAN_REVERSION_BOUNCE, BREAKOUT_MOMENTUM, SMC_LIQUIDITY_SWEEP, BOLLINGER_SQUEEZE_BREAKOUT, "
         "RSI_DIVERGENCE_PLAY, FUNDING_RATE_ARBITRAGE.\n"
         f"{_meta_label_directive}\n"
-        "MEAN_REVERSION_BOUNCE, BREAKOUT_MOMENTUM, SMC_LIQUIDITY_SWEEP, BOLLINGER_SQUEEZE_BREAKOUT, "
-        "RSI_DIVERGENCE_PLAY, FUNDING_RATE_ARBITRAGE.\n"
-        "- If >=2 independent confirmations align (e.g. STRONG_BULLISH/BEARISH EMA + MACD + MSS + ADX>=20 + P_Math>=60%, "
-        "or extreme S/R bounce + RSI + liquidity sweep in MEAN_REVERT), you MUST output that directional setup with "
-        "2-4 concrete confluences and calibrated probability_pct (65-88).\n"
-        "- In MEAN_REVERT/sideways markets, DO NOT chase mid-range breakouts — only take MEAN_REVERSION_BOUNCE / "
-        "SMC_LIQUIDITY_SWEEP / RSI_DIVERGENCE at extreme S/R.\n"
-        "- EMPIRICAL DESK EDGE (240D Binance OOS): Highest-expectancy setups are (1) MTF Extreme Dip/Spike Reversion "
-        "(buying deeply oversold 1H pullback with reversal confirmation inside HTF uptrend, or shorting overbought 1H spike "
-        "inside HTF downtrend) and (2) High-Volume Liquidation Wick Sweep rejections at key levels. Avoid chasing late 1H "
-        "breakouts or shallow mid-trend touches with poor RRR.\n"
-        "- Treat AI_MEMORY as ADVISORY coaching to refine entry timing & SL placement. NEVER output NO_CLEAR_SETUP just because AI_MEMORY is COLD_START (0 trades) or has a small sample (<4 trades); only lower confidence modestly (-3 to -6 pts) if n>=4 shows weak history on the same setup.\n"
-        "- ONLY output NO_CLEAR_SETUP (direction=NONE) when market is truly flat mid-range chop (ADX<18, RSI 42-58) or signals directly conflict.\n"
+        "- NEVER chase stretched oversold crash bottoms as SHORT (z20 <= -1.35 or dist_ema20_atr <= -1.30) or overbought tops as LONG (z20 >= +1.35 or dist_ema20_atr >= +1.30).\n"
+        "- NEVER trade counter to a STRONG_BULLISH or STRONG_BEARISH 4H trend unless an explicit QUANT_S4/WYCKOFF primary trigger fired.\n"
+        "- If >=2 independent confirmations align AND no Anti-Chase / 4H conflict exists, output that directional setup with "
+        "2-4 concrete confluences and calibrated probability_pct (65-88); otherwise output NO_CLEAR_SETUP (direction=NONE).\n"
+        "- EMPIRICAL DESK EDGE (240D Binance Zero-Lookahead): Highest-expectancy setups are (1) QUANT_S4 MTF Extreme Z-Score Reversion "
+        "(buying oversold 1H flush inside HTF uptrend, or shorting overbought 1H rip inside HTF downtrend — Sell the Rip!) and "
+        "(2) QUANT_S1 Wyckoff Spring/Upthrust 20h liquidity sweep & reclaim. NEVER invent bottom-shorting trades.\n"
+        "- Treat AI_MEMORY as ADVISORY coaching to refine entry timing & SL placement. NEVER output NO_CLEAR_SETUP just because AI_MEMORY is COLD_START (0 trades) or has a small sample (<4 trades).\n"
         "Balanced example JSON formats (choose ONLY the direction supported by live data):\n"
-        "- LONG: {\"setup_name\":\"EMA_PULLBACK_ENTRY\",\"direction\":\"LONG\","
-        "\"confluence_count\":3,\"confluences\":[\"STRONG_BULLISH EMA\",\"OrthoScore bullish\",\"Positive OBI & CVD\"],"
-        "\"probability_pct\":74,\"explanation_id\":\"Pullback tren naik terkonfirmasi EMA, Orthogonal Alpha, dan orderflow.\"}\n"
-        "- SHORT: {\"setup_name\":\"TREND_CONTINUATION\",\"direction\":\"SHORT\","
-        "\"confluence_count\":3,\"confluences\":[\"STRONG_BEARISH EMA\",\"OrthoScore bearish\",\"ADX 32 trend\"],"
-        "\"probability_pct\":74,\"explanation_id\":\"Tren turun terkonfirmasi EMA, Orthogonal Alpha, dan ADX.\"}\n"
+        "- LONG: {\"setup_name\":\"MEAN_REVERSION_BOUNCE\",\"direction\":\"LONG\","
+        "\"confluence_count\":3,\"confluences\":[\"QUANT_S4 Oversold Dip\",\"4H Uptrend Intact\",\"Positive OBI\"],"
+        "\"probability_pct\":74,\"explanation_id\":\"Pullback ekstrem dalam tren naik terkonfirmasi 4H dan orderflow.\"}\n"
+        "- SHORT: {\"setup_name\":\"SMC_LIQUIDITY_SWEEP\",\"direction\":\"SHORT\","
+        "\"confluence_count\":3,\"confluences\":[\"Wyckoff Upthrust Rejection\",\"HTF Downtrend Intact\",\"Volume Climax\"],"
+        "\"probability_pct\":74,\"explanation_id\":\"Penolakan likuiditas atas (sell the rip) selaras tren turun.\"}\n"
         "- WAIT/NO_TRADE: {\"setup_name\":\"NO_CLEAR_SETUP\",\"direction\":\"NONE\","
         "\"confluence_count\":0,\"confluences\":[],\"probability_pct\":50,"
-        "\"explanation_id\":\"Pasar choppy atau sinyal saling bertentangan — tunggu konfluensi lebih jelas.\"}"
+        "\"explanation_id\":\"Tidak ada setup terverifikasi atau rawan kejar harga — tunggu konfluensi.\"}"
     )
 
     mem_line = f"\nPast Trade Learning Memory: {memory_context}" if memory_context else ""
@@ -2817,6 +2867,23 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         if "ALL_AI_FAILED" in str(e_l2) or isinstance(e_l2, AIUnavailable):
             raise AIUnavailable(f"AI unavailable in Layer2 for {symbol}: {e_l2}")
         raise
+
+    # Deterministic 1-Track Enforcement: Layer 2 Meta-Labeler may CONFIRM or VETO a triggered Quant Primary setup,
+    # NEVER flip to the opposite direction or chase an explicitly blocked extreme!
+    _l2_dir = str((result or {}).get("direction") or "NONE").upper()
+    if _qp_l2.get("triggered") and _qp_l2.get("direction") in ("LONG", "SHORT"):
+        _qp_dir_req = str(_qp_l2["direction"]).upper()
+        if _l2_dir in ("LONG", "SHORT") and _l2_dir != _qp_dir_req:
+            result["setup_name"] = "NO_CLEAR_SETUP"
+            result["direction"] = "NONE"
+            result["confluence_count"] = 0
+            result["explanation_id"] = f"Meta-Labeler dilarang membalik arah Quant Primary ({_qp_dir_req}) menjadi {_l2_dir}."
+    elif (not _qp_l2.get("triggered")) and _l2_dir in ("LONG", "SHORT"):
+        if (_l2_dir == "SHORT" and _qp_l2.get("block_chase_short")) or (_l2_dir == "LONG" and _qp_l2.get("block_chase_long")):
+            result["setup_name"] = "NO_CLEAR_SETUP"
+            result["direction"] = "NONE"
+            result["confluence_count"] = 0
+            result["explanation_id"] = f"Anti-Chase Guard memblokir {_l2_dir} ekstrem ({_qp_l2.get('anti_chase_warning')})."
 
     if result.get("confluence_count", 0) < 1 and result.get("setup_name") != "NO_CLEAR_SETUP":
         result["confluence_count"] = max(result.get("confluence_count", 0), 1)
@@ -3062,7 +3129,9 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
     _tp1_r_l3 = float(_sniper_l3.get("tp1_lock_trigger_r", 1.25) or 1.25)
     _tp2_r_l3 = float(_sniper_l3.get("tp2_runner_target_r", 2.25) or 2.25)
     safe_sl_pct = min(_max_sl_cfg - 0.05, max(atr_pct * 1.6, max(1.10, _min_sl_cfg)))
-    safe_tp_pct = max(atr_pct * 3.2, safe_sl_pct * max(_min_rrr_cfg, _tp2_r_l3), 2.0)
+    # Strictly anchor TP2 to configured tp2_runner_target_r (prevents atr_pct * 3.2 from pushing TP2 to 3.1R-5R!)
+    _target_tp2_r = max(_min_rrr_cfg, _tp2_r_l3)
+    safe_tp_pct = round(safe_sl_pct * _target_tp2_r, 3)
     if direction == "LONG":
         sl_safe = _round_px(current_price * (1 - safe_sl_pct / 100))
         tp_safe = _round_px(current_price * (1 + safe_tp_pct / 100))
@@ -3205,15 +3274,21 @@ def layer3_build_plan(symbol: str, scan_data: dict, setup_result: dict, market_d
         result["stop_loss"] = sl_px_cur
         result["sl_distance_pct"] = round(abs(ent_px - sl_px_cur) / ent_px * 100.0, 3)
 
-        # SAFETY: Enforce TP2 on correct side & RRR >= min_rrr using ACTUAL sl_d_cur (never stale safe_sl_pct!)
+        # SAFETY: Enforce TP2 on correct side & RRR strictly inside [min_rrr .. tp2_runner_target_r + 0.05]
+        # (prevents BOTH under-RRR AND unreachable 3.1R-5.0R LLM targets like AAVE's 83.53!)
         sl_d_cur = abs(ent_px - sl_px_cur)
         min_rrr_req = max(1.5, _min_rrr_cfg)
+        max_rrr_cap = max(min_rrr_req + 0.10, _tp2_r_l3 + 0.05)
         tp_wrong_side = (direction == "LONG" and tp2 <= ent_px) or (direction == "SHORT" and tp2 >= ent_px) or (tp2 <= 0)
         ai_rrr = (abs(tp2 - ent_px) / sl_d_cur) if (not tp_wrong_side and sl_d_cur > 1e-12) else 0.0
         if tp_wrong_side or ai_rrr < min_rrr_req - 0.005:
             target_r = max(min_rrr_req + 0.05, _tp2_r_l3)
             tp2 = _round_px(ent_px + dir_sign * target_r * sl_d_cur)
             print(f"[TP SAFETY] {symbol}: AI RRR {ai_rrr:.2f} too low → recalculated TP2 from actual SL to {_fmt_px(tp2)} (1:{target_r:.2f})", flush=True)
+        elif ai_rrr > max_rrr_cap:
+            target_r = max(min_rrr_req, _tp2_r_l3)
+            tp2 = _round_px(ent_px + dir_sign * target_r * sl_d_cur)
+            print(f"[TP CAP] {symbol}: AI RRR 1:{ai_rrr:.2f} exceeded Sniper cap 1:{max_rrr_cap:.2f} → capped TP2 to {_fmt_px(tp2)} (1:{target_r:.2f})", flush=True)
         else:
             tp2 = _round_px(tp2)
 
@@ -3360,11 +3435,19 @@ def layer4_risk_audit(symbol: str, scan_data: dict, setup_result: dict, plan_res
     )
 
     mem_l4 = f"\nAI_MEMORY: {memory_context}" if memory_context else ""
+    _mp_l4 = scan_data.get("math_proof") or {}
+    _qp_l4 = _mp_l4.get("quant_primary") or {}
+    _h4_l4 = scan_data.get("h4_trend") or _qp_l4.get("h4_trend_computed") or "N/A"
+    _d1_l4 = scan_data.get("daily_trend") or "N/A"
+    _btc_dr_l4 = btc_m.get("btc_daily_regime", "UNKNOWN")
+    _btc_drsi_l4 = btc_m.get("btc_daily_rsi14", 50.0)
     prompt = (
         f"{symbol} {direction} @ ${_fmt_px(entry)}. SL={_fmt_px(sl)}({sl_dist_pct:.2f}%), "
-        f"TP={_fmt_px(tp)}, RRR=1:{rrr_val}. RSI={rsi}, EMA={ema}, "
+        f"TP={_fmt_px(tp)}, RRR=1:{rrr_val}. RSI1H={rsi}, EMA1H={ema}, H4={_h4_l4}, 1D={_d1_l4}, "
+        f"Z20={_qp_l4.get('z_score_20_1h', 0)}, DistEMA20={_qp_l4.get('dist_ema20_atr', 0)}xATR, "
+        f"QP={_qp_l4.get('setup_id', 'NONE')}/{_qp_l4.get('direction', 'NONE')}, AntiChase={_qp_l4.get('anti_chase_warning') or 'CLEAR'}, "
         f"Vol={vol_trend}, Funding={fr_rate}%, ATR={atr_pct:.2f}%, "
-        f"BTC_1H={btc_1h:+.2f}%, BTC_4H={btc_4h:+.2f}%, BTC_12H={btc_12h:+.2f}%({btc_tr}), News={news_sent}.{mem_l4}\n"
+        f"BTC_1H={btc_1h:+.2f}%, BTC_4H={btc_4h:+.2f}%, BTC_12H={btc_12h:+.2f}%({btc_tr}), BTC_Daily={_btc_dr_l4}(RSI={_btc_drsi_l4}), News={news_sent}.{mem_l4}\n"
         f"Output ONLY risk JSON."
     )
 
@@ -3458,9 +3541,15 @@ def layer5_final_judgment(symbol: str, scan_data: dict, setup_result: dict,
 
     conf_cnt = int(float(setup_result.get("confluence_count") or 0))
     mp_l5 = scan_data.get("math_proof") or market_data.get("math_proof") or {}
+    _qp_l5 = mp_l5.get("quant_primary") or {}
+    _btc_l5 = scan_data.get("btc_macro") or {}
     _fz_l5 = float(mp_l5.get("funding_zscore_30d") or 0.0)
     ortho_l5 = (
-        f" OrthoScore={mp_l5.get('orthogonal_score', 'N/A')}({mp_l5.get('orthogonal_direction_bias', 'NEUTRAL')}, VolScale={mp_l5.get('vol_regime_scalar', 1.0)}), "
+        f" H4={scan_data.get('h4_trend') or _qp_l5.get('h4_trend_computed', 'N/A')}, 1D={scan_data.get('daily_trend', 'N/A')}, "
+        f"RSI1H={scan_data.get('rsi_14_1h', 'N/A')}, Z20={_qp_l5.get('z_score_20_1h', 0)}, DistEMA20={_qp_l5.get('dist_ema20_atr', 0)}xATR, "
+        f"QP={_qp_l5.get('setup_id', 'NONE')}/{_qp_l5.get('direction', 'NONE')}, AntiChase={_qp_l5.get('anti_chase_warning') or 'CLEAR'}, "
+        f"BTC_4H={_btc_l5.get('btc_4h_pct', 0):+.2f}%, BTC_12H={_btc_l5.get('btc_12h_pct', 0):+.2f}%, BTC_Daily={_btc_l5.get('btc_daily_regime', 'UNKNOWN')}(RSI={_btc_l5.get('btc_daily_rsi14', 50)}), "
+        f"OrthoScore={mp_l5.get('orthogonal_score', 'N/A')}({mp_l5.get('orthogonal_direction_bias', 'NEUTRAL')}, VolScale={mp_l5.get('vol_regime_scalar', 1.0)}), "
         f"WhaleDiv={mp_l5.get('whale_retail_divergence', 'N/A')}, Taker4h={mp_l5.get('taker_ratio_4h', 'N/A')}, "
         f"FundZ30d={_fz_l5:+.2f}, SpotPerp={mp_l5.get('spot_perp_regime', 'N/A')}, "
         f"Path={mp_l5.get('path_causality', 'N/A')}, Spoof={mp_l5.get('spoof_side', 'NONE')}, "
@@ -3646,12 +3735,28 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             if rrr_val is not None and rrr_val < (current_min_rrr - 0.005):
                 result["status"] = "REJECTED"
                 reasons.append(f"Risk-to-Reward 1:{rrr_val:.2f} di bawah rasio minimum 1:{current_min_rrr}")
+            else:
+                # Enforce Sniper TP2 upper R-multiple cap so unreachable 3.1R-5R TP2s never leak downstream!
+                _tp2_r_g8 = float(((cfg.get("sniper_75_mode") or {}).get("tp2_runner_target_r")) or 2.25)
+                _max_rrr_g8 = max(current_min_rrr + 0.15, _tp2_r_g8 + 0.10)
+                if rrr_val is not None and rrr_val > _max_rrr_g8 and _ent8 > 0 and _sl8 > 0:
+                    _sgn8 = -1.0 if str(result.get("direction", "")).upper() == "SHORT" else 1.0
+                    _capped_tp8 = _round_px(_ent8 + _sgn8 * _tp2_r_g8 * abs(_ent8 - _sl8))
+                    result["take_profit"] = _capped_tp8
+                    result["take_profit_2"] = _capped_tp8
+                    result["risk_reward_ratio"] = f"1:{round(_tp2_r_g8, 2)}"
         except Exception as exc:
             logger.warning("Gate 8 RRR check error: %s", exc)
 
     # Gate 9: Quantitative directional alignment veto (prefers Orthogonal Alpha score when available, fallback composite_quant_score)
     quant_matrix = scan_data.get("quant_factors") or market_data.get("quant_factors")
     _mp_g9 = scan_data.get("math_proof") or market_data.get("math_proof") or {}
+    _qp_g9 = _mp_g9.get("quant_primary") or {}
+    _qp_rev_g9 = bool(
+        _qp_g9.get("triggered")
+        and _qp_g9.get("is_reversion_setup")
+        and str(_qp_g9.get("direction", "")).upper() == str(result.get("direction", "NONE")).upper()
+    )
     _ortho_g9 = _mp_g9.get("orthogonal_score")
     if _ortho_g9 is not None or (quant_matrix and isinstance(quant_matrix, dict) and "composite_quant_score" in quant_matrix):
         c_score = float(_ortho_g9 if _ortho_g9 is not None else (quant_matrix.get("composite_quant_score", 50.0) or 50.0))
@@ -3659,10 +3764,10 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         direction = result.get("direction", "NONE")
         _rsi_g9 = float(scan_data.get("rsi_14_1h", 50.0) or 50.0)
         _sw_g9 = str(((scan_data.get("smc") or {}).get("liquidity_sweep")) or "").upper()
-        if direction == "LONG" and c_score < 42.0 and not (_rsi_g9 < 28.0 and "BULLISH" in _sw_g9):
+        if direction == "LONG" and c_score < 42.0 and not (_qp_rev_g9 or (_rsi_g9 < 28.0 and "BULLISH" in _sw_g9)):
             result["status"] = "REJECTED"
             reasons.append(f"{_g9_label} {c_score:.1f}/100 bearish (<42) — tidak mendukung LONG")
-        elif direction == "SHORT" and c_score > 58.0 and not (_rsi_g9 > 72.0 and "BEARISH" in _sw_g9):
+        elif direction == "SHORT" and c_score > 58.0 and not (_qp_rev_g9 or (_rsi_g9 > 72.0 and "BEARISH" in _sw_g9)):
             result["status"] = "REJECTED"
             reasons.append(f"{_g9_label} {c_score:.1f}/100 bullish (>58) — tidak mendukung SHORT")
 
@@ -3750,7 +3855,13 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 reasons.append(f"Invalid SHORT level geometry (TP={tp_px}, Entry={e_px}, SL={sl_px})")
 
         ema_1h = str(scan_data.get("ema_trend_1h") or market_data.get("ema_trend") or "").upper()
-        h4_tr = str(scan_data.get("h4_trend") or "").upper()
+        _qp_g12 = mp.get("quant_primary") or {}
+        _qp_aligned_g12 = bool(
+            _qp_g12.get("triggered")
+            and str(_qp_g12.get("direction", "")).upper() == str(direction).upper()
+        )
+        _qp_rev_g12 = bool(_qp_aligned_g12 and _qp_g12.get("is_reversion_setup"))
+        h4_tr = str(scan_data.get("h4_trend") or _qp_g12.get("h4_trend_computed") or "").upper()
         daily_tr = str(scan_data.get("daily_trend") or "").upper()
         _mp_12b = (market_data.get("math_proof") if isinstance(market_data, dict) else None) or {}
         c_q = float(
@@ -3760,14 +3871,52 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
         )
         rsi_1h = float(scan_data.get("rsi_14_1h", 50.0) or 50.0)
         liq_sw = str(((scan_data.get("smc") or {}).get("liquidity_sweep")) or "").upper()
-        if direction == "LONG" and (("BEARISH" in ema_1h and "BEARISH" in daily_tr and c_q < 45.0) or ("BEARISH" in h4_tr and "BEARISH" in daily_tr and "BULL" not in ema_1h)):
-            if not (rsi_1h < 28.0 and "BULLISH" in liq_sw):
+        _z20_g12 = float(_qp_g12.get("z_score_20_1h") or 0.0) if _qp_g12.get("available") else None
+        _dist_g12 = float(_qp_g12.get("dist_ema20_atr") or 0.0) if _qp_g12.get("available") else None
+
+        # Gate 12a (NEW — Daniel & Moskowitz 2016 Anti-Chase Guard):
+        # Strictly blocks bottom-shorting oversold crash floors (e.g. BNB z20=-2.06, RSI=33.3)
+        # and top-longing parabolic spikes — regardless of LLM enthusiasm!
+        if result.get("status") == "APPROVED" and direction == "SHORT":
+            _chase_short_hard = (
+                (_qp_g12.get("available") and (bool(_qp_g12.get("block_chase_short")) or (_z20_g12 is not None and _z20_g12 <= -1.35) or (_dist_g12 is not None and _dist_g12 <= -1.30)))
+                or ((not _qp_aligned_g12) and rsi_1h <= 35.0)
+            )
+            if _chase_short_hard:
                 result["status"] = "REJECTED"
-                reasons.append(f"Counter-trend 20x LONG blocked (1H={ema_1h}, 4H={h4_tr or 'N/A'}, 1D={daily_tr}, Quant={c_q:.1f})")
-        elif direction == "SHORT" and (("BULLISH" in ema_1h and "BULLISH" in daily_tr and c_q > 55.0) or ("BULLISH" in h4_tr and "BULLISH" in daily_tr and "BEAR" not in ema_1h)):
-            if not (rsi_1h > 72.0 and "BEARISH" in liq_sw):
+                reasons.append(
+                    f"1H Anti-Chase SHORT blocked (oversold floor: Z20={_z20_g12}, DistEMA20={_dist_g12}xATR, RSI1H={rsi_1h:.1f})"
+                )
+        elif result.get("status") == "APPROVED" and direction == "LONG":
+            _chase_long_hard = (
+                (_qp_g12.get("available") and (bool(_qp_g12.get("block_chase_long")) or (_z20_g12 is not None and _z20_g12 >= 1.35) or (_dist_g12 is not None and _dist_g12 >= 1.30)))
+                or ((not _qp_aligned_g12) and rsi_1h >= 65.0)
+            )
+            if _chase_long_hard:
                 result["status"] = "REJECTED"
-                reasons.append(f"Counter-trend 20x SHORT blocked (1H={ema_1h}, 4H={h4_tr or 'N/A'}, 1D={daily_tr}, Quant={c_q:.1f})")
+                reasons.append(
+                    f"1H Anti-Chase LONG blocked (overbought top: Z20={_z20_g12}, DistEMA20={_dist_g12}xATR, RSI1H={rsi_1h:.1f})"
+                )
+
+        # Gate 12b: Unconditional 4H + Daily Counter-Trend MTF Protection (blocks AAVE-style shorts against 4H uptrends!)
+        if direction == "LONG" and (
+            ("STRONG_BEAR" in h4_tr and not _qp_rev_g12)
+            or ("BEARISH" in h4_tr and not _qp_aligned_g12 and not (rsi_1h < 28.0 and "BULLISH" in liq_sw))
+            or ("BEARISH" in ema_1h and "BEARISH" in daily_tr and c_q < 45.0 and not _qp_rev_g12)
+            or ("BEARISH" in h4_tr and "BEARISH" in daily_tr and "BULL" not in ema_1h and not _qp_rev_g12)
+        ):
+            if not (_qp_rev_g12 or (rsi_1h < 28.0 and "BULLISH" in liq_sw)):
+                result["status"] = "REJECTED"
+                reasons.append(f"Counter-trend MTF LONG blocked (1H={ema_1h}, 4H={h4_tr or 'N/A'}, 1D={daily_tr}, Quant={c_q:.1f})")
+        elif direction == "SHORT" and (
+            ("STRONG_BULL" in h4_tr and not _qp_rev_g12)
+            or ("BULLISH" in h4_tr and not _qp_aligned_g12 and not (rsi_1h > 72.0 and "BEARISH" in liq_sw))
+            or ("BULLISH" in ema_1h and "BULLISH" in daily_tr and c_q > 55.0 and not _qp_rev_g12)
+            or ("BULLISH" in h4_tr and "BULLISH" in daily_tr and "BEAR" not in ema_1h and not _qp_rev_g12)
+        ):
+            if not (_qp_rev_g12 or (rsi_1h > 72.0 and "BEARISH" in liq_sw)):
+                result["status"] = "REJECTED"
+                reasons.append(f"Counter-trend MTF SHORT blocked (1H={ema_1h}, 4H={h4_tr or 'N/A'}, 1D={daily_tr}, Quant={c_q:.1f})")
 
         # Gate 12c: Hawkes Cascade + Options Surface + HMM Cascade + VPIN Adverse Veto + Liq-Heatmap SL Shield
         micro_risk = market_data.get("_micro_risk") or {}
@@ -3809,12 +3958,19 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             or bool(vp.get("toxic_flow_veto"))
             or float(mp.get("realized_vol_ann_pct", 0.0) or 0.0) >= 115.0
         )
-        if _hmm_p >= 0.85 and _hmm_corroborated and float(mp.get("p_math_pct", 70.0) or 70.0) < max(78.0, float(current_min_confidence)):
+        _p_math_dir_g12 = float(
+            (mp.get("p_math_long_pct") if direction == "LONG" else mp.get("p_math_short_pct"))
+            or mp.get("p_math_pct", 70.0)
+            or 70.0
+        )
+        if _hmm_p >= 0.85 and _hmm_corroborated and _p_math_dir_g12 < max(78.0, float(current_min_confidence)):
             result["status"] = "REJECTED"
             reasons.append(f"HMM Cascade Transition Prob={hmm.get('p_transition_to_cascade')} too high ({hmm.get('current_state')})")
 
         # Feature #3: 15m Micro-Timing Exhaustion Chase & Counter-Surge Guard
         # Blocks (a) chasing vertical exhaustion spikes AND (b) entering directly against an active 15m breakout/squeeze!
+        # Verified Quant Primary reversion triggers (S4/Wyckoff) are exempted from Counter-Surge because
+        # Sell-the-Rip / Buy-the-Dip intentionally enters at 15m overbought/oversold exhaustion!
         micro_15m = market_data.get("_micro_15m") or {}
         if result.get("status") == "APPROVED" and micro_15m.get("available"):
             rsi_15 = float(micro_15m.get("rsi_15m", 50.0) or 50.0)
@@ -3829,12 +3985,12 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 reasons.append(
                     f"15m Micro-Timing Exhaustion Chase SHORT (RSI15m={rsi_15:.1f} < 24 & {dist_atr_15:.2f}x ATR below EMA20)"
                 )
-            elif direction == "SHORT" and rsi_15 >= 60.0 and dist_atr_15 >= 0.45 and not (rsi_1h > 72.0 and "BEARISH" in liq_sw):
+            elif direction == "SHORT" and rsi_15 >= 60.0 and dist_atr_15 >= 0.45 and not (_qp_rev_g12 or (rsi_1h > 72.0 and "BEARISH" in liq_sw)):
                 result["status"] = "REJECTED"
                 reasons.append(
                     f"15m Micro-Timing Counter-Surge SHORT blocked (15m actively rallying: RSI15m={rsi_15:.1f} >= 60 & +{dist_atr_15:.2f}x ATR above EMA20)"
                 )
-            elif direction == "LONG" and rsi_15 <= 40.0 and dist_atr_15 <= -0.45 and not (rsi_1h < 28.0 and "BULLISH" in liq_sw):
+            elif direction == "LONG" and rsi_15 <= 40.0 and dist_atr_15 <= -0.45 and not (_qp_rev_g12 or (rsi_1h < 28.0 and "BULLISH" in liq_sw)):
                 result["status"] = "REJECTED"
                 reasons.append(
                     f"15m Micro-Timing Counter-Dump LONG blocked (15m actively dumping: RSI15m={rsi_15:.1f} <= 40 & {dist_atr_15:.2f}x ATR below EMA20)"
@@ -3866,8 +4022,9 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         f"Regime-Strategy mismatch: {_setup_u} blocked in MEAN_REVERT range (H={hurst_h:.2f}, ADX={_adx_g:.1f})"
                     )
 
-            # 2) Do NOT fade a roaring persistent trend with MEAN_REVERSION_BOUNCE
-            if result.get("status") == "APPROVED" and hurst_h >= 0.56 and _adx_g >= 28.0:
+            # 2) Do NOT fade a roaring persistent trend with discretionary MEAN_REVERSION_BOUNCE
+            # (Verified HTF-aligned QUANT_S4 / Wyckoff primary setups are exempted so Layer 1 & Gate 12 stay 1-track!)
+            if result.get("status") == "APPROVED" and (not _qp_rev_g12) and hurst_h >= 0.56 and _adx_g >= 28.0:
                 if "MEAN_REVERSION" in _setup_u:
                     if (direction == "LONG" and "BEARISH" in ema_1h) or (direction == "SHORT" and "BULLISH" in ema_1h):
                         result["status"] = "REJECTED"
@@ -3904,14 +4061,16 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 _btc_bear_impulse = (
                     _btc_4h <= -1.0
                     or _btc_1h <= -0.75
+                    or _btc_12h <= -2.0
                     or _btc_rsi < 40.0
-                    or (_btc_below_20 and _btc_e9_lt_20 and (_btc_12h <= -2.0 or _btc_4h <= -0.60))
+                    or (_btc_below_20 and _btc_e9_lt_20 and _btc_4h <= -0.60)
                 )
                 _btc_bull_impulse = (
                     _btc_4h >= 1.0
                     or _btc_1h >= 0.75
+                    or _btc_12h >= 2.0
                     or _btc_rsi > 60.0
-                    or (_btc_above_20 and _btc_e9_gt_20 and (_btc_12h >= 2.0 or _btc_4h >= 0.60))
+                    or (_btc_above_20 and _btc_e9_gt_20 and _btc_4h >= 0.60)
                 )
                 if direction == "LONG" and _btc_bear_impulse and rsi_1h > 28.0:
                     result["status"] = "REJECTED"
@@ -3926,20 +4085,35 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
                     )
 
-            # 5) Daily BTC HTF Bear/Bull Counter-Trend Discipline Guard
-            # Prevents opening dead-cat-bounce LONG streaks during severe daily BTC bear crashes (or fading parabolic bull)
+            # 5) Daily BTC HTF Bear/Bull Counter-Trend + Daniel-Moskowitz Capitulation Short-Squeeze Shield
             _btc_d_reg = str(_btc_m.get("btc_daily_regime") or "UNKNOWN").upper()
             _btc_d_vs200 = float(_btc_m.get("btc_daily_vs_sma200_pct") or 0.0)
+            _btc_d_rsi = float(_btc_m.get("btc_daily_rsi14", 50.0) if _btc_m.get("btc_daily_rsi14") is not None else 50.0)
             if result.get("status") == "APPROVED" and _btc_d_reg == "STRONG_BEAR" and direction == "LONG":
-                _strong_bull_reversal = _btc_above_20 and _btc_4h >= 0.80 and conf >= (current_min_confidence + 6) and rsi_1h <= 45.0
+                _strong_bull_reversal = (
+                    _qp_rev_g12
+                    or (_btc_above_20 and _btc_4h >= 0.80 and conf >= (current_min_confidence + 6))
+                )
                 if not _strong_bull_reversal:
                     result["status"] = "REJECTED"
                     reasons.append(
                         f"Daily BTC Bear Guard: counter-trend LONG blocked in BTC STRONG_BEAR "
                         f"(vs200MA={_btc_d_vs200:+.1f}%, conf={conf:.0f} < {current_min_confidence + 6:.0f} or no confirmed 4H bull reversal)"
                     )
+            elif result.get("status") == "APPROVED" and _btc_d_reg == "STRONG_BEAR" and direction == "SHORT" and _btc_d_rsi <= 32.0:
+                # Daniel & Moskowitz (2016): In capitulation bear states (BTC Daily RSI <= 32),
+                # ONLY short overbought rips — NEVER short coins already below mean (z20 <= -0.80 or RSI1H <= 40)!
+                if (_z20_g12 is not None and _z20_g12 <= -0.80) or (rsi_1h <= 40.0 and not _qp_rev_g12):
+                    result["status"] = "REJECTED"
+                    reasons.append(
+                        f"Daniel-Moskowitz Capitulation Squeeze Guard: SHORT blocked in oversold BTC Daily RSI={_btc_d_rsi:.1f} "
+                        f"(coin already stretched: Z20={_z20_g12}, RSI1H={rsi_1h:.1f} — only Sell the Rip allowed)"
+                    )
             elif result.get("status") == "APPROVED" and _btc_d_reg == "STRONG_BULL" and direction == "SHORT":
-                _strong_bear_reversal = _btc_below_20 and _btc_4h <= -0.80 and conf >= (current_min_confidence + 6) and rsi_1h >= 55.0
+                _strong_bear_reversal = (
+                    _qp_rev_g12
+                    or (_btc_below_20 and _btc_4h <= -0.80 and conf >= (current_min_confidence + 6))
+                )
                 if not _strong_bear_reversal:
                     result["status"] = "REJECTED"
                     reasons.append(
@@ -4063,6 +4237,18 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         mp["sl_liq_shielded"] = True
                         mp["sl_liq_original"] = sl_px
                         mp["sl_liq_shielded_to"] = new_sl_rounded
+                        try:
+                            plan_result["tp_time_prediction"] = predict_tp_time(
+                                current_price=e_px,
+                                take_profit=float(result.get("take_profit_2") or result.get("take_profit") or tp_px),
+                                stop_loss=new_sl_rounded,
+                                setup_name=setup_result.get("setup_name", ""),
+                                scan_data=scan_data,
+                                market_data=market_data,
+                                tp1_price=float(result["take_profit_1"]),
+                            )
+                        except Exception:
+                            pass
                 elif valid_side and rec_dist_pct > max_sl_cap:
                     # Synthetic heatmap buffer exceeds max_sl_pct: cap SL strictly inside (max_sl_cap - 0.02) so rounding NEVER exceeds HardRiskEngine!
                     d_sgn_sh = -1.0 if direction == "SHORT" else 1.0
@@ -4086,6 +4272,18 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         mp["sl_liq_shield_capped"] = True
                         mp["sl_liq_original"] = sl_px
                         mp["sl_liq_shielded_to"] = capped_sl
+                        try:
+                            plan_result["tp_time_prediction"] = predict_tp_time(
+                                current_price=e_px,
+                                take_profit=float(result.get("take_profit_2") or result.get("take_profit") or tp_px),
+                                stop_loss=capped_sl,
+                                setup_name=setup_result.get("setup_name", ""),
+                                scan_data=scan_data,
+                                market_data=market_data,
+                                tp1_price=float(result["take_profit_1"]),
+                            )
+                        except Exception:
+                            pass
                     else:
                         mp["sl_liq_shield_advisory"] = f"Synthetic liq cluster near ${_fmt_px(sl_px)} (safe SL {rec_dist_pct:.2f}% > cap {max_sl_cap:.2f}%)"
     except Exception as exc:
@@ -4298,7 +4496,29 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
 
     # === LAYERS 2-5: AI ONLY (user mandate: NO math fallback). If AI is unavailable -> NO TRADE. ===
     try:
-        setup_result = layer2_setup_hunter(symbol, scan_summary, memory_context=_pre_mem_ctx)
+        # Strict López de Prado Meta-Labeling Fast-Path: when `strict_quant_primary_only=True` and Layer 1
+        # evaluated real closed bars (`quant_primary.available=True`) with NO S4/Wyckoff/S3 primary trigger,
+        # short-circuit immediately BEFORE spending Layer 2-5 / 9-Agent Committee LLM tokens!
+        _cfg_strict_l2 = get_trading_config()
+        _qp_pre_l2 = (scan_summary.get("math_proof") or market_data.get("math_proof") or {}).get("quant_primary") or {}
+        if (
+            bool(_cfg_strict_l2.get("strict_quant_primary_only", False))
+            and bool(_qp_pre_l2.get("available", False))
+            and (not bool(_qp_pre_l2.get("triggered", False)))
+        ):
+            setup_result = {
+                "setup_name": "NO_CLEAR_SETUP",
+                "direction": "NONE",
+                "confluence_count": 0,
+                "confluences": [],
+                "probability_pct": 50,
+                "explanation_id": (
+                    f"Strict Quant Primary Meta-Labeling: belum ada trigger S4/Wyckoff/S3 pada candle 1H closed "
+                    f"(Z20={_qp_pre_l2.get('z_score_20_1h')}, DistEMA20={_qp_pre_l2.get('dist_ema20_atr')}xATR)."
+                ),
+            }
+        else:
+            setup_result = layer2_setup_hunter(symbol, scan_summary, memory_context=_pre_mem_ctx)
 
         # Branch on setup detection
         if setup_result.get("setup_name") == "NO_CLEAR_SETUP" or setup_result.get("direction") in ("NONE", "SKIP", None):
@@ -4548,11 +4768,21 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                         else ((scan_summary.get("quant_factors") or {}).get("composite_quant_score", 50.0))
                     )
                     _c_score_g13 = float(_q_ref_g13 if _q_ref_g13 is not None else 50.0)
-                    # Signed directional conflict: block LONG only when OFI/Alpha is genuinely BEARISH (and SHORT only when BULLISH!)
-                    _signed_conflict = (
-                        (_fc_dir == "LONG" and (_obi20 < -0.12 or _c_score_g13 <= 46.0))
-                        or (_fc_dir == "SHORT" and (_obi20 > 0.12 or _c_score_g13 >= 54.0))
+                    _qp_g13_check = mp.get("quant_primary") or {}
+                    _qp_rev_g13 = bool(
+                        _qp_g13_check.get("triggered")
+                        and _qp_g13_check.get("is_reversion_setup")
+                        and str(_qp_g13_check.get("direction", "")).upper() == _fc_dir
                     )
+                    # Signed directional conflict: block LONG only when OFI/Alpha is genuinely BEARISH (and SHORT only when BULLISH!).
+                    # Verified S4/Wyckoff reversion setups are exempted from momentum `_c_score_g13` conflict (only veto on extreme opposing L2 wall).
+                    if _qp_rev_g13:
+                        _signed_conflict = (_fc_dir == "LONG" and _obi20 < -0.35) or (_fc_dir == "SHORT" and _obi20 > 0.35)
+                    else:
+                        _signed_conflict = (
+                            (_fc_dir == "LONG" and (_obi20 < -0.12 or _c_score_g13 <= 46.0))
+                            or (_fc_dir == "SHORT" and (_obi20 > 0.12 or _c_score_g13 >= 54.0))
+                        )
                     if _pref_dir in ("LONG", "SHORT") and _fc_dir in ("LONG", "SHORT") and _pref_dir != _fc_dir and _signed_conflict:
                         _veto_reasons.append(f"Konflik arah AI ({_fc_dir}) vs Matematika ({_pref_dir}, Alpha={_c_score_g13:.1f}, OFI={_obi20:+.2f})")
                     if _veto_reasons:
@@ -4657,7 +4887,8 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                     }
 
                 _sl_dist_frac = abs(_entry_px - _sl_px) / _entry_px if (_entry_px > 0 and _sl_px > 0) else 0.012
-                _locked_sl_px = round(_entry_px * (1.0 + _d_sign * 0.38 * _sl_dist_frac), 6) if _entry_px > 0 else 0.0
+                _sl_lock_r_proj = float(sniper_cfg.get("sl_lock_after_tp1_r", 0.55) or 0.55)
+                _locked_sl_px = round(_entry_px * (1.0 + _d_sign * _sl_lock_r_proj * _sl_dist_frac), 6) if _entry_px > 0 else 0.0
                 _roi_proj = {
                     "margin_usd": _margin_usd,
                     "margin_idr": int(round(_margin_idr)),

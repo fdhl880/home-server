@@ -2380,6 +2380,8 @@ class BinanceFuturesClient:
                     "placed": True,
                     "would_cross": False,
                     "tp2_resized_qty": round(rem_qty, 8) if tp2_resized_res else None,
+                    "tp2_order_id": tp2_resized_res.get("orderId") if isinstance(tp2_resized_res, dict) else None,
+                    "tp2_algo_id": tp2_resized_res.get("algoId") if isinstance(tp2_resized_res, dict) else None,
                     "symbol": sym,
                     "order_id": res.get("orderId"),
                     "client_order_id": res.get("clientOrderId") or tp1_cid,
@@ -3065,12 +3067,18 @@ class BinanceFuturesClient:
                 gtx_poll_sec = max(0.05, min(5.0, float(config.get("maker_gtx_poll_sec", 0.85) or 0.85)))
                 max_taker_spread_bps = float(config.get("maker_max_spread_bps_for_taker_fallback", 0.0) or 0.0)
                 use_pm_queue = bool(config.get("use_pricematch_queue", False))
+                preserve_gtx_queue = bool(config.get("maker_gtx_preserve_queue", False))
                 latest_spread_bps = 0.0
+
+                active_oid = None
+                active_chase_px = None
+                active_cycle_qty = None
 
                 for cycle in range(gtx_cycles):
                     if rem_qty * mark_price < min_notional and filled_qty_total > 0:
                         break
-                    cycle_book = depth_book if cycle == 0 else (self.get_order_book(symbol, limit=5) or depth_book)
+                    # Always fetch fresh BBO (eliminates stale pre-VWAP depth on cycle 0!)
+                    cycle_book = self.get_order_book(symbol, limit=5) or depth_book
                     bids_c = cycle_book.get("bids") or depth_book["bids"]
                     asks_c = cycle_book.get("asks") or depth_book["asks"]
                     bb_px, bb_q = float(bids_c[0][0]), float(bids_c[0][1])
@@ -3098,48 +3106,65 @@ class BinanceFuturesClient:
 
                     chase_px = self.format_price(symbol, chase_px)
                     cycle_qty = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
-                    leg_cid = (str(caller_cid)[:36] if (caller_cid and cycle == 0) else f"{clean_base}_g{cycle + 1}"[:36])
-                    cycle_pm = (price_match or ("QUEUE" if use_pm_queue else None)) if cycle == 0 else None
-                    entry_may_have_been_sent = True
-                    open_kwargs = dict(
-                        symbol=symbol,
-                        direction=direction,
-                        quantity=cycle_qty,
-                        leverage=effective_leverage,
-                        order_type="LIMIT",
-                        limit_price=chase_px,
-                        margin_type=margin_type,
-                        time_in_force="GTX",
-                        client_order_id=leg_cid,
-                    )
-                    if cycle_pm:
-                        open_kwargs["price_match"] = cycle_pm
-                    res_gtx = self.open_position(**open_kwargs)
-                    execution_log["steps"][f"maker_gtx_cycle_{cycle + 1}"] = res_gtx
-                    if not isinstance(res_gtx, dict) or res_gtx.get("isError"):
-                        if order_res is None:
-                            order_res = res_gtx
-                        # -5022 Post-Only reject: immediately re-quote next cycle with ZERO sleep!
-                        continue
-                    oid = res_gtx.get("orderId")
-                    order_res = res_gtx
 
-                    # Fast-path immediate terminal status from newOrderRespType=RESULT (e.g. EXPIRED -5022 or instant FILLED)
-                    init_st = str(res_gtx.get("status", "")).upper()
-                    if init_st == "FILLED":
-                        ex_q = float(res_gtx.get("executedQty") or cycle_qty)
-                        av_p = float(res_gtx.get("avgPrice") or chase_px)
-                        filled_qty_total += ex_q
-                        maker_filled_qty += ex_q
-                        weighted_fill_cost += ex_q * av_p
-                        rem_qty = max(0.0, quantity - filled_qty_total)
-                        routing_used = "MAKER_GTX_FILLED"
-                        fill_execution_type = "MAKER_GTX"
-                        last_filled_order_res = res_gtx
-                        break
-                    if init_st in ("CANCELED", "CANCELLED", "EXPIRED", "REJECTED"):
-                        ex_q = float(res_gtx.get("executedQty") or 0.0)
-                        if ex_q > 0:
+                    # FIFO Queue-Priority Preservation: if our resting GTX order from the previous cycle
+                    # is ALREADY sitting at the exact live BBO price, keep it resting instead of canceling
+                    # and resetting queue priority to the back!
+                    if active_oid is not None and active_chase_px is not None and abs(float(chase_px) - float(active_chase_px)) <= 1e-12:
+                        oid = active_oid
+                        cycle_qty = active_cycle_qty or cycle_qty
+                    else:
+                        if active_oid is not None:
+                            self.cancel_order(symbol, active_oid)
+                            qo_sw = self.query_order(symbol, active_oid)
+                            if isinstance(qo_sw, dict) and not qo_sw.get("isError"):
+                                ex_q_sw = float(qo_sw.get("executedQty") or 0.0)
+                                if ex_q_sw > 0:
+                                    av_p_sw = float(qo_sw.get("avgPrice") or active_chase_px or chase_px)
+                                    filled_qty_total += ex_q_sw
+                                    maker_filled_qty += ex_q_sw
+                                    weighted_fill_cost += ex_q_sw * av_p_sw
+                                    rem_qty = max(0.0, quantity - filled_qty_total)
+                                    routing_used = "MAKER_GTX_FILLED"
+                                    fill_execution_type = "MAKER_GTX"
+                                    last_filled_order_res = qo_sw
+                            active_oid = None
+                            active_chase_px = None
+                            active_cycle_qty = None
+                            if rem_qty <= 0 or (rem_qty * mark_price < min_notional and filled_qty_total > 0):
+                                break
+                            cycle_qty = self._format_qty_compat(symbol, rem_qty, order_type="LIMIT")
+
+                        leg_cid = (str(caller_cid)[:36] if (caller_cid and cycle == 0) else f"{clean_base}_g{cycle + 1}"[:36])
+                        cycle_pm = (price_match or ("QUEUE" if use_pm_queue else None)) if cycle == 0 else None
+                        entry_may_have_been_sent = True
+                        open_kwargs = dict(
+                            symbol=symbol,
+                            direction=direction,
+                            quantity=cycle_qty,
+                            leverage=effective_leverage,
+                            order_type="LIMIT",
+                            limit_price=chase_px,
+                            margin_type=margin_type,
+                            time_in_force="GTX",
+                            client_order_id=leg_cid,
+                        )
+                        if cycle_pm:
+                            open_kwargs["price_match"] = cycle_pm
+                        res_gtx = self.open_position(**open_kwargs)
+                        execution_log["steps"][f"maker_gtx_cycle_{cycle + 1}"] = res_gtx
+                        if not isinstance(res_gtx, dict) or res_gtx.get("isError"):
+                            if order_res is None:
+                                order_res = res_gtx
+                            # -5022 Post-Only reject: immediately re-quote next cycle with ZERO sleep!
+                            continue
+                        oid = res_gtx.get("orderId")
+                        order_res = res_gtx
+
+                        # Fast-path immediate terminal status from newOrderRespType=RESULT (e.g. EXPIRED -5022 or instant FILLED)
+                        init_st = str(res_gtx.get("status", "")).upper()
+                        if init_st == "FILLED":
+                            ex_q = float(res_gtx.get("executedQty") or cycle_qty)
                             av_p = float(res_gtx.get("avgPrice") or chase_px)
                             filled_qty_total += ex_q
                             maker_filled_qty += ex_q
@@ -3148,10 +3173,22 @@ class BinanceFuturesClient:
                             routing_used = "MAKER_GTX_FILLED"
                             fill_execution_type = "MAKER_GTX"
                             last_filled_order_res = res_gtx
-                        # Immediately re-quote next cycle without sleeping gtx_poll_sec!
-                        if rem_qty <= 0 or (rem_qty * mark_price < min_notional and filled_qty_total > 0):
                             break
-                        continue
+                        if init_st in ("CANCELED", "CANCELLED", "EXPIRED", "REJECTED"):
+                            ex_q = float(res_gtx.get("executedQty") or 0.0)
+                            if ex_q > 0:
+                                av_p = float(res_gtx.get("avgPrice") or chase_px)
+                                filled_qty_total += ex_q
+                                maker_filled_qty += ex_q
+                                weighted_fill_cost += ex_q * av_p
+                                rem_qty = max(0.0, quantity - filled_qty_total)
+                                routing_used = "MAKER_GTX_FILLED"
+                                fill_execution_type = "MAKER_GTX"
+                                last_filled_order_res = res_gtx
+                            # Immediately re-quote next cycle without sleeping gtx_poll_sec!
+                            if rem_qty <= 0 or (rem_qty * mark_price < min_notional and filled_qty_total > 0):
+                                break
+                            continue
 
                     if oid:
                         term_status = None
@@ -3187,9 +3224,20 @@ class BinanceFuturesClient:
                                         last_filled_order_res = qo
                                     break
                         if rem_qty <= 0 or (rem_qty * mark_price < min_notional and filled_qty_total > 0):
+                            active_oid = None
                             break
                         if term_status is None:
+                            # If `maker_gtx_preserve_queue=True` and more cycles remain, keep resting order alive
+                            # into next cycle to check live BBO first & preserve FIFO queue priority if price unchanged!
+                            if preserve_gtx_queue and cycle < gtx_cycles - 1:
+                                active_oid = oid
+                                active_chase_px = chase_px
+                                active_cycle_qty = cycle_qty
+                                continue
                             self.cancel_order(symbol, oid)
+                            active_oid = None
+                            active_chase_px = None
+                            active_cycle_qty = None
                             qo_post = self.query_order(symbol, oid)
                             if isinstance(qo_post, dict) and not qo_post.get("isError"):
                                 order_res = qo_post
@@ -3220,6 +3268,18 @@ class BinanceFuturesClient:
                                             fill_execution_type = "MAKER_GTX"
                                 except Exception as race_exc:
                                     logger.debug("GTX cancel-vs-fill positionRisk guard failed on %s: %s", symbol, race_exc)
+                        else:
+                            active_oid = None
+                            active_chase_px = None
+                            active_cycle_qty = None
+
+                # Safety cleanup: ensure no resting GTX entry order survives into IOC fallback!
+                if active_oid is not None:
+                    try:
+                        self.cancel_order(symbol, active_oid)
+                    except Exception:
+                        pass
+                    active_oid = None
 
                 if filled_qty_total > 0 and (rem_qty <= 0 or (rem_qty * mark_price < min_notional)):
                     execution_log["quantity"] = round(filled_qty_total, 8)
@@ -3501,6 +3561,31 @@ class BinanceFuturesClient:
                 maker_qty=maker_filled_qty if (maker_filled_qty > 0 or taker_ioc_filled_qty > 0 or taker_market_filled_qty > 0) else None,
                 taker_qty=(taker_ioc_filled_qty + taker_market_filled_qty) if (maker_filled_qty > 0 or taker_ioc_filled_qty > 0 or taker_market_filled_qty > 0) else None,
             )
+
+            # Post-Fill Unified SL & TP2 Re-Anchoring:
+            # Clamp SL strictly inside [min_sl_pct, max_sl_pct] from actual `fill_px`, and cap TP2 strictly
+            # to configured `tp2_runner_target_r` so fill slippage NEVER breaks SL ceiling or inflates TP2 to 3.1R!
+            if fill_px > 0:
+                _min_sl_ex = float(config.get("min_sl_pct", 0.90) or 0.90) / 100.0
+                _max_sl_ex = float(config.get("max_sl_pct", 2.25) or 2.25) / 100.0
+                _sn_ex = config.get("sniper_75_mode") if isinstance(config.get("sniper_75_mode"), dict) else {}
+                _tp2_r_ex = float(_sn_ex.get("tp2_runner_target_r", 2.25) or 2.25)
+                _sgn_ex = 1.0 if direction == "LONG" else -1.0
+                if sl > 0:
+                    _sl_dist_f = abs(fill_px - sl) / fill_px
+                    _sl_wrong_ex = (direction == "LONG" and sl >= fill_px) or (direction == "SHORT" and sl <= fill_px)
+                    if _sl_wrong_ex or _sl_dist_f > _max_sl_ex + 0.0002 or _sl_dist_f < _min_sl_ex - 0.0005:
+                        _clamped_f = min(_max_sl_ex, max(_min_sl_ex, _sl_dist_f if not _sl_wrong_ex else min(_max_sl_ex, 0.0135)))
+                        sl = self.format_price(symbol, fill_px * (1.0 - _sgn_ex * _clamped_f))
+                if tp > 0 and sl > 0:
+                    _risk_ex = abs(fill_px - sl)
+                    if _risk_ex > 1e-12:
+                        _tp_rrr_ex = abs(tp - fill_px) / _risk_ex
+                        _tp_wrong_ex = (direction == "LONG" and tp <= fill_px) or (direction == "SHORT" and tp >= fill_px)
+                        if _tp_wrong_ex or _tp_rrr_ex > _tp2_r_ex + 0.10:
+                            tp = self.format_price(symbol, fill_px + _sgn_ex * _tp2_r_ex * _risk_ex)
+                execution_log["stop_loss"] = sl
+                execution_log["take_profit"] = tp
 
             # Step 3 (A-6 / B-11): Place STOP LOSS FIRST with closePosition=true (no quantity)
             if sl > 0:

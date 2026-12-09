@@ -44,10 +44,12 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "post_sl_symbol_cooldown_hours": 4.0,
     "post_tp_symbol_cooldown_hours": 2.0,
     "prefer_maker_entries": True,
+    "maker_gtx_preserve_queue": True,
     "maker_gtx_cycles": 3,
     "maker_gtx_poll_sec": 1.25,
     "maker_max_spread_bps_for_taker_fallback": 10.0,
     "min_prefilter_volume_usd": 70000000,
+    "strict_quant_primary_only": False,
     "committee_enabled": True,
     "ai_manages_execution": True,
     "ai_manages_leverage": False,
@@ -101,6 +103,8 @@ _LAST_LOGGED_HASH: Dict[str, str] = {}
 _ALLOWED_MARGIN_TYPES = {"ISOLATED", "CROSSED"}
 _ALLOWED_SIZING_MODES = {"ALL_IN", "RISK_FRACTIONAL", "FRACTIONAL", "FIXED"}
 _BOOL_FIELDS = (
+    "strict_quant_primary_only",
+    "maker_gtx_preserve_queue",
     "committee_enabled",
     "ai_manages_execution",
     "ai_manages_leverage",
