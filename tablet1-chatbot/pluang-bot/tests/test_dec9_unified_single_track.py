@@ -11,7 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 BOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BOT_DIR not in sys.path:
@@ -187,6 +187,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         scan_wy = {
             "symbol": "SOL-USD", "price": 101.1, "rsi_14_1h": 62.0, "ema_trend_1h": "BULLISH_CROSSOVER",
             "h4_trend": "BEARISH", "daily_trend": "BEARISH",
+            "_macro_blackout_now_ts": 1796000000.0,  # Deterministic non-FOMC UTC timestamp (2026-11-29)
             "btc_macro": {"btc_1h_trend": "BEARISH", "btc_1h_pct": -0.2, "btc_4h_pct": -0.5, "btc_12h_pct": -0.8,
                           "btc_daily_regime": "STRONG_BEAR", "btc_daily_rsi14": 28.1},
             "math_proof": {
@@ -310,6 +311,105 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertTrue(sl_placed and tp_placed)
         # Verify post-fill TP2 was strictly capped to 2.25R (~84.74) instead of unreachable 83.53 (3.14R)!
         self.assertGreater(tp_placed[0], 84.50, f"Post-fill TP2 must be capped to 2.25R (~84.74), got {tp_placed[0]}")
+
+    def test_strict_quant_1h_scanner_hour_reset_dedup_and_universe_expansion(self):
+        """
+        Verify all 3 Dec-9 scanner bottleneck fixes in auto_trader.py:
+        1) Previous-hour 3x reject streak / 45-min ban auto-clears immediately at the new UTC :00 candle close.
+        2) Strict Quant same-hour dedup skips duplicate checks on the exact same closed 1H bar (respecting 20s
+           :00 bar-close grace) and automatically unlocks on the next UTC hour.
+        3) Liquid $70M+ S4 extreme fade candidates (e.g. ENAUSDT 11% 24h / 17% HL) pass pre-filter behind majors
+           while 39.5% whipsaw traps stay penalized, and strict mode raises scan cap from 6 -> 22.
+        """
+        import auto_trader as at
+
+        orig_rej_ts = dict(at._RECENT_REJECT_TS)
+        orig_rej_sk = dict(at._RECENT_REJECT_STREAK)
+        orig_strict_hr = dict(at._STRICT_NO_TRIGGER_HOUR)
+        orig_state_ts = dict(at.state.get("recent_reject_ts") or {})
+        orig_state_sk = dict(at.state.get("recent_reject_streak") or {})
+        strict_cfg = {
+            "fixed_leverage": 12,
+            "all_in_balance_fraction": 0.93,
+            "min_prefilter_volume_usd": 70_000_000,
+            "strict_quant_primary_only": True,
+            "cooldown_fallback_enabled": False,
+        }
+        try:
+            at._RECENT_REJECT_TS.clear()
+            at._RECENT_REJECT_STREAK.clear()
+            at._STRICT_NO_TRIGGER_HOUR.clear()
+            at.state["recent_reject_ts"] = {}
+            at.state["recent_reject_streak"] = {}
+
+            hr_base = 500_000  # deterministic UTC hour bucket
+            t_prev_hr = hr_base * 3600.0 + 3000.0      # XX:50:00 (previous hour)
+            t_new_hr_5s = (hr_base + 1) * 3600.0 + 5.0 # YY:00:05 (10m 5s later, brand new 1H candle!)
+            t_new_hr_5m = (hr_base + 1) * 3600.0 + 300.0
+
+            pool = [
+                {"pair": "SOLUSDT", "symbol": "SOL-USD", "volume_24h_usd": 900_000_000, "price_change_24h_pct": 4.0, "opportunity_score": 6.5, "high_low_range_pct": 6.0},
+                {"pair": "ENAUSDT", "symbol": "ENA-USD", "volume_24h_usd": 120_000_000, "price_change_24h_pct": 11.2, "opportunity_score": 5.5, "high_low_range_pct": 17.5},
+                {"pair": "WHIPSAWUSDT", "symbol": "WHIPSAW-USD", "volume_24h_usd": 80_000_000, "price_change_24h_pct": 3.2, "opportunity_score": 6.0, "high_low_range_pct": 39.5},
+            ]
+
+            # 1) SOLUSDT had 3 consecutive rejects at XX:50 -> MUST auto-clear at YY:00:05 (only 10m later, new 1H bar!)
+            at._RECENT_REJECT_TS["SOLUSDT"] = t_prev_hr
+            at._RECENT_REJECT_STREAK["SOLUSDT"] = 3
+            at.state["recent_reject_ts"]["SOLUSDT"] = t_prev_hr
+            at.state["recent_reject_streak"]["SOLUSDT"] = 3
+            with patch.object(at, "_get_config", return_value=strict_cfg), \
+                 patch("auto_trader.time.time", return_value=t_new_hr_5s):
+                picks_new_hr = at._technical_pre_filter(pool, max_ai_coins=22, available_balance_usdt=100.0)
+            pairs_new_hr = [c["pair"] for c in picks_new_hr]
+            self.assertIn("SOLUSDT", pairs_new_hr, "Previous-hour 3x reject ban MUST clear immediately on new UTC :00 candle!")
+            self.assertIn("ENAUSDT", pairs_new_hr, "Liquid $120M S4 extreme fade candidate (ENAUSDT) MUST pass strict pre-filter!")
+            self.assertEqual(pairs_new_hr[0], "SOLUSDT", "Top liquid major SOLUSDT must remain ranked ahead of stretched alt ENAUSDT")
+            self.assertNotIn("SOLUSDT", at._RECENT_REJECT_STREAK)
+
+            # 2) First-20s grace: marking checked at YY:00:05 must NOT lock the hour prematurely
+            at._mark_symbol_strict_hour_checked("SOLUSDT", now_ts=t_new_hr_5s)
+            self.assertNotIn("SOLUSDT", at._STRICT_NO_TRIGGER_HOUR)
+
+            # Marking checked at YY:05:00 skips duplicate scans in hour YY, then unlocks at (YY+1):00:05
+            at._mark_symbol_strict_hour_checked("SOLUSDT", now_ts=t_new_hr_5m)
+            at._mark_symbol_strict_hour_checked("ENAUSDT", now_ts=t_new_hr_5m)
+            with patch.object(at, "_get_config", return_value=strict_cfg), \
+                 patch("auto_trader.time.time", return_value=t_new_hr_5m + 300.0):
+                picks_same_hr = at._technical_pre_filter(pool[:2], max_ai_coins=22, available_balance_usdt=100.0)
+            self.assertEqual(picks_same_hr, [], "Already-checked strict-quant coins must skip duplicate scans within the same 1H candle")
+
+            with patch.object(at, "_get_config", return_value=strict_cfg), \
+                 patch("auto_trader.time.time", return_value=(hr_base + 2) * 3600.0 + 30.0):
+                picks_next_hr = at._technical_pre_filter(pool[:2], max_ai_coins=22, available_balance_usdt=100.0)
+            self.assertEqual([c["pair"] for c in picks_next_hr], ["SOLUSDT", "ENAUSDT"], "Strict 1H dedup must auto-unlock on the next UTC hour!")
+
+            # 3) Verify run_full_scan_cycle uses max_ai_coins=22 when strict_quant_primary_only=True
+            captured_max = []
+            def _capture_pf(cands, max_ai_coins=8, available_balance_usdt=None):
+                captured_max.append(max_ai_coins)
+                return []
+
+            with patch.object(at, "load_state"), \
+                 patch.object(at, "save_state"), \
+                 patch.object(at, "update_runtime_health"), \
+                 patch.object(at, "check_wallet_and_position_guard", return_value={"pause_scanning": False, "working_usdt": 1.0, "available_usdt": 1.0}), \
+                 patch.object(at, "_get_config", return_value=strict_cfg), \
+                 patch.object(at, "rank_universe_by_opportunity", return_value=pool), \
+                 patch.object(at, "detect_market_regime", return_value={"regime": "TRENDING", "trending_pct": 60.0, "sideways_pct": 40.0, "avg_abs_change_24h": 4.0}), \
+                 patch.object(at, "_technical_pre_filter", side_effect=_capture_pf), \
+                 patch.object(at, "get_binance_client", return_value=MagicMock()):
+                at.run_full_scan_cycle()
+            self.assertEqual(captured_max, [22], f"Strict quant mode must scan up to 22 liquid coins, got {captured_max}")
+        finally:
+            at._RECENT_REJECT_TS.clear()
+            at._RECENT_REJECT_TS.update(orig_rej_ts)
+            at._RECENT_REJECT_STREAK.clear()
+            at._RECENT_REJECT_STREAK.update(orig_rej_sk)
+            at._STRICT_NO_TRIGGER_HOUR.clear()
+            at._STRICT_NO_TRIGGER_HOUR.update(orig_strict_hr)
+            at.state["recent_reject_ts"] = orig_state_ts
+            at.state["recent_reject_streak"] = orig_state_sk
 
 
 if __name__ == "__main__":

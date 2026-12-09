@@ -571,7 +571,7 @@ class TestEntryStarvationFixes(unittest.TestCase):
             },
         }
         setup_ok = {"setup_name": "EMA_PULLBACK_ENTRY", "direction": "LONG", "probability_pct": 82, "confluence_count": 3}
-        scan_ok = {"ema_trend": "BULLISH", "rsi_14": 55.0, "atr_pct": 1.0}
+        scan_ok = {"ema_trend": "BULLISH", "rsi_14": 55.0, "atr_pct": 1.0, "_macro_blackout_now_ts": 1796000000.0}
         res_ok = pl._apply_safety_gates(
             {"status": "APPROVED", "direction": "LONG", "confidence_score": 82, "final_reason": ""},
             setup_ok,

@@ -647,6 +647,7 @@ class TestFeaturesAutoTraderAndTelegram(unittest.TestCase):
                 "ema_trend_1h": ema,
                 "bollinger_1h": {"percent_b": bb_pb, "squeeze": False},
                 "btc_macro": {"btc_trend_1h": "NEUTRAL", "btc_4h_pct": btc_4h, "btc_rsi_1h": 50.0},
+                "_macro_blackout_now_ts": 1796000000.0,
                 "math_proof": {
                     "hurst_exponent": hurst,
                     "statistical_regime": stat_reg,

@@ -717,7 +717,7 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                     "symbol": "SOL-USD", "atr_pct": 1.1, "rsi_14_1h": 56.0, "ema_trend_1h": "STRONG_BULLISH",
                     "h4_trend": "BULLISH", "daily_trend": "BULLISH", "volume": {"volume_trend": "ACCUMULATION"},
                     "long_short": {"long_short_ratio": 1.1}, "quant_factors": {"composite_quant_score": 60.0},
-                    "math_proof": mp_in, "btc_macro": {"btc_4h_pct": 0.6},
+                    "math_proof": mp_in, "btc_macro": {"btc_4h_pct": 0.6}, "_macro_blackout_now_ts": 1796000000.0,
                 }
                 if scan_override:
                     sc_in.update(scan_override)
@@ -862,7 +862,7 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
                 "h4_trend": "BULLISH", "daily_trend": "BULLISH", "volume": {"volume_trend": "ACCUMULATION"},
                 "long_short": {"long_short_ratio": 1.1}, "quant_factors": {"composite_quant_score": 60.0},
                 "math_proof": {"p_math_pct": 75.0, "obi_weighted_20": 0.12, "hurst_exponent": 0.58, "adx_14": 28.0, "statistical_regime": "TREND_BULL"},
-                "btc_macro": {"btc_4h_pct": 0.5},
+                "btc_macro": {"btc_4h_pct": 0.5}, "_macro_blackout_now_ts": 1796000000.0,
             }
             out_g = pl._apply_safety_gates(dict(res_18), setup_18, plan_18, risk_18, sc_18, {"math_proof": sc_18["math_proof"], "_micro_risk": {}})
             self.assertEqual(out_g["status"], "APPROVED", f"Exact 1:1.80 + critical_failures={bad_cf!r} must NOT falsely reject: {out_g.get('final_reason')}")

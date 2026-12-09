@@ -6146,6 +6146,27 @@ _TOKEN_TRACKER = {
 _RECENT_REJECT_TS = {}
 _RECENT_REJECT_STREAK = {}
 _RECENT_REJECT_COOLDOWN_SEC = 1500.0  # 25-min base cooldown; escalates to 45-min hard rotate after 3 consecutive rejects
+_STRICT_NO_TRIGGER_HOUR = {}          # In-memory UTC hour bucket (int(ts // 3600)) per pair for 1H closed-bar strict quant dedup
+
+
+def _mark_symbol_strict_hour_checked(pair: str, now_ts: float = None) -> None:
+    """Mark a pair as already evaluated with NO S4/Wyckoff/S3 trigger on the current closed 1H candle.
+
+    Avoids spamming 12x identical scans on the same closed 1H bar within the same hour AND avoids
+    accumulating cross-hour 45-min reject bans that would blind the scanner at the next :00 candle close.
+    Skips locking during the first 20 seconds of a new UTC hour so exchange bar finalization never races.
+    """
+    pair_u = str(pair or "").upper().strip()
+    if not pair_u:
+        return
+    ts = float(time.time() if now_ts is None else now_ts)
+    if (ts % 3600.0) < 20.0:
+        return
+    cur_hr = int(ts // 3600.0)
+    # Prune stale previous-hour keys so dict stays bounded and resets immediately at :00
+    for k in [p for p, h in list(_STRICT_NO_TRIGGER_HOUR.items()) if h < cur_hr]:
+        _STRICT_NO_TRIGGER_HOUR.pop(k, None)
+    _STRICT_NO_TRIGGER_HOUR[pair_u] = cur_hr
 
 
 def _mark_symbol_recent_reject(pair: str) -> None:
@@ -6263,12 +6284,24 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
     candidates = []
     cooldown_fallback = []
     now_pf = time.time()
+    cur_utc_hour = int(now_pf // 3600.0)
+    strict_qp_mode = bool(cfg.get("strict_quant_primary_only", False))
+    skipped_same_hour_strict = 0
+    if strict_qp_mode and _STRICT_NO_TRIGGER_HOUR:
+        for _p_old in [p for p, h in list(_STRICT_NO_TRIGGER_HOUR.items()) if h < cur_utc_hour]:
+            _STRICT_NO_TRIGGER_HOUR.pop(_p_old, None)
     sl_cooldowns = state.get("symbol_sl_cooldowns") if isinstance(state.get("symbol_sl_cooldowns"), dict) else {}
 
     for coin in screen_pool:
         pair = coin.get("pair", "")
         pair_u = str(pair or "").upper()
         sym = coin.get("symbol", pair.replace("USDT", "-USD"))
+
+        # Strict Quant 1H Closed-Bar Dedup: skip re-scanning a coin already proven NO_PRIMARY_TRIGGER
+        # on THIS exact closed 1H candle (auto-unlocks the instant the next :00 UTC candle closes!)
+        if strict_qp_mode and pair_u and _STRICT_NO_TRIGGER_HOUR.get(pair_u) == cur_utc_hour:
+            skipped_same_hour_strict += 1
+            continue
 
         # Micro-account blacklist & TP1 partial-close notional feasibility guard
         if is_micro_acct:
@@ -6363,12 +6396,17 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
             base_score += 1.2
 
         # 2. Constructive volatility / pullback vs overextended FOMO chase
+        # In strict_quant_primary_only mode, quant_primary_engine already enforces Anti-Chase, ATR% <= 3.2%,
+        # and |chg24| <= 25%; do NOT starve liquid S4 mean-reversion extremes (8.5%-22% 24h) before evaluation!
         if 1.0 <= change_24h <= 6.0:
             base_score += 2.0
         elif 0.4 <= change_24h < 1.0:
             base_score += 1.2  # Squeeze coiling candidate
         elif change_24h > 8.5:
-            base_score -= 2.0  # Penalize late vertical exhaustion chase
+            if strict_qp_mode and change_24h <= 22.0:
+                base_score += 0.0  # Keep clean majors ranked ahead while allowing S4 extreme fades through
+            else:
+                base_score -= 2.0  # Penalize late vertical exhaustion chase
 
         # 3. Pre-ranker opportunity composite (supports 0..10 market_data scale or normalized 0..100)
         opp_norm = (opp_score / 10.0) if opp_score > 12.0 else opp_score
@@ -6383,6 +6421,8 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
             base_score += 1.5
         elif 11.5 < hl_range <= 16.0:
             base_score += 0.5
+        elif strict_qp_mode and 16.0 < hl_range <= 24.0:
+            base_score -= 0.5  # Mild discount for wide-range liquid S4 fades; >24% whipsaws stay hard-penalized
         elif hl_range > 16.0:
             base_score -= 2.5  # Extreme >16% intraday whipsaw blows through 20x 2.25% SL
 
@@ -6397,13 +6437,25 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
             base_score += 1.5
 
         # 6. Anti-Multiple-Testing Reject Rotation (bounded tie-break penalty so Top-10 liquid majors
-        # are NEVER inverted below noisy $70M alts; hard cooldown on 3x consecutive rejects)
+        # are NEVER inverted below noisy $70M alts; hard cooldown on 3x consecutive rejects).
+        # In strict_quant_primary_only mode, ANY reject from a PREVIOUS UTC hour expires immediately
+        # when the new 1H candle closes so fresh :00 triggers on SOL/BNB/ZEC/SUI are NEVER blinded!
         _st_rej_ts = state.get("recent_reject_ts") if isinstance(state.get("recent_reject_ts"), dict) else {}
         _st_rej_sk = state.get("recent_reject_streak") if isinstance(state.get("recent_reject_streak"), dict) else {}
         rej_ts = max(float(_RECENT_REJECT_TS.get(pair_u, 0.0) or 0.0), float(_st_rej_ts.get(pair_u, 0.0) or 0.0))
         rej_streak = max(int(_RECENT_REJECT_STREAK.get(pair_u, 0) or 0), int(_st_rej_sk.get(pair_u, 0) or 0))
         rot_penalty = 0.0
         in_hard_reject_cd = False
+        if rej_ts > 0:
+            if strict_qp_mode and int(rej_ts // 3600.0) < cur_utc_hour:
+                _RECENT_REJECT_TS.pop(pair_u, None)
+                _RECENT_REJECT_STREAK.pop(pair_u, None)
+                if isinstance(_st_rej_ts, dict):
+                    _st_rej_ts.pop(pair_u, None)
+                if isinstance(_st_rej_sk, dict):
+                    _st_rej_sk.pop(pair_u, None)
+                rej_ts = 0.0
+                rej_streak = 0
         if rej_ts > 0:
             age_rej = now_pf - rej_ts
             if rej_streak >= 3 and age_rej < 2700.0:
@@ -6452,9 +6504,17 @@ def _technical_pre_filter(ranked_coins, max_ai_coins=8, available_balance_usdt=N
                 flush=True,
             )
 
+    if strict_qp_mode and skipped_same_hour_strict > 0 and len(final) == 0:
+        _next_hr_wib = (datetime.fromtimestamp((cur_utc_hour + 1) * 3600.0, tz=timezone.utc) + timedelta(hours=7)).strftime("%H:00")
+        print(
+            f"[STRICT QUANT 1H] Semua {skipped_same_hour_strict} koin likuid sudah dicek pada candle 1H jam ini "
+            f"(0 trigger S4/Wyckoff/S3) — menunggu candle 1H baru pukul {_next_hr_wib} WIB (0 token AI terpakai).",
+            flush=True,
+        )
     print(
         f"[PRE-FILTER] {len(screen_pool)} koin eligible di-screen -> {len(final)} setup berkualitas lolos "
-        f"(cooldown_fallback={'ON' if cooldown_fallback_enabled else 'OFF'}) -> AI pipeline",
+        f"(cooldown_fallback={'ON' if cooldown_fallback_enabled else 'OFF'}"
+        f"{f', strict_1h_done={skipped_same_hour_strict}' if skipped_same_hour_strict > 0 else ''}) -> AI pipeline",
         flush=True,
     )
     return final
@@ -6505,9 +6565,10 @@ def run_full_scan_cycle():
           f"Sideways: {regime_info['sideways_pct']:.0f}% | "
           f"Avg 24h: {regime_info['avg_abs_change_24h']:.2f}%", flush=True)
 
-    # Committee v3.0 ONLY runs when Layer 5 is APPROVED (0 tokens on rejected coins),
-    # so we can safely scan 6 liquid candidates per cycle to avoid getting stuck on 3 flat majors!
-    max_coins = 6
+    # Strict Quant Primary Meta-Labeling spends 0 LLM tokens on non-triggered coins, so scan up to 22
+    # liquid tradable candidates per cycle (captures rank #7-#22 triggers like AVAX Wyckoff / ENA S4!).
+    # Legacy discretionary mode keeps max_coins = 6 for token budget control.
+    max_coins = 22 if bool(cfg.get("strict_quant_primary_only", False)) else 6
 
     # Live ranked Binance pairs FIRST so real volume/change/opportunity metrics are preserved!
     seen_pairs_pf = set()
@@ -7131,8 +7192,21 @@ def run_full_scan_cycle():
                     f"ℹ️ <b>Status:</b> Posisi <b>TIDAK DIBUKA</b> dan <b>TIDAK TERCATAT</b> di portofolio. Modal 100% aman dalam cash USDT."
                 )
         else:
-            _mark_symbol_recent_reject(pair)
             reason_full = reject_reason_text or (com_res.get("portfolio_manager", {}).get("decision") if com_res else fc.get("final_reason", "")) or status
+            _is_strict_no_trig = (
+                bool(cfg.get("strict_quant_primary_only", False))
+                and (
+                    "Strict Quant Primary Meta-Labeling" in str(reason_full)
+                    or (
+                        str(setup).upper() == "NO_CLEAR_SETUP"
+                        and str(fc.get("setup_name") or "").upper() == "QUANT_OBSERVATION_MODE"
+                    )
+                )
+            )
+            if _is_strict_no_trig:
+                _mark_symbol_strict_hour_checked(pair)
+            else:
+                _mark_symbol_recent_reject(pair)
             reason_short = str(reason_full)[:70]
             print(f"REJECTED {sym}: {reason_short}...", flush=True)
             state["signals_rejected_count"] += 1
