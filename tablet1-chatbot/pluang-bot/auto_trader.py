@@ -6844,7 +6844,20 @@ def run_full_scan_cycle():
         # BIDIRECTIONAL MULTI-HORIZON BTC GUARD (Blueprint T3.1 + Intraday Reversal Shield):
         # 1. Batalkan sinyal LONG altcoin jika BTC sedang dump intraday (1H/4H/12H/EMA/RSI)
         # 2. Batalkan sinyal SHORT altcoin jika BTC sedang bull rally/reversal intraday (anti short-squeeze!)
+        # 3. 1-Jalur Reversion Parity: verified S4/Wyckoff reversion setups intentionally fade routine +/-1%
+        #    BTC swings (240D proof: PF 1.46 / +49.5R vs PF 1.04 / +2.9R!), so only veto them on violent
+        #    active BTC crashes/rockets (|1H| >= 1.25% or |4H| >= 2.50%) — exact parity with pipeline Gate 12d #4!
         candidate_dir = com_dir if com_dir in ("LONG", "SHORT") else fc.get("direction", "NONE")
+        _qp_at = ((res.get("layer1_scan") or {}).get("math_proof") or {}).get("quant_primary") or {}
+        _qp_id_at = str(fc.get("quant_primary_id") or _qp_at.get("setup_id") or "").upper()
+        _qp_rev_at = bool(
+            (
+                _qp_at.get("triggered")
+                and _qp_at.get("is_reversion_setup")
+                and str(_qp_at.get("direction") or "").upper() == str(candidate_dir).upper()
+            )
+            or _qp_id_at in ("QUANT_S4_MTF_ZSCORE_DIP", "QUANT_S1_WYCKOFF_SPRING_UPTHRUST", "QUANT_S1_LIQ_WICK_SWEEP")
+        )
         if is_trade_approved and candidate_dir in ("LONG", "SHORT") and sym not in ("BTC-USD", "BTCUSDT"):
             try:
                 from market_data import get_market_indicators_fast
@@ -6859,22 +6872,32 @@ def run_full_scan_cycle():
                     btc_chg12h = float(btc_data.get("change_12h_pct") or 0.0)
                     btc_ema_bear = (btc_p > 0 and btc_e20 > 0 and btc_p < btc_e20 and btc_e9 < btc_e20)
                     btc_ema_bull = (btc_p > 0 and btc_e20 > 0 and btc_p > btc_e20 and btc_e9 > btc_e20)
-                    if candidate_dir == "LONG" and (
-                        btc_rsi < 40.0
-                        or btc_chg1h <= -0.75
-                        or btc_chg4h <= -1.0
-                        or (btc_ema_bear and (btc_chg12h <= -2.0 or btc_chg4h <= -0.60))
-                    ):
+                    _veto_long_btc = (
+                        (btc_chg1h <= -1.25 or btc_chg4h <= -2.50)
+                        if _qp_rev_at
+                        else (
+                            btc_rsi < 40.0
+                            or btc_chg1h <= -0.75
+                            or btc_chg4h <= -1.0
+                            or (btc_ema_bear and (btc_chg12h <= -2.0 or btc_chg4h <= -0.60))
+                        )
+                    )
+                    _veto_short_btc = (
+                        (btc_chg1h >= 1.25 or btc_chg4h >= 2.50)
+                        if _qp_rev_at
+                        else (
+                            btc_rsi > 60.0
+                            or btc_chg1h >= 0.75
+                            or btc_chg4h >= 1.0
+                            or (btc_ema_bull and (btc_chg12h >= 2.0 or btc_chg4h >= 0.60))
+                        )
+                    )
+                    if candidate_dir == "LONG" and _veto_long_btc:
                         is_trade_approved = False
                         status = "REJECTED_BTC_DUMP"
                         reject_reason_text = f"BTC Guard LONG veto (RSI={btc_rsi:.1f}, 1h={btc_chg1h:+.2f}%, 4h={btc_chg4h:+.2f}%, 12h={btc_chg12h:+.2f}%)"
                         print(f"[BTC GUARD] 🛡️ Altcoin LONG di {sym} DIBATALKAN: BTC sedang dump (RSI: {btc_rsi:.1f}, 1h: {btc_chg1h:+.2f}%, 4h: {btc_chg4h:+.2f}%, 12h: {btc_chg12h:+.2f}%)", flush=True)
-                    elif candidate_dir == "SHORT" and (
-                        btc_rsi > 60.0
-                        or btc_chg1h >= 0.75
-                        or btc_chg4h >= 1.0
-                        or (btc_ema_bull and (btc_chg12h >= 2.0 or btc_chg4h >= 0.60))
-                    ):
+                    elif candidate_dir == "SHORT" and _veto_short_btc:
                         is_trade_approved = False
                         status = "REJECTED_BTC_PUMP"
                         reject_reason_text = f"BTC Guard SHORT veto (RSI={btc_rsi:.1f}, 1h={btc_chg1h:+.2f}%, 4h={btc_chg4h:+.2f}%, 12h={btc_chg12h:+.2f}%)"

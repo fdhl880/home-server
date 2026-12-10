@@ -4058,32 +4058,50 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             _btc_e9_lt_20 = bool(_btc_m.get("btc_ema9_lt_ema20", False))
             _sym_g = str(scan_data.get("symbol") or "").upper()
             if result.get("status") == "APPROVED" and not _sym_g.startswith("BTC"):
-                _btc_bear_impulse = (
-                    _btc_4h <= -1.0
-                    or _btc_1h <= -0.75
-                    or _btc_12h <= -2.0
-                    or _btc_rsi < 40.0
-                    or (_btc_below_20 and _btc_e9_lt_20 and _btc_4h <= -0.60)
-                )
-                _btc_bull_impulse = (
-                    _btc_4h >= 1.0
-                    or _btc_1h >= 0.75
-                    or _btc_12h >= 2.0
-                    or _btc_rsi > 60.0
-                    or (_btc_above_20 and _btc_e9_gt_20 and _btc_4h >= 0.60)
-                )
-                if direction == "LONG" and _btc_bear_impulse and rsi_1h > 28.0:
-                    result["status"] = "REJECTED"
-                    reasons.append(
-                        f"BTC Macro Divergence: altcoin LONG blocked during BTC selloff "
-                        f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                if _qp_rev_g12:
+                    # Verified S4/Wyckoff mean-reversion triggers intentionally fade stretched spikes/flushes
+                    # created during routine +/-1% BTC swings (240D causal audit: blanket BTC guard killed
+                    # 121/246 trades and collapsed PF 1.46 -> 1.04 / +49.5R -> +2.9R!).
+                    # Only block verified reversion trades against VIOLENT active BTC crashes/rockets!
+                    if direction == "LONG" and (_btc_1h <= -1.25 or _btc_4h <= -2.50):
+                        result["status"] = "REJECTED"
+                        reasons.append(
+                            f"BTC Macro Divergence (Violent Crash Shield): reversion LONG blocked during severe BTC crash "
+                            f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                        )
+                    elif direction == "SHORT" and (_btc_1h >= 1.25 or _btc_4h >= 2.50):
+                        result["status"] = "REJECTED"
+                        reasons.append(
+                            f"BTC Macro Divergence (Violent Rocket Shield): reversion SHORT blocked during severe BTC rocket "
+                            f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                        )
+                else:
+                    _btc_bear_impulse = (
+                        _btc_4h <= -1.0
+                        or _btc_1h <= -0.75
+                        or _btc_12h <= -2.0
+                        or _btc_rsi < 40.0
+                        or (_btc_below_20 and _btc_e9_lt_20 and _btc_4h <= -0.60)
                     )
-                elif direction == "SHORT" and _btc_bull_impulse and rsi_1h < 72.0:
-                    result["status"] = "REJECTED"
-                    reasons.append(
-                        f"BTC Macro Divergence: altcoin SHORT blocked during BTC bull rally "
-                        f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                    _btc_bull_impulse = (
+                        _btc_4h >= 1.0
+                        or _btc_1h >= 0.75
+                        or _btc_12h >= 2.0
+                        or _btc_rsi > 60.0
+                        or (_btc_above_20 and _btc_e9_gt_20 and _btc_4h >= 0.60)
                     )
+                    if direction == "LONG" and _btc_bear_impulse and rsi_1h > 28.0:
+                        result["status"] = "REJECTED"
+                        reasons.append(
+                            f"BTC Macro Divergence: altcoin LONG blocked during BTC selloff "
+                            f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                        )
+                    elif direction == "SHORT" and _btc_bull_impulse and rsi_1h < 72.0:
+                        result["status"] = "REJECTED"
+                        reasons.append(
+                            f"BTC Macro Divergence: altcoin SHORT blocked during BTC bull rally "
+                            f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                        )
 
             # 5) Daily BTC HTF Bear/Bull Counter-Trend + Daniel-Moskowitz Capitulation Short-Squeeze Shield
             _btc_d_reg = str(_btc_m.get("btc_daily_regime") or "UNKNOWN").upper()

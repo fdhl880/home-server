@@ -59,8 +59,8 @@
   },
   "macro_event_blackout": {
     "enabled": true,
-    "pre_event_hours": 4.0,
-    "post_event_hours": 2.0
+    "pre_event_hours": 2.0,
+    "post_event_hours": 1.0
   },
   "profit_vault": {
     "enabled": true,

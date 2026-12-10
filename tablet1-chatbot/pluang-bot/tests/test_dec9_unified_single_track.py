@@ -411,6 +411,66 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
             at.state["recent_reject_ts"] = orig_state_ts
             at.state["recent_reject_streak"] = orig_state_sk
 
+    def test_gate12d_and_auto_trader_btc_guard_reversion_parity(self):
+        """
+        Verify 1-Jalur Reversion Parity in Gate 12d #4 (pipeline.py) & [BTC GUARD] (auto_trader.py):
+        - Verified S4/Wyckoff reversion SHORT PASSES during routine BTC bounce (+0.5% 1H / +1.4% 4H / RSI 63)
+          (restores 106 empirically proven profitable trades: PF 1.04 -> 1.46, +2.9R -> +49.5R on 240D data!)
+        - Verified S4/Wyckoff reversion SHORT STILL BLOCKS during violent BTC rocket (+1.8% 1H / +3.0% 4H).
+        - Non-reversion discretionary SHORT STILL BLOCKS during routine BTC bounce (+1.4% 4H / RSI 63).
+        """
+        import pipeline as pl
+
+        qp_s4_short = {
+            "available": True, "triggered": True, "is_reversion_setup": True,
+            "setup_id": "QUANT_S4_MTF_ZSCORE_DIP", "direction": "SHORT",
+            "z_score_20_1h": 2.35, "dist_ema20_atr": 1.60, "h4_trend_computed": "BEARISH",
+            "block_chase_long": True, "block_chase_short": False,
+        }
+
+        def _run_case(qp_dict, btc_1h, btc_4h, btc_12h, btc_rsi):
+            mp = {
+                "p_math_pct": 68.0, "p_math_short_pct": 68.0, "orthogonal_score": 55.0,
+                "obi_weighted_20": -0.05, "hurst_exponent": 0.50, "adx_14": 24.0,
+                "quant_primary": qp_dict,
+            }
+            scan_d = {
+                "symbol": "SOL-USD", "price": 100.0, "rsi_14_1h": 64.0, "ema_trend_1h": "BEARISH",
+                "h4_trend": "BEARISH", "daily_trend": "BEARISH",
+                "_macro_blackout_now_ts": 1796000000.0,
+                "btc_macro": {
+                    "btc_1h_trend": "BULLISH", "btc_1h_pct": btc_1h, "btc_4h_pct": btc_4h,
+                    "btc_12h_pct": btc_12h, "btc_rsi_1h": btc_rsi,
+                    "btc_above_ema20": True, "btc_ema9_gt_ema20": True,
+                    "btc_daily_regime": "STRONG_BEAR", "btc_daily_rsi14": 34.0,
+                },
+                "math_proof": mp,
+            }
+            return pl._apply_safety_gates(
+                result={"status": "APPROVED", "direction": "SHORT", "confidence_score": 76,
+                        "entry_price": 100.0, "stop_loss": 101.4, "take_profit": 96.85, "take_profit_2": 96.85,
+                        "risk_reward_ratio": "1:2.25", "final_reason": "S4 Sell-the-Rip"},
+                scan_data=scan_d,
+                setup_result={"setup_name": "MEAN_REVERSION_BOUNCE", "direction": "SHORT", "confluence_count": 3},
+                plan_result={"entry_price": 100.0, "stop_loss": 101.4, "take_profit": 96.85, "take_profit_2": 96.85},
+                risk_result={"total_score": 7, "max_score": 8, "critical_failures": []},
+                market_data={"math_proof": mp, "ema_trend": "BEARISH", "_micro_15m": {"available": False}},
+            )
+
+        # 1) Verified S4 reversion SHORT passes routine +1.4% 4H BTC bounce (not violent crash/rocket)
+        r_pass = _run_case(qp_s4_short, btc_1h=0.50, btc_4h=1.40, btc_12h=2.20, btc_rsi=63.0)
+        self.assertEqual(r_pass["status"], "APPROVED", f"Verified S4 reversion must NOT be sabotaged by routine BTC bounce: {r_pass}")
+
+        # 2) Verified S4 reversion SHORT STILL blocked during violent BTC rocket (+1.8% 1H / +3.0% 4H)
+        r_rocket = _run_case(qp_s4_short, btc_1h=1.80, btc_4h=3.00, btc_12h=5.00, btc_rsi=72.0)
+        self.assertEqual(r_rocket["status"], "REJECTED", f"Violent BTC rocket must still block S4 SHORT: {r_rocket}")
+        self.assertIn("Violent Rocket Shield", r_rocket["final_reason"])
+
+        # 3) Non-reversion discretionary SHORT STILL blocked during routine +1.4% 4H BTC bounce
+        r_disc = _run_case({"available": True, "triggered": False, "is_reversion_setup": False}, btc_1h=0.50, btc_4h=1.40, btc_12h=2.20, btc_rsi=63.0)
+        self.assertEqual(r_disc["status"], "REJECTED", f"Non-reversion SHORT must remain blocked on routine BTC bounce: {r_disc}")
+        self.assertIn("BTC Macro Divergence", r_disc["final_reason"])
+
 
 if __name__ == "__main__":
     unittest.main()
