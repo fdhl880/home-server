@@ -1415,7 +1415,9 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
             }
             return res, setup, plan, risk, scan, mdata
 
-        r_blk, s_blk, p_blk, rk_blk, sc_blk, md_blk = _base_gate_inputs(now_ts=fomc_pre_2h)
+        # Live config window is now -0.5h/+0.5h (event-minute only), so test 20 minutes before FOMC
+        fomc_pre_20m = datetime(2026, 12, 9, 18, 40, tzinfo=timezone.utc).timestamp()
+        r_blk, s_blk, p_blk, rk_blk, sc_blk, md_blk = _base_gate_inputs(now_ts=fomc_pre_20m)
         out_blk = pl._apply_safety_gates(r_blk, s_blk, p_blk, rk_blk, sc_blk, md_blk)
         self.assertEqual(out_blk["status"], "REJECTED")
         self.assertIn("Macro Event Blackout", str(out_blk.get("final_reason", "")))

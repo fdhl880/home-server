@@ -4778,6 +4778,17 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                     if cal_p < _min_p_cfg:
                         _veto_reasons.append(f"Calibrated P_win {cal_p:.3f} < min_calibrated_p_tp1 {_min_p_cfg:.3f} (3-Brain ML/PAVA meta-label rejection)")
                     fpt_min_p = float(sniper_cfg.get("min_first_passage_pct", 58.0) or 58.0)
+                    _qp_pre_g13 = mp.get("quant_primary") or {}
+                    if (
+                        _qp_pre_g13.get("triggered")
+                        and _qp_pre_g13.get("is_reversion_setup")
+                        and str(_qp_pre_g13.get("direction", "")).upper() == _fc_dir
+                    ):
+                        # Calibration fix (240D causal audit, n=256): verified S4/Wyckoff reach TP1(1.25R) before SL only
+                        # 49.6% of the time (random-walk baseline 44.4%); edge comes from the 2.25R runner payoff.
+                        # The drift model maps p_math=58 -> FPT~48, so a flat 58% FPT floor demands p_math~80 and is
+                        # structurally unreachable. Use a break-even-based floor (baseline + margin) for reversion triggers.
+                        fpt_min_p = min(fpt_min_p, float(sniper_cfg.get("min_first_passage_pct_reversion", 46.0) or 46.0))
                     if _p_tp1_sl < fpt_min_p:
                         _veto_reasons.append(f"First-Passage P(TP1<SL) {_p_tp1_sl:.1f}% < {fpt_min_p:.0f}%")
                     _q_ref_g13 = (
