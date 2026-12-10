@@ -471,6 +471,51 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertEqual(r_disc["status"], "REJECTED", f"Non-reversion SHORT must remain blocked on routine BTC bounce: {r_disc}")
         self.assertIn("BTC Macro Divergence", r_disc["final_reason"])
 
+    def test_binance_futures_html_jsondecode_never_locks_out_primary_host(self):
+        """
+        Regression test for Dec-10 Termux Telegram alert:
+        `MONITOR_BINANCE_SYNC: Position sync returned error: Expecting value: line 1 column 1 (char 0)`.
+        When retired fapi1 returns HTTP 200 HTML/empty body, `_request()` MUST NOT call `_mark_host_success()`
+        before `resp.json()`, MUST immediately cool down fapi1, evict stale DoH DNS, and keep primary
+        `https://fapi.binance.com` as candidate #1!
+        """
+        import binance_futures as bf
+
+        client = bf.BinanceFuturesClient(api_key="k", api_secret="s", testnet=False)
+        bf._dns_cache["fapi1.binance.com"] = ("3.114.146.17", 9999999999.0)
+
+        html_resp = MagicMock()
+        html_resp.status_code = 200
+        html_resp.headers = {}
+        html_resp.json.side_effect = ValueError("Expecting value: line 1 column 1 (char 0)")
+
+        ok_resp = MagicMock()
+        ok_resp.status_code = 200
+        ok_resp.headers = {}
+        ok_resp.json.return_value = [{"symbol": "SOLUSDT", "positionAmt": "0"}]
+
+        # Simulate fapi.binance.com having 2 brief glitches -> enters cooldown -> next call hits fapi1 HTML
+        client._mark_host_failure("https://fapi.binance.com")
+        client._mark_host_failure("https://fapi.binance.com")
+        self.assertEqual(client._get_candidate_hosts(), ["https://fapi1.binance.com"])
+
+        with patch.object(client.session, "get", return_value=html_resp):
+            res_err = client._request("GET", "/fapi/v2/positionRisk", signed=False)
+        self.assertTrue(res_err.get("isError"))
+        # CRITICAL: fapi1 MUST now be in cooldown (NOT reset to fail_count=0!) AND stale DNS evicted!
+        self.assertGreater(client._host_cooldown.get("https://fapi1.binance.com", 0), 0)
+        self.assertNotIn("fapi1.binance.com", bf._dns_cache)
+        # Because ALL hosts are now in cooldown, candidate list immediately restores primary fapi.binance.com FIRST!
+        self.assertEqual(client._get_candidate_hosts()[0], "https://fapi.binance.com")
+
+        # Next call immediately recovers via primary fapi.binance.com!
+        with patch.object(client.session, "get", return_value=ok_resp):
+            res_ok = client._request("GET", "/fapi/v2/positionRisk", signed=False)
+        self.assertIsInstance(res_ok, list)
+        self.assertEqual(client._host_fail_count.get("https://fapi.binance.com"), 0)
+        # fapi1 remains in cooldown so subsequent calls stay exclusively on healthy fapi.binance.com!
+        self.assertEqual(client._get_candidate_hosts(), ["https://fapi.binance.com"])
+
 
 if __name__ == "__main__":
     unittest.main()

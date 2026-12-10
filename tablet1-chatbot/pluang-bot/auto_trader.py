@@ -4071,6 +4071,7 @@ def _monitor_and_update_positions_impl():
         try:
             live_list = bn_client.get_positions()
             if isinstance(live_list, list):
+                _MONITOR_SYNC_STATE["err_streak"] = 0
                 update_runtime_health(last_api_ok_ts=time.time())
                 bn_live_map = {}
                 for lp in live_list:
@@ -4097,11 +4098,33 @@ def _monitor_and_update_positions_impl():
             elif isinstance(live_list, dict) and live_list.get("isError"):
                 update_runtime_health(last_api_err_ts=time.time())
                 err_txt = live_list.get("error") or live_list.get("msg") or str(live_list)
-                _alert_error_rate_limited("MONITOR_BINANCE_SYNC", f"Position sync returned error: {err_txt}", cooldown_sec=300.0, level="warning")
+                _MONITOR_SYNC_STATE["err_streak"] = int(_MONITOR_SYNC_STATE.get("err_streak", 0) or 0) + 1
+                _streak_ms = _MONITOR_SYNC_STATE["err_streak"]
+                _has_open_sync = any(p.get("status") == "OPEN" for p in positions)
+                _alert_thr = 2 if _has_open_sync else 3
+                if _streak_ms >= _alert_thr:
+                    _alert_error_rate_limited(
+                        "MONITOR_BINANCE_SYNC",
+                        f"Position sync returned error ({_streak_ms}x consecutive): {err_txt}",
+                        cooldown_sec=300.0,
+                        level="warning",
+                    )
+                else:
+                    print(f"[MONITOR] Transient Binance sync error #{_streak_ms}/{_alert_thr}: {err_txt}", flush=True)
         except Exception as e:
             update_runtime_health(last_api_err_ts=time.time())
-            _alert_error_rate_limited("MONITOR_BINANCE_SYNC", f"Binance sync warning: {e}", cooldown_sec=300.0, level="warning")
-            print(f"[MONITOR] Binance sync warning: {e}", flush=True)
+            _MONITOR_SYNC_STATE["err_streak"] = int(_MONITOR_SYNC_STATE.get("err_streak", 0) or 0) + 1
+            _streak_ms = _MONITOR_SYNC_STATE["err_streak"]
+            _has_open_sync = any(p.get("status") == "OPEN" for p in positions)
+            _alert_thr = 2 if _has_open_sync else 3
+            if _streak_ms >= _alert_thr:
+                _alert_error_rate_limited(
+                    "MONITOR_BINANCE_SYNC",
+                    f"Binance sync warning ({_streak_ms}x consecutive): {e}",
+                    cooldown_sec=300.0,
+                    level="warning",
+                )
+            print(f"[MONITOR] Binance sync warning (#{_streak_ms}): {e}", flush=True)
 
     open_pos = [p for p in positions if p.get("status") == "OPEN"]
     if not open_pos:
@@ -6147,6 +6170,9 @@ _RECENT_REJECT_TS = {}
 _RECENT_REJECT_STREAK = {}
 _RECENT_REJECT_COOLDOWN_SEC = 1500.0  # 25-min base cooldown; escalates to 45-min hard rotate after 3 consecutive rejects
 _STRICT_NO_TRIGGER_HOUR = {}          # In-memory UTC hour bucket (int(ts // 3600)) per pair for 1H closed-bar strict quant dedup
+
+
+_MONITOR_SYNC_STATE = {"err_streak": 0}
 
 
 def _mark_symbol_strict_hour_checked(pair: str, now_ts: float = None) -> None:

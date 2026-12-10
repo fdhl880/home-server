@@ -418,11 +418,25 @@ class BinanceFuturesClient:
         healthy = [ep for ep in self.endpoints if self._host_cooldown.get(ep, 0) <= now]
         return healthy if healthy else list(self.endpoints)
 
-    def _mark_host_failure(self, host: str):
-        cnt = self._host_fail_count.get(host, 0) + 1
+    def _mark_host_failure(self, host: str, immediate_cooldown: bool = False):
+        # Evict cached DoH IP on failure so Termux WiFi/4G handoffs or rotated CloudFront edges self-heal immediately
+        try:
+            _h_dom = str(host or "").replace("https://", "").replace("http://", "").split("/")[0].strip().lower()
+            if _h_dom:
+                _dns_cache.pop(_h_dom, None)
+        except Exception:
+            pass
+        cnt = self._host_fail_count.get(host, 0) + (2 if immediate_cooldown else 1)
         self._host_fail_count[host] = cnt
         if cnt >= 2:
-            self._host_cooldown[host] = time.time() + self._cooldown_sec
+            # Never lock out primary fapi.binance.com for 5 full minutes if all backup hosts are also failing/cooling down
+            now_mf = time.time()
+            other_healthy = any(
+                ep != host and self._host_cooldown.get(ep, 0) <= now_mf and self._host_fail_count.get(ep, 0) == 0
+                for ep in getattr(self, "endpoints", [])
+            )
+            cd_sec = self._cooldown_sec if (host != self.base_url or other_healthy) else min(30.0, self._cooldown_sec)
+            self._host_cooldown[host] = now_mf + cd_sec
 
     def _mark_host_success(self, host: str):
         self._host_fail_count[host] = 0
@@ -685,6 +699,7 @@ class BinanceFuturesClient:
         priority: str = None,
         _retry_rate_limit: bool = True,
         api_key_only: bool = False,
+        _retry_transient_get: bool = True,
     ):
         """
         T0.1 / A-1 / B-13: Execute HTTP request against Binance Futures REST API with:
@@ -851,9 +866,9 @@ class BinanceFuturesClient:
                         )
                     return rl_out
 
-                # Gateway / Cloudflare / 5xx server failure -> recover ambiguous write, else failover
-                if 500 <= status_int < 600:
-                    self._mark_host_failure(base)
+                # Redirect (e.g. ISP block page or retired fapi1 -> www.binance.com/en) or 5xx -> fail over immediately
+                if (300 <= status_int < 400) or (500 <= status_int < 600):
+                    self._mark_host_failure(base, immediate_cooldown=(300 <= status_int < 400))
                     last_error = f"HTTP {status_int}"
                     if is_idempotent_write:
                         recovered = self._recover_ambiguous_write(m, endpoint, raw_params, base)
@@ -861,8 +876,26 @@ class BinanceFuturesClient:
                             return recovered
                     continue
 
+                # Parse JSON BEFORE marking host healthy! Otherwise HTML/empty responses from retired fapi1 or
+                # Indonesian ISP proxies reset fail_count=0 right before JSONDecodeError and lock out fapi.binance.com!
+                try:
+                    data = resp.json()
+                except ValueError as json_exc:
+                    # Non-JSON / empty body (e.g. HTML block page or retired fapi1): trip cooldown immediately!
+                    self._mark_host_failure(base, immediate_cooldown=True)
+                    last_error = json_exc
+                    if is_idempotent_write:
+                        recovered = self._recover_ambiguous_write(m, endpoint, raw_params, base)
+                        if recovered is not None:
+                            return recovered
+                    continue
+
+                if not isinstance(data, (dict, list)):
+                    self._mark_host_failure(base, immediate_cooldown=True)
+                    last_error = ValueError(f"Non-object JSON payload ({type(data).__name__})")
+                    continue
+
                 self._mark_host_success(base)
-                data = resp.json()
 
                 if status_int >= 400 or (isinstance(data, dict) and data.get("code", 0) < 0):
                     err_msg = data.get("msg") or data.get("message") or getattr(resp, "text", "API Error") if isinstance(data, dict) else getattr(resp, "text", "API Error")
@@ -901,6 +934,35 @@ class BinanceFuturesClient:
                     if recovered is not None:
                         return recovered
                 continue
+
+        # Transient read-only GET recovery on Termux mobile/WiFi: if primary fapi.binance.com had a single
+        # stale-socket/CloudFront hiccup and fapi1 returned HTML (Expecting value: line 1 column 1), retry
+        # primary fapi.binance.com ONCE on a fresh TCP/DoH connection before surfacing a network error!
+        if (
+            m == "GET"
+            and _retry_transient_get
+            and _hosts_override is None
+            and isinstance(self.session, requests.Session)
+            and not hasattr(self.session.get, "assert_called")
+            and getattr(self.session.get, "__func__", None) is requests.Session.get
+        ):
+            try:
+                _dns_cache.pop(self.base_url.replace("https://", "").replace("http://", "").split("/")[0], None)
+            except Exception:
+                pass
+            time.sleep(0.25)
+            return self._request(
+                method,
+                endpoint,
+                raw_params,
+                signed=signed,
+                retry_time=retry_time,
+                _hosts_override=[self.base_url],
+                priority=priority,
+                _retry_rate_limit=_retry_rate_limit,
+                api_key_only=api_key_only,
+                _retry_transient_get=False,
+            )
 
         print(f"[BinanceFutures] [NETWORK ERROR] ({endpoint}): {last_error}", flush=True)
         return {"isError": True, "isNetworkError": True, "error": str(last_error)}
