@@ -2790,6 +2790,13 @@ class BinanceFuturesClient:
                     "binance_synced": False,
                 }
             locked_vault = self._get_locked_vault_usdt()
+            pv_exec_cfg = config.get("profit_vault") if isinstance(config.get("profit_vault"), dict) else {}
+            min_rem_exec = max(0.0, float(pv_exec_cfg.get("min_remaining_futures_usdt", 0.0) or 0.0))
+            if locked_vault < 1e17:
+                if pv_exec_cfg and (not bool(pv_exec_cfg.get("enabled", True))):
+                    locked_vault = 0.0
+                elif bool(pv_exec_cfg.get("auto_sweep_to_spot", False)) and min_rem_exec > 0 and avail_usdt < min_rem_exec:
+                    locked_vault = 0.0
             working_usdt = max(0.0, avail_usdt - locked_vault)
             if working_usdt < 0.30:
                 return {

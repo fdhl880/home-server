@@ -1496,7 +1496,7 @@ def record_position(signal: dict):
                 leverage = int(cfg.get("fixed_leverage", leverage) or leverage)
                 margin_type = str(cfg.get("margin_type", margin_type) or margin_type).upper()
                 state["active_gear"] = gear_status
-                if gear_status.get("vault_lock_fraction"):
+                if gear_status.get("vault_lock_fraction") is not None:
                     try:
                         _get_vault_instance().lock_fraction = float(gear_status["vault_lock_fraction"])
                     except Exception:
@@ -1551,7 +1551,9 @@ def record_position(signal: dict):
     # Prevent small-account virtual vault deadlock: if auto_sweep_to_spot is enabled and equity < min_remaining_futures_usdt ($10),
     # virtual vault cannot sweep and must not lock the account's working capital down to $0.
     effective_locked_vault = locked_vault_usdt
-    if bool(pv_cfg_entry.get("auto_sweep_to_spot", False)) and min_rem_entry > 0 and avail_usdt < min_rem_entry:
+    if pv_cfg_entry and (not bool(pv_cfg_entry.get("enabled", True))):
+        effective_locked_vault = 0.0
+    elif bool(pv_cfg_entry.get("auto_sweep_to_spot", False)) and min_rem_entry > 0 and avail_usdt < min_rem_entry:
         effective_locked_vault = 0.0
 
     working_usdt = max(0.0, avail_usdt - effective_locked_vault)
@@ -5738,7 +5740,14 @@ def _check_wallet_and_position_guard_impl():
         locked_vault_g = 0.0
     pv_cfg_g = cfg_g.get("profit_vault") if isinstance(cfg_g.get("profit_vault"), dict) else {}
     min_rem_g = max(0.0, float(pv_cfg_g.get("min_remaining_futures_usdt", 10.0) or 10.0))
-    eff_locked_vault_g = 0.0 if (bool(pv_cfg_g.get("auto_sweep_to_spot", False)) and min_rem_g > 0 and avail_usdt < min_rem_g) else locked_vault_g
+    eff_locked_vault_g = (
+        0.0
+        if (
+            (pv_cfg_g and (not bool(pv_cfg_g.get("enabled", True))))
+            or (bool(pv_cfg_g.get("auto_sweep_to_spot", False)) and min_rem_g > 0 and avail_usdt < min_rem_g)
+        )
+        else locked_vault_g
+    )
     working_usdt_g = max(0.0, avail_usdt - eff_locked_vault_g)
 
     should_pause = False
@@ -5762,7 +5771,7 @@ def _check_wallet_and_position_guard_impl():
             if gear_st_g.get("enabled"):
                 active_gear_g = gear_st_g
                 state["active_gear"] = gear_st_g
-                if gear_st_g.get("vault_lock_fraction"):
+                if gear_st_g.get("vault_lock_fraction") is not None:
                     try:
                         _get_vault_instance().lock_fraction = float(gear_st_g["vault_lock_fraction"])
                     except Exception:

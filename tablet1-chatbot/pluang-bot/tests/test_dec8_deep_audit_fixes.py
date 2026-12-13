@@ -563,18 +563,24 @@ class TestDec8DeepAuditFixes(unittest.TestCase):
         self.assertAlmostEqual(c_micro["all_in_balance_fraction"], 0.93)
         self.assertGreaterEqual(1.30 * c_micro["all_in_balance_fraction"] * c_micro["fixed_leverage"], 14.0)
 
-        # Verify full 5-stage progression: 12x -> 10x -> 8x -> G2(12x 5%) -> G3(8x 2.5%)
+        # Verify full 6-stage Kelly Peak progression:
+        # $0-$5: 12x (0% vault) -> $5-$25: 8x (0% vault) -> $25-$100: 7x (0% vault) -> $100-$600: 6x (0% vault)
+        # -> G2 ($600+): 12x 5% (35% vault ON) -> G3 ($6000+): 8x 2.5% (40% vault ON)
+        self.assertEqual(cfg["profit_vault"]["min_remaining_futures_usdt"], 600.0)
+        self.assertAlmostEqual(s_micro["vault_lock_fraction"], 0.0)
         expected = [
-            (30.0, "GEAR_1B_TURBO_SCALE", 10, "ALL_IN"),
-            (120.0, "GEAR_1C_TURBO_BRIDGE", 8, "ALL_IN"),
-            (650.0, "GEAR_2_CRUISE", 12, "RISK_FRACTIONAL"),
-            (6500.0, "GEAR_3_FORTRESS", 8, "RISK_FRACTIONAL"),
+            (7.30, "GEAR_1B_KELLY_PEAK", 8, "ALL_IN", 0.0),
+            (30.0, "GEAR_1C_KELLY_SCALE", 7, "ALL_IN", 0.0),
+            (120.0, "GEAR_1D_KELLY_BRIDGE", 6, "ALL_IN", 0.0),
+            (650.0, "GEAR_2_CRUISE", 12, "RISK_FRACTIONAL", 0.35),
+            (6500.0, "GEAR_3_FORTRESS", 8, "RISK_FRACTIONAL", 0.40),
         ]
-        for eq, code, lev, mode in expected:
+        for eq, code, lev, mode, vlock in expected:
             c_step, s_step = eng.apply_to_config(cfg, eq)
             self.assertEqual(s_step["code"], code)
             self.assertEqual(c_step["fixed_leverage"], lev)
             self.assertEqual(c_step["sizing_mode"], mode)
+            self.assertAlmostEqual(s_step["vault_lock_fraction"], vlock)
 
 
 if __name__ == "__main__":
