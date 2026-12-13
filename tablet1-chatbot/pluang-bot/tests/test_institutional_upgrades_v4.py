@@ -1357,11 +1357,12 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         self.assertEqual(live_cfg["sizing_mode"], "ALL_IN")
         self.assertEqual(live_cfg["maker_gtx_cycles"], 3)
         sn = live_cfg["sniper_75_mode"]
-        self.assertAlmostEqual(sn["stage0_be_trigger_r"], 1.00)
-        self.assertAlmostEqual(sn["tp1_lock_trigger_r"], 1.25)
-        self.assertAlmostEqual(sn["tp1_partial_close_pct"], 0.35)
-        self.assertAlmostEqual(sn["sl_lock_after_tp1_r"], 0.55)
-        self.assertAlmostEqual(sn["tp2_runner_target_r"], 2.25)
+        self.assertAlmostEqual(sn["stage0_be_trigger_r"], 1.50)
+        self.assertAlmostEqual(sn["tp1_lock_trigger_r"], 1.50)
+        self.assertAlmostEqual(sn["tp1_partial_close_pct"], 0.0)
+        self.assertAlmostEqual(sn["sl_lock_after_tp1_r"], 0.15)
+        self.assertAlmostEqual(sn["tp2_runner_target_r"], 2.50)
+        self.assertFalse(sn["r_trailing_enabled"])
 
         # 2) Macro Event Blackout (FOMC Dec 9 2026 19:00 UTC)
         fomc_pre_2h = datetime(2026, 12, 9, 17, 0, tzinfo=timezone.utc).timestamp()

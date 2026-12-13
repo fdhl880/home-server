@@ -123,9 +123,9 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         )
         self.assertEqual(res_aave["status"], "REJECTED", f"Gate 12b MUST block AAVE SHORT vs 4H STRONG_BULLISH: {res_aave}")
         self.assertIn("Counter-trend MTF SHORT", res_aave["final_reason"])
-        # Gate 8 ALSO capped the unreachable 3.14R TP2 (83.53) down to 2.25R (~84.70)!
-        self.assertGreater(res_aave["take_profit_2"], 84.50,
-                           f"Gate 8 must cap 3.14R TP2 (83.53) to 2.25R: got {res_aave['take_profit_2']}")
+        # Gate 8 ALSO capped the unreachable 3.14R TP2 (83.53) down to configured 2.50R (~84.375)!
+        self.assertGreater(res_aave["take_profit_2"], 84.20,
+                           f"Gate 8 must cap 3.14R TP2 (83.53) to 2.50R (~84.375): got {res_aave['take_profit_2']}")
 
         # Independently verify unconditional BTC 12H >= +2.0% blocks altcoin SHORT even when 4H is NEUTRAL!
         scan_btc12 = dict(scan_aave, h4_trend="NEUTRAL")
@@ -384,7 +384,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
                 picks_next_hr = at._technical_pre_filter(pool[:2], max_ai_coins=22, available_balance_usdt=100.0)
             self.assertEqual([c["pair"] for c in picks_next_hr], ["SOLUSDT", "ENAUSDT"], "Strict 1H dedup must auto-unlock on the next UTC hour!")
 
-            # 3) Verify run_full_scan_cycle uses max_ai_coins=22 when strict_quant_primary_only=True
+            # 3) Verify run_full_scan_cycle uses max_ai_coins=60 when strict_quant_primary_only=True
             captured_max = []
             def _capture_pf(cands, max_ai_coins=8, available_balance_usdt=None):
                 captured_max.append(max_ai_coins)
@@ -400,7 +400,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
                  patch.object(at, "_technical_pre_filter", side_effect=_capture_pf), \
                  patch.object(at, "get_binance_client", return_value=MagicMock()):
                 at.run_full_scan_cycle()
-            self.assertEqual(captured_max, [22], f"Strict quant mode must scan up to 22 liquid coins, got {captured_max}")
+            self.assertEqual(captured_max, [60], f"Strict quant mode must scan up to 60 liquid coins, got {captured_max}")
         finally:
             at._RECENT_REJECT_TS.clear()
             at._RECENT_REJECT_TS.update(orig_rej_ts)
@@ -515,6 +515,104 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertEqual(client._host_fail_count.get("https://fapi.binance.com"), 0)
         # fapi1 remains in cooldown so subsequent calls stay exclusively on healthy fapi.binance.com!
         self.assertEqual(client._get_candidate_hosts(), ["https://fapi.binance.com"])
+
+    def test_hedge_fund_v2_multi_horizon_strict_body_and_fast_60c_prescreen(self):
+        """
+        Regression tests for the 59-coin / 495,661-bar / 1,000,000-position Hedge-Fund V2 upgrade:
+        1) Strict reversal body blocks falling-knife red pinbar at Z20 <= -2.10, while strict green close triggers Z20_1H.
+        2) Multi-horizon Z72_1H triggers when 72H Z-score <= -2.30 (even if Z20 is mild) with strict bullish body.
+        3) `allow_legacy_wyckoff=False` suppresses negative-EV Wyckoff/S1_WICK triggers (matching live trading_config.json).
+        4) `_get_tp1_partial_frac()` preserves explicit `0.0` instead of coercing to `0.35`.
+        5) `_fast_screen_strict_quant_1h()` dedups idle coins, fails-open on fetch errors, and ranks simultaneous triggers
+           DESCENDING by statistical conviction + liquidity (not alphabetical order!).
+        """
+        import auto_trader as at
+        import config_schema
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+
+        # 1) Live config locks Hedge-Fund V2 parameters
+        live_cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
+        self.assertEqual(live_cfg["min_prefilter_volume_usd"], 20_000_000)
+        self.assertFalse(live_cfg["enable_wyckoff_s1_primary"])
+        self.assertFalse(live_cfg["enable_s3_momentum_primary"])
+        self.assertEqual(at._get_tp1_partial_frac(live_cfg, default=0.35), 0.0)
+        self.assertAlmostEqual(live_cfg["sniper_75_mode"]["tp2_runner_target_r"], 2.50)
+        self.assertAlmostEqual(live_cfg["sniper_75_mode"]["stage0_be_trigger_r"], 1.50)
+        self.assertFalse(live_cfg["sniper_75_mode"]["r_trailing_enabled"])
+
+        # 2) Strict reversal body rejects red falling-knife pinbar at Z20 <= -2.10, accepts green reversal close!
+        kl_base = []
+        px = 100.0
+        for i in range(210):
+            px += 0.15
+            kl_base.append([i * 3600000, px - 0.1, px + 0.3, px - 0.3, px, 1000.0])
+        for j in range(3):
+            px -= 1.8
+            kl_base.append([(210 + j) * 3600000, px + 1.5, px + 1.6, px - 0.4, px, 1800.0])
+        # Red lower-wick pinbar (close < open!) -> MUST NOT trigger S4!
+        kl_red_knife = kl_base + [[213 * 3600000, px + 0.1, px + 0.2, px - 1.4, px - 0.05, 2200.0]]
+        qp_red = evaluate_quant_primary_signals(kl_red_knife, htf_trend="BULLISH", allow_legacy_wyckoff=False, allow_s3_momentum=False)
+        self.assertFalse(qp_red["triggered"], f"Red falling-knife pinbar must NOT trigger S4 V2: {qp_red}")
+
+        # Strict green reversal close (close > open) -> MUST trigger S4 Z20_1H with signal_strength_score > 10!
+        kl_green = kl_base + [[213 * 3600000, px - 0.6, px + 0.4, px - 0.9, px + 0.2, 2200.0]]
+        qp_green = evaluate_quant_primary_signals(kl_green, htf_trend="BULLISH", allow_legacy_wyckoff=False, allow_s3_momentum=False)
+        self.assertTrue(qp_green["triggered"], f"Strict green close at Z20<=-2.10 must trigger: {qp_green}")
+        self.assertEqual(qp_green["s4_trigger_horizon"], "Z20_1H")
+        self.assertGreater(qp_green["signal_strength_score"], 10.0)
+
+        # 3) Legacy Wyckoff Upthrust is cleanly suppressed when allow_legacy_wyckoff=False!
+        kl_wy = []
+        p_wy = 140.0
+        for i in range(190):
+            p_wy -= 0.20
+            kl_wy.append([i * 3600000, p_wy + 0.2, p_wy + 0.5, p_wy - 0.5, p_wy, 1000.0])
+        for i in range(190, 210):
+            c_i = 100.4 if (i % 2 == 0) else 101.6
+            kl_wy.append([i * 3600000, 101.0, 102.0, 100.0, c_i, 1000.0])
+        kl_wy.append([210 * 3600000, 101.8, 102.8, 100.9, 101.1, 2200.0])
+        qp_wy_off = evaluate_quant_primary_signals(kl_wy, htf_trend="BEARISH", h4_trend="BEARISH", allow_legacy_wyckoff=False)
+        self.assertFalse(qp_wy_off["triggered"], f"Wyckoff must be suppressed when allow_legacy_wyckoff=False: {qp_wy_off}")
+
+        # 4) Fast parallel 1H pre-screen: dedups idle coin, fails-open on None, ranks strong trigger BEFORE weak trigger!
+        orig_hr = dict(at._STRICT_NO_TRIGGER_HOUR)
+        try:
+            at._STRICT_NO_TRIGGER_HOUR.clear()
+            kl_idle = {
+                "opens": [100.0] * 100, "highs": [101.0] * 100, "lows": [99.0] * 100,
+                "closes": [100.0 + (0.1 if i % 2 else -0.1) for i in range(100)], "volumes": [1000.0] * 100,
+            }
+            kl_trig_dict = {
+                "opens": [r[1] for r in kl_green], "highs": [r[2] for r in kl_green],
+                "lows": [r[3] for r in kl_green], "closes": [r[4] for r in kl_green],
+                "volumes": [r[5] for r in kl_green],
+            }
+            # Make SOLUSDT stronger volume than AAAUSDT (which comes earlier alphabetically!)
+            scan_in = [
+                {"pair": "AAAUSDT", "symbol": "AAA-USD", "volume_24h_usd": 25_000_000, "price_change_24h_pct": -3.0},
+                {"pair": "IDLEUSDT", "symbol": "IDLE-USD", "volume_24h_usd": 50_000_000, "price_change_24h_pct": 0.2},
+                {"pair": "SOLUSDT", "symbol": "SOL-USD", "volume_24h_usd": 900_000_000, "price_change_24h_pct": -4.0},
+                {"pair": "GLITCHUSDT", "symbol": "GLITCH-USD", "volume_24h_usd": 40_000_000, "price_change_24h_pct": 1.0},
+            ]
+            def _mock_kl(pair, **kw):
+                if pair in ("AAAUSDT", "SOLUSDT"):
+                    return kl_trig_dict
+                if pair == "IDLEUSDT":
+                    return kl_idle
+                return None
+
+            with patch("market_data.get_binance_klines", side_effect=_mock_kl), \
+                 patch("auto_trader.time.time", return_value=500_000 * 3600.0 + 300.0):
+                out_list = at._fast_screen_strict_quant_1h(scan_in, live_cfg)
+
+            out_pairs = [c["pair"] for c in out_list]
+            self.assertEqual(out_pairs, ["SOLUSDT", "AAAUSDT", "GLITCHUSDT"],
+                             f"Must rank SOLUSDT (higher liq+score) ahead of AAAUSDT, fail-open GLITCHUSDT, and skip IDLEUSDT: {out_pairs}")
+            self.assertIn("IDLEUSDT", at._STRICT_NO_TRIGGER_HOUR, "Idle coin must be deduped for current UTC 1H bar")
+            self.assertNotIn("SOLUSDT", at._STRICT_NO_TRIGGER_HOUR)
+        finally:
+            at._STRICT_NO_TRIGGER_HOUR.clear()
+            at._STRICT_NO_TRIGGER_HOUR.update(orig_hr)
 
 
 if __name__ == "__main__":

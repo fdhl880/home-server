@@ -2223,8 +2223,10 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
                 change_24h_pct=_chg24_qp,
                 min_sl_pct=float(_cfg_qp.get("min_sl_pct", 0.90) or 0.90),
                 max_sl_pct=float(_cfg_qp.get("max_sl_pct", 1.50) or 1.50),
-                tp1_r=float(_sn_qp.get("tp1_lock_trigger_r", 1.25) or 1.25),
-                tp2_r=float(_sn_qp.get("tp2_runner_target_r", 2.25) or 2.25),
+                tp1_r=float(_sn_qp.get("tp1_lock_trigger_r", 1.50) or 1.50),
+                tp2_r=float(_sn_qp.get("tp2_runner_target_r", 2.50) or 2.50),
+                allow_legacy_wyckoff=bool(_cfg_qp.get("enable_wyckoff_s1_primary", False)),
+                allow_s3_momentum=bool(_cfg_qp.get("enable_s3_momentum_primary", False)),
             )
             if quant_primary.get("triggered") and quant_primary.get("direction") in ("LONG", "SHORT"):
                 math_dir = str(quant_primary["direction"]).upper()
@@ -4531,8 +4533,9 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                 "confluences": [],
                 "probability_pct": 50,
                 "explanation_id": (
-                    f"Strict Quant Primary Meta-Labeling: belum ada trigger S4/Wyckoff/S3 pada candle 1H closed "
-                    f"(Z20={_qp_pre_l2.get('z_score_20_1h')}, DistEMA20={_qp_pre_l2.get('dist_ema20_atr')}xATR)."
+                    f"Strict Quant Primary Meta-Labeling: belum ada trigger S4(Z20/Z72/4H) pada candle 1H closed "
+                    f"(Z20={_qp_pre_l2.get('z_score_20_1h')}, Z72={_qp_pre_l2.get('z_score_72_1h')}, "
+                    f"4H_Z20={_qp_pre_l2.get('z_score_20_4h')}, DistEMA20={_qp_pre_l2.get('dist_ema20_atr')}xATR)."
                 ),
             }
         else:
@@ -4784,11 +4787,11 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                         and _qp_pre_g13.get("is_reversion_setup")
                         and str(_qp_pre_g13.get("direction", "")).upper() == _fc_dir
                     ):
-                        # Calibration fix (240D causal audit, n=256): verified S4/Wyckoff reach TP1(1.25R) before SL only
-                        # 49.6% of the time (random-walk baseline 44.4%); edge comes from the 2.25R runner payoff.
-                        # The drift model maps p_math=58 -> FPT~48, so a flat 58% FPT floor demands p_math~80 and is
-                        # structurally unreachable. Use a break-even-based floor (baseline + margin) for reversion triggers.
-                        fpt_min_p = min(fpt_min_p, float(sniper_cfg.get("min_first_passage_pct_reversion", 46.0) or 46.0))
+                        # Calibration fix (59-coin / 495k-bar causal audit): at BE/TP1 = 1.50R, random-walk
+                        # baseline is 40.0% (at 1.25R it is 44.4%); edge comes from the clean 2.50R runner payoff.
+                        # The drift model maps p_math=58 -> FPT~44 at 1.50R, so a flat 58% FPT floor is
+                        # structurally unreachable. Use a positive-drift floor above baseline for reversion triggers.
+                        fpt_min_p = min(fpt_min_p, float(sniper_cfg.get("min_first_passage_pct_reversion", 42.0) or 42.0))
                     if _p_tp1_sl < fpt_min_p:
                         _veto_reasons.append(f"First-Passage P(TP1<SL) {_p_tp1_sl:.1f}% < {fpt_min_p:.0f}%")
                     _q_ref_g13 = (

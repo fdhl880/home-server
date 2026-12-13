@@ -27,9 +27,11 @@
   "maker_gtx_cycles": 3,
   "maker_gtx_poll_sec": 1.25,
   "maker_max_spread_bps_for_taker_fallback": 10.0,
-  "min_prefilter_volume_usd": 70000000,
+  "min_prefilter_volume_usd": 20000000,
   "cooldown_fallback_enabled": false,
   "strict_quant_primary_only": true,
+  "enable_wyckoff_s1_primary": false,
+  "enable_s3_momentum_primary": false,
   "micro_account_equity_threshold_usdt": 25.0,
   "require_tp1_notional_feasible_on_micro": true,
   "micro_symbol_blacklist": ["ETHUSDT", "ADAUSDT", "XRPUSDT", "DOGEUSDT"],
@@ -45,17 +47,19 @@
     "min_math_pct": 58.0,
     "min_hybrid_pct": 65.0,
     "min_first_passage_pct": 58.0,
+    "min_first_passage_pct_reversion": 42.0,
     "require_singleton_win": false,
     "conformal_alpha_target": 0.18,
-    "stage0_be_trigger_r": 1.00,
-    "tp1_lock_trigger_r": 1.25,
-    "tp1_partial_close_pct": 0.35,
-    "sl_lock_after_tp1_r": 0.55,
-    "tp2_runner_target_r": 2.25,
+    "stage0_be_trigger_r": 1.50,
+    "tp1_lock_trigger_r": 1.50,
+    "tp1_partial_close_pct": 0.0,
+    "sl_lock_after_tp1_r": 0.15,
+    "tp2_runner_target_r": 2.50,
+    "r_trailing_enabled": false,
     "early_invalidation_enabled": true,
     "early_invalidation_max_loss_r": 0.75,
     "ai_sentinel_active_defense": true,
-    "stagnant_cut_hours": 12.0
+    "stagnant_cut_hours": 48.0
   },
   "macro_event_blackout": {
     "enabled": true,
@@ -87,7 +91,7 @@
         "risk_pct": 5.0,
         "vault_lock_fraction": 0.35,
         "majors_only": false,
-        "min_prefilter_volume_usd": 70000000
+        "min_prefilter_volume_usd": 20000000
       },
       {
         "gear": 2,
@@ -102,7 +106,7 @@
         "risk_pct": 5.0,
         "vault_lock_fraction": 0.35,
         "majors_only": false,
-        "min_prefilter_volume_usd": 70000000
+        "min_prefilter_volume_usd": 20000000
       },
       {
         "gear": 3,
@@ -117,7 +121,7 @@
         "risk_pct": 5.0,
         "vault_lock_fraction": 0.35,
         "majors_only": false,
-        "min_prefilter_volume_usd": 100000000
+        "min_prefilter_volume_usd": 30000000
       },
       {
         "gear": 4,

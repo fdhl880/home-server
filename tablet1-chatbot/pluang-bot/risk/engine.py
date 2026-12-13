@@ -60,12 +60,12 @@ DEFAULT_RISK_CONFIG: Dict[str, Any] = {
         "enabled": True,
         "min_calibrated_p_tp1": 0.76,
         "conformal_alpha_target": 0.18,
-        # Synced with live trading_config.json Sniper payoff (anti-choke: never 0.55R/65% legacy)
-        "stage0_be_trigger_r": 1.00,
-        "tp1_lock_trigger_r": 1.25,
-        "tp1_partial_close_pct": 0.35,
-        "sl_lock_after_tp1_r": 0.55,
-        "tp2_runner_target_r": 2.25,
+        # Synced with live trading_config.json Hedge-Fund V2 payoff (BE +0.15R @ 1.50R -> Clean Maker TP 2.50R)
+        "stage0_be_trigger_r": 1.50,
+        "tp1_lock_trigger_r": 1.50,
+        "tp1_partial_close_pct": 0.0,
+        "sl_lock_after_tp1_r": 0.15,
+        "tp2_runner_target_r": 2.50,
         "early_invalidation_max_loss_r": 0.75,
     },
 }
