@@ -614,6 +614,16 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
             at._STRICT_NO_TRIGGER_HOUR.clear()
             at._STRICT_NO_TRIGGER_HOUR.update(orig_hr)
 
+        # 5) Regression for Dec-13 ARBUSDT live forensic catch: explicit fraction=0.0 MUST NEVER coerce to 0.65!
+        from binance_futures import BinanceFuturesClient
+        bf_c = BinanceFuturesClient(api_key="k", api_secret="s", testnet=True)
+        with patch.object(bf_c, "get_positions", return_value=[{"symbol": "ARBUSDT", "position_amount": 474.3, "direction": "SHORT", "mark_price": 0.0985}]), \
+             patch.object(bf_c, "get_symbol_filters", return_value={"minNotional": 5.0, "minQty": 0.1, "stepSize": 0.1}), \
+             patch.object(bf_c, "close_position", side_effect=AssertionError("Must NOT close when fraction=0.0!")):
+            pc_zero = bf_c.partial_close_position("ARBUSDT", "SHORT", fraction=0.0)
+        self.assertFalse(pc_zero["partial_closed"])
+        self.assertEqual(pc_zero["status"], "SKIPPED_ZERO_FRACTION")
+
 
 if __name__ == "__main__":
     unittest.main()

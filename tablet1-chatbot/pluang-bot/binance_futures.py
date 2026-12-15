@@ -2132,7 +2132,16 @@ class BinanceFuturesClient:
             min_notional = float(rules.get("minNotional", 5.0))
             min_qty = float(rules.get("marketMinQty") or rules.get("minQty", 0.001))
 
-            frac = max(0.10, min(0.85, float(fraction or 0.65)))
+            if fraction is not None and float(fraction) <= 0.0:
+                return {
+                    "status": "SKIPPED_ZERO_FRACTION",
+                    "partial_closed": False,
+                    "symbol": sym,
+                    "total_qty": total_qty,
+                    "partial_qty": 0.0,
+                    "remaining_qty": total_qty,
+                }
+            frac = max(0.10, min(0.85, float(0.65 if fraction is None else fraction)))
             partial_qty = self._format_qty_compat(sym, total_qty * frac, order_type="MARKET")
             rem_qty = max(0.0, total_qty - partial_qty)
             partial_notional = partial_qty * mark_px
@@ -2336,7 +2345,17 @@ class BinanceFuturesClient:
             min_notional = float(rules.get("minNotional", 5.0))
             min_qty = float(rules.get("minQty", 0.001))
             prec = int(rules.get("quantityPrecision", 3))
-            frac = max(0.10, min(0.85, float(fraction or 0.65)))
+            if fraction is not None and float(fraction) <= 0.0:
+                return {
+                    "status": "SKIPPED_ZERO_FRACTION",
+                    "placed": False,
+                    "partial_closed": False,
+                    "symbol": sym,
+                    "total_qty": total_qty,
+                    "partial_qty": 0.0,
+                    "remaining_qty": total_qty,
+                }
+            frac = max(0.10, min(0.85, float(0.65 if fraction is None else fraction)))
 
             partial_qty = self._format_qty_compat(sym, total_qty * frac, order_type="LIMIT")
             rem_qty = max(0.0, total_qty - partial_qty)

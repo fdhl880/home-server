@@ -4921,7 +4921,7 @@ def _monitor_and_update_positions_impl():
                         # Consume blocked/uncorroborated verdict immediately so a stale verdict NEVER fires later!
                         pos["last_sentinel_action_ts"] = s_verd_ts
                         pos["last_sentinel_action"] = "HOLD_FLOOR_BLOCKED"
-                elif s_act == "TAKE_PARTIAL" and r_multiple_curr >= tp1_trig_r and not pos.get("tp1_partial_closed") and is_binance_pos and bn_client:
+                elif s_act == "TAKE_PARTIAL" and tp1_partial_frac > 0 and r_multiple_curr >= tp1_trig_r and not pos.get("tp1_partial_closed") and is_binance_pos and bn_client:
                     pos["last_sentinel_action_ts"] = s_verd_ts
                     pos["last_sentinel_action"] = "TAKE_PARTIAL"
                     try:
