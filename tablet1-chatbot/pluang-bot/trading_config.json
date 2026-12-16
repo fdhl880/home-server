@@ -34,7 +34,7 @@
   "enable_s3_momentum_primary": false,
   "micro_account_equity_threshold_usdt": 25.0,
   "require_tp1_notional_feasible_on_micro": true,
-  "micro_symbol_blacklist": ["ETHUSDT", "ADAUSDT", "XRPUSDT", "DOGEUSDT"],
+  "micro_symbol_blacklist": ["ADAUSDT"],
   "committee_enabled": true,
   "ai_manages_execution": true,
   "ai_manages_leverage": false,

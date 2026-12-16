@@ -552,8 +552,9 @@ class TestDec8DeepAuditFixes(unittest.TestCase):
         self.assertEqual(pl_cfg["max_leverage"], 12)
         self.assertEqual(cfg["fixed_leverage"], 12)
         self.assertAlmostEqual(cfg["max_sl_pct"], 1.50, places=2)
-        for bad_sym in ("ETHUSDT", "ADAUSDT", "XRPUSDT", "DOGEUSDT"):
-            self.assertIn(bad_sym, cfg["micro_symbol_blacklist"])
+        self.assertIn("ADAUSDT", cfg["micro_symbol_blacklist"])
+        for unlocked_major in ("ETHUSDT", "XRPUSDT", "DOGEUSDT"):
+            self.assertNotIn(unlocked_major, cfg["micro_symbol_blacklist"])
 
         eng = AutoGearShiftEngine(gears=cfg["auto_gear_system"]["gears"], persist=False)
         # Verify $1.30 micro equity sits cleanly in GEAR_1A_TURBO_KELLY (12x ALL_IN 93% -> $14.51 notional >= $5 minNotional!)
