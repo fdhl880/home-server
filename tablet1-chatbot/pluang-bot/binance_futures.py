@@ -152,6 +152,8 @@ class BinanceFuturesClient:
         self.recv_window = 5000
         self._time_sync_interval_sec = 600.0
         self._last_time_sync_ts = None
+        self._time_sync_safety_skew_ms = 200
+        self._time_sync_lock = threading.Lock()
 
         # B-13: IP Weight & 429/418 Rate-Limit Governor
         self._weight_limit_1m = 2400
@@ -373,21 +375,72 @@ class BinanceFuturesClient:
     round_price = format_price
 
     def _sync_server_time(self):
-        """Synchronize local timestamp offset with Binance server time to eliminate -1021 recvWindow errors."""
-        for ep in self._get_candidate_hosts():
-            try:
-                r = self.session.get(f"{ep}/fapi/v1/time", timeout=(self._connect_timeout, 5.0))
-                st = r.json().get("serverTime")
-                if st:
-                    self.time_offset = int(st - (time.time() * 1000))
-                    self._last_time_sync_ts = time.time()
-                    return self.time_offset
-            except Exception as exc:
-                logger.warning("Server time sync failed via %s: %s", ep, exc)
-                continue
-        self.time_offset = 0
-        self._last_time_sync_ts = time.time()
-        return 0
+        """Synchronize local timestamp offset with Binance server time using NTP midpoint compensation.
+
+        Hardened for Termux/mobile networks:
+        - Always tries primary `self.base_url` first (even if in host cooldown) so retired backup hosts
+          never mask a reachable primary clock endpoint.
+        - Uses `(t0 + t1) / 2` RTT midpoint minus a small safety skew (default 200ms) so signed
+          timestamps never overshoot Binance's strict `+1000ms` future tolerance.
+        - If the first sample hits a slow cold TLS handshake (>800ms), takes one warm-socket sample.
+        - Never wipes a previously valid `self.time_offset` to 0 on transient network failure; instead
+          preserves the previous offset and retries in 30s.
+        """
+        lock = getattr(self, "_time_sync_lock", None)
+
+        def _do_sync():
+            ordered_hosts = []
+            primary = getattr(self, "base_url", None)
+            if primary:
+                ordered_hosts.append(primary)
+            for ep in self._get_candidate_hosts():
+                if ep not in ordered_hosts:
+                    ordered_hosts.append(ep)
+            for ep in getattr(self, "endpoints", []) or []:
+                if ep not in ordered_hosts:
+                    ordered_hosts.append(ep)
+
+            safety_skew = int(getattr(self, "_time_sync_safety_skew_ms", 200) or 0)
+            for ep in ordered_hosts:
+                try:
+                    t0_ms = time.time() * 1000.0
+                    r = self.session.get(f"{ep}/fapi/v1/time", timeout=(self._connect_timeout, 5.0))
+                    t1_ms = time.time() * 1000.0
+                    st = r.json().get("serverTime")
+                    if st:
+                        rtt_ms = max(0.0, t1_ms - t0_ms)
+                        if rtt_ms > 800.0:
+                            try:
+                                t0_b = time.time() * 1000.0
+                                r2 = self.session.get(f"{ep}/fapi/v1/time", timeout=(self._connect_timeout, 4.0))
+                                t1_b = time.time() * 1000.0
+                                st2 = r2.json().get("serverTime")
+                                if st2 and max(0.0, t1_b - t0_b) < rtt_ms:
+                                    st, t0_ms, t1_ms = st2, t0_b, t1_b
+                            except Exception:
+                                pass
+                        midpoint_ms = (t0_ms + t1_ms) / 2.0
+                        self.time_offset = int(round(float(st) - midpoint_ms)) - safety_skew
+                        self._last_time_sync_ts = time.time()
+                        return self.time_offset
+                except Exception as exc:
+                    logger.warning("Server time sync failed via %s: %s", ep, exc)
+                    continue
+
+            interval = float(getattr(self, "_time_sync_interval_sec", 600.0))
+            retry_backdate = max(0.0, interval - 30.0)
+            prev_offset = getattr(self, "time_offset", None)
+            if prev_offset is not None:
+                self._last_time_sync_ts = time.time() - retry_backdate
+                return int(prev_offset)
+            self.time_offset = 0
+            self._last_time_sync_ts = time.time() - retry_backdate
+            return 0
+
+        if lock is not None:
+            with lock:
+                return _do_sync()
+        return _do_sync()
 
     sync_time = _sync_server_time
 
@@ -793,14 +846,12 @@ class BinanceFuturesClient:
         if signed:
             if not self.api_key or not self.api_secret:
                 raise ValueError("Binance API Key and Secret are required for private endpoints!")
-            req_params = self._sign(raw_params)
         else:
             if api_key_only:
                 if not self.api_key:
                     raise ValueError("Binance API Key is required for USER_STREAM endpoints!")
                 if "X-MBX-APIKEY" not in self.session.headers:
                     self.session.headers["X-MBX-APIKEY"] = self.api_key
-            req_params = raw_params
 
         last_error = None
         timeout_tuple = (self._connect_timeout, self._read_timeout)
@@ -808,6 +859,8 @@ class BinanceFuturesClient:
 
         for base in hosts:
             url = f"{base}{endpoint}"
+            # Sign fresh per host attempt so failover after a slow/timed-out host never sends a stale timestamp
+            req_params = self._sign(raw_params) if signed else raw_params
             try:
                 if m == "GET":
                     resp = self.session.get(url, params=req_params, timeout=timeout_tuple)
@@ -903,12 +956,18 @@ class BinanceFuturesClient:
                     if err_code == -1003:
                         return self._handle_rate_limit_response(status_int, err_code, resp_headers, str(err_msg), endpoint)
                     if err_code == -1021 and retry_time:
-                        print("[BinanceFutures] 🔄 -1021 Timestamp error detected. Resyncing server clock and retrying...", flush=True)
-                        self._sync_server_time()
+                        new_offset = self._sync_server_time()
+                        print(
+                            f"[BinanceFutures] 🔄 -1021 Timestamp error detected ({err_msg}). "
+                            f"Resyncing server clock (offset={int(new_offset):+d}ms) and retrying...",
+                            flush=True,
+                        )
+                        retry_params = dict(raw_params)
+                        retry_params["recvWindow"] = max(int(retry_params.get("recvWindow") or 0), 10000)
                         return self._request(
                             method,
                             endpoint,
-                            raw_params,
+                            retry_params,
                             signed=signed,
                             retry_time=False,
                             _hosts_override=_hosts_override,

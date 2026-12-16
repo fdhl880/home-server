@@ -242,6 +242,72 @@ class TestC3ClockResyncAndC4HedgeSafety(unittest.TestCase):
             c._sign({"symbol": "SOLUSDT"})
             self.assertEqual(mock_sync.call_count, 1)
 
+    def test_c3_ntp_midpoint_preserves_offset_and_resigns_on_failover_and_1021_retry(self):
+        """Hardened -1021 defense: NTP midpoint, preserve valid offset on outage, fresh sign per host, 10s retry recvWindow."""
+        from binance_futures import BinanceFuturesClient
+
+        c = BinanceFuturesClient(api_key="k", api_secret="s")
+
+        # 1. NTP midpoint compensation with 200ms safety skew:
+        # t0=1000.0s (1,000,000ms), t1=1000.4s (1,000,400ms) -> midpoint=1,000,200ms.
+        # serverTime=1,002,200ms -> true offset=+2000ms -> minus 200ms skew = +1800ms.
+        resp_ok = MagicMock(status_code=200)
+        resp_ok.json.return_value = {"serverTime": 1_002_200}
+        now_box = {"t": 1000.0}
+
+        def fake_time_get(url, timeout=None):
+            now_box["t"] += 0.4
+            return resp_ok
+
+        with patch.object(c.session, "get", side_effect=fake_time_get), \
+             patch("binance_futures.time.time", side_effect=lambda: now_box["t"]):
+            off = c._sync_server_time()
+        self.assertEqual(off, 1800)
+        self.assertEqual(c.time_offset, 1800)
+
+        # 2. Transient network outage during resync MUST preserve previous valid offset (+1800ms) instead of wiping to 0!
+        with patch.object(c.session, "get", side_effect=RuntimeError("mobile_wifi_hiccup")), \
+             patch("binance_futures.time.time", return_value=2000.0):
+            off_after_fail = c._sync_server_time()
+        self.assertEqual(off_after_fail, 1800)
+        self.assertEqual(c.time_offset, 1800)
+        # Next retry scheduled in ~30s (not 600s)
+        self.assertAlmostEqual(2000.0 - c._last_time_sync_ts, 570.0, places=1)
+
+        # 3. Host failover re-signs fresh timestamp per host attempt + -1021 retry bumps recvWindow to 10000
+        seen_calls = []
+        resp_1021 = MagicMock(status_code=400, headers={})
+        resp_1021.json.return_value = {"code": -1021, "msg": "Timestamp for this request is outside of the recvWindow."}
+        resp_final = MagicMock(status_code=200, headers={})
+        resp_final.json.return_value = {"ok": True}
+
+        call_idx = {"n": 0}
+        clock = {"t": 3000.0}
+
+        def fake_get(url, params=None, timeout=None):
+            call_idx["n"] += 1
+            seen_calls.append((url, dict(params or {})))
+            if call_idx["n"] == 1:
+                clock["t"] += 4.5  # simulate host #1 stalling 4.5s then failing
+                raise TimeoutError("host1_timeout")
+            if call_idx["n"] == 2:
+                return resp_1021
+            return resp_final
+
+        c._last_time_sync_ts = 2999.0
+        with patch.object(c.session, "get", side_effect=fake_get), \
+             patch.object(c, "_sync_server_time", return_value=1750) as mock_resync, \
+             patch("binance_futures.time.time", side_effect=lambda: clock["t"]):
+            out = c._request("GET", "/fapi/v2/balance", {}, signed=True, _hosts_override=["https://h1", "https://h2"])
+
+        self.assertEqual(out, {"ok": True})
+        self.assertEqual(mock_resync.call_count, 1)
+        # Host #2 got a FRESH timestamp (+4500ms newer than host #1), NOT host #1's stale timestamp!
+        self.assertGreater(seen_calls[1][1]["timestamp"], seen_calls[0][1]["timestamp"])
+        # Recovery retry after -1021 used widened recvWindow=10000
+        self.assertEqual(seen_calls[0][1]["recvWindow"], 5000)
+        self.assertEqual(seen_calls[2][1]["recvWindow"], 10000)
+
     def test_c4_hedge_mode_rejects_new_entry_and_fixes_reduce_only_position_side(self):
         """C-4: Hedge mode blocks execute_full_trade & omits reduceOnly when positionSide is set."""
         from binance_futures import BinanceFuturesClient
