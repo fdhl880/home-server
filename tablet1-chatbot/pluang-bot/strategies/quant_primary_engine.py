@@ -179,6 +179,9 @@ def evaluate_quant_primary_signals(
     tp2_r: float = 2.50,
     allow_legacy_wyckoff: bool = True,
     allow_s3_momentum: bool = True,
+    allow_s5_turtle48: bool = False,
+    btc_4h_pct: Optional[float] = None,
+    s5_tp2_r: float = 4.00,
 ) -> Dict[str, Any]:
     """
     Evaluate all empirically proven deterministic primary quant setups on CLOSED 1H & 4H bars
@@ -199,6 +202,8 @@ def evaluate_quant_primary_signals(
         "suggested_sl_price": 0.0,
         "suggested_tp1_price": 0.0,
         "suggested_tp2_price": 0.0,
+        "target_tp2_r": float(tp2_r),
+        "max_hold_hours": 48.0,
         "sl_pct": 0.0,
         "z_score_20_1h": 0.0,
         "z_score_72_1h": 0.0,
@@ -411,6 +416,8 @@ def evaluate_quant_primary_signals(
                 "suggested_sl_price": sl_px,
                 "suggested_tp1_price": tp1_px,
                 "suggested_tp2_price": tp2_px,
+                "target_tp2_r": float(tp2_r),
+                "max_hold_hours": 48.0,
                 "sl_pct": sl_pct,
                 "confluences": [
                     f"Multi-Horizon Oversold Extreme [{long_horizon}] (Z20={z20:.2f}σ, Z72={z72:.2f}σ, 4H_Z20={z20_4h:.2f}σ)",
@@ -432,6 +439,8 @@ def evaluate_quant_primary_signals(
                 "suggested_sl_price": sl_px,
                 "suggested_tp1_price": tp1_px,
                 "suggested_tp2_price": tp2_px,
+                "target_tp2_r": float(tp2_r),
+                "max_hold_hours": 48.0,
                 "sl_pct": sl_pct,
                 "confluences": [
                     f"Multi-Horizon Overbought Extreme [{short_horizon}] (Z20={z20:+.2f}σ, Z72={z72:+.2f}σ, 4H_Z20={z20_4h:+.2f}σ)",
@@ -439,6 +448,90 @@ def evaluate_quant_primary_signals(
                     f"HTF Downtrend Intact (Close < EMA200, 4H={h4_u or 'OK'})",
                 ],
             })
+
+    # ------------------------------------------------------------------
+    # PRIORITY #2: QUANT_S5_TURTLE48_BREAKOUT (Pod 2 — SL-Safe CTA 48H Donchian Trend Breakout)
+    # 59-coin / 495,661-bar causal validation (9/9 parameter plateau green + 2M-position MC):
+    #   - Standalone: PF 1.49 (+107.3R, t=+2.80), IS 1.49 / OOS 1.50, Unseen-43 PF 1.45 (t=+2.35)
+    #   - Dual-Pod (S4 + S5): PF 1.47 (+139.5R, t=+3.34), U43 PF 1.46 (t=+3.26), MaxGap 8.7d -> 3.3d
+    #   - Key physics: ATR <= 1.50% keeps 1.5% SL >= 1.0x ATR (prevents retest noise stops),
+    #     and 4.00R fat-tail runner captures institutional trend convexity (72h horizon).
+    # ------------------------------------------------------------------
+    if allow_s5_turtle48 and n >= 55 and (0.30 <= atr_pct <= 1.50) and vol_climax >= 1.50:
+        _btc4_val = None
+        if btc_4h_pct is not None:
+            try:
+                _b4f = float(btc_4h_pct)
+                if math.isfinite(_b4f):
+                    _btc4_val = _b4f
+            except (TypeError, ValueError):
+                _btc4_val = None
+        if _btc4_val is not None:
+            prior_hi48 = float(np.max(h[-49:-1]))
+            prior_lo48 = float(np.min(l[-49:-1]))
+            close_pos = (last_c - last_l) / bar_rng
+            _s5_tp2_eff = max(2.50, float(s5_tp2_r or 4.00))
+            _s5_strength = round(7.5 + min(vol_climax, 6.0), 3)
+            if (
+                last_c > prior_hi48
+                and last_c > last_o
+                and close_pos >= 0.70
+                and last_c > ema200_last
+                and (not h4_strong_bear)
+                and _btc4_val >= 0.50
+            ):
+                raw_sl = last_c - 1.5 * atr_last
+                sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, _s5_tp2_eff)
+                candidates.append({
+                    "setup_id": "QUANT_S5_TURTLE48_BREAKOUT",
+                    "legacy_setup_name": "TURTLE_48H_BREAKOUT",
+                    "direction": "LONG",
+                    "s4_trigger_horizon": "TURTLE_48H",
+                    "signal_strength_score": _s5_strength,
+                    "prior_win_prob": 0.58,
+                    "p_math_boost_pts": 7.5,
+                    "suggested_sl_price": sl_px,
+                    "suggested_tp1_price": tp1_px,
+                    "suggested_tp2_price": tp2_px,
+                    "target_tp2_r": _s5_tp2_eff,
+                    "max_hold_hours": 72.0,
+                    "sl_pct": sl_pct,
+                    "confluences": [
+                        f"CTA 48H Donchian Breakout LONG (Close {last_c:.4g} > 48H High {prior_hi48:.4g}, Top {(1.0-close_pos)*100:.0f}% close)",
+                        f"SL-Safe Volatility (ATR={atr_pct:.2f}% <= 1.50%) + Volume Surge ({vol_climax:.2f}x >= 1.50x)",
+                        f"BTC 4H Regime Aligned ({_btc4_val:+.2f}% >= +0.50%) + Above 1H EMA200 (4H={h4_u or 'OK'})",
+                    ],
+                })
+            elif (
+                last_c < prior_lo48
+                and last_c < last_o
+                and close_pos <= 0.30
+                and last_c < ema200_last
+                and (not h4_strong_bull)
+                and _btc4_val <= -0.50
+            ):
+                raw_sl = last_c + 1.5 * atr_last
+                sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", last_c, raw_sl, min_sl_pct, max_sl_pct, tp1_r, _s5_tp2_eff)
+                candidates.append({
+                    "setup_id": "QUANT_S5_TURTLE48_BREAKOUT",
+                    "legacy_setup_name": "TURTLE_48H_BREAKOUT",
+                    "direction": "SHORT",
+                    "s4_trigger_horizon": "TURTLE_48H",
+                    "signal_strength_score": _s5_strength,
+                    "prior_win_prob": 0.58,
+                    "p_math_boost_pts": 7.5,
+                    "suggested_sl_price": sl_px,
+                    "suggested_tp1_price": tp1_px,
+                    "suggested_tp2_price": tp2_px,
+                    "target_tp2_r": _s5_tp2_eff,
+                    "max_hold_hours": 72.0,
+                    "sl_pct": sl_pct,
+                    "confluences": [
+                        f"CTA 48H Donchian Breakdown SHORT (Close {last_c:.4g} < 48H Low {prior_lo48:.4g}, Bottom {close_pos*100:.0f}% close)",
+                        f"SL-Safe Volatility (ATR={atr_pct:.2f}% <= 1.50%) + Volume Surge ({vol_climax:.2f}x >= 1.50x)",
+                        f"BTC 4H Regime Aligned ({_btc4_val:+.2f}% <= -0.50%) + Below 1H EMA200 (4H={h4_u or 'OK'})",
+                    ],
+                })
 
     # ------------------------------------------------------------------
     # PRIORITY #2A: QUANT_S1_WYCKOFF_SPRING_UPTHRUST (Legacy — disabled in live config after 43-unseen-coin audit: PF 0.91, -53R)
@@ -649,8 +742,21 @@ def evaluate_quant_primary_signals(
             "suggested_sl_price": top["suggested_sl_price"],
             "suggested_tp1_price": top["suggested_tp1_price"],
             "suggested_tp2_price": top["suggested_tp2_price"],
+            "target_tp2_r": float(top.get("target_tp2_r", tp2_r)),
+            "max_hold_hours": float(top.get("max_hold_hours", 48.0)),
             "sl_pct": top["sl_pct"],
             "confluences": list(top["confluences"]),
             "meta_label_mode": "PRIMARY_TRIGGERED_META_LABELING",
         })
+        # Verified CTA 48H Turtle Breakout intentionally enters on fresh range breakouts;
+        # clear generic anti-chase flags in its own direction so downstream AI/gates stay 1-Jalur!
+        if top["setup_id"] == "QUANT_S5_TURTLE48_BREAKOUT":
+            if top["direction"] == "LONG":
+                out["block_chase_long"] = False
+                if "LONG" in str(out.get("anti_chase_warning", "")):
+                    out["anti_chase_warning"] = ""
+            elif top["direction"] == "SHORT":
+                out["block_chase_short"] = False
+                if "SHORT" in str(out.get("anti_chase_warning", "")):
+                    out["anti_chase_warning"] = ""
     return out

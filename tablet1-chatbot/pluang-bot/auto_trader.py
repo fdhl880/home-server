@@ -5406,9 +5406,10 @@ def _monitor_and_update_positions_impl():
                         )
                     continue
 
-                # Rule 4 (Anti-Stuck Intraday Guard): >12 jam di zona mati [-5%, +3%], progress TP <15%, belum pernah sentuh +0.45R -> cut agar modal tidak nyangkut!
-                _raw_stag = (sniper_m or {}).get("stagnant_cut_hours")
-                _stag_hrs = float(_raw_stag) if _raw_stag is not None else 12.0
+                # Rule 4 (Anti-Stuck Intraday Guard): per-pod stagnant-cut horizon (48h for S4 reversion, 72h for S5 Turtle48)
+                _is_s5_pos_m = str(pos.get("quant_primary_id") or "").upper() == "QUANT_S5_TURTLE48_BREAKOUT"
+                _raw_stag = (sniper_m or {}).get("s5_stagnant_cut_hours") if _is_s5_pos_m else (sniper_m or {}).get("stagnant_cut_hours")
+                _stag_hrs = float(_raw_stag) if _raw_stag is not None else (72.0 if _is_s5_pos_m else 12.0)
                 if _stag_hrs > 0 and _hrs_open >= _stag_hrs and (-5.0 <= effective_pnl_pct <= 3.0) and _tp_progress < 15.0 and float(pos.get("max_r_reached") or 0.0) < 0.45:
                     # Non-urgent flat exit: attempt a brief Maker GTX reduceOnly close at top-of-book first to save 60% fees!
                     maker_stag_closed = False
@@ -6607,9 +6608,22 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
     max_sl = float((cfg or {}).get("max_sl_pct", 1.50) or 1.50)
     tp1_r = float(sn_cfg.get("tp1_lock_trigger_r", 1.50) or 1.50)
     tp2_r = float(sn_cfg.get("tp2_runner_target_r", 2.50) or 2.50)
+    s5_tp2_r = float(sn_cfg.get("s5_tp2_runner_target_r", 4.00) or 4.00)
     allow_wy = bool((cfg or {}).get("enable_wyckoff_s1_primary", False))
     allow_s3 = bool((cfg or {}).get("enable_s3_momentum_primary", False))
+    allow_s5 = bool((cfg or {}).get("enable_s5_turtle48_primary", False))
     rs_map = universe_rs_ranks if isinstance(universe_rs_ranks, dict) else {}
+
+    # Fetch live BTC 4H change ONCE before the 60-coin thread pool for S5 Turtle48 CTA Breakout regime alignment
+    btc_4h_pct_fs = None
+    if allow_s5:
+        try:
+            _bkl_fs = get_binance_klines("BTCUSDT", interval="1h", limit=10, closed_only=True, check_freshness=True)
+            _bc_fs = (_bkl_fs or {}).get("closes") or []
+            if len(_bc_fs) >= 5 and float(_bc_fs[-5]) > 0:
+                btc_4h_pct_fs = (float(_bc_fs[-1]) / float(_bc_fs[-5]) - 1.0) * 100.0
+        except Exception:
+            btc_4h_pct_fs = None
 
     def _eval_one(item):
         pair = str(item.get("pair") or item.get("symbol", "").replace("-USD", "USDT")).upper()
@@ -6635,12 +6649,14 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
                 orthogonal_score=56.0, obi=0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
                 allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
+                allow_s5_turtle48=allow_s5, btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
             )
             qp_s = evaluate_quant_primary_signals(
                 klines_1h=rows, htf_trend="BEARISH", btc_macro_trend="BEARISH",
                 orthogonal_score=44.0, obi=-0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
                 allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
+                allow_s5_turtle48=allow_s5, btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
             )
             hit = None
             if qp_b.get("triggered") and qp_s.get("triggered"):
@@ -6689,7 +6705,7 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
     )
     print(
         f"[FAST 1H QUANT SCREEN] ⚡ {len(scan_list)} koin likuid disaring dalam {dt_sq:.1f}s "
-        f"→ {len(triggered)} TRIGGER S4(Z20/Z72/4H), {skipped_cnt} idle (dedup 1H), {len(failopen)} fail-open"
+        f"→ {len(triggered)} TRIGGER S4/S5(Z20/Z72/4H/Turtle48), {skipped_cnt} idle (dedup 1H), {len(failopen)} fail-open"
         f"{f' | Top: {top_preview}' if top_preview else ''}",
         flush=True,
     )

@@ -52,6 +52,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "strict_quant_primary_only": False,
     "enable_wyckoff_s1_primary": False,
     "enable_s3_momentum_primary": False,
+    "enable_s5_turtle48_primary": True,
     "committee_enabled": True,
     "ai_manages_execution": True,
     "ai_manages_leverage": False,
@@ -72,6 +73,8 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "tp1_partial_close_pct": 0.0,
         "sl_lock_after_tp1_r": 0.15,
         "tp2_runner_target_r": 2.50,
+        "s5_tp2_runner_target_r": 4.00,
+        "s5_stagnant_cut_hours": 72.0,
         "r_trailing_enabled": False,
         "early_invalidation_enabled": False,
         "early_invalidation_max_loss_r": 0.65,
@@ -110,6 +113,7 @@ _BOOL_FIELDS = (
     "strict_quant_primary_only",
     "enable_wyckoff_s1_primary",
     "enable_s3_momentum_primary",
+    "enable_s5_turtle48_primary",
     "maker_gtx_preserve_queue",
     "committee_enabled",
     "ai_manages_execution",
@@ -417,6 +421,20 @@ def validate_trading_config(
         )
     sn["tp2_runner_target_r"] = _check_number(
         sn["tp2_runner_target_r"], "sniper_75_mode.tp2_runner_target_r", min_val=0.0, max_val=20.0, min_inclusive=False
+    )
+    sn["s5_tp2_runner_target_r"] = _check_number(
+        sn.get("s5_tp2_runner_target_r", 4.00),
+        "sniper_75_mode.s5_tp2_runner_target_r",
+        min_val=1.5,
+        max_val=20.0,
+        min_inclusive=True,
+    )
+    sn["s5_stagnant_cut_hours"] = _check_number(
+        sn.get("s5_stagnant_cut_hours", 72.0),
+        "sniper_75_mode.s5_stagnant_cut_hours",
+        min_val=0.0,
+        max_val=240.0,
+        min_inclusive=True,
     )
     sn["early_invalidation_max_loss_r"] = _check_number(
         sn["early_invalidation_max_loss_r"],

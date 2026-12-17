@@ -669,6 +669,67 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
             self.assertEqual(len(mem_all._vectors_list), 2)
             self.assertEqual(len(mem_clean._vectors_list), 1)
 
+    def test_dec17_dual_pod_s5_turtle48_breakout_and_4r_target_wiring(self):
+        """Regression tests for Pod 2 (QUANT_S5_TURTLE48_BREAKOUT — SL-Safe CTA 48H Donchian Breakout):
+        1) Fires LONG when close > 48H prior high, strong top-30% green bar, ATR <= 1.50%, Vol >= 1.50x,
+           above EMA200, BTC 4H >= +0.50%, producing target_tp2_r=4.00 & max_hold_hours=72.0 & clearing chase block.
+        2) Rejects when ATR > 1.50% (noise stop-out guard) OR BTC 4H misaligned (< +0.50%).
+        3) Live config has enable_s5_turtle48_primary=True, s5_tp2_runner_target_r=4.00, s5_stagnant_cut_hours=72.0.
+        """
+        import config_schema
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+
+        cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
+        self.assertTrue(cfg["enable_s5_turtle48_primary"])
+        self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_tp2_runner_target_r"], 4.00, places=2)
+        self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_stagnant_cut_hours"], 72.0, places=1)
+
+        # Build 220 clean uptrend bars with ATR ~ 0.9% (well inside <= 1.50% cap), flat 48h range around 110..111
+        kl = []
+        for i in range(219):
+            px = 100.0 + min(10.0, i * 0.06) + (0.25 if i % 2 == 0 else -0.25)
+            kl.append([i * 3600000, px - 0.1, px + 0.45, px - 0.45, px, 1000.0])
+        # Breakout bar #219: closes at 112.0 > prior 48h high (~110.7), top-10% green bar, vol 2.4x
+        kl.append([219 * 3600000, 110.5, 112.1, 110.4, 112.0, 2400.0])
+
+        qp_ok = evaluate_quant_primary_signals(
+            kl, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, btc_4h_pct=1.25, s5_tp2_r=4.00,
+        )
+        self.assertTrue(qp_ok["triggered"], f"Expected S5_TURTLE48 LONG trigger: {qp_ok}")
+        self.assertEqual(qp_ok["setup_id"], "QUANT_S5_TURTLE48_BREAKOUT")
+        self.assertEqual(qp_ok["direction"], "LONG")
+        self.assertFalse(qp_ok["is_reversion_setup"])
+        self.assertAlmostEqual(qp_ok["target_tp2_r"], 4.00, places=2)
+        self.assertAlmostEqual(qp_ok["max_hold_hours"], 72.0, places=1)
+        self.assertFalse(qp_ok["block_chase_long"], "Verified S5 Turtle48 LONG must clear generic chase block")
+        # Verify TP2 is truly ~4.0R from entry relative to SL distance
+        sl_d = abs(112.0 - qp_ok["suggested_sl_price"])
+        tp2_d = abs(qp_ok["suggested_tp2_price"] - 112.0)
+        self.assertAlmostEqual(tp2_d / sl_d, 4.00, places=2)
+
+        # BTC 4H misaligned (+0.10% < +0.50%) -> must NOT fire S5!
+        qp_bad_btc = evaluate_quant_primary_signals(
+            kl, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, btc_4h_pct=0.10, s5_tp2_r=4.00,
+        )
+        self.assertFalse(qp_bad_btc["triggered"], "S5 Turtle48 LONG must NOT trigger when BTC 4H < +0.50%")
+
+        # High-volatility coin (ATR ~ 2.5% > 1.50% cap) -> must NOT fire S5!
+        kl_hi_vol = []
+        for i in range(219):
+            px = 100.0 + min(10.0, i * 0.06)
+            kl_hi_vol.append([i * 3600000, px - 0.2, px + 1.5, px - 1.5, px, 1000.0])
+        kl_hi_vol.append([219 * 3600000, 110.5, 113.5, 110.4, 113.4, 2500.0])
+        qp_hi_vol = evaluate_quant_primary_signals(
+            kl_hi_vol, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, btc_4h_pct=1.50, s5_tp2_r=4.00,
+        )
+        self.assertFalse(qp_hi_vol["triggered"], "S5 Turtle48 must NOT trigger when ATR > 1.50%")
+
 
 if __name__ == "__main__":
     unittest.main()

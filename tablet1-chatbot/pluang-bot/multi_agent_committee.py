@@ -579,7 +579,7 @@ def run_bear_researcher(
             risks.append(f"Counter-4H FATAL: LONG melawan tren 4H {h4_r}")
 
         if r.get("agent") == "TechnicalAnalyst" and not qp_tr_r:
-            risks.append("Non-Primary Discretionary Setup: Quant Primary Engine (S4/Wyckoff/S3) tidak terpicu")
+            risks.append("Non-Primary Discretionary Setup: Quant Primary Engine (S4/S5) tidak terpicu")
 
         fb = str(r.get("fundamental_bias", ""))
         if dir_u == "LONG" and fb == "BEARISH":
