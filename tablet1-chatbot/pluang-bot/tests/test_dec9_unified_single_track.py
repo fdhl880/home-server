@@ -624,6 +624,51 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertFalse(pc_zero["partial_closed"])
         self.assertEqual(pc_zero["status"], "SKIPPED_ZERO_FRACTION")
 
+    def test_dec17_pava_tied_x_deadlock_and_backfill_self_heal(self):
+        """Regression for Dec-17 live forensic catch:
+        1) 48 tied x=0.70 backfill samples with losses before wins MUST aggregate to mean (32/48=0.667),
+           NEVER duplicate knots_x=[0.70, 0.70, ...] that crush p_raw<=0.70 to 0.01 (cal_p=0.391 deadlock!).
+        2) Constant-x degenerate calibrator state must flag _is_degenerate_x=True and pass p_raw cleanly.
+        3) load_episodic_memory(..., skip_synthetic_zero_vectors=True) must drop all-zero BINANCE_LIVE_HISTORY rows.
+        """
+        import tempfile
+        from calibration import fit_isotonic_pava, ProbabilityCalibrator
+        from features.hmm_drift import load_episodic_memory
+
+        # Exact live poisoned pattern from results/calibrator_state.json: 6 losses, then 32 wins, then 10 losses, all at x=0.70
+        x_tied = [0.70] * 48
+        y_tied = [0] * 6 + [1] * 32 + [0] * 10
+        kx, ky = fit_isotonic_pava(x_tied, y_tied)
+        self.assertEqual(len(kx), 1, f"Tied x values must aggregate into 1 knot, got {kx}")
+        self.assertAlmostEqual(float(kx[0]), 0.70, places=5)
+        self.assertAlmostEqual(float(ky[0]), 32.0 / 48.0, places=4)
+
+        cal = ProbabilityCalibrator()
+        cal.fit(x_tied, y_tied)
+        self.assertTrue(cal._is_degenerate_x)
+        # Must NOT collapse 0.68 to 0.01!
+        self.assertAlmostEqual(cal.predict_unshrunk(0.68), 0.68, places=4)
+
+        # Non-degenerate real varied p_raw must still fit normally
+        cal_ok = ProbabilityCalibrator()
+        cal_ok.fit([0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90], [0, 0, 1, 0, 1, 1, 1, 1])
+        self.assertFalse(cal_ok._is_degenerate_x)
+        self.assertTrue(cal_ok._is_fitted)
+
+        # Episodic memory loader skips synthetic zero-feature BINANCE_LIVE_HISTORY vectors when requested
+        with tempfile.TemporaryDirectory() as tmp:
+            ep_path = os.path.join(tmp, "ep.json")
+            rows = [
+                {"vector": [0.0] * 14 + [-1.0], "r_multiple_net": -1.5, "outcome_win": 0, "regime": "LIVE_SYNCED", "strategy_id": "BINANCE_LIVE_HISTORY", "note": "dummy"},
+                {"vector": [0.5] * 15, "r_multiple_net": 2.4, "outcome_win": 1, "regime": "TREND_BULL", "strategy_id": "QUANT_S4_MTF_ZSCORE_DIP", "note": "real"},
+            ]
+            with open(ep_path, "w", encoding="utf-8") as f:
+                json.dump(rows, f)
+            mem_all = load_episodic_memory(path=ep_path, feature_dim=15, skip_synthetic_zero_vectors=False)
+            mem_clean = load_episodic_memory(path=ep_path, feature_dim=15, skip_synthetic_zero_vectors=True)
+            self.assertEqual(len(mem_all._vectors_list), 2)
+            self.assertEqual(len(mem_clean._vectors_list), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

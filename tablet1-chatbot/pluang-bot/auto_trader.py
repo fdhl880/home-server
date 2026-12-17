@@ -5786,12 +5786,20 @@ def _check_wallet_and_position_guard_impl():
                 and not _is_unmocked_bf_method(bn_client, "get_user_trades")
             ):
                 def _train_learners_from_binance_backfill(pos_synth: dict, close_rec: dict):
-                    """Train Brain 1/2/3 + Bandit + Calibrator + Conformal + ADWIN on backfilled Binance closes
-                    (skipping risk_engine so historical days-old trades do not trip today's 12h circuit breaker)."""
+                    """Record backfilled Binance closes without poisoning PAVA Calibrator or Brain 1/2
+                    with synthetic constant `p_raw=0.70` or all-zero dummy feature vectors!"""
                     p_bf = dict(pos_synth)
-                    p_bf["_completed_learner_steps"] = ["risk_engine"]
-                    if isinstance(close_rec, dict) and close_rec.get("quant_feature_vector"):
-                        p_bf["quant_feature_vector"] = close_rec["quant_feature_vector"]
+                    fv_bf = close_rec.get("quant_feature_vector") if isinstance(close_rec, dict) else None
+                    has_real_fv = bool(isinstance(fv_bf, list) and len(fv_bf) >= 14 and any(abs(float(x)) > 1e-6 for x in fv_bf[:14]))
+                    has_real_p_raw = any(p_bf.get(k) is not None for k in ("p_raw", "p_uncalibrated", "raw_confidence"))
+                    skip_steps = ["risk_engine"]
+                    if not has_real_p_raw:
+                        skip_steps.extend(["calibrator", "conformal"])
+                    if not has_real_fv:
+                        skip_steps.append("meta_ensemble")
+                    p_bf["_completed_learner_steps"] = skip_steps
+                    if has_real_fv:
+                        p_bf["quant_feature_vector"] = fv_bf
                     try:
                         la_bf = _update_closed_loop_learners(
                             p_bf,
@@ -7023,7 +7031,13 @@ def run_full_scan_cycle():
         #    BTC swings (240D proof: PF 1.46 / +49.5R vs PF 1.04 / +2.9R!), so only veto them on violent
         #    active BTC crashes/rockets (|1H| >= 1.25% or |4H| >= 2.50%) — exact parity with pipeline Gate 12d #4!
         candidate_dir = com_dir if com_dir in ("LONG", "SHORT") else fc.get("direction", "NONE")
-        _qp_at = ((res.get("layer1_scan") or {}).get("math_proof") or {}).get("quant_primary") or {}
+        _mp_at_btc = (
+            res.get("math_proof")
+            or (res.get("layer1_scanning") or {}).get("math_proof")
+            or (res.get("layer1_scan") or {}).get("math_proof")
+            or {}
+        )
+        _qp_at = _mp_at_btc.get("quant_primary") or {}
         _qp_id_at = str(fc.get("quant_primary_id") or _qp_at.get("setup_id") or "").upper()
         _qp_rev_at = bool(
             (

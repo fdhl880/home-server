@@ -4672,16 +4672,19 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                     p_math_prior = round(max(0.10, min(0.92, p_math_pct / 100.0)), 4)
 
                     # Brain 1: Bayesian sample-size-scaled shrinkage (respects downward corrections cleanly!)
+                    # Guard: ignore synthetic zero-feature backfill weights (all 14 real quant feature weights == 0)
                     tab_model = load_tabular_meta_model(feature_dim=len(quant_feat_vec))
                     n_tab = int(getattr(tab_model, "n_updates", 0) or 0)
-                    if n_tab >= 10:
+                    _tab_w_arr = [abs(float(x)) for x in getattr(tab_model, "weights", [])]
+                    _tab_has_real_signal = bool(len(_tab_w_arr) >= 14 and max(_tab_w_arr[:14]) > 1e-6)
+                    if n_tab >= 10 and _tab_has_real_signal:
                         p_tab_raw = float(tab_model.predict_proba(quant_feat_vec))
                         p_tab_bounded = max(0.10, min(0.88, p_tab_raw)) if n_tab < 30 else max(0.05, min(0.92, p_tab_raw))
                         w_tab = min(0.55, float(n_tab) / 50.0)
                         p_quant_ml = round(max(0.05, min(0.92, w_tab * p_tab_bounded + (1.0 - w_tab) * p_math_prior)), 4)
 
-                    # Brain 2: Laplace-shrunk Beta-Binomial k-NN prior (respects negative historical edge cleanly!)
-                    ep_mem = load_episodic_memory(feature_dim=len(quant_feat_vec))
+                    # Brain 2: Laplace-shrunk Beta-Binomial k-NN prior (skipping synthetic zero-vector backfill rows!)
+                    ep_mem = load_episodic_memory(feature_dim=len(quant_feat_vec), skip_synthetic_zero_vectors=True)
                     if len(getattr(ep_mem, "_vectors_list", [])) >= 12:
                         q_knn = ep_mem.query(quant_feat_vec, regime=mp.get("statistical_regime"))
                         if isinstance(q_knn, dict) and q_knn.get("k_used", 0) >= 5:
@@ -4711,11 +4714,16 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                     mp["episodic_knn_note"] = knn_note
 
                 # PAVA Isotonic Calibration — downward probability corrections are GENUINELY RESPECTED (NO _conf_floor!)
+                # Skip degenerate constant-x backfill state (e.g. 48 identical 0.70 dummies) so it can never deadlock live trades!
                 cal_p = round(raw_p, 4)
                 try:
                     from features.hmm_drift import load_calibrator
                     _cal_obj = load_calibrator()
-                    if getattr(_cal_obj, "_is_fitted", False) and len(getattr(_cal_obj, "history_y", [])) >= 15:
+                    if (
+                        getattr(_cal_obj, "_is_fitted", False)
+                        and not getattr(_cal_obj, "_is_degenerate_x", False)
+                        and len(getattr(_cal_obj, "history_y", [])) >= 15
+                    ):
                         _cal_iso = float(_cal_obj.calibrate_prob(raw_p))
                         _w_cal = min(0.60, len(_cal_obj.history_y) / 40.0)
                         cal_p = round(max(0.01, min(0.99, (1.0 - _w_cal) * raw_p + _w_cal * _cal_iso)), 4)

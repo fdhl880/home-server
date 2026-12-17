@@ -67,10 +67,25 @@ def fit_isotonic_pava(
     x_sorted = x_arr[order]
     y_sorted = y_arr[order]
 
+    # Aggregate tied x values into weighted blocks BEFORE PAVA pooling!
+    # Without tie aggregation, constant x (e.g. 0.70 x 48) with losses before wins stays
+    # unpooled as duplicate knots_x=[0.70, 0.70, ...] with knots_y[0]=0.01, causing np.interp
+    # to collapse every p_raw <= 0.70 to 0.01 (permanent trade deadlock!).
+    grouped_blocks: List[List[float]] = []
+    for xi, yi in zip(x_sorted, y_sorted):
+        xf = float(xi)
+        yf = float(yi)
+        if grouped_blocks and abs(xf - grouped_blocks[-1][3]) <= 1e-9:
+            grouped_blocks[-1][0] += yf
+            grouped_blocks[-1][1] += 1.0
+            grouped_blocks[-1][3] = xf
+        else:
+            grouped_blocks.append([yf, 1.0, xf, xf])
+
     # Each block stores: [sum_y, count, min_x, max_x]
     blocks: List[List[float]] = []
-    for xi, yi in zip(x_sorted, y_sorted):
-        blocks.append([float(yi), 1.0, float(xi), float(xi)])
+    for gb in grouped_blocks:
+        blocks.append(gb)
         while len(blocks) >= 2:
             mean_prev = blocks[-2][0] / blocks[-2][1]
             mean_curr = blocks[-1][0] / blocks[-1][1]
@@ -186,6 +201,7 @@ class ProbabilityCalibrator:
         self._platt_a: float = 1.0
         self._platt_b: float = 0.0
         self._is_fitted: bool = False
+        self._is_degenerate_x: bool = False
 
         if self.state_path and os.path.exists(self.state_path):
             self.load_state(self.state_path)
@@ -293,7 +309,12 @@ class ProbabilityCalibrator:
         n = len(self.history_y)
         if n < 5:
             self._is_fitted = False
+            self._is_degenerate_x = False
             return
+        x_arr = np.asarray(self.history_p_raw, dtype=float)
+        x_span = float(np.max(x_arr) - np.min(x_arr)) if x_arr.size > 0 else 0.0
+        n_distinct_x = len({round(float(v), 3) for v in self.history_p_raw})
+        self._is_degenerate_x = bool(x_span < 0.02 or n_distinct_x < 2)
         self._iso_knots_x, self._iso_knots_y = fit_isotonic_pava(
             self.history_p_raw, self.history_y
         )
@@ -308,7 +329,7 @@ class ProbabilityCalibrator:
         """
         with self._lock:
             p_r = _clip_prob(p_raw)
-            if not self._is_fitted:
+            if not self._is_fitted or getattr(self, "_is_degenerate_x", False):
                 return p_r
 
             p_iso = float(np.interp(p_r, self._iso_knots_x, self._iso_knots_y))

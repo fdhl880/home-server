@@ -493,7 +493,12 @@ def save_ensemble_weights(ens, path: Optional[str] = None) -> bool:
         }, make_bak=True)
 
 
-def load_episodic_memory(path: Optional[str] = None, feature_dim: int = 15, max_episodes: int = 1500):
+def load_episodic_memory(
+    path: Optional[str] = None,
+    feature_dim: int = 15,
+    max_episodes: int = 1500,
+    skip_synthetic_zero_vectors: bool = False,
+):
     """Load persisted episodic market feature vectors into EpisodicMarketMemory (auto-deduplicating duplicate noise)."""
     from ai.episodic_memory import EpisodicMarketMemory
     target = path or DEFAULT_EPISODES_PATH
@@ -505,6 +510,13 @@ def load_episodic_memory(path: Optional[str] = None, feature_dim: int = 15, max_
             for row in rows[-max_episodes:]:
                 if isinstance(row, dict) and isinstance(row.get("vector"), list):
                     try:
+                        if skip_synthetic_zero_vectors:
+                            vec_raw = row["vector"]
+                            strat_raw = str(row.get("strategy_id", "")).upper()
+                            if strat_raw == "BINANCE_LIVE_HISTORY" or (
+                                len(vec_raw) >= 14 and all(abs(float(v)) <= 1e-9 for v in vec_raw[:14])
+                            ):
+                                continue
                         # Guard against pathological identical duplicates (e.g. test/replay loops) skewing k-NN
                         sig_key = f"{tuple(round(float(v), 4) for v in row['vector'][:10])}|{row.get('note', '')}|{row.get('outcome_win', 0)}"
                         seen_dup_counts[sig_key] = seen_dup_counts.get(sig_key, 0) + 1
