@@ -2194,7 +2194,7 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
 
     # === DETERMINISTIC QUANT PRIMARY SIGNAL ENGINE (LOPEZ DE PRADO META-LABELING) ===
     quant_primary = {
-        "available": False, "triggered": False, "is_reversion_setup": False,
+        "available": False, "triggered": False, "is_reversion_setup": False, "is_breakout_setup": False,
         "setup_id": "NONE", "direction": "NONE",
         "prior_win_prob": 0.50, "p_math_boost_pts": 0.0,
         "block_chase_long": False, "block_chase_short": False, "anti_chase_warning": "",
@@ -2233,6 +2233,9 @@ def layer1_scanning(symbol: str, rs_rank_pct=None):
                 allow_legacy_wyckoff=bool(_cfg_qp.get("enable_wyckoff_s1_primary", False)),
                 allow_s3_momentum=bool(_cfg_qp.get("enable_s3_momentum_primary", False)),
                 allow_s5_turtle48=bool(_cfg_qp.get("enable_s5_turtle48_primary", False)),
+                allow_s6_atr_snap=bool(_cfg_qp.get("enable_s6_atr_snap_primary", False)),
+                allow_s7_ofi_ignition=bool(_cfg_qp.get("enable_s7_ofi_ignition_primary", False)),
+                allow_s8_calm_btc_brk=bool(_cfg_qp.get("enable_s8_calm_btc_brk_primary", False)),
                 btc_4h_pct=_btc_4h_qp,
                 s5_tp2_r=float(_sn_qp.get("s5_tp2_runner_target_r", 4.00) or 4.00),
             )
@@ -2804,11 +2807,14 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "quant_primary": {
             "triggered": bool((mp.get("quant_primary") or {}).get("triggered", False)),
             "is_reversion_setup": bool((mp.get("quant_primary") or {}).get("is_reversion_setup", False)),
+            "is_breakout_setup": bool((mp.get("quant_primary") or {}).get("is_breakout_setup", False)),
             "setup_id": (mp.get("quant_primary") or {}).get("setup_id", "NONE"),
             "direction": (mp.get("quant_primary") or {}).get("direction", "NONE"),
             "prior_win_prob": (mp.get("quant_primary") or {}).get("prior_win_prob", 0.50),
             "z_score_20_1h": (mp.get("quant_primary") or {}).get("z_score_20_1h"),
             "dist_ema20_atr": (mp.get("quant_primary") or {}).get("dist_ema20_atr"),
+            "dist_ema50_atr": (mp.get("quant_primary") or {}).get("dist_ema50_atr"),
+            "taker_buy_ratio": (mp.get("quant_primary") or {}).get("taker_buy_ratio"),
             "vol_ratio_24_168": (mp.get("quant_primary") or {}).get("vol_ratio_24_168"),
             "wick_ratio": (mp.get("quant_primary") or {}).get("wick_ratio"),
             "vol_climax_ratio": (mp.get("quant_primary") or {}).get("vol_climax_ratio"),
@@ -2828,19 +2834,31 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
     _qp_l2 = mp.get("quant_primary") or {}
     _meta_label_directive = ""
     if _qp_l2.get("triggered") and _qp_l2.get("direction") in ("LONG", "SHORT"):
-        _s5_note = (
-            " NOTE: QUANT_S5_TURTLE48_BREAKOUT is our 59-coin / 495k-bar proven CTA 48H Donchian Trend Breakout pod "
-            "(PF 1.49, +107.3R, IS 1.49 / OOS 1.50, Unseen-43 PF 1.45, 4.0R runner, SL-safe ATR <= 1.50%, Vol >= 1.50x, BTC 4H aligned). "
-            "It INTENTIONALLY enters on fresh 48H range breakouts (high Z20 / lagging 4H EMA are EXPECTED on early trend reversals — do NOT veto for Z20 > 1.35 or non-STRONG lagging 4H!). "
+        _sid_l2 = str(_qp_l2.get("setup_id", "")).upper()
+        _is_brk_l2 = bool(_qp_l2.get("is_breakout_setup")) or _sid_l2 in (
+            "QUANT_S5_TURTLE48_BREAKOUT",
+            "QUANT_S7_OFI_TAKER_IGNITION",
+            "QUANT_S8_CALM_BTC_BREAKOUT",
+        )
+        _pod_note = (
+            f" NOTE: {_sid_l2} is one of our 59-coin / 495k-bar plateau-validated SL-safe Breakout / Order-Flow Ignition pods "
+            "(4.0R fat-tail runner, ATR <= 1.50%, high volume/taker-flow impulse, 5-Pod Beta-Hedged Sharpe 3.97 / Unseen-43 t=+3.96). "
+            "It INTENTIONALLY enters on fresh breakouts or aggressive institutional taker-flow ignition (high Z20 / lagging 4H EMA / calm BTC for S8 are EXPECTED — "
+            "do NOT veto for Z20 > 1.35 or non-STRONG lagging 4H!). "
             "Use setup_name='BREAKOUT_MOMENTUM' and confirm unless live orderbook/cascade trap contradicts it."
-            if str(_qp_l2.get("setup_id", "")).upper() == "QUANT_S5_TURTLE48_BREAKOUT"
-            else ""
+            if _is_brk_l2
+            else (
+                " NOTE: QUANT_S6_ATR_ENVELOPE_SNAP is our 59-coin plateau-validated Macro EMA50/EMA20 ATR-Envelope Reversion pod "
+                "(PF 1.55 / Unseen-43 PF 1.63-1.97, 2.5R runner). Use setup_name='MEAN_REVERSION_BOUNCE' and confirm unless live orderbook/cascade trap contradicts it."
+                if _sid_l2 == "QUANT_S6_ATR_ENVELOPE_SNAP"
+                else ""
+            )
         )
         _meta_label_directive = (
             f"\n- PRIMARY QUANT TRIGGER FIRED (LOPEZ DE PRADO META-LABELING MODE): "
             f"{_qp_l2.get('setup_id')} {_qp_l2.get('direction')} "
             f"(365D Zero-Lookahead Prior WR={float(_qp_l2.get('prior_win_prob', 0.56))*100:.1f}%, "
-            f"Confluences={_qp_l2.get('confluences')}).{_s5_note} "
+            f"Confluences={_qp_l2.get('confluences')}).{_pod_note} "
             f"Your role is META-LABELING: CONFIRM this exact direction with calibrated probability_pct (68-88) "
             f"if live microstructure/OFI/macro does NOT contradict it, OR VETO with NO_CLEAR_SETUP if you detect "
             f"a genuine liquidity trap/adverse cascade. NEVER flip to the opposite direction!"
@@ -2855,13 +2873,14 @@ def layer2_setup_hunter(symbol: str, scan_data: dict, memory_context: str = ""):
         "MEAN_REVERSION_BOUNCE, BREAKOUT_MOMENTUM, SMC_LIQUIDITY_SWEEP, BOLLINGER_SQUEEZE_BREAKOUT, "
         "RSI_DIVERGENCE_PLAY, FUNDING_RATE_ARBITRAGE.\n"
         f"{_meta_label_directive}\n"
-        "- NEVER chase stretched oversold crash bottoms as SHORT (z20 <= -1.35 or dist_ema20_atr <= -1.30) or overbought tops as LONG (z20 >= +1.35 or dist_ema20_atr >= +1.30) UNLESS an explicit QUANT_S5_TURTLE48_BREAKOUT primary trigger fired.\n"
-        "- NEVER trade counter to a STRONG_BULLISH or STRONG_BEARISH 4H trend unless an explicit QUANT_S4/QUANT_S5/WYCKOFF primary trigger fired.\n"
+        "- NEVER chase stretched oversold crash bottoms as SHORT (z20 <= -1.35 or dist_ema20_atr <= -1.30) or overbought tops as LONG (z20 >= +1.35 or dist_ema20_atr >= +1.30) UNLESS an explicit QUANT_S5/S7/S8 breakout/OFI primary trigger fired.\n"
+        "- NEVER trade counter to a STRONG_BULLISH or STRONG_BEARISH 4H trend unless an explicit QUANT_S4/S5/S6/S7/S8 primary trigger fired.\n"
         "- If >=2 independent confirmations align AND no Anti-Chase / 4H conflict exists, output that directional setup with "
         "2-4 concrete confluences and calibrated probability_pct (65-88); otherwise output NO_CLEAR_SETUP (direction=NONE).\n"
-        "- EMPIRICAL DESK EDGE (59-Coin / 495k-Bar Binance Zero-Lookahead Dual-Pod): Highest-expectancy setups are "
-        "(1) QUANT_S4 MTF Extreme Z-Score Reversion (PF 1.39, 2.5R runner: buying oversold 1H/4H flush inside HTF uptrend or shorting overbought rip inside HTF downtrend) and "
-        "(2) QUANT_S5_TURTLE48_BREAKOUT (PF 1.49, 4.0R CTA runner: SL-safe ATR <= 1.50%, 48H Donchian breakout with >= 1.5x volume & BTC 4H aligned). NEVER invent unverified chases.\n"
+        "- EMPIRICAL DESK EDGE (59-Coin / 495k-Bar 5-Pod Beta-Hedged Portfolio, Sharpe 3.97, Unseen-43 PF 1.43 / t=+3.96): Proven primary pods are "
+        "(1) QUANT_S4 MTF Z-Score Reversion (2.5R), (2) QUANT_S5_TURTLE48_BREAKOUT (4.0R BTC-aligned 48H CTA), "
+        "(3) QUANT_S6_ATR_ENVELOPE_SNAP (2.5R EMA50/EMA20 ATR snap), (4) QUANT_S7_OFI_TAKER_IGNITION (4.0R >=64% taker flow), "
+        "and (5) QUANT_S8_CALM_BTC_BREAKOUT (4.0R sideways-BTC altcoin 48H catalyst). NEVER invent unverified chases.\n"
         "- Treat AI_MEMORY as ADVISORY coaching to refine entry timing & SL placement. NEVER output NO_CLEAR_SETUP just because AI_MEMORY is COLD_START (0 trades) or has a small sample (<4 trades).\n"
         "Balanced example JSON formats (choose ONLY the direction supported by live data):\n"
         "- LONG: {\"setup_name\":\"MEAN_REVERSION_BOUNCE\",\"direction\":\"LONG\","
@@ -3887,7 +3906,18 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
             and str(_qp_g12.get("direction", "")).upper() == str(direction).upper()
         )
         _qp_rev_g12 = bool(_qp_aligned_g12 and _qp_g12.get("is_reversion_setup"))
-        _qp_s5_g12 = bool(_qp_aligned_g12 and str(_qp_g12.get("setup_id", "")).upper() == "QUANT_S5_TURTLE48_BREAKOUT")
+        _qp_sid_g12 = str(_qp_g12.get("setup_id", "")).upper()
+        _qp_s5_g12 = bool(
+            _qp_aligned_g12
+            and (
+                bool(_qp_g12.get("is_breakout_setup"))
+                or _qp_sid_g12 in (
+                    "QUANT_S5_TURTLE48_BREAKOUT",
+                    "QUANT_S7_OFI_TAKER_IGNITION",
+                    "QUANT_S8_CALM_BTC_BREAKOUT",
+                )
+            )
+        )
         h4_tr = str(scan_data.get("h4_trend") or _qp_g12.get("h4_trend_computed") or "").upper()
         daily_tr = str(scan_data.get("daily_trend") or "").upper()
         _mp_12b = (market_data.get("math_proof") if isinstance(market_data, dict) else None) or {}
@@ -4043,7 +4073,8 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                 _bb_pb_v = (_bb_pb_raw / 100.0) if abs(_bb_pb_raw) > 2.0 else _bb_pb_raw
 
             # 1) Do NOT chase mid-range breakouts/trend-continuation inside a proven MEAN_REVERT range
-            if ("MEAN_REVERT" in _stat_reg_u or hurst_h < 0.44) and (0.0 < _adx_g < 20.0):
+            # (Verified SL-safe breakout/OFI pods S5/S7/S8 intentionally break OUT of low-ADX/low-vol bases!)
+            if (not _qp_s5_g12) and ("MEAN_REVERT" in _stat_reg_u or hurst_h < 0.44) and (0.0 < _adx_g < 20.0):
                 if any(k in _setup_u for k in ("BREAKOUT_MOMENTUM", "TREND_CONTINUATION")):
                     result["status"] = "REJECTED"
                     reasons.append(
@@ -4051,7 +4082,7 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                     )
 
             # 2) Do NOT fade a roaring persistent trend with discretionary MEAN_REVERSION_BOUNCE
-            # (Verified HTF-aligned QUANT_S4 / Wyckoff primary setups are exempted so Layer 1 & Gate 12 stay 1-track!)
+            # (Verified HTF-aligned QUANT_S4 / S6 / Wyckoff primary setups are exempted so Layer 1 & Gate 12 stay 1-track!)
             if result.get("status") == "APPROVED" and (not _qp_rev_g12) and hurst_h >= 0.56 and _adx_g >= 28.0:
                 if "MEAN_REVERSION" in _setup_u:
                     if (direction == "LONG" and "BEARISH" in ema_1h) or (direction == "SHORT" and "BULLISH" in ema_1h):
@@ -4061,8 +4092,11 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         )
 
             # 3) Dead-zone mid-range random walk ONLY (neither trending NOR at range extremes!)
+            # Exempt verified 5-Pod deterministic triggers (e.g. S7 OFI ignition / S8 Calm-BTC breakout emerging from tight base)
             if (
                 result.get("status") == "APPROVED"
+                and (not _qp_s5_g12)
+                and (not _qp_rev_g12)
                 and (0.46 <= hurst_h <= 0.54)
                 and (0.0 < _adx_g < 18.0)
                 and (38.0 <= rsi_1h <= 62.0)
@@ -4102,6 +4136,21 @@ def _apply_safety_gates(result, setup_result, plan_result, risk_result, scan_dat
                         reasons.append(
                             f"BTC Macro Divergence (Violent Rocket Shield): reversion SHORT blocked during severe BTC rocket "
                             f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%, 12H={_btc_12h:+.2f}%, RSI={_btc_rsi:.1f})"
+                        )
+                elif _qp_s5_g12:
+                    # Verified SL-safe breakout / OFI / Calm-BTC pods (S5/S7/S8) already enforce their own
+                    # closed-bar BTC 4H regime rules; only block against active violent opposite BTC impulse!
+                    if direction == "LONG" and (_btc_4h <= -0.80 or _btc_1h <= -0.75):
+                        result["status"] = "REJECTED"
+                        reasons.append(
+                            f"BTC Macro Divergence (Breakout Shield): breakout LONG blocked during BTC selloff "
+                            f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%)"
+                        )
+                    elif direction == "SHORT" and (_btc_4h >= 0.80 or _btc_1h >= 0.75):
+                        result["status"] = "REJECTED"
+                        reasons.append(
+                            f"BTC Macro Divergence (Breakout Shield): breakout SHORT blocked during BTC rally "
+                            f"(1H={_btc_1h:+.2f}%, 4H={_btc_4h:+.2f}%)"
                         )
                 else:
                     _btc_bear_impulse = (
@@ -4561,9 +4610,10 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                 "confluences": [],
                 "probability_pct": 50,
                 "explanation_id": (
-                    f"Strict Quant Primary Meta-Labeling: belum ada trigger S4(Z20/Z72/4H) / S5(Turtle48) pada candle 1H closed "
+                    f"Strict Quant Primary Meta-Labeling: belum ada trigger 5-Pod S4/S5/S6/S7/S8 pada candle 1H closed "
                     f"(Z20={_qp_pre_l2.get('z_score_20_1h')}, Z72={_qp_pre_l2.get('z_score_72_1h')}, "
-                    f"4H_Z20={_qp_pre_l2.get('z_score_20_4h')}, DistEMA20={_qp_pre_l2.get('dist_ema20_atr')}xATR)."
+                    f"4H_Z20={_qp_pre_l2.get('z_score_20_4h')}, DistEMA50={_qp_pre_l2.get('dist_ema50_atr')}xATR, "
+                    f"TakerBuy={float(_qp_pre_l2.get('taker_buy_ratio', 0.5))*100:.0f}%)."
                 ),
             }
         else:
@@ -4822,7 +4872,13 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                         _qp_pre_g13.get("triggered")
                         and (
                             _qp_pre_g13.get("is_reversion_setup")
-                            or str(_qp_pre_g13.get("setup_id", "")).upper() == "QUANT_S5_TURTLE48_BREAKOUT"
+                            or _qp_pre_g13.get("is_breakout_setup")
+                            or str(_qp_pre_g13.get("setup_id", "")).upper() in (
+                                "QUANT_S5_TURTLE48_BREAKOUT",
+                                "QUANT_S6_ATR_ENVELOPE_SNAP",
+                                "QUANT_S7_OFI_TAKER_IGNITION",
+                                "QUANT_S8_CALM_BTC_BREAKOUT",
+                            )
                         )
                         and str(_qp_pre_g13.get("direction", "")).upper() == _fc_dir
                     ):
@@ -4902,7 +4958,17 @@ def run_5_layer_pipeline(symbol: str, active_positions: list = None, rs_rank_pct
                     "conformal_prediction_set": conformal_set,
                     "formula": "S_Hybrid = 0.55*P_Math(dir) + 0.45*P_AI | logit(P_3Brain) = w_ML*logit(P_ML) + w_kNN*logit(P_kNN) + w_LLM*logit(P_AI) -> PAVA(raw_confidence)"
                 }
-                _is_s5_fc = bool(_qp_aligned and str(_qp_fc.get("setup_id", "")).upper() == "QUANT_S5_TURTLE48_BREAKOUT")
+                _is_s5_fc = bool(
+                    _qp_aligned
+                    and (
+                        bool(_qp_fc.get("is_breakout_setup"))
+                        or str(_qp_fc.get("setup_id", "")).upper() in (
+                            "QUANT_S5_TURTLE48_BREAKOUT",
+                            "QUANT_S7_OFI_TAKER_IGNITION",
+                            "QUANT_S8_CALM_BTC_BREAKOUT",
+                        )
+                    )
+                )
                 final_call["sniper_75_plan"] = {
                     "enabled": bool(sniper_cfg.get("enabled", True)),
                     "scratch_guard_r": float(sniper_cfg.get("stage0_be_trigger_r", 1.00)),

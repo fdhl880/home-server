@@ -644,11 +644,19 @@ class HardRiskEngine:
                 "funding_rate": funding_rate,
             }
 
-        # 8. 20x ISOLATED ALL-IN Sizing (95% of Vault Working Balance)
+        # 8. ISOLATED ALL-IN / MULTI-SLOT BETA-HEDGED Sizing (capped <= 98% working balance)
         avail_balance = float(account_state.get("available_balance_usdt", 0.0))
+        eff_all_in_frac = self.all_in_balance_fraction
+        if account_state.get("effective_all_in_fraction") is not None:
+            try:
+                _ef = float(account_state["effective_all_in_fraction"])
+                if math.isfinite(_ef) and 0.05 <= _ef <= 0.98:
+                    eff_all_in_frac = _ef
+            except (TypeError, ValueError):
+                pass
         cap_info = self.vault.compute_all_in_working_capital(
             available_balance=avail_balance,
-            all_in_fraction=self.all_in_balance_fraction,
+            all_in_fraction=eff_all_in_frac,
             leverage=self.fixed_leverage,
         )
         working_balance = cap_info["working_balance_usdt"]
@@ -718,11 +726,18 @@ class HardRiskEngine:
         total_risk_usdt = sl_loss_gross_usdt + est_fee_usdt
         equity_risk_pct = (total_risk_usdt / max(1e-9, working_balance)) * 100.0
 
-        # Sniper 2-Stage Profit-Lock Coordinates
+        # Sniper 2-Stage Profit-Lock Coordinates (honor per-pod target_tp2_r e.g. 4.00R for S5/S7/S8 runners!)
         risk_dist_px = abs(entry_price - sl_price)
         tp1_r = float(sniper_cfg.get("tp1_lock_trigger_r", 1.25))
         sl_lock_r = float(sniper_cfg.get("sl_lock_after_tp1_r", 0.55))
         tp2_r = float(sniper_cfg.get("tp2_runner_target_r", 2.25))
+        if decision.get("target_tp2_r") is not None:
+            try:
+                _dec_tp2_r = float(decision["target_tp2_r"])
+                if math.isfinite(_dec_tp2_r) and _dec_tp2_r > tp2_r:
+                    tp2_r = min(5.0, _dec_tp2_r)
+            except (TypeError, ValueError):
+                pass
 
         if direction == "LONG":
             tp1_price = entry_price + tp1_r * risk_dist_px
@@ -767,7 +782,7 @@ class HardRiskEngine:
             "ev_r": ev_r,
             "rrr_net": rrr_net,
         }
-        sizing_result["all_in_balance_fraction"] = float(self.all_in_balance_fraction)
+        sizing_result["all_in_balance_fraction"] = float(eff_all_in_frac)
         sizing_result["telegram_transparency_box"] = self.format_risk_transparency_box(sizing_result)
         return sizing_result
 

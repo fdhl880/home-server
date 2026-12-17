@@ -1701,6 +1701,15 @@ def record_position(signal: dict):
     if conf_set_sig is None:
         conf_set_sig = ["WIN"]
 
+    _sig_qp_id = str(signal.get("quant_primary_id") or "").upper()
+    _sn_rec = cfg.get("sniper_75_mode") or {}
+    _is_brk_rec = _sig_qp_id in (
+        "QUANT_S5_TURTLE48_BREAKOUT",
+        "QUANT_S7_OFI_TAKER_IGNITION",
+        "QUANT_S8_CALM_BTC_BREAKOUT",
+    )
+    _dec_tp2_r = float(_sn_rec.get("s5_tp2_runner_target_r", 4.00) or 4.00) if _is_brk_rec else float(_sn_rec.get("tp2_runner_target_r", 2.50) or 2.50)
+
     decision_payload = {
         "decision": "TRADE",
         "symbol": pair_init,
@@ -1708,6 +1717,7 @@ def record_position(signal: dict):
         "entry_price": entry_p,
         "sl_price": sl,
         "tp_price": tp2_init,
+        "target_tp2_r": _dec_tp2_r,
         "p_cal": cal_p_sig,
         "p_hybrid": p_hybrid_sig,
         "conformal_set": conf_set_sig,
@@ -1718,6 +1728,27 @@ def record_position(signal: dict):
         decision_payload["rrr_net"] = float(signal["rrr_net"])
     if signal.get("ev_r") is not None:
         decision_payload["ev_r"] = float(signal["ev_r"])
+
+    # Symmetric Multi-Slot Beta-Hedged Margin Allocation (e.g. 2-slot Max 1 LONG + 1 SHORT = 46.5% / 47% wallet each!):
+    # - When max_concurrent == 1: uses full all_in_fraction (0.93).
+    # - When max_concurrent >= 2 & open_count == 0: allocates (all_in_fraction / max_concurrent) per slot,
+    #   gracefully falling back to 1-slot (0.93) ONLY if per-slot notional cannot clear Binance min_notional!
+    # - When max_concurrent >= 2 & open_count >= 1: working_usdt is the REMAINING free balance (~53% wallet),
+    #   so allocate symmetrically up to (total_working_wallet / max_concurrent) capped at 90% of remaining free margin!
+    slot_all_in_fraction = all_in_fraction
+    if sizing_mode == "ALL_IN" and max_concurrent > 1:
+        _per_slot_wallet_frac = all_in_fraction / float(max_concurrent)
+        if open_count == 0:
+            _slot_notional_est = working_usdt * _per_slot_wallet_frac * float(leverage)
+            if _slot_notional_est >= max(5.50, min_notional_eff * 1.05):
+                slot_all_in_fraction = round(_per_slot_wallet_frac, 4)
+            else:
+                slot_all_in_fraction = all_in_fraction
+        else:
+            _total_working_est = max(working_usdt, max(0.0, total_wallet_usdt - effective_locked_vault))
+            _target_slot_usd = _total_working_est * min(0.48, _per_slot_wallet_frac + 0.01)
+            _eff_slot_usd = min(working_usdt * 0.90, _target_slot_usd)
+            slot_all_in_fraction = round(min(0.90, max(0.05, _eff_slot_usd / max(working_usdt, 1e-9))), 4)
 
     account_state_payload = {
         "available_balance_usdt": avail_usdt,
@@ -1730,6 +1761,7 @@ def record_position(signal: dict):
         "open_positions_count": open_count,
         "same_direction_count": same_dir_count,
         "max_same_direction_positions": max_same_dir,
+        "effective_all_in_fraction": slot_all_in_fraction,
     }
     market_state_payload = {
         "min_notional": min_notional_eff,
@@ -1760,13 +1792,15 @@ def record_position(signal: dict):
     _fx = get_fx_info()
 
     if sizing_mode == "ALL_IN":
-        calc_margin_usd = float(risk_val.get("margin_usdt") or (working_usdt * all_in_fraction))
+        calc_margin_usd = float(risk_val.get("margin_usdt") or (working_usdt * slot_all_in_fraction))
         calc_margin_usd = min(calc_margin_usd, working_usdt * 0.93)
         pos_size_usd = round(calc_margin_usd, 4)
         pos_size = int(pos_size_usd * _fx.get("usd_idr", 16500))
-        est_sl_loss_pct = round(sl_pct * leverage * all_in_fraction * 100.0, 2)
+        _wallet_risk_frac = pos_size_usd / max(total_wallet_usdt, working_usdt, 1e-9)
+        est_sl_loss_pct = round(sl_pct * leverage * _wallet_risk_frac * 100.0, 2)
+        _slot_lbl = f"Slot {open_count + 1}/{max_concurrent} Beta-Hedged" if max_concurrent > 1 else "Single-Slot"
         print(
-            f"[SIZING] 🔥 Mode ALL_IN ({all_in_fraction*100:.0f}% Working Balance): "
+            f"[SIZING] 🔥 Mode ALL_IN [{_slot_lbl}] ({slot_all_in_fraction*100:.1f}% Free / {_wallet_risk_frac*100:.1f}% Wallet): "
             f"Avail=${avail_usdt:.2f} (Vault=${locked_vault_usdt:.2f}), SL={sl_pct*100:.2f}% "
             f"(Risiko Ekuitas=-{est_sl_loss_pct:.1f}%), Margin=${pos_size_usd:.2f} USDT, Notional=${pos_size_usd*leverage:.2f}",
             flush=True,
@@ -5406,8 +5440,12 @@ def _monitor_and_update_positions_impl():
                         )
                     continue
 
-                # Rule 4 (Anti-Stuck Intraday Guard): per-pod stagnant-cut horizon (48h for S4 reversion, 72h for S5 Turtle48)
-                _is_s5_pos_m = str(pos.get("quant_primary_id") or "").upper() == "QUANT_S5_TURTLE48_BREAKOUT"
+                # Rule 4 (Anti-Stuck Intraday Guard): per-pod stagnant-cut horizon (48h for S4/S6 reversion, 72h for S5/S7/S8 4.0R breakout/OFI runners)
+                _is_s5_pos_m = str(pos.get("quant_primary_id") or "").upper() in (
+                    "QUANT_S5_TURTLE48_BREAKOUT",
+                    "QUANT_S7_OFI_TAKER_IGNITION",
+                    "QUANT_S8_CALM_BTC_BREAKOUT",
+                )
                 _raw_stag = (sniper_m or {}).get("s5_stagnant_cut_hours") if _is_s5_pos_m else (sniper_m or {}).get("stagnant_cut_hours")
                 _stag_hrs = float(_raw_stag) if _raw_stag is not None else (72.0 if _is_s5_pos_m else 12.0)
                 if _stag_hrs > 0 and _hrs_open >= _stag_hrs and (-5.0 <= effective_pnl_pct <= 3.0) and _tp_progress < 15.0 and float(pos.get("max_r_reached") or 0.0) < 0.45:
@@ -6612,11 +6650,14 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
     allow_wy = bool((cfg or {}).get("enable_wyckoff_s1_primary", False))
     allow_s3 = bool((cfg or {}).get("enable_s3_momentum_primary", False))
     allow_s5 = bool((cfg or {}).get("enable_s5_turtle48_primary", False))
+    allow_s6 = bool((cfg or {}).get("enable_s6_atr_snap_primary", False))
+    allow_s7 = bool((cfg or {}).get("enable_s7_ofi_ignition_primary", False))
+    allow_s8 = bool((cfg or {}).get("enable_s8_calm_btc_brk_primary", False))
     rs_map = universe_rs_ranks if isinstance(universe_rs_ranks, dict) else {}
 
-    # Fetch live BTC 4H change ONCE before the 60-coin thread pool for S5 Turtle48 CTA Breakout regime alignment
+    # Fetch live closed BTC 4H change ONCE before the 60-coin thread pool for S5/S7/S8 regime parity
     btc_4h_pct_fs = None
-    if allow_s5:
+    if allow_s5 or allow_s7 or allow_s8:
         try:
             _bkl_fs = get_binance_klines("BTCUSDT", interval="1h", limit=10, closed_only=True, check_freshness=True)
             _bc_fs = (_bkl_fs or {}).get("closes") or []
@@ -6636,8 +6677,14 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
             opens, highs, lows, closes, vols = (
                 kl["opens"], kl["highs"], kl["lows"], kl["closes"], kl["volumes"]
             )
+            tbs = kl.get("taker_buy_base") or []
+            has_tb_kl = (len(tbs) == len(closes))
             rows = [
-                [idx, opens[idx], highs[idx], lows[idx], closes[idx], vols[idx]]
+                {
+                    "o": opens[idx], "h": highs[idx], "l": lows[idx],
+                    "c": closes[idx], "v": vols[idx],
+                    **({"taker_buy_base": tbs[idx]} if has_tb_kl else {}),
+                }
                 for idx in range(len(closes))
             ]
             rs_pct = rs_map.get(pair)
@@ -6649,14 +6696,18 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
                 orthogonal_score=56.0, obi=0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
                 allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
-                allow_s5_turtle48=allow_s5, btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
+                allow_s5_turtle48=allow_s5, allow_s6_atr_snap=allow_s6,
+                allow_s7_ofi_ignition=allow_s7, allow_s8_calm_btc_brk=allow_s8,
+                btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
             )
             qp_s = evaluate_quant_primary_signals(
                 klines_1h=rows, htf_trend="BEARISH", btc_macro_trend="BEARISH",
                 orthogonal_score=44.0, obi=-0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
                 allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
-                allow_s5_turtle48=allow_s5, btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
+                allow_s5_turtle48=allow_s5, allow_s6_atr_snap=allow_s6,
+                allow_s7_ofi_ignition=allow_s7, allow_s8_calm_btc_brk=allow_s8,
+                btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
             )
             hit = None
             if qp_b.get("triggered") and qp_s.get("triggered"):
@@ -6705,7 +6756,7 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
     )
     print(
         f"[FAST 1H QUANT SCREEN] ⚡ {len(scan_list)} koin likuid disaring dalam {dt_sq:.1f}s "
-        f"→ {len(triggered)} TRIGGER S4/S5(Z20/Z72/4H/Turtle48), {skipped_cnt} idle (dedup 1H), {len(failopen)} fail-open"
+        f"→ {len(triggered)} TRIGGER 5-POD(S4/S5/S6/S7/S8), {skipped_cnt} idle (dedup 1H), {len(failopen)} fail-open"
         f"{f' | Top: {top_preview}' if top_preview else ''}",
         flush=True,
     )
@@ -6958,6 +7009,22 @@ def run_full_scan_cycle():
             )
             break
         pair_disp = item.get('pair') or item.get('symbol', '').replace('-USD', 'USDT')
+        # Zero-waste Beta-Hedged pre-filter: skip already-open symbols & directions whose directional slot is full BEFORE LLM calls!
+        _open_pairs_loop = {
+            str(p.get("binance_pair") or p.get("symbol", "").replace("-USD", "USDT")).upper()
+            for p in eff_open_loop
+        }
+        if str(pair_disp).upper() in _open_pairs_loop:
+            continue
+        _pre_dir_item = str(item.get("_quant_direction") or "").upper()
+        if _pre_dir_item in ("LONG", "SHORT") and eff_open_loop:
+            _same_dir_pre = sum(1 for p in eff_open_loop if str(p.get("direction", "")).upper() == _pre_dir_item)
+            if _same_dir_pre >= max_same_dir_scan:
+                print(
+                    f"[FULL SCAN] 🛡️ Skip {pair_disp} ({_pre_dir_item}): slot arah {_pre_dir_item} sudah penuh ({_same_dir_pre}/{max_same_dir_scan}, mencari hedge lawan arah).",
+                    flush=True,
+                )
+                continue
         print(f"\n[SCAN {idx}/{len(scan_list)}] ▶ Memproses koin: {pair_disp} ({item.get('name', pair_disp)})", flush=True)
         item, sym, pair, name, tier, res, com_res = _scan_one(item)
         if not res or "error" in res:

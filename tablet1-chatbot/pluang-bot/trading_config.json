@@ -33,6 +33,9 @@
   "enable_wyckoff_s1_primary": false,
   "enable_s3_momentum_primary": false,
   "enable_s5_turtle48_primary": true,
+  "enable_s6_atr_snap_primary": true,
+  "enable_s7_ofi_ignition_primary": true,
+  "enable_s8_calm_btc_brk_primary": true,
   "micro_account_equity_threshold_usdt": 25.0,
   "require_tp1_notional_feasible_on_micro": true,
   "micro_symbol_blacklist": ["ADAUSDT"],
@@ -99,10 +102,10 @@
       {
         "gear": 2,
         "code": "GEAR_1B_KELLY_PEAK",
-        "label": "Gigi 1B — KELLY PEAK ($5 - $25 | 8x Fastest Path to Rp 10jt, 0% Vault)",
+        "label": "Gigi 1B — KELLY PEAK ($5 - $25 | 10x Beta-Hedged 5-Pod, 0% Vault)",
         "min_equity_usdt": 5.0,
         "max_equity_usdt": 25.0,
-        "leverage": 8,
+        "leverage": 10,
         "margin_type": "ISOLATED",
         "sizing_mode": "ALL_IN",
         "all_in_balance_fraction": 0.93,
@@ -114,10 +117,10 @@
       {
         "gear": 3,
         "code": "GEAR_1C_KELLY_SCALE",
-        "label": "Gigi 1C — KELLY SCALE ($25 - $100 | 7x Peak 1Y Compound, 0% Vault)",
+        "label": "Gigi 1C — KELLY SCALE ($25 - $100 | 9x Beta-Hedged 5-Pod, 0% Vault)",
         "min_equity_usdt": 25.0,
         "max_equity_usdt": 100.0,
-        "leverage": 7,
+        "leverage": 9,
         "margin_type": "ISOLATED",
         "sizing_mode": "ALL_IN",
         "all_in_balance_fraction": 0.93,
@@ -129,10 +132,10 @@
       {
         "gear": 4,
         "code": "GEAR_1D_KELLY_BRIDGE",
-        "label": "Gigi 1D — KELLY BRIDGE ($100 - $600 | 6x Smooth Compound, 0% Vault)",
+        "label": "Gigi 1D — KELLY BRIDGE ($100 - $600 | 8x Beta-Hedged 5-Pod, 0% Vault)",
         "min_equity_usdt": 100.0,
         "max_equity_usdt": 600.0,
-        "leverage": 6,
+        "leverage": 8,
         "margin_type": "ISOLATED",
         "sizing_mode": "ALL_IN",
         "all_in_balance_fraction": 0.93,
@@ -173,13 +176,14 @@
       }
     ]
   },
-  "max_concurrent_positions": 1,
-  "max_daily_trades": 10,
+  "max_concurrent_positions": 2,
+  "max_same_direction_positions": 1,
+  "max_daily_trades": 12,
   "currency": "USDT",
   "auto_execute": true,
   "auto_execute_on_binance": true,
   "enforce_backtest_gate": false,
   "trading_mode": "AI_QUANT_SOVEREIGN_V3",
-  "updated_at": "2026-12-08 17:35:00 WIB",
-  "note": "Pyrofuel v3.3 Turbo Kelly Edition: 5-Stage Auto Gear-Shift (1A 12x <$25 -> 1B 10x $25-$100 -> 1C 8x $100-$600 -> G2 12x 5% -> G3 8x 2.5% Majors), Orthogonal Alpha, Maker-Maker TP1/TP2, max_sl 1.50%, micro whipsaw blacklist, Adversarial Fail-Closed Committee, and Physical Profit Vault."
+  "updated_at": "2026-12-17 23:10:00 WIB",
+  "note": "Pyrofuel v4.0 Institutional 5-Pod Beta-Hedged Edition: 5 Orthogonal Alpha Pods (S4 Z-Rev, S5 Turtle48, S6 ATR-Envelope Snap, S7 OFI Taker Ignition, S8 Calm-BTC 48H) + 2-Slot Beta-Hedged Long/Short (Max 1 LONG + Max 1 SHORT, 46.5% symmetric margin/slot) + Kelly Ladder 12/10/9/8x -> G2 12x 5% (35% Vault) -> G3 8x 2.5% (40% Vault)."
 }

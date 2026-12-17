@@ -212,6 +212,14 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     qp_setup_id = str(qp.get("setup_id") or "NONE")
     qp_dir = str(qp.get("direction") or "NONE").upper()
     qp_is_rev = bool(qp.get("is_reversion_setup", False))
+    qp_is_brk = bool(
+        qp.get("is_breakout_setup", False)
+        or qp_setup_id.upper() in (
+            "QUANT_S5_TURTLE48_BREAKOUT",
+            "QUANT_S7_OFI_TAKER_IGNITION",
+            "QUANT_S8_CALM_BTC_BREAKOUT",
+        )
+    )
     block_chase_long = bool(qp.get("block_chase_long", False))
     block_chase_short = bool(qp.get("block_chase_short", False))
     anti_chase_warn = str(qp.get("anti_chase_warning") or "")
@@ -297,6 +305,7 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
         "quant_primary_setup_id": qp_setup_id,
         "quant_primary_direction": qp_dir,
         "quant_primary_is_reversion": qp_is_rev,
+        "quant_primary_is_breakout": qp_is_brk,
         "block_chase_long": block_chase_long,
         "block_chase_short": block_chase_short,
         "anti_chase_warning": anti_chase_warn,
@@ -558,28 +567,43 @@ def run_bear_researcher(
         qp_tr_r = bool(r.get("quant_primary_triggered", False))
         qp_dir_r = str(r.get("quant_primary_direction") or "NONE").upper()
         qp_rev_r = bool(r.get("quant_primary_is_reversion", False) and qp_tr_r and qp_dir_r == dir_u)
+        qp_brk_r = bool(
+            (
+                r.get("quant_primary_is_breakout", False)
+                or str(r.get("quant_primary_setup_id") or "").upper() in (
+                    "QUANT_S5_TURTLE48_BREAKOUT",
+                    "QUANT_S7_OFI_TAKER_IGNITION",
+                    "QUANT_S8_CALM_BTC_BREAKOUT",
+                )
+            )
+            and qp_tr_r
+            and qp_dir_r == dir_u
+        )
 
-        if dir_u == "LONG" and rsi_v > 64 and not qp_rev_r:
+        if dir_u == "LONG" and rsi_v > 64 and not (qp_rev_r or qp_brk_r):
             risks.append(f"RSI Overbought ({rsi_v:.1f}) rawan koreksi / kejar puncak")
-        elif dir_u == "SHORT" and rsi_v < 36 and not qp_rev_r:
+        elif dir_u == "SHORT" and rsi_v < 36 and not (qp_rev_r or qp_brk_r):
             risks.append(f"RSI Oversold ({rsi_v:.1f}) rawan short-cover bounce di lantai")
 
         # Unified 1-Track Anti-Chase & 4H Structural Alignment Red-Team Checks
+        # Verified SL-safe Breakout / OFI pods (S5/S7/S8) intentionally break out of ranges -> exempt from Z20 chase flag!
         z20_r = r.get("z_score_20_1h")
         dist_r = r.get("dist_ema20_atr")
-        if dir_u == "SHORT" and (r.get("block_chase_short") or (z20_r is not None and float(z20_r) <= -1.35) or (dist_r is not None and float(dist_r) <= -1.30)):
+        if (not qp_brk_r) and dir_u == "SHORT" and (r.get("block_chase_short") or (z20_r is not None and float(z20_r) <= -1.35) or (dist_r is not None and float(dist_r) <= -1.30)):
             risks.append(f"ANTI-CHASE FATAL: SHORT di dasar oversold (Z20={z20_r}, DistEMA20={dist_r}xATR) — rawan short squeeze!")
-        elif dir_u == "LONG" and (r.get("block_chase_long") or (z20_r is not None and float(z20_r) >= 1.35) or (dist_r is not None and float(dist_r) >= 1.30)):
+        elif (not qp_brk_r) and dir_u == "LONG" and (r.get("block_chase_long") or (z20_r is not None and float(z20_r) >= 1.35) or (dist_r is not None and float(dist_r) >= 1.30)):
             risks.append(f"ANTI-CHASE FATAL: LONG di puncak overbought (Z20={z20_r}, DistEMA20={dist_r}xATR) — rawan flush!")
 
         h4_r = str(r.get("h4_trend") or "").upper()
-        if dir_u == "SHORT" and "BULL" in h4_r and not qp_rev_r:
-            risks.append(f"Counter-4H FATAL: SHORT melawan tren 4H {h4_r}")
-        elif dir_u == "LONG" and "BEAR" in h4_r and not qp_rev_r:
-            risks.append(f"Counter-4H FATAL: LONG melawan tren 4H {h4_r}")
+        if dir_u == "SHORT" and (("STRONG_BULL" in h4_r) or ("BULL" in h4_r and not (qp_rev_r or qp_brk_r))):
+            if not qp_rev_r:
+                risks.append(f"Counter-4H FATAL: SHORT melawan tren 4H {h4_r}")
+        elif dir_u == "LONG" and (("STRONG_BEAR" in h4_r) or ("BEAR" in h4_r and not (qp_rev_r or qp_brk_r))):
+            if not qp_rev_r:
+                risks.append(f"Counter-4H FATAL: LONG melawan tren 4H {h4_r}")
 
         if r.get("agent") == "TechnicalAnalyst" and not qp_tr_r:
-            risks.append("Non-Primary Discretionary Setup: Quant Primary Engine (S4/S5) tidak terpicu")
+            risks.append("Non-Primary Discretionary Setup: Quant Primary Engine (5-Pod S4/S5/S6/S7/S8) tidak terpicu")
 
         fb = str(r.get("fundamental_bias", ""))
         if dir_u == "LONG" and fb == "BEARISH":

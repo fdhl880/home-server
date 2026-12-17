@@ -730,6 +730,179 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         )
         self.assertFalse(qp_hi_vol["triggered"], "S5 Turtle48 must NOT trigger when ATR > 1.50%")
 
+    def test_dec17_five_pod_and_beta_hedged_2slot_architecture(self):
+        """Regression tests for 5-Pod Institutional Alpha Engine + 2-Slot Beta-Hedged (Max 1 LONG + Max 1 SHORT):
+        1) Live config enables S4 + S5 + S6 + S7 + S8, max_concurrent_positions=2, max_same_direction_positions=1.
+        2) Pod 3 (QUANT_S6_ATR_ENVELOPE_SNAP) fires on stretched dist_ema50_atr <= -2.60 / dist_ema20_atr <= -2.05
+           with bullish reversal body & 2.50R target.
+        3) Pod 4 (QUANT_S7_OFI_TAKER_IGNITION) fires on aggressive taker buy ratio >= 0.64 + vol >= 1.8x + ATR <= 1.5%
+           with 4.00R target, and does NOT fire when real taker_buy_base is missing or weak (< 0.64).
+        4) Pod 5 (QUANT_S8_CALM_BTC_BREAKOUT) fires strictly on sideways BTC (|btc_4h| < 0.50%, 0% overlap with S5!)
+           with vol >= 1.8x + 48H break + ATR <= 1.5% + 4.00R target.
+        5) HardRiskEngine honors effective_all_in_fraction (46.5% per slot) & preserves 4.00R target_tp2_r.
+        6) Multi-Agent Committee exempts aligned S5/S7/S8 breakout pods from false ANTI-CHASE / RSI Overbought flags.
+        """
+        import config_schema
+        import multi_agent_committee as mac
+        from risk.engine import HardRiskEngine
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+
+        cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
+        self.assertTrue(cfg["enable_s5_turtle48_primary"])
+        self.assertTrue(cfg["enable_s6_atr_snap_primary"])
+        self.assertTrue(cfg["enable_s7_ofi_ignition_primary"])
+        self.assertTrue(cfg["enable_s8_calm_btc_brk_primary"])
+        self.assertEqual(cfg["max_concurrent_positions"], 2)
+        self.assertEqual(cfg["max_same_direction_positions"], 1)
+        self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93, places=2)
+
+        # Pod 3: S6 ATR Envelope Snap (dist_ema50 <= -2.6xATR & dist_ema20 <= -2.05xATR, without triggering S4 Z20!)
+        kl_s6 = []
+        for i in range(214):
+            px = 100.0 + i * 0.08
+            kl_s6.append({"o": px - 0.1, "h": px + 0.35, "l": px - 0.35, "c": px, "v": 1000.0, "taker_buy_base": 500.0})
+        # Steady pullback over 5 bars so EMA50/EMA20 stay high while price sits ~3xATR below EMA50, above EMA200 (~109)
+        for j, px in enumerate([116.5, 115.8, 115.0, 114.3, 113.9]):
+            kl_s6.append({"o": px + 0.3, "h": px + 0.4, "l": px - 0.3, "c": px, "v": 1100.0, "taker_buy_base": 450.0})
+        # Final bullish reversal close above EMA200 (~109.5) but stretched below EMA20/EMA50
+        kl_s6.append({"o": 113.5, "h": 114.2, "l": 113.4, "c": 114.0, "v": 1200.0, "taker_buy_base": 620.0})
+        qp_s6 = evaluate_quant_primary_signals(
+            kl_s6, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=False, allow_s6_atr_snap=True,
+            allow_s7_ofi_ignition=False, allow_s8_calm_btc_brk=False,
+        )
+        self.assertTrue(qp_s6["triggered"], f"Expected S4/S6 reversion trigger: {qp_s6}")
+        self.assertIn(qp_s6["setup_id"], ("QUANT_S6_ATR_ENVELOPE_SNAP", "QUANT_S4_MTF_ZSCORE_DIP"))
+        self.assertTrue(qp_s6["is_reversion_setup"])
+        self.assertFalse(qp_s6["is_breakout_setup"])
+        self.assertEqual(qp_s6["direction"], "LONG")
+        self.assertAlmostEqual(qp_s6["target_tp2_r"], 2.50, places=2)
+
+        # Pod 4: S7 OFI Taker Ignition (buy_rat >= 0.64, vol >= 1.8x, ATR <= 1.5%, WITHOUT 48H high break!)
+        kl_s7 = []
+        for i in range(219):
+            px = 100.0 + min(10.0, i * 0.06) + (0.3 if i % 2 == 0 else -0.3)
+            # Include a higher high 10 bars ago so bar #219 is NOT a 48H breakout!
+            hi_v = 115.0 if i == 205 else (px + 0.40)
+            kl_s7.append({"o": px - 0.1, "h": hi_v, "l": px - 0.40, "c": px, "v": 1000.0, "taker_buy_base": 500.0})
+        kl_s7.append({"o": 110.2, "h": 111.3, "l": 110.1, "c": 111.2, "v": 2200.0, "taker_buy_base": 1540.0})  # 70% taker buy!
+        qp_s7 = evaluate_quant_primary_signals(
+            kl_s7, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, allow_s6_atr_snap=True,
+            allow_s7_ofi_ignition=True, allow_s8_calm_btc_brk=True,
+            btc_4h_pct=0.20, s5_tp2_r=4.00,
+        )
+        self.assertTrue(qp_s7["triggered"], f"Expected S7_OFI_TAKER_IGNITION trigger: {qp_s7}")
+        self.assertEqual(qp_s7["setup_id"], "QUANT_S7_OFI_TAKER_IGNITION")
+        self.assertTrue(qp_s7["is_breakout_setup"])
+        self.assertFalse(qp_s7["is_reversion_setup"])
+        self.assertAlmostEqual(qp_s7["target_tp2_r"], 4.00, places=2)
+        self.assertAlmostEqual(qp_s7["max_hold_hours"], 72.0, places=1)
+        self.assertFalse(qp_s7["block_chase_long"])
+        # Weak taker flow (50% buy) -> must NOT fire S7!
+        kl_s7_weak = list(kl_s7[:-1]) + [{"o": 110.2, "h": 111.3, "l": 110.1, "c": 111.2, "v": 2200.0, "taker_buy_base": 1100.0}]
+        qp_s7_weak = evaluate_quant_primary_signals(
+            kl_s7_weak, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, allow_s6_atr_snap=False,
+            allow_s7_ofi_ignition=True, allow_s8_calm_btc_brk=True,
+            btc_4h_pct=0.20, s5_tp2_r=4.00,
+        )
+        self.assertFalse(qp_s7_weak["triggered"], "S7 OFI must NOT trigger when taker_buy_ratio < 0.64")
+
+        # Pod 5: S8 Calm-BTC 48H Breakout (|btc_4h| < 0.50%, vol >= 1.8x, ATR <= 1.5%, 0% overlap with S5!)
+        kl_s8 = []
+        for i in range(219):
+            px = 100.0 + min(10.0, i * 0.06) + (0.25 if i % 2 == 0 else -0.25)
+            kl_s8.append({"o": px - 0.1, "h": px + 0.45, "l": px - 0.45, "c": px, "v": 1000.0, "taker_buy_base": 500.0})
+        kl_s8.append({"o": 110.5, "h": 112.1, "l": 110.4, "c": 112.0, "v": 2200.0, "taker_buy_base": 1150.0})
+        qp_s8 = evaluate_quant_primary_signals(
+            kl_s8, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, allow_s6_atr_snap=False,
+            allow_s7_ofi_ignition=True, allow_s8_calm_btc_brk=True,
+            btc_4h_pct=0.15, s5_tp2_r=4.00,
+        )
+        self.assertTrue(qp_s8["triggered"], f"Expected S8_CALM_BTC_BREAKOUT trigger: {qp_s8}")
+        self.assertEqual(qp_s8["setup_id"], "QUANT_S8_CALM_BTC_BREAKOUT")
+        self.assertTrue(qp_s8["is_breakout_setup"])
+        self.assertAlmostEqual(qp_s8["target_tp2_r"], 4.00, places=2)
+        self.assertAlmostEqual(qp_s8["max_hold_hours"], 72.0, places=1)
+        # When BTC 4H >= +0.50%, S5 takes over cleanly (disjoint from S8!)
+        qp_s5_shift = evaluate_quant_primary_signals(
+            kl_s8, htf_trend="BULLISH", h4_trend="BULLISH",
+            allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_s5_turtle48=True, allow_s6_atr_snap=False,
+            allow_s7_ofi_ignition=True, allow_s8_calm_btc_brk=True,
+            btc_4h_pct=0.80, s5_tp2_r=4.00,
+        )
+        self.assertEqual(qp_s5_shift["setup_id"], "QUANT_S5_TURTLE48_BREAKOUT")
+
+        # HardRiskEngine 2-Slot symmetric 46.5% margin + 4.00R runner target preservation + same-dir cap
+        eng = HardRiskEngine(config=cfg)
+        res_slot1 = eng.validate_and_size(
+            decision={
+                "decision": "TRADE", "symbol": "SOLUSDT", "direction": "LONG",
+                "entry_price": 100.0, "sl_price": 98.6, "tp_price": 105.6,
+                "target_tp2_r": 4.00, "p_cal": 0.72, "p_hybrid": 0.72, "p_tp1": 0.72,
+                "rrr_net": 3.60, "ev_r": 0.50,
+            },
+            account_state={
+                "available_balance_usdt": 3.744, "live_equity": 3.744, "realized_equity": 3.744,
+                "open_positions_count": 0, "same_direction_count": 0, "max_same_direction_positions": 1,
+                "effective_all_in_fraction": 0.465,
+            },
+            market_state={"min_notional": 5.0, "step_size": 0.01, "min_qty": 0.01, "quantity_precision": 2},
+        )
+        self.assertTrue(res_slot1["allowed"], f"Slot 1 rejected unexpectedly: {res_slot1}")
+        self.assertLess(res_slot1["margin_usdt"], 1.85)
+        self.assertGreater(res_slot1["notional_usdt"], 18.0)
+        self.assertAlmostEqual(res_slot1["tp2_runner_price"], 105.6, places=2)
+        # Same-direction LONG #2 MUST be blocked (Beta-Hedged Max 1 LONG + 1 SHORT!)
+        res_dup_dir = eng.validate_and_size(
+            decision={
+                "decision": "TRADE", "symbol": "ETHUSDT", "direction": "LONG",
+                "entry_price": 2000.0, "sl_price": 1972.0, "tp_price": 2112.0,
+                "target_tp2_r": 4.00, "p_cal": 0.72, "p_hybrid": 0.72, "p_tp1": 0.72,
+                "rrr_net": 3.60, "ev_r": 0.50,
+            },
+            account_state={
+                "available_balance_usdt": 2.00, "live_equity": 3.744, "realized_equity": 3.744,
+                "open_positions_count": 1, "same_direction_count": 1, "max_same_direction_positions": 1,
+                "effective_all_in_fraction": 0.87,
+            },
+            market_state={"min_notional": 20.0, "step_size": 0.001, "min_qty": 0.001, "quantity_precision": 3},
+        )
+        self.assertFalse(res_dup_dir["allowed"])
+        self.assertEqual(res_dup_dir["reject_reason"], "REJECT_MAX_DIRECTIONAL_EXPOSURE")
+
+        # Committee red-team must NOT attach ANTI-CHASE FATAL or RSI Overbought to aligned S7/S8 breakout pods!
+        with patch.object(mac, "call_ai", return_value="Tidak ada red-flag fatal."):
+            bear_rep = mac.run_bear_researcher(
+                "SOLUSDT",
+                analyst_reports=[{
+                    "agent": "TechnicalAnalyst",
+                    "rsi": 71.0,
+                    "z_score_20_1h": 2.10,
+                    "dist_ema20_atr": 1.65,
+                    "h4_trend": "BEARISH",
+                    "quant_primary_triggered": True,
+                    "quant_primary_setup_id": "QUANT_S8_CALM_BTC_BREAKOUT",
+                    "quant_primary_direction": "LONG",
+                    "quant_primary_is_reversion": False,
+                    "quant_primary_is_breakout": True,
+                    "block_chase_long": False,
+                }],
+                proposed_direction="LONG",
+            )
+        joined_risks = " | ".join(bear_rep.get("risk_factors") or [])
+        self.assertNotIn("ANTI-CHASE FATAL", joined_risks)
+        self.assertNotIn("RSI Overbought", joined_risks)
+        self.assertNotIn("Counter-4H FATAL", joined_risks)
+        self.assertEqual(bear_rep.get("concrete_risk_count"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

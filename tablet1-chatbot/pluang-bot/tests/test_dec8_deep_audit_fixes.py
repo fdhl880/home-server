@@ -564,15 +564,15 @@ class TestDec8DeepAuditFixes(unittest.TestCase):
         self.assertAlmostEqual(c_micro["all_in_balance_fraction"], 0.93)
         self.assertGreaterEqual(1.30 * c_micro["all_in_balance_fraction"] * c_micro["fixed_leverage"], 14.0)
 
-        # Verify full 6-stage Kelly Peak progression:
-        # $0-$5: 12x (0% vault) -> $5-$25: 8x (0% vault) -> $25-$100: 7x (0% vault) -> $100-$600: 6x (0% vault)
+        # Verify full 6-stage Beta-Hedged 5-Pod Kelly progression:
+        # $0-$5: 12x -> $5-$25: 10x -> $25-$100: 9x -> $100-$600: 8x (all 0% vault, 2-slot 1L+1S 46.5%/slot)
         # -> G2 ($600+): 12x 5% (35% vault ON) -> G3 ($6000+): 8x 2.5% (40% vault ON)
         self.assertEqual(cfg["profit_vault"]["min_remaining_futures_usdt"], 600.0)
         self.assertAlmostEqual(s_micro["vault_lock_fraction"], 0.0)
         expected = [
-            (7.30, "GEAR_1B_KELLY_PEAK", 8, "ALL_IN", 0.0),
-            (30.0, "GEAR_1C_KELLY_SCALE", 7, "ALL_IN", 0.0),
-            (120.0, "GEAR_1D_KELLY_BRIDGE", 6, "ALL_IN", 0.0),
+            (7.30, "GEAR_1B_KELLY_PEAK", 10, "ALL_IN", 0.0),
+            (30.0, "GEAR_1C_KELLY_SCALE", 9, "ALL_IN", 0.0),
+            (120.0, "GEAR_1D_KELLY_BRIDGE", 8, "ALL_IN", 0.0),
             (650.0, "GEAR_2_CRUISE", 12, "RISK_FRACTIONAL", 0.35),
             (6500.0, "GEAR_3_FORTRESS", 8, "RISK_FRACTIONAL", 0.40),
         ]

@@ -53,6 +53,9 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "enable_wyckoff_s1_primary": False,
     "enable_s3_momentum_primary": False,
     "enable_s5_turtle48_primary": True,
+    "enable_s6_atr_snap_primary": True,
+    "enable_s7_ofi_ignition_primary": True,
+    "enable_s8_calm_btc_brk_primary": True,
     "committee_enabled": True,
     "ai_manages_execution": True,
     "ai_manages_leverage": False,
@@ -96,8 +99,9 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "enabled": True,
         "downshift_hysteresis_pct": 0.10,
     },
-    "max_concurrent_positions": 1,
-    "max_daily_trades": 10,
+    "max_concurrent_positions": 2,
+    "max_same_direction_positions": 1,
+    "max_daily_trades": 12,
     "currency": "USDT",
     "auto_execute": True,
     "auto_execute_on_binance": True,
@@ -114,6 +118,9 @@ _BOOL_FIELDS = (
     "enable_wyckoff_s1_primary",
     "enable_s3_momentum_primary",
     "enable_s5_turtle48_primary",
+    "enable_s6_atr_snap_primary",
+    "enable_s7_ofi_ignition_primary",
+    "enable_s8_calm_btc_brk_primary",
     "maker_gtx_preserve_queue",
     "committee_enabled",
     "ai_manages_execution",
@@ -314,6 +321,10 @@ def validate_trading_config(
     merged["max_concurrent_positions"] = _check_number(
         merged["max_concurrent_positions"], "max_concurrent_positions", min_val=1, max_val=20, integer_only=True
     )
+    if "max_same_direction_positions" in merged and merged["max_same_direction_positions"] is not None:
+        merged["max_same_direction_positions"] = _check_number(
+            merged["max_same_direction_positions"], "max_same_direction_positions", min_val=1, max_val=20, integer_only=True
+        )
     merged["max_daily_trades"] = _check_number(
         merged["max_daily_trades"], "max_daily_trades", min_val=1, max_val=500, integer_only=True
     )
