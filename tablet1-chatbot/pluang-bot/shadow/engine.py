@@ -86,6 +86,11 @@ class ShadowEngine:
                 "notional_usdt": notional_usdt,
             },
         )
+        # Optional live-parity exit params (only stored when caller supplies them; legacy rows unchanged).
+        for _k in ("sl_lock_r", "tp1_partial_weight"):
+            _v = c.get(_k) if isinstance(c, dict) else getattr(c, _k, None)
+            if _v is not None:
+                feat_payload["_exec_meta"][_k] = float(_v)
         feat_str = json.dumps(feat_payload, ensure_ascii=False)
 
         with contextlib.closing(journal.get_db(self.db_path)) as conn:
@@ -137,6 +142,10 @@ class ShadowEngine:
             "entry_type": str(meta.get("entry_type") or "MAKER_FIRST_GTX"),
             "atr_pct": float(meta["atr_pct"]) if meta.get("atr_pct") is not None else None,
             "notional_usdt": float(meta.get("notional_usdt") or 0.0),
+            "sl_lock_r": float(meta["sl_lock_r"]) if meta.get("sl_lock_r") is not None else None,
+            "tp1_partial_weight": (
+                float(meta["tp1_partial_weight"]) if meta.get("tp1_partial_weight") is not None else None
+            ),
         }
 
     def resolve_bar(
@@ -194,10 +203,14 @@ class ShadowEngine:
         max_bars = int(shadow_row["vertical_barrier_bars"] or 16)
         opened_at = int(shadow_row["opened_at"] or now_ms)
 
+        exec_meta = self._extract_exec_meta(shadow_row)
+        _lock_r = exec_meta["sl_lock_r"] if exec_meta["sl_lock_r"] is not None else 0.38
+        if exec_meta["tp1_partial_weight"] is not None:
+            tp1_partial_weight = exec_meta["tp1_partial_weight"]
         locked_sl = (
-            entry_px + 0.38 * sl_dist
+            entry_px + _lock_r * sl_dist
             if direction == "LONG"
-            else entry_px - 0.38 * sl_dist
+            else entry_px - _lock_r * sl_dist
         )
         liq_px = compute_liquidation_price(entry_px, direction, leverage=self.leverage, mmr=self.mmr)
 
@@ -276,7 +289,6 @@ class ShadowEngine:
                 "bars_elapsed": bars_elapsed,
             }
 
-        exec_meta = self._extract_exec_meta(shadow_row)
         entry_is_maker = exec_meta["entry_type"] == "MAKER_FIRST_GTX"
         parsed_funding = parse_funding_series(funding_series)
 
@@ -324,7 +336,10 @@ class ShadowEngine:
                 else ((entry_px - exit_px) / max(entry_px, 1e-12) * 100.0)
             )
             if sniper_mode and tp1_hit:
-                tp1_ret_pct = 0.55 * sl_dist_pct
+                if exec_meta["sl_lock_r"] is not None:
+                    tp1_ret_pct = abs(tp1_px - entry_px) / max(entry_px, 1e-12) * 100.0
+                else:
+                    tp1_ret_pct = 0.55 * sl_dist_pct
                 w1 = float(np.clip(tp1_partial_weight, 0.0, 1.0))
                 gross_ret_pct = w1 * tp1_ret_pct + (1.0 - w1) * runner_ret_pct
             else:

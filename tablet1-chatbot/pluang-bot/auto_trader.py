@@ -1407,6 +1407,79 @@ def _safe_get_symbol_filters(bn_client, pair: str):
 _LAST_RECORD_POSITION_REASON: str = ""
 
 
+def _auto_shadow_enabled(cfg: dict) -> bool:
+    return bool((cfg or {}).get("auto_shadow_on_low_balance", True))
+
+
+def register_auto_shadow_trade(signal: dict, reason: str = "", cfg: "dict | None" = None) -> "str | None":
+    """Paper-trade an approved setup when live balance is zero/insufficient (never touches Binance orders).
+
+    Respects shadow concurrency (max 2 open SHADOW_AUTO, max 1 per direction, 1 per symbol).
+    Returns shadow_id, or None if skipped/failed.
+    """
+    cfg = cfg or _get_config()
+    if not _auto_shadow_enabled(cfg):
+        return None
+    try:
+        import journal
+        from shadow.engine import ShadowEngine
+
+        direction = str(signal.get("direction", "")).upper().strip()
+        pair = str(signal.get("binance_pair") or str(signal.get("symbol", "")).replace("-USD", "USDT")).upper()
+        entry = float(signal.get("entry_price") or signal.get("limit_price") or 0.0)
+        sl = float(signal.get("stop_loss") or 0.0)
+        tp1 = float(signal.get("take_profit_1") or 0.0)
+        tp2 = float(signal.get("take_profit_2") or signal.get("take_profit") or tp1 or 0.0)
+        if direction not in ("LONG", "SHORT") or min(entry, sl, tp2) <= 0:
+            return None
+        if tp1 <= 0:
+            tp1 = tp2
+        max_total = int(cfg.get("max_concurrent_positions", 2) or 2)
+        max_same = int(cfg.get("max_same_direction_positions", 1) or 1)
+        with journal.get_db() as conn:
+            rows = conn.execute(
+                "SELECT symbol, direction FROM shadow_trades WHERE status = 'OPEN' AND ai_decision = 'SHADOW_AUTO'"
+            ).fetchall()
+        if any(str(r["symbol"]).upper().replace("-USD", "USDT") == pair for r in rows):
+            return None
+        if len(rows) >= max_total or sum(1 for r in rows if str(r["direction"]).upper() == direction) >= max_same:
+            return None
+        sn = cfg.get("sniper_75_mode") if isinstance(cfg.get("sniper_75_mode"), dict) else {}
+        hold_h = float(signal.get("max_hold_hours") or sn.get("stagnant_cut_hours") or 48.0)
+        lev = int(float(cfg.get("fixed_leverage", 10) or 10))
+        setup = str(signal.get("setup_name") or signal.get("setup") or signal.get("strategy_id") or "QUANT_AUTO")
+        sid = ShadowEngine(leverage=lev).register_candidate(
+            candidate={
+                "symbol": signal.get("symbol") or pair,
+                "strategy_id": setup,
+                "regime": signal.get("regime") or "UNKNOWN",
+                "direction": direction,
+                "entry_price": entry,
+                "sl_price": sl,
+                "tp1_price": tp1,
+                "tp2_price": tp2,
+                "vertical_barrier_bars": int(hold_h * 4),  # 15m bars
+                "sl_lock_r": float(sn.get("sl_lock_after_tp1_r", 0.15) or 0.15),
+                "tp1_partial_weight": float(sn.get("tp1_partial_close_pct", 0.0) or 0.0),
+            },
+            ai_decision="SHADOW_AUTO",
+            p_cal=float(signal.get("calibrated_prob") or (float(signal.get("confidence_score") or 50) / 100.0)),
+        )
+        try:
+            send_telegram(
+                "👻 <b>[SHADOW / PAPER MODE]</b> Saldo Binance kurang/kosong — setup disimulasikan tanpa uang asli.\n"
+                f"<code>{pair}</code> {direction} | Pod: <code>{setup}</code>\n"
+                f"Entry {entry} | SL {sl} | TP1 {tp1} | TP2 {tp2}\n"
+                f"<i>{reason}</i>"
+            )
+        except Exception:
+            pass
+        return sid
+    except Exception as exc:
+        logger.warning("register_auto_shadow_trade failed: %s", exc)
+        return None
+
+
 def record_position(signal: dict):
     """Record position locally AND execute on Binance Futures"""
     global _LAST_RECORD_POSITION_REASON
@@ -1471,7 +1544,12 @@ def record_position(signal: dict):
 
     if avail_usdt < 0.30:
         _LAST_RECORD_POSITION_REASON = f"Saldo margin Binance tidak mencukupi (${avail_usdt:.2f} < $0.30)"
-        print(f"[SIZING] ⚠️ Insufficient Binance available margin (${avail_usdt:.2f} < $0.30). Entry aborted.", flush=True)
+        _sid_low = register_auto_shadow_trade(signal, _LAST_RECORD_POSITION_REASON, cfg)
+        if _sid_low:
+            _LAST_RECORD_POSITION_REASON += f" → SHADOW trade {_sid_low}"
+            print(f"[SHADOW] 👻 Saldo ${avail_usdt:.2f} < $0.30: setup dicatat sebagai shadow {_sid_low}.", flush=True)
+        else:
+            print(f"[SIZING] ⚠️ Insufficient Binance available margin (${avail_usdt:.2f} < $0.30). Entry aborted.", flush=True)
         return None
 
     # Sum live isolated unrealized PnL too (Binance /fapi/v2/balance crossUnPnl is 0.0 for ISOLATED positions!)
@@ -3252,11 +3330,24 @@ def _sync_open_shadow_trades(ticker_map: dict):
             pair = sym.replace("-USD", "USDT").upper()
             px = float(ticker_map.get(pair) or 0.0)
             if px > 0:
+                resolved_sh = []
                 try:
-                    se.update_open_shadows(sym, {"close": px, "high": px, "low": px}, advance_bar=advance_bar)
+                    resolved_sh = se.update_open_shadows(sym, {"close": px, "high": px, "low": px}, advance_bar=advance_bar)
                 except TypeError:
                     if advance_bar:
-                        se.update_open_shadows(sym, {"close": px, "high": px, "low": px})
+                        resolved_sh = se.update_open_shadows(sym, {"close": px, "high": px, "low": px})
+                for rs in (resolved_sh or []):
+                    if str(rs.get("ai_decision")) != "SHADOW_AUTO":
+                        continue
+                    try:
+                        r_net = float(rs.get("r_multiple_net") or 0.0)
+                        icon = "✅" if r_net > 0 else "❌"
+                        send_telegram(
+                            f"👻 <b>[SHADOW CLOSED]</b> {icon} <code>{pair}</code> {rs.get('outcome')} "
+                            f"<b>{r_net:+.2f}R</b> | Pod <code>{rs.get('strategy_id')}</code> (paper, bukan uang asli)"
+                        )
+                    except Exception:
+                        pass
     except Exception as exc:
         logger.debug("_sync_open_shadow_trades error: %s", exc)
 
@@ -6838,6 +6929,10 @@ def run_full_scan_cycle():
 
     # Gate teknikal + T0.7 minNotional filter -> max N koin untuk AI
     avail_for_scan = guard.get("working_usdt", guard.get("available_usdt"))
+    if _auto_shadow_enabled(cfg) and avail_for_scan is not None and float(avail_for_scan or 0.0) < 0.30:
+        # Zero/insufficient balance: keep scanning the full liquid universe (no minNotional filter) for shadow trades.
+        print(f"[SHADOW] 👻 Saldo ${float(avail_for_scan or 0):.2f} < $0.30 → scan tetap jalan, setup akan jadi shadow trade.", flush=True)
+        avail_for_scan = None
     scan_list = _technical_pre_filter(
         all_candidates,
         max_ai_coins=max_coins,

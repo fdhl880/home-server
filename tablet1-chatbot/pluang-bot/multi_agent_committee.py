@@ -332,7 +332,32 @@ def run_sentiment_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     else:
         sentiment, fg = "EXTREME_FEAR", 18
 
-    analysis = f"Sentimen {sentiment.replace('_', ' ').title()} (24h {change_24h:+.2f}%), News={news_sent}, F&G ~{fg}/100."
+    fg_src = "proxy 24h"
+    try:
+        real_fg = market_data.get("fear_greed_index")
+        if isinstance(real_fg, dict):
+            real_fg = real_fg.get("value")
+        if real_fg is not None:
+            real_fg = float(real_fg)
+            if 0.0 <= real_fg <= 100.0:
+                fg = int(round(real_fg))
+                fg_src = "real F&G"
+                if fg >= 75:
+                    sentiment = "EXTREME_BULLISH"
+                elif fg >= 60:
+                    sentiment = "BULLISH"
+                elif fg >= 50:
+                    sentiment = "SLIGHTLY_BULLISH"
+                elif fg >= 40:
+                    sentiment = "SLIGHTLY_BEARISH"
+                elif fg >= 25:
+                    sentiment = "BEARISH"
+                else:
+                    sentiment = "EXTREME_FEAR"
+    except (TypeError, ValueError):
+        pass
+
+    analysis = f"Sentimen {sentiment.replace('_', ' ').title()} (24h {change_24h:+.2f}%), News={news_sent}, F&G ~{fg}/100 ({fg_src})."
     if use_llm:
         try:
             prompt = (
