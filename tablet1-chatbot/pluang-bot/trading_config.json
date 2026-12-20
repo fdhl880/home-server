@@ -99,7 +99,24 @@
     "exit_rank_buffer": 12,
     "rebalance_interval_hours": 24.0,
     "universe_limit": 35,
-    "min_volume_24h_usd": 20000000
+    "min_volume_24h_usd": 20000000,
+    "dd_pause_pct": 12.0,
+    "dd_resume_pct": 6.0
+  },
+  "institutional_shields": {
+    "enabled": true,
+    "cppi_damper_enabled": true,
+    "cppi_tier1_dd_pct": 15.0,
+    "cppi_tier1_mult": 0.50,
+    "cppi_tier2_dd_pct": 30.0,
+    "cppi_tier2_mult": 0.35,
+    "cppi_recovery_dd_pct": 10.0,
+    "cppi_min_risk_pct": 1.0,
+    "max_portfolio_open_risk_pct": 22.0,
+    "black_swan_shield_enabled": true,
+    "black_swan_btc_15m_pct": 3.0,
+    "black_swan_btc_1h_pct": 4.5,
+    "black_swan_cooldown_hours": 4.0
   },
   "auto_gear_system": {
     "enabled": true,
@@ -205,6 +222,6 @@
   "auto_execute_on_binance": true,
   "enforce_backtest_gate": false,
   "trading_mode": "AI_QUANT_SOVEREIGN_V3",
-  "updated_at": "2026-12-20 14:40:00 WIB",
-  "note": "Pyrofuel v7.0 — 7-Year (2020-2026 / 1.94M Bars) Dual-Engine Hedge-Fund Architecture (Combined 7Y SR=+2.09 Maker / +1.93 Taker, corr=+0.11): Engine #1 = 4-Pod 4H+6H 6-Slot Institutional CTA (OFI/SQZ/4H30/6H20, t=+4.78, SR 1.62, 7/7 Years Profitable, Taleb Barbell 7x Isolated 10%->$60:5%->$200:3%) + Engine #2 = 0-Beta 96H Residual Cross-Sectional Momentum (5L+5S dollar-neutral rank-buffered 24H rebalance, SR 1.48 Maker, Auto-Shadow $100 below $60 -> Auto-Live 3x Isolated >= $60 with 35% cap & 15% emergency SL)."
+  "updated_at": "2026-12-20 15:10:00 WIB",
+  "note": "Pyrofuel v7.1 — Dual-Engine Hedge-Fund (SR +2.09) + Full Institutional Defense Shields: Engine #1 (4H+6H 6-Slot CTA Barbell 7x) + Engine #2 (0-Beta 96H ResMom Auto-Shadow -> Live >=$60 + DD >=12% Auto-Pause) + Per-Pod Auto-Degradation + CPPI HWM Drawdown Damper (-15% DD -> 0.50x, -30% DD -> 0.35x) + Max Simultaneous Portfolio Open Risk <=22% (BE-locked positions = 0%) + Real-Time BTC Black-Swan Shock Shield (|15m|>=3% or |1h|>=4.5% -> 4h entry freeze)."
 }

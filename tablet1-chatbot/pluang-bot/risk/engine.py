@@ -670,10 +670,18 @@ class HardRiskEngine:
                 "working_balance_usdt": working_balance,
             }
 
+        _eff_risk_pct_raw = account_state.get("effective_risk_pct")
+        try:
+            _eff_risk_pct = float(_eff_risk_pct_raw) if _eff_risk_pct_raw is not None else float(self.fractional_risk_pct)
+            if not math.isfinite(_eff_risk_pct) or _eff_risk_pct <= 0.0:
+                _eff_risk_pct = float(self.fractional_risk_pct)
+        except (TypeError, ValueError):
+            _eff_risk_pct = float(self.fractional_risk_pct)
+
         if self.sizing_mode == "ALL_IN":
             margin_usdt = cap_info["margin_usdt"]
         else:
-            target_loss_usdt = working_balance * (self.fractional_risk_pct / 100.0)
+            target_loss_usdt = working_balance * (_eff_risk_pct / 100.0)
             margin_usdt = min(
                 target_loss_usdt / max(1e-9, d_sl_frac * self.fixed_leverage),
                 working_balance * self.all_in_balance_fraction,
@@ -687,13 +695,18 @@ class HardRiskEngine:
         qty_prec = int(m_state.get("quantity_precision", 3))
 
         # Micro-wallet bridge in RISK_FRACTIONAL mode: if wallet can safely clear Binance min_notional
-        # with bounded risk (<= max(12%, 1.25x fractional_risk_pct)) and within 93% working margin, bump notional to min_notional*1.02.
+        # with bounded risk (respecting CPPI / Portfolio Open-Risk Cap when damped) and within 93% working margin, bump notional to min_notional*1.02.
         # Wallets too small (< ~$1.50) remain rejected with SKIP_MIN_NOTIONAL -> Auto-Shadow Trading takes over!
         if self.sizing_mode != "ALL_IN" and notional_usdt < min_notional and min_notional > 0:
             _floor_notional = min_notional * 1.02
             _floor_margin = _floor_notional / max(1, int(self.fixed_leverage))
             _floor_risk_frac = (_floor_notional * d_sl_frac) / max(1e-9, working_balance)
-            _max_bridge_risk_frac = max(0.12, (self.fractional_risk_pct / 100.0) * 1.25)
+            _damped_risk = _eff_risk_pct < (float(self.fractional_risk_pct) - 1e-6)
+            _max_bridge_risk_frac = (
+                (_eff_risk_pct / 100.0) * 1.25
+                if _damped_risk
+                else max(0.12, (_eff_risk_pct / 100.0) * 1.25)
+            )
             if _floor_margin <= (working_balance * 0.93) and _floor_risk_frac <= _max_bridge_risk_frac:
                 margin_usdt = _floor_margin
                 notional_usdt = _floor_notional
@@ -768,6 +781,7 @@ class HardRiskEngine:
             "symbol": decision.get("symbol", ""),
             "direction": direction,
             "sizing_mode": self.sizing_mode,
+            "effective_risk_pct": round(_eff_risk_pct, 3),
             "leverage": self.fixed_leverage,
             "margin_type": self.margin_type,
             "available_balance_usdt": avail_balance,

@@ -66,6 +66,8 @@ DEFAULT_RESMOM_CONFIG: Dict[str, Any] = {
     "min_volume_24h_usd": 20_000_000.0,
     "maker_fee_one_way": 0.00020,
     "funding_8h_long_rate": 0.00010,
+    "dd_pause_pct": 12.0,
+    "dd_resume_pct": 6.0,
 }
 
 _EXCLUDED_PREFIXES = (
@@ -456,7 +458,16 @@ class ResidualMomentumManager:
         dd_pct = max(0.0, (hwm - new_eq) / max(hwm, 1e-9) * 100.0)
         self.state["shadow_equity_usdt"] = round(new_eq, 4)
         self.state["shadow_hwm_usdt"] = round(hwm, 4)
+        self.state["shadow_current_dd_pct"] = round(dd_pct, 2)
         self.state["shadow_max_dd_pct"] = round(max(float(self.state.get("shadow_max_dd_pct") or 0.0), dd_pct), 2)
+
+        dd_pause = float(self.cfg.get("dd_pause_pct", 12.0) or 12.0)
+        dd_resume = min(dd_pause, float(self.cfg.get("dd_resume_pct", 6.0) or 6.0))
+        was_dd_paused = bool(self.state.get("dd_paused_to_shadow", False))
+        if dd_pct >= dd_pause:
+            self.state["dd_paused_to_shadow"] = True
+        elif was_dd_paused and dd_pct <= dd_resume:
+            self.state["dd_paused_to_shadow"] = False
 
         new_shadow_pos: Dict[str, Any] = {}
         metrics = target.get("metrics_by_symbol") or {}
@@ -480,6 +491,8 @@ class ResidualMomentumManager:
             "turnover": round(turnover, 3),
             "fee_cost_pct": round(fee_cost * shadow_lev * 100.0, 4),
             "funding_cost_pct": round(funding_cost * shadow_lev * 100.0, 4),
+            "current_dd_pct": round(dd_pct, 2),
+            "dd_paused_to_shadow": bool(self.state.get("dd_paused_to_shadow", False)),
         }
 
     def _execute_live_rebalance(
@@ -730,7 +743,23 @@ class ResidualMomentumManager:
             live_stats: Dict[str, Any] = {"executed_live": False, "reason": "SHADOW_MODE"}
             mode_used = "SHADOW"
 
-            if wants_live:
+            dd_paused = bool(self.state.get("dd_paused_to_shadow", False))
+            if dd_paused:
+                mode_used = "DD_PAUSED_SHADOW"
+                live_stats = {
+                    "executed_live": False,
+                    "reason": f"DD_PAUSE_SHIELD (DD {shadow_stats.get('current_dd_pct', 0):.1f}% >= {float(self.cfg.get('dd_pause_pct', 12.0)):.0f}%)",
+                }
+                # If live ResMom legs were still open when DD hit >=12%, unwind them cleanly to protect capital!
+                if bn_client is not None and self.state.get("live_positions"):
+                    unwind = self._execute_live_rebalance(
+                        {"weights": {}, "latest_prices": target.get("latest_prices") or {}},
+                        bn_client,
+                        eff_work,
+                    )
+                    live_stats["unwound_legs"] = unwind.get("closed_legs") or []
+                    live_stats["errors"] = unwind.get("errors") or []
+            elif wants_live:
                 live_stats = self._execute_live_rebalance(target, bn_client, eff_work)
                 if live_stats.get("active_live_count", 0) >= 4:
                     mode_used = "LIVE"
@@ -787,7 +816,11 @@ class ResidualMomentumManager:
         hdr = (
             "⚡ <b>[ENGINE #2: RESMOM 96H — LIVE 0-BETA]</b>"
             if mode_used == "LIVE"
-            else f"👻 <b>[ENGINE #2: RESMOM 96H — SHADOW PAPER]</b> (Live auto-aktif >= ${min_live_eq:.0f})"
+            else (
+                f"🛡️ <b>[ENGINE #2: RESMOM 96H — DD AUTO-PAUSE SHADOW]</b> (DD {shadow_stats.get('current_dd_pct', 0):.1f}% >= {float(self.cfg.get('dd_pause_pct', 12.0)):.0f}%)"
+                if mode_used == "DD_PAUSED_SHADOW"
+                else f"👻 <b>[ENGINE #2: RESMOM 96H — SHADOW PAPER]</b> (Live auto-aktif >= ${min_live_eq:.0f})"
+            )
         )
         longs_s = ", ".join(s.replace("USDT", "") for s in (target.get("longs") or []))
         shorts_s = ", ".join(s.replace("USDT", "") for s in (target.get("shorts") or []))

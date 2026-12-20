@@ -119,6 +119,23 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "rebalance_interval_hours": 24.0,
         "universe_limit": 35,
         "min_volume_24h_usd": 20000000.0,
+        "dd_pause_pct": 12.0,
+        "dd_resume_pct": 6.0,
+    },
+    "institutional_shields": {
+        "enabled": True,
+        "cppi_damper_enabled": True,
+        "cppi_tier1_dd_pct": 15.0,
+        "cppi_tier1_mult": 0.50,
+        "cppi_tier2_dd_pct": 30.0,
+        "cppi_tier2_mult": 0.35,
+        "cppi_recovery_dd_pct": 10.0,
+        "cppi_min_risk_pct": 1.0,
+        "max_portfolio_open_risk_pct": 22.0,
+        "black_swan_shield_enabled": True,
+        "black_swan_btc_15m_pct": 3.0,
+        "black_swan_btc_1h_pct": 4.5,
+        "black_swan_cooldown_hours": 4.0,
     },
     "max_concurrent_positions": 2,
     "max_same_direction_positions": 1,
@@ -259,7 +276,7 @@ def validate_trading_config(
 
     merged = copy.deepcopy(DEFAULT_TRADING_CONFIG)
     for key, value in normalized_raw.items():
-        if key in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "residual_momentum_engine"):
+        if key in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "residual_momentum_engine", "institutional_shields"):
             if not isinstance(value, dict):
                 raise ConfigValidationError(f"'{key}' must be an object, got {type(value).__name__}")
             merged[key].update(value)
@@ -553,6 +570,28 @@ def validate_trading_config(
     rm["min_volume_24h_usd"] = _check_number(
         rm.get("min_volume_24h_usd", 20000000.0), "residual_momentum_engine.min_volume_24h_usd", min_val=1000000.0, max_val=1000000000.0
     )
+    rm["dd_pause_pct"] = _check_number(
+        rm.get("dd_pause_pct", 12.0), "residual_momentum_engine.dd_pause_pct", min_val=3.0, max_val=50.0
+    )
+    rm["dd_resume_pct"] = _check_number(
+        rm.get("dd_resume_pct", 6.0), "residual_momentum_engine.dd_resume_pct", min_val=0.0, max_val=rm["dd_pause_pct"]
+    )
+
+    # Nested: institutional_shields (v7.1 CPPI Damper + Max Open Risk Cap + BTC Black-Swan Shock Shield)
+    sh = merged["institutional_shields"]
+    sh["enabled"] = _check_bool(sh.get("enabled", True), "institutional_shields.enabled")
+    sh["cppi_damper_enabled"] = _check_bool(sh.get("cppi_damper_enabled", True), "institutional_shields.cppi_damper_enabled")
+    sh["cppi_tier1_dd_pct"] = _check_number(sh.get("cppi_tier1_dd_pct", 15.0), "institutional_shields.cppi_tier1_dd_pct", min_val=5.0, max_val=50.0)
+    sh["cppi_tier1_mult"] = _check_number(sh.get("cppi_tier1_mult", 0.50), "institutional_shields.cppi_tier1_mult", min_val=0.10, max_val=1.0)
+    sh["cppi_tier2_dd_pct"] = _check_number(sh.get("cppi_tier2_dd_pct", 30.0), "institutional_shields.cppi_tier2_dd_pct", min_val=sh["cppi_tier1_dd_pct"], max_val=80.0)
+    sh["cppi_tier2_mult"] = _check_number(sh.get("cppi_tier2_mult", 0.35), "institutional_shields.cppi_tier2_mult", min_val=0.10, max_val=sh["cppi_tier1_mult"])
+    sh["cppi_recovery_dd_pct"] = _check_number(sh.get("cppi_recovery_dd_pct", 10.0), "institutional_shields.cppi_recovery_dd_pct", min_val=0.0, max_val=sh["cppi_tier1_dd_pct"])
+    sh["cppi_min_risk_pct"] = _check_number(sh.get("cppi_min_risk_pct", 1.0), "institutional_shields.cppi_min_risk_pct", min_val=0.25, max_val=10.0)
+    sh["max_portfolio_open_risk_pct"] = _check_number(sh.get("max_portfolio_open_risk_pct", 22.0), "institutional_shields.max_portfolio_open_risk_pct", min_val=5.0, max_val=60.0)
+    sh["black_swan_shield_enabled"] = _check_bool(sh.get("black_swan_shield_enabled", True), "institutional_shields.black_swan_shield_enabled")
+    sh["black_swan_btc_15m_pct"] = _check_number(sh.get("black_swan_btc_15m_pct", 3.0), "institutional_shields.black_swan_btc_15m_pct", min_val=1.0, max_val=15.0)
+    sh["black_swan_btc_1h_pct"] = _check_number(sh.get("black_swan_btc_1h_pct", 4.5), "institutional_shields.black_swan_btc_1h_pct", min_val=1.5, max_val=25.0)
+    sh["black_swan_cooldown_hours"] = _check_number(sh.get("black_swan_cooldown_hours", 4.0), "institutional_shields.black_swan_cooldown_hours", min_val=0.5, max_val=24.0)
 
     return merged
 
@@ -685,7 +724,7 @@ def save_validated_trading_config(
         current = load_trading_config(target)
         merged = copy.deepcopy(current)
         for k, v in updates.items():
-            if k in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "auto_gear_system", "residual_momentum_engine") and isinstance(v, dict) and isinstance(merged.get(k), dict):
+            if k in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "auto_gear_system", "residual_momentum_engine", "institutional_shields") and isinstance(v, dict) and isinstance(merged.get(k), dict):
                 merged[k].update(v)
             else:
                 merged[k] = v

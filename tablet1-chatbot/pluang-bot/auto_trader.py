@@ -320,8 +320,80 @@ def send_telegram(text, reply_markup=None):
 
 
 # === HARD RISK BREAKER, RUNTIME HEALTH, NON-BLOCKING AI & REALTIME WS ===
+_DEFAULT_RESULTS_DIR = RESULTS_DIR
 RISK_BREAKER_FILE = os.path.join(RESULTS_DIR, "risk_breaker_state.json")
 DEGRADED_STRAT_FILE = os.path.join(RESULTS_DIR, "degraded_strategies.json")
+SHIELD_STATE_FILE = os.path.join(RESULTS_DIR, "shield_state.json")
+
+
+def _get_shield_state_path() -> str:
+    """Resolve shield_state.json respecting SHIELD_STATE_FILE, RESULTS_DIR, or RISK_BREAKER_FILE test patches."""
+    default_sh = os.path.join(_DEFAULT_RESULTS_DIR, "shield_state.json")
+    if SHIELD_STATE_FILE != default_sh:
+        return SHIELD_STATE_FILE
+    if RESULTS_DIR != _DEFAULT_RESULTS_DIR:
+        return os.path.join(RESULTS_DIR, "shield_state.json")
+    brk_dir = os.path.dirname(RISK_BREAKER_FILE)
+    if brk_dir and os.path.normcase(os.path.abspath(brk_dir)) != os.path.normcase(os.path.abspath(_DEFAULT_RESULTS_DIR)):
+        return os.path.join(brk_dir, "shield_state.json")
+    return default_sh
+
+
+def _resolve_strategy_pod_id(obj: "dict | None", fallback: str = "AI_SETUP") -> str:
+    """Canonical per-pod strategy key (prefers exact quant_primary_id, falls back to setup_name)."""
+    if isinstance(obj, dict):
+        qp = str(obj.get("quant_primary_id") or "").strip()
+        if qp and qp.upper() not in ("NONE", "N/A", "NULL"):
+            return qp
+        sn = str(obj.get("setup_name") or obj.get("strategy_id") or "").strip()
+        if sn and sn.upper() not in ("NONE", "N/A", "NULL"):
+            return sn
+    return str(fallback or "AI_SETUP")
+
+
+def _check_black_swan_shield_safe(
+    cfg: "dict | None" = None,
+    bn_client=None,
+    allow_network: bool = True,
+    notify: bool = True,
+) -> dict:
+    """Evaluate Real-Time BTC Black-Swan Shock Shield (v7.1) without leaking network calls into offline unit tests."""
+    cfg_use = cfg if isinstance(cfg, dict) else _get_config()
+    try:
+        from risk.shields import evaluate_btc_black_swan_shock, fetch_live_btc_shock_moves
+
+        m15, m1h = None, None
+        is_real_bn = bool(
+            allow_network
+            and bn_client is not None
+            and type(bn_client) is BinanceFuturesClient
+        )
+        if is_real_bn:
+            m15, m1h = fetch_live_btc_shock_moves(ttl_sec=45.0)
+        res = evaluate_btc_black_swan_shock(
+            btc_15m_pct=m15,
+            btc_1h_pct=m1h,
+            config=cfg_use,
+            state_path=_get_shield_state_path(),
+            persist=True,
+        )
+        if notify and res.get("triggered_now"):
+            try:
+                _sh_cfg = cfg_use.get("institutional_shields") if isinstance(cfg_use.get("institutional_shields"), dict) else {}
+                _cd_h = float(_sh_cfg.get("black_swan_cooldown_hours", 4.0) or 4.0)
+                send_telegram(
+                    f"⚡ <b>[BTC BLACK-SWAN SHOCK SHIELD AKTIF]</b>\n\n"
+                    f"🚨 Deteksi: <code>{res.get('reason')}</code>\n"
+                    f"📊 BTC Live Move: 15m <b>{res.get('btc_15m_pct', 0.0):+.2f}%</b> | 1H <b>{res.get('btc_1h_pct', 0.0):+.2f}%</b>\n"
+                    f"🛡️ Entry baru Engine #1 (CTA) & Engine #2 (ResMom Live) dibekukan <b>{_cd_h:.1f} jam</b>.\n"
+                    f"🔒 Hard SL posisi aktif di Binance tetap terpasang penuh."
+                )
+            except Exception:
+                pass
+        return res
+    except Exception as exc:
+        logger.debug("Black-Swan Shock Shield check skipped: %s", exc)
+        return {"active": False, "triggered_now": False, "reason": "", "remaining_min": 0.0}
 _WS_WAKEUP_EVENT = threading.Event()
 _LIVE_MARK_PRICES = {}
 _LIVE_MARK_LOCK = threading.Lock()
@@ -1550,6 +1622,14 @@ def record_position(signal: dict):
         _LAST_RECORD_POSITION_REASON = f"Circuit Breaker aktif ({risk_eng.breaker_reason})"
         print(f"[RISK BREAKER] 🛑 Circuit Breaker active ({risk_eng.breaker_reason}). Entry blocked.", flush=True)
         return None
+    _shock_entry = _check_black_swan_shield_safe(cfg, bn_client=get_binance_client(), allow_network=True, notify=True)
+    if _shock_entry.get("active"):
+        _LAST_RECORD_POSITION_REASON = (
+            f"Black-Swan Shock Shield aktif ({_shock_entry.get('reason')}, "
+            f"sisa {_shock_entry.get('remaining_min', 0.0):.0f}m)"
+        )
+        print(f"[BLACK-SWAN SHIELD] ⚡ {_LAST_RECORD_POSITION_REASON}. Entry blocked.", flush=True)
+        return None
     _post_loss_min = float(cfg.get("global_post_loss_cooldown_min", 20.0) if cfg.get("global_post_loss_cooldown_min") is not None else 20.0)
     _last_loss_ts_e = float(getattr(risk_eng, "_last_loss_ts", 0.0) or 0.0)
     if _post_loss_min > 0 and _last_loss_ts_e > 0:
@@ -1886,6 +1966,77 @@ def record_position(signal: dict):
             _eff_slot_usd = min(working_usdt * 0.90, _target_slot_usd)
             slot_all_in_fraction = round(min(0.90, max(0.05, _eff_slot_usd / max(working_usdt, 1e-9))), 4)
 
+    # 5b. PYROFUEL v7.1 INSTITUTIONAL SHIELDS: CPPI HWM Drawdown Damper + Portfolio Open-Risk Cap
+    base_risk_pct_entry = None
+    cppi_res = {"active": False, "tier": "NORMAL", "multiplier": 1.0, "effective_risk_pct": None, "dd_from_hwm_pct": 0.0}
+    port_cap_res = {"allowed": True, "capped": False, "existing_open_risk_pct": 0.0, "effective_risk_pct": None, "reason": "OK"}
+    is_probation = False
+    if sizing_mode != "ALL_IN":
+        if gear_status.get("enabled") and gear_status.get("risk_pct") is not None:
+            is_probation = False
+            base_risk_pct_entry = float(gear_status.get("risk_pct", cfg.get("risk_pct", 5.0)))
+        else:
+            try:
+                import journal
+                rep = journal.generate_report() if hasattr(journal, "generate_report") else journal.generate_gate_report()
+                is_probation = (rep.get("total_trades", 0) < 20) or not rep.get("gate_passed", False)
+            except Exception:
+                is_probation = True
+            base_risk_pct_entry = float(cfg.get("probation_risk_pct", 2.0) if is_probation else cfg.get("risk_pct", 5.0))
+        try:
+            from risk.shields import evaluate_cppi_drawdown_damper, evaluate_portfolio_open_risk_cap
+
+            _sh_path_entry = _get_shield_state_path()
+            _vault_hwm_entry = 0.0
+            try:
+                _v_inst_sh = _get_vault_instance(cfg=cfg)
+                if os.path.normcase(os.path.abspath(os.path.dirname(_v_inst_sh.state_path))) == os.path.normcase(os.path.abspath(os.path.dirname(_sh_path_entry))):
+                    _vdata_hwm = read_json_safe(_v_inst_sh.state_path, default=None, strict_on_corrupt=False, expected_type=dict)
+                    if isinstance(_vdata_hwm, dict):
+                        _vault_hwm_entry = float(_vdata_hwm.get("high_water_mark_usdt", 0.0) or 0.0)
+            except Exception:
+                _vault_hwm_entry = 0.0
+
+            _eq_ref_shields = max(live_equity_usdt, total_wallet_usdt, working_usdt)
+            cppi_res = evaluate_cppi_drawdown_damper(
+                live_equity_usdt=live_equity_usdt,
+                hwm_equity_usdt=_vault_hwm_entry,
+                base_risk_pct=base_risk_pct_entry,
+                config=cfg,
+                state_path=_sh_path_entry,
+                persist=True,
+            )
+            _eff_risk_cppi = float(cppi_res.get("effective_risk_pct") or base_risk_pct_entry)
+            if cppi_res.get("active"):
+                print(
+                    f"[CPPI DAMPER] 🛡️ {cppi_res.get('tier')} (DD={cppi_res.get('dd_from_hwm_pct', 0.0):.1f}% dari HWM "
+                    f"${cppi_res.get('hwm_equity_usdt', 0.0):.2f}): risk {base_risk_pct_entry:.1f}% -> {_eff_risk_cppi:.2f}% "
+                    f"({cppi_res.get('multiplier', 1.0):.2f}x)",
+                    flush=True,
+                )
+            port_cap_res = evaluate_portfolio_open_risk_cap(
+                open_positions=effective_open,
+                total_equity_usdt=_eq_ref_shields,
+                proposed_risk_pct=_eff_risk_cppi,
+                config=cfg,
+            )
+            if not port_cap_res.get("allowed", True):
+                _LAST_RECORD_POSITION_REASON = str(port_cap_res.get("reason") or "REJECT_MAX_PORTFOLIO_OPEN_RISK")
+                print(
+                    f"[PORTFOLIO RISK CAP] 🛑 {pair_init} ditolak: {_LAST_RECORD_POSITION_REASON}",
+                    flush=True,
+                )
+                return None
+            base_risk_pct_entry = float(port_cap_res.get("effective_risk_pct") or _eff_risk_cppi)
+            if port_cap_res.get("capped"):
+                print(
+                    f"[PORTFOLIO RISK CAP] 🛡️ Open risk {port_cap_res.get('existing_open_risk_pct', 0.0):.1f}%/"
+                    f"{port_cap_res.get('max_portfolio_open_risk_pct', 22.0):.0f}% -> risk baru dipangkas jadi {base_risk_pct_entry:.2f}%",
+                    flush=True,
+                )
+        except Exception as _sh_exc:
+            logger.debug("CPPI / Portfolio open-risk shield skipped: %s", _sh_exc)
+
     account_state_payload = {
         "available_balance_usdt": avail_usdt,
         "live_equity": live_equity_usdt,
@@ -1899,6 +2050,8 @@ def record_position(signal: dict):
         "max_same_direction_positions": max_same_dir,
         "effective_all_in_fraction": slot_all_in_fraction,
     }
+    if base_risk_pct_entry is not None:
+        account_state_payload["effective_risk_pct"] = base_risk_pct_entry
     market_state_payload = {
         "min_notional": min_notional_eff,
         "step_size": step_sz_eff,
@@ -1949,17 +2102,15 @@ def record_position(signal: dict):
             flush=True,
         )
     else:
-        if gear_status.get("enabled") and gear_status.get("risk_pct") is not None:
-            is_probation = False
-            risk_pct = float(gear_status.get("risk_pct", cfg.get("risk_pct", 5.0)))
-        else:
-            try:
-                import journal
-                rep = journal.generate_report() if hasattr(journal, "generate_report") else journal.generate_gate_report()
-                is_probation = (rep.get("total_trades", 0) < 20) or not rep.get("gate_passed", False)
-            except Exception:
-                is_probation = True
-            risk_pct = cfg.get("probation_risk_pct", 2.0) if is_probation else cfg.get("risk_pct", 5.0)
+        risk_pct = float(
+            base_risk_pct_entry
+            if base_risk_pct_entry is not None
+            else (
+                gear_status.get("risk_pct", cfg.get("risk_pct", 5.0))
+                if (gear_status.get("enabled") and gear_status.get("risk_pct") is not None)
+                else (cfg.get("probation_risk_pct", 2.0) if is_probation else cfg.get("risk_pct", 5.0))
+            )
+        )
         target_loss_usd = working_usdt * (risk_pct / 100.0)
         calc_margin_usd = min(target_loss_usd / (sl_pct * leverage), working_usdt * all_in_fraction)
         min_margin_for_notional = (min_notional_eff * 1.02) / leverage
@@ -1982,10 +2133,15 @@ def record_position(signal: dict):
             calc_margin_usd = min(calc_margin_usd, max_budget_usd)
         pos_size_usd = round(calc_margin_usd, 4)
         pos_size = int(pos_size_usd * _fx.get("usd_idr", 16500))
+        _shield_suffix = ""
+        if cppi_res.get("active"):
+            _shield_suffix += f" | CPPI {cppi_res.get('multiplier', 1.0):.2f}x"
+        if port_cap_res.get("capped"):
+            _shield_suffix += f" | OpenCap {port_cap_res.get('existing_open_risk_pct', 0.0):.1f}%"
         prob_tag = (
-            f"{gear_status.get('code', 'GEAR')} ({risk_pct:.1f}% risk)"
+            f"{gear_status.get('code', 'GEAR')} ({risk_pct:.1f}% risk{_shield_suffix})"
             if (gear_status.get("enabled") and gear_status.get("risk_pct") is not None)
-            else ("PROBATION (2% risk)" if is_probation else f"STANDARD ({risk_pct:.1f}% risk)")
+            else (f"PROBATION ({risk_pct:.1f}% risk{_shield_suffix})" if is_probation else f"STANDARD ({risk_pct:.1f}% risk{_shield_suffix})")
         )
         print(
             f"[SIZING] ⚖️ Mode RISK_FRACTIONAL [{prob_tag}]: Saldo=${avail_usdt:.2f}, SL={sl_pct*100:.2f}%, "
@@ -2285,7 +2441,7 @@ def record_position(signal: dict):
             "leverage": pos["leverage"],
             "margin_usd": pos["position_size_usd"],
             "fee_usd": pos.get("fee_usd") if pos.get("fee_usd") is not None else round(pos["position_size_usd"] * pos["leverage"] * 0.0005, 4),
-            "strategy_id": pos.get("setup_name", "AI_SETUP"),
+            "strategy_id": _resolve_strategy_pod_id(pos, fallback="AI_SETUP"),
             "regime": pos.get("regime", "NORMAL"),
             "cal_p": pos.get("calibrated_prob") or (float(pos.get("confidence_score", 70)) / 100.0),
             "sl_plan": float(pos.get("init_stop_loss") or pos.get("stop_loss") or 0.0),
@@ -2432,11 +2588,12 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
             print(f"[LEARNERS] ❌ Bandit error for {pos.get('id')}: {exc}", flush=True)
             step_errors.append(("bandit", str(exc)))
 
-    # 3. Walk-Forward Strategy Auto-Degradation check
+    # 3. Walk-Forward Strategy Auto-Degradation check (Per-Pod quant_primary_id granularity v7.1)
     if "degradation" not in done_steps:
         try:
             from shadow.promote import evaluate_auto_degradation
-            deg = evaluate_auto_degradation(strat_id, window=15, min_trades=15)
+            deg_strat_id = _resolve_strategy_pod_id(pos, fallback=strat_id)
+            deg = evaluate_auto_degradation(deg_strat_id, window=15, min_trades=15)
             if isinstance(deg, dict):
                 with get_file_lock(DEGRADED_STRAT_FILE):
                     degraded_map = read_json_safe(
@@ -2446,13 +2603,13 @@ def _update_closed_loop_learners(pos: dict, net_usd: float, exit_price: float, e
                         expected_type=dict,
                     ) or {}
                     if deg.get("degraded"):
-                        was_deg = bool((degraded_map.get(strat_id) or {}).get("degraded"))
-                        degraded_map[strat_id] = {**deg, "updated_at": time.time()}
+                        was_deg = bool((degraded_map.get(deg_strat_id) or {}).get("degraded"))
+                        degraded_map[deg_strat_id] = {**deg, "updated_at": time.time()}
                         atomic_write_json(DEGRADED_STRAT_FILE, degraded_map)
                         if not was_deg:
-                            send_telegram(f"⚠️ <b>[AUTO-DEGRADATION]</b> Strategi <code>{strat_id}</code> turun ke <b>SHADOW_ONLY</b> ({deg.get('reason')}).")
-                    elif strat_id in degraded_map:
-                        degraded_map.pop(strat_id, None)
+                            send_telegram(f"⚠️ <b>[AUTO-DEGRADATION]</b> Pod strategi <code>{deg_strat_id}</code> turun ke <b>SHADOW_ONLY</b> ({deg.get('reason')}). Pod lain tetap berjalan LIVE.")
+                    elif deg_strat_id in degraded_map:
+                        degraded_map.pop(deg_strat_id, None)
                         atomic_write_json(DEGRADED_STRAT_FILE, degraded_map)
             _mark_done("degradation")
         except Exception as exc:
@@ -6171,6 +6328,16 @@ def _check_wallet_and_position_guard_impl():
         except Exception as exc:
             logger.warning("HardRiskEngine guard check error: %s", exc)
 
+    # Pyrofuel v7.1: Real-Time BTC Black-Swan Shock Shield (freezes new live entries for 4h on violent BTC flash shock)
+    if not should_pause:
+        _shock_g = _check_black_swan_shield_safe(cfg_g, bn_client=bn_client, allow_network=True, notify=True)
+        if _shock_g.get("active"):
+            should_pause = True
+            reason = (
+                f"BLACK-SWAN SHOCK SHIELD AKTIF ({_shock_g.get('reason')}) — "
+                f"entry baru dibekukan {_shock_g.get('remaining_min', 0.0):.0f}m lagi."
+            )
+
     # MANDAT USER: JIKA POSISI AKTIF >= max_concurrent -> STOP SCAN TOTAL! 100% FOKUS KAWAL POSISI!
     max_conc_g = int(cfg_g.get("max_concurrent_positions", 1) or 1)
     if not should_pause and len(open_pos) >= max_conc_g:
@@ -7418,16 +7585,34 @@ def run_full_scan_cycle():
                 reject_reason_text = f"SOP Checklist error (fail-closed): {sop_exc}"
                 logger.warning("Strict SOP checklist evaluation error for %s (fail-closed): %s", sym, sop_exc)
 
-        # Strategy Auto-Degradation Gate: if setup demoted to SHADOW_ONLY, block real capital
+        # Strategy Auto-Degradation Gate (Per-Pod v7.1): checks exact quant_primary_id first, then setup_name
+        _mp_deg = (
+            res.get("math_proof")
+            or (res.get("layer1_scanning") or {}).get("math_proof")
+            or (res.get("layer1_scan") or {}).get("math_proof")
+            or {}
+        )
+        _pod_id_scan = _resolve_strategy_pod_id(
+            {
+                "quant_primary_id": fc.get("quant_primary_id") or ((_mp_deg.get("quant_primary") or {}).get("setup_id") if isinstance(_mp_deg, dict) else None),
+                "setup_name": setup,
+            },
+            fallback=setup,
+        )
         if is_trade_approved and os.path.exists(DEGRADED_STRAT_FILE):
             try:
                 with open(DEGRADED_STRAT_FILE, "r", encoding="utf-8") as df:
                     deg_map = json.load(df) or {}
-                if bool((deg_map.get(setup) or {}).get("degraded")):
+                _deg_hit_key = None
+                if bool((deg_map.get(_pod_id_scan) or {}).get("degraded")):
+                    _deg_hit_key = _pod_id_scan
+                elif bool((deg_map.get(setup) or {}).get("degraded")):
+                    _deg_hit_key = setup
+                if _deg_hit_key is not None:
                     is_trade_approved = False
                     status = "STRATEGY_DEMOTED_SHADOW_ONLY"
-                    reject_reason_text = f"Auto-degraded to SHADOW_ONLY: {deg_map[setup].get('reason')}"
-                    print(f"[AUTO-DEGRADATION] 🛡️ {sym} setup '{setup}' sedang SHADOW_ONLY ({deg_map[setup].get('reason')})", flush=True)
+                    reject_reason_text = f"Auto-degraded pod '{_deg_hit_key}' to SHADOW_ONLY: {deg_map[_deg_hit_key].get('reason')}"
+                    print(f"[AUTO-DEGRADATION] 🛡️ {sym} pod '{_deg_hit_key}' sedang SHADOW_ONLY ({deg_map[_deg_hit_key].get('reason')}) -> diarahkan ke Shadow proof trade", flush=True)
             except Exception as deg_exc:
                 logger.warning("Failed reading DEGRADED_STRAT_FILE for %s: %s", sym, deg_exc)
 
@@ -7891,7 +8076,7 @@ def run_full_scan_cycle():
                     ShadowEngine().register_candidate(
                         candidate={
                             "symbol": sym,
-                            "strategy_id": setup,
+                            "strategy_id": _pod_id_scan,
                             "regime": _reg_sh,
                             "direction": fc.get("direction"),
                             "entry_price": _entry_sig,
@@ -7899,7 +8084,7 @@ def run_full_scan_cycle():
                             "tp1_price": _tp1_sig,
                             "tp2_price": _tp2_sig,
                         },
-                        ai_decision="SKIP",
+                        ai_decision="SHADOW_DEMOTED" if status == "STRATEGY_DEMOTED_SHADOW_ONLY" else "SKIP",
                         p_cal=_p_cal_sh,
                     )
                 except Exception as sh_exc:
@@ -8030,6 +8215,14 @@ def _run_periodic_residual_momentum(
             brk_on = bool(load_hard_risk_engine(cfg).is_circuit_breaker_active(now))
         except Exception:
             brk_on = False
+        shock_on = bool(
+            _check_black_swan_shield_safe(
+                cfg,
+                bn_client=bn_client or get_binance_client(),
+                allow_network=True,
+                notify=True,
+            ).get("active")
+        )
 
         res = mgr.run_rebalance_cycle(
             live_equity_usdt=live_eq,
@@ -8037,7 +8230,7 @@ def _run_periodic_residual_momentum(
             exclude_symbols=cta_open,
             bn_client=bn_client or get_binance_client(),
             auto_execute_live=bool(cfg.get("auto_execute_on_binance", cfg.get("auto_execute", True))),
-            panic_or_breaker_active=(panic_on or brk_on),
+            panic_or_breaker_active=(panic_on or brk_on or shock_on),
             force=force,
             now_ts=now,
             notify_fn=send_telegram,
