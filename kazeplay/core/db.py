@@ -643,6 +643,12 @@ class KazePlayDB:
                     v INTEGER DEFAULT 0
                 );
 
+                CREATE TABLE IF NOT EXISTS runtime_kv (
+                    k TEXT PRIMARY KEY,
+                    v TEXT NOT NULL DEFAULT '',
+                    updated_at INTEGER NOT NULL DEFAULT 0
+                );
+
                 CREATE TABLE IF NOT EXISTS social_posts (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     post_type TEXT NOT NULL,
@@ -1200,6 +1206,21 @@ class KazePlayDB:
                 })
         items.sort(key=lambda x: x["ts"], reverse=True)
         return items[:limit]
+
+    def get_runtime_kv(self, key: str, default: str = "") -> str:
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            row = conn.execute("SELECT v FROM runtime_kv WHERE k=?", (str(key),)).fetchone()
+            return str(row["v"]) if row and row["v"] is not None else default
+
+    def set_runtime_kv(self, key: str, value: str) -> None:
+        now = int(time.time())
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            conn.execute(
+                "INSERT INTO runtime_kv (k, v, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=excluded.updated_at",
+                (str(key), str(value), now),
+            )
+            conn.commit()
 
     def create_consistent_backup(self, backup_dir: str = BACKUPS_DIR, keep_last: int = 7) -> str:
         """Online crash-safe SQLite backup (zero DB corruption even under live traffic)."""

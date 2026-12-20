@@ -74,7 +74,12 @@ class SocialHub:
             os.environ.get(k, "").strip()
             for k in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET")
         )
-        if has_x_oauth1 or os.environ.get("X_BEARER_USER_TOKEN", "").strip():
+        has_x_oauth2 = bool(
+            os.environ.get("X_BEARER_USER_TOKEN", "").strip()
+            or os.environ.get("X_REFRESH_TOKEN", "").strip()
+            or self.db.get_runtime_kv("x_access_token", "").strip()
+        )
+        if has_x_oauth1 or has_x_oauth2:
             active.append("twitter")
         if os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip():
             active.append("linkedin")
@@ -381,34 +386,98 @@ class SocialHub:
         oauth_params["oauth_signature"] = base64.b64encode(digest).decode("utf-8")
         return "OAuth " + ", ".join(f'{_pct(k)}="{_pct(v)}"' for k, v in sorted(oauth_params.items()))
 
+    def _get_x_oauth2_tokens(self) -> tuple[str, str]:
+        """Load active OAuth 2.0 (access, refresh) tokens, respecting fresh .env overrides and SQLite rotation."""
+        env_acc = os.environ.get("X_BEARER_USER_TOKEN", "").strip()
+        env_ref = os.environ.get("X_REFRESH_TOKEN", "").strip()
+        seed_ref = self.db.get_runtime_kv("x_seed_refresh_token", "").strip()
+        if env_ref and env_ref != seed_ref:
+            self.db.set_runtime_kv("x_seed_refresh_token", env_ref)
+            if env_acc:
+                self.db.set_runtime_kv("x_access_token", env_acc)
+            self.db.set_runtime_kv("x_refresh_token", env_ref)
+            return env_acc, env_ref
+        db_acc = self.db.get_runtime_kv("x_access_token", "").strip() or env_acc
+        db_ref = self.db.get_runtime_kv("x_refresh_token", "").strip() or env_ref
+        return db_acc, db_ref
+
+    def _refresh_x_oauth2_token(self, refresh_token: str) -> Optional[str]:
+        """Auto-rotate X OAuth 2.0 token via offline.access so Termux posts 24/7 without manual re-login."""
+        cid = os.environ.get("X_CLIENT_ID", "").strip()
+        csec = os.environ.get("X_CLIENT_SECRET", "").strip()
+        if not refresh_token or not cid:
+            return None
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        form: Dict[str, str] = {"grant_type": "refresh_token", "refresh_token": refresh_token}
+        if csec:
+            basic = base64.b64encode(f"{cid}:{csec}".encode("utf-8")).decode("utf-8")
+            headers["Authorization"] = f"Basic {basic}"
+        else:
+            form["client_id"] = cid
+        resp = requests.post("https://api.x.com/2/oauth2/token", headers=headers, data=form, timeout=15)
+        if resp.status_code != 200:
+            logger.warning("X OAuth2 refresh failed HTTP %s: %s", resp.status_code, resp.text[:180])
+            return None
+        data = resp.json()
+        new_acc = str(data.get("access_token") or "").strip()
+        new_ref = str(data.get("refresh_token") or "").strip()
+        if new_acc:
+            self.db.set_runtime_kv("x_access_token", new_acc)
+            os.environ["X_BEARER_USER_TOKEN"] = new_acc
+        if new_ref:
+            self.db.set_runtime_kv("x_refresh_token", new_ref)
+        return new_acc or None
+
     def _post_x_twitter(self, title: str, text: str, target_url: str) -> Dict[str, Any]:
         api_key = os.environ.get("X_API_KEY", "").strip()
         api_secret = os.environ.get("X_API_SECRET", "").strip()
         acc_tok = os.environ.get("X_ACCESS_TOKEN", "").strip()
         acc_sec = os.environ.get("X_ACCESS_TOKEN_SECRET", "").strip()
-        bearer_tok = os.environ.get("X_BEARER_USER_TOKEN", "").strip()
 
         endpoint = "https://api.x.com/2/tweets"
-        if api_key and api_secret and acc_tok and acc_sec:
-            auth_header = self._oauth1_header("POST", endpoint, api_key, api_secret, acc_tok, acc_sec)
-        elif bearer_tok:
-            auth_header = f"Bearer {bearer_tok}"
-        else:
-            return {
-                "ok": False,
-                "status": "NOT_CONFIGURED",
-                "error": "Isi X_ACCESS_TOKEN & X_ACCESS_TOKEN_SECRET (atau X_BEARER_USER_TOKEN)",
-            }
-
         tweet = f"{title}\n{text}"
         if target_url:
             tweet = f"{tweet[:235]}\n{target_url}"
-        r = requests.post(
+        body = {"text": tweet[:278]}
+
+        if api_key and api_secret and acc_tok and acc_sec:
+            auth_header = self._oauth1_header("POST", endpoint, api_key, api_secret, acc_tok, acc_sec)
+            resp = requests.post(
+                endpoint,
+                headers={"Authorization": auth_header, "Content-Type": "application/json"},
+                json=body,
+                timeout=15,
+            )
+            r = resp.json() if resp.content else {}
+            tid = (r.get("data") or {}).get("id")
+            return {"ok": True, "status": "SENT", "external_id": str(tid)} if tid else {"ok": False, "status": "FAILED", "error": str(r)}
+
+        bearer_tok, refresh_tok = self._get_x_oauth2_tokens()
+        if not bearer_tok and refresh_tok:
+            bearer_tok = self._refresh_x_oauth2_token(refresh_tok) or ""
+        if not bearer_tok:
+            return {
+                "ok": False,
+                "status": "NOT_CONFIGURED",
+                "error": "Isi X_BEARER_USER_TOKEN + X_REFRESH_TOKEN (atau X_ACCESS_TOKEN)",
+            }
+
+        resp = requests.post(
             endpoint,
-            headers={"Authorization": auth_header, "Content-Type": "application/json"},
-            json={"text": tweet[:278]},
+            headers={"Authorization": f"Bearer {bearer_tok}", "Content-Type": "application/json"},
+            json=body,
             timeout=15,
-        ).json()
+        )
+        if resp.status_code == 401 and refresh_tok:
+            fresh_tok = self._refresh_x_oauth2_token(refresh_tok)
+            if fresh_tok:
+                resp = requests.post(
+                    endpoint,
+                    headers={"Authorization": f"Bearer {fresh_tok}", "Content-Type": "application/json"},
+                    json=body,
+                    timeout=15,
+                )
+        r = resp.json() if resp.content else {}
         tid = (r.get("data") or {}).get("id")
         return {"ok": True, "status": "SENT", "external_id": str(tid)} if tid else {"ok": False, "status": "FAILED", "error": str(r)}
 
