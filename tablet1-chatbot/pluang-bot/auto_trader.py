@@ -1446,9 +1446,25 @@ def register_auto_shadow_trade(signal: dict, reason: str = "", cfg: "dict | None
             return None
         sn = cfg.get("sniper_75_mode") if isinstance(cfg.get("sniper_75_mode"), dict) else {}
         hold_h = float(signal.get("max_hold_hours") or sn.get("stagnant_cut_hours") or 240.0)
-        lev = int(float(cfg.get("fixed_leverage", 6) or 6))
+        lev = int(float(cfg.get("fixed_leverage", 7) or 7))
         virt_eq = float(cfg.get("shadow_virtual_equity_usdt", 100.0) or 100.0)
-        virt_risk_pct = float(cfg.get("risk_pct", 3.5) or 3.5)
+        virt_risk_pct = float(cfg.get("risk_pct", 5.0) or 5.0)
+        # Mirror the exact active Barbell Auto-Gear profile for `virt_eq` without mutating disk gear state!
+        _ag_sh = cfg.get("auto_gear_system") if isinstance(cfg.get("auto_gear_system"), dict) else {}
+        if bool(_ag_sh.get("enabled", False)) and isinstance(_ag_sh.get("gears"), list) and _ag_sh["gears"]:
+            try:
+                from risk.gears import AutoGearShiftEngine as _AGShadow
+                _, _sh_gs = _AGShadow(
+                    gears=_ag_sh["gears"],
+                    downshift_hysteresis_pct=float(_ag_sh.get("downshift_hysteresis_pct", 0.10)),
+                    persist=False,
+                ).apply_to_config(cfg, virt_eq)
+                if _sh_gs.get("risk_pct") is not None:
+                    virt_risk_pct = float(_sh_gs["risk_pct"])
+                if _sh_gs.get("leverage") is not None:
+                    lev = int(_sh_gs["leverage"])
+            except Exception:
+                pass
         setup = str(signal.get("quant_primary_id") or signal.get("setup_name") or signal.get("setup") or signal.get("strategy_id") or "QUANT_AUTO")
         if setup == "NONE":
             setup = str(signal.get("setup_name") or "QUANT_AUTO")
@@ -1809,6 +1825,7 @@ def record_position(signal: dict):
         "QUANT_H4_OFI_BREAKOUT",
         "QUANT_H4_SQUEEZE_BREAKOUT",
         "QUANT_H4_BTC_REGIME_CTA30",
+        "QUANT_H6_BTC_REGIME_CTA20",
         "QUANT_S5_TURTLE48_BREAKOUT",
         "QUANT_S7_OFI_TAKER_IGNITION",
         "QUANT_S8_CALM_BTC_BREAKOUT",
@@ -1918,7 +1935,7 @@ def record_position(signal: dict):
             flush=True,
         )
     else:
-        if gear_status.get("enabled") and int(gear_status.get("gear", 1)) >= 2:
+        if gear_status.get("enabled") and gear_status.get("risk_pct") is not None:
             is_probation = False
             risk_pct = float(gear_status.get("risk_pct", cfg.get("risk_pct", 5.0)))
         else:
@@ -1953,7 +1970,7 @@ def record_position(signal: dict):
         pos_size = int(pos_size_usd * _fx.get("usd_idr", 16500))
         prob_tag = (
             f"{gear_status.get('code', 'GEAR')} ({risk_pct:.1f}% risk)"
-            if (gear_status.get("enabled") and int(gear_status.get("gear", 1)) >= 2)
+            if (gear_status.get("enabled") and gear_status.get("risk_pct") is not None)
             else ("PROBATION (2% risk)" if is_probation else f"STANDARD ({risk_pct:.1f}% risk)")
         )
         print(
@@ -2030,6 +2047,7 @@ def record_position(signal: dict):
         "math_proof": signal.get("math_proof"),
         "sop_audit": sop_audit_final,
         "active_gear": gear_status if gear_status.get("enabled") else None,
+        "max_hold_hours": float(signal.get("max_hold_hours") or 0.0),
         "estimated_time_horizon": signal.get("estimated_time_horizon", "N/A"),
         "opened_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "opened_ts": time.time(),
@@ -5494,6 +5512,50 @@ def _monitor_and_update_positions_impl():
                         _tp_progress = (entry_price - current_price) / (entry_price - tp) * 100
                 _tp_progress = max(_tp_progress, 0.0)
 
+                # 7-Year Verified 4H/6H CTA Horizontal-Barrier Guard (240h for 4H pods, 360h for 6H pod):
+                # Do NOT prematurely kill multi-day 4.0R CTA trend runners with legacy 48h/72h intraday timeout cuts!
+                _qp_id_m = str(pos.get("quant_primary_id") or "").upper()
+                _pos_max_hold_m = float(pos.get("max_hold_hours") or 0.0)
+                _is_htf_cta_m = (
+                    _qp_id_m in (
+                        "QUANT_H4_OFI_BREAKOUT",
+                        "QUANT_H4_SQUEEZE_BREAKOUT",
+                        "QUANT_H4_BTC_REGIME_CTA30",
+                        "QUANT_H6_BTC_REGIME_CTA20",
+                    )
+                    or _pos_max_hold_m >= 120.0
+                )
+                if _is_htf_cta_m:
+                    _cta_barrier_h = _pos_max_hold_m if _pos_max_hold_m >= 120.0 else (
+                        360.0 if _qp_id_m == "QUANT_H6_BTC_REGIME_CTA20" else float((sniper_m or {}).get("stagnant_cut_hours") or 240.0)
+                    )
+                    if _hrs_open >= _cta_barrier_h:
+                        closed_cta_vb = _execute_verified_bot_close(
+                            pos,
+                            close_status="CLOSED_TIMEOUT_CTA",
+                            exit_reason=f"CLOSED_VERTICAL_BARRIER_{int(_cta_barrier_h)}H",
+                            current_price=current_price,
+                            pnl_usd=pnl_usd,
+                            pnl_idr=effective_pnl_idr,
+                            pnl_pct=effective_pnl_pct,
+                            bn_client=bn_client,
+                            ticker_map=ticker_map,
+                            fx_rate=fx_rate,
+                            is_binance_pos=is_binance_pos,
+                            close_reason_detail=(
+                                f"CTA_VERTICAL_BARRIER_{int(_cta_barrier_h)}H: {_hrs_open:.0f}h open, "
+                                f"Net PnL {effective_pnl_pct:+.1f}% (Funding=${funding_cost_usd:.4f})"
+                            ),
+                        )
+                        if closed_cta_vb:
+                            send_telegram(
+                                f"⌛ <b>[CTA VERTICAL BARRIER {int(_cta_barrier_h)}H] Posisi Ditutup!</b>\n\n"
+                                f"💎 <code>{pos.get('symbol')}</code> {direction} {leverage}x | Pod: <code>{_qp_id_m or 'HTF_CTA'}</code>\n"
+                                f"⏱️ Horizon <b>{_hrs_open:.0f} jam</b> tercapai | Net PnL: <b>{effective_pnl_pct:+.2f}%</b>\n"
+                                f"🔄 <i>Slot dibebaskan untuk sinyal CTA 4H/6H berikutnya.</i>{_format_learning_receipt_line(pos)}"
+                            )
+                    continue
+
                 # Rule 1: >48 jam + rugi + progress <10% -> cut
                 if _hrs_open > 48 and effective_pnl_pct < -5 and _tp_progress < 10:
                     closed_48 = _execute_verified_bot_close(
@@ -6832,11 +6894,13 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
     allow_h4_sqz = bool((cfg or {}).get("enable_h4_squeeze_primary", False))
     allow_h4_ofi = bool((cfg or {}).get("enable_h4_ofi_brk_primary", False))
     allow_h4_btc = bool((cfg or {}).get("enable_h4_btc_cta30_primary", False))
+    allow_h6_btc = bool((cfg or {}).get("enable_h6_btc_cta20_primary", False))
     need_1h_fetch = any((allow_s4, allow_wy, allow_s3, allow_s5, allow_s6, allow_s7, allow_s8))
     need_4h_fetch = any((allow_h4_sqz, allow_h4_ofi, allow_h4_btc))
+    need_6h_fetch = allow_h6_btc
     rs_map = universe_rs_ranks if isinstance(universe_rs_ranks, dict) else {}
 
-    # Fetch live closed BTC 1H/4H anchors ONCE before the 60-coin thread pool for exact Layer-1 parity
+    # Fetch live closed BTC 1H/4H/6H anchors ONCE before the 60-coin thread pool for exact Layer-1 parity
     btc_4h_pct_fs = None
     if allow_s5 or allow_s7 or allow_s8:
         try:
@@ -6858,6 +6922,18 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
                 btc_4h_above_e200_fs = bool(float(_bc4_fs[-1]) > _be200_4)
         except Exception:
             btc_4h_above_e200_fs = None
+
+    btc_6h_above_e200_fs = None
+    if allow_h6_btc:
+        try:
+            _bkl6_fs = get_binance_klines("BTCUSDT", interval="6h", limit=240, closed_only=True, check_freshness=True)
+            _bc6_fs = (_bkl6_fs or {}).get("closes") or []
+            if len(_bc6_fs) >= 50:
+                from market_data import calculate_ema as _calc_ema_fs6
+                _be200_6 = float(_calc_ema_fs6(_bc6_fs, min(200, len(_bc6_fs))))
+                btc_6h_above_e200_fs = bool(float(_bc6_fs[-1]) > _be200_6)
+        except Exception:
+            btc_6h_above_e200_fs = None
 
     def _kl_to_rows(kl_obj):
         if not isinstance(kl_obj, dict) or len(kl_obj.get("closes") or []) < 25:
@@ -6883,41 +6959,51 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
         try:
             rows_1h = None
             rows_4h = None
+            rows_6h = None
             if need_1h_fetch:
                 kl = get_binance_klines(pair, interval="1h", limit=240, closed_only=True, check_freshness=True)
                 rows_1h = _kl_to_rows(kl)
-                if rows_1h is None and not need_4h_fetch:
+                if rows_1h is None and not (need_4h_fetch or need_6h_fetch):
                     return ("FAILOPEN", 0.0, item, None)
             if need_4h_fetch:
                 kl4 = get_binance_klines(pair, interval="4h", limit=240, closed_only=True, check_freshness=True)
                 rows_4h = _kl_to_rows(kl4)
-                if rows_4h is None and rows_1h is None:
-                    return ("FAILOPEN", 0.0, item, None)
+            if need_6h_fetch:
+                kl6 = get_binance_klines(pair, interval="6h", limit=240, closed_only=True, check_freshness=True)
+                rows_6h = _kl_to_rows(kl6)
+            if rows_1h is None and rows_4h is None and rows_6h is None:
+                return ("FAILOPEN", 0.0, item, None)
             rs_pct = rs_map.get(pair)
             chg24 = item.get("price_change_24h_pct")
             # Evaluate BOTH generous HTF bounds (BULLISH & BEARISH) so fast pre-screen has ZERO false negatives
-            # relative to full Layer-1 daily/4H evaluation!
+            # relative to full Layer-1 daily/4H/6H evaluation!
             qp_b = evaluate_quant_primary_signals(
-                klines_1h=rows_1h, klines_4h=rows_4h, htf_trend="BULLISH", btc_macro_trend="BULLISH",
+                klines_1h=rows_1h, klines_4h=rows_4h, klines_6h=rows_6h, htf_trend="BULLISH", btc_macro_trend="BULLISH",
                 orthogonal_score=56.0, obi=0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
                 allow_s4_zscore=allow_s4, allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
                 allow_s5_turtle48=allow_s5, allow_s6_atr_snap=allow_s6,
                 allow_s7_ofi_ignition=allow_s7, allow_s8_calm_btc_brk=allow_s8,
                 allow_h4_squeeze=allow_h4_sqz, allow_h4_ofi_brk=allow_h4_ofi, allow_h4_btc_cta30=allow_h4_btc,
+                allow_h6_btc_cta20=allow_h6_btc,
                 btc_4h_pct=btc_4h_pct_fs, btc_4h_above_ema200=btc_4h_above_e200_fs,
+                btc_6h_above_ema200=btc_6h_above_e200_fs,
                 s5_tp2_r=s5_tp2_r, h4_tp2_r=tp2_r, h4_max_hold_hours=h4_hold_h,
+                h6_tp2_r=tp2_r, h6_max_hold_hours=360.0,
             )
             qp_s = evaluate_quant_primary_signals(
-                klines_1h=rows_1h, klines_4h=rows_4h, htf_trend="BEARISH", btc_macro_trend="BEARISH",
+                klines_1h=rows_1h, klines_4h=rows_4h, klines_6h=rows_6h, htf_trend="BEARISH", btc_macro_trend="BEARISH",
                 orthogonal_score=44.0, obi=-0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
                 allow_s4_zscore=allow_s4, allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
                 allow_s5_turtle48=allow_s5, allow_s6_atr_snap=allow_s6,
                 allow_s7_ofi_ignition=allow_s7, allow_s8_calm_btc_brk=allow_s8,
                 allow_h4_squeeze=allow_h4_sqz, allow_h4_ofi_brk=allow_h4_ofi, allow_h4_btc_cta30=allow_h4_btc,
+                allow_h6_btc_cta20=allow_h6_btc,
                 btc_4h_pct=btc_4h_pct_fs, btc_4h_above_ema200=btc_4h_above_e200_fs,
+                btc_6h_above_ema200=btc_6h_above_e200_fs,
                 s5_tp2_r=s5_tp2_r, h4_tp2_r=tp2_r, h4_max_hold_hours=h4_hold_h,
+                h6_tp2_r=tp2_r, h6_max_hold_hours=360.0,
             )
             hit = None
             if qp_b.get("triggered") and qp_s.get("triggered"):
@@ -6964,7 +7050,11 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
         f"{it.get('pair')}({it.get('_quant_direction')}/{it.get('_quant_horizon')}, sc={it.get('_quant_signal_score'):.1f})"
         for _, it in triggered[:5]
     )
-    _pod_lbl = "3-POD 4H CTA (OFI/SQZ/BTC30)" if (need_4h_fetch and not need_1h_fetch) else "MULTI-POD QUANT"
+    _pod_lbl = (
+        "4-POD 4H+6H CTA (OFI/SQZ/4H30/6H20)"
+        if (need_4h_fetch and need_6h_fetch and not need_1h_fetch)
+        else ("3-POD 4H CTA (OFI/SQZ/BTC30)" if (need_4h_fetch and not need_1h_fetch) else "MULTI-POD QUANT")
+    )
     print(
         f"[FAST QUANT SCREEN] ⚡ {len(scan_list)} koin likuid disaring dalam {dt_sq:.1f}s "
         f"→ {len(triggered)} TRIGGER {_pod_lbl}, {skipped_cnt} idle (dedup), {len(failopen)} fail-open"
@@ -7359,6 +7449,12 @@ def run_full_scan_cycle():
             )
             or _qp_id_at in ("QUANT_S4_MTF_ZSCORE_DIP", "QUANT_S1_WYCKOFF_SPRING_UPTHRUST", "QUANT_S1_LIQ_WICK_SWEEP")
         )
+        _qp_h4h6_at = _qp_id_at in (
+            "QUANT_H4_OFI_BREAKOUT",
+            "QUANT_H4_SQUEEZE_BREAKOUT",
+            "QUANT_H4_BTC_REGIME_CTA30",
+            "QUANT_H6_BTC_REGIME_CTA20",
+        )
         if is_trade_approved and candidate_dir in ("LONG", "SHORT") and sym not in ("BTC-USD", "BTCUSDT"):
             try:
                 from market_data import get_market_indicators_fast
@@ -7374,23 +7470,31 @@ def run_full_scan_cycle():
                     btc_ema_bear = (btc_p > 0 and btc_e20 > 0 and btc_p < btc_e20 and btc_e9 < btc_e20)
                     btc_ema_bull = (btc_p > 0 and btc_e20 > 0 and btc_p > btc_e20 and btc_e9 > btc_e20)
                     _veto_long_btc = (
-                        (btc_chg1h <= -1.25 or btc_chg4h <= -2.50)
-                        if _qp_rev_at
+                        (btc_chg1h <= -1.50 or btc_chg4h <= -3.00)
+                        if _qp_h4h6_at
                         else (
-                            btc_rsi < 40.0
-                            or btc_chg1h <= -0.75
-                            or btc_chg4h <= -1.0
-                            or (btc_ema_bear and (btc_chg12h <= -2.0 or btc_chg4h <= -0.60))
+                            (btc_chg1h <= -1.25 or btc_chg4h <= -2.50)
+                            if _qp_rev_at
+                            else (
+                                btc_rsi < 40.0
+                                or btc_chg1h <= -0.75
+                                or btc_chg4h <= -1.0
+                                or (btc_ema_bear and (btc_chg12h <= -2.0 or btc_chg4h <= -0.60))
+                            )
                         )
                     )
                     _veto_short_btc = (
-                        (btc_chg1h >= 1.25 or btc_chg4h >= 2.50)
-                        if _qp_rev_at
+                        (btc_chg1h >= 1.50 or btc_chg4h >= 3.00)
+                        if _qp_h4h6_at
                         else (
-                            btc_rsi > 60.0
-                            or btc_chg1h >= 0.75
-                            or btc_chg4h >= 1.0
-                            or (btc_ema_bull and (btc_chg12h >= 2.0 or btc_chg4h >= 0.60))
+                            (btc_chg1h >= 1.25 or btc_chg4h >= 2.50)
+                            if _qp_rev_at
+                            else (
+                                btc_rsi > 60.0
+                                or btc_chg1h >= 0.75
+                                or btc_chg4h >= 1.0
+                                or (btc_ema_bull and (btc_chg12h >= 2.0 or btc_chg4h >= 0.60))
+                            )
                         )
                     )
                     if candidate_dir == "LONG" and _veto_long_btc:
@@ -7524,6 +7628,7 @@ def run_full_scan_cycle():
                 "confidence_score": _conf_score,
                 "setup_name": setup,
                 "quant_primary_id": fc.get("quant_primary_id", "NONE"),
+                "max_hold_hours": float(fc.get("max_hold_hours") or 0.0),
                 "primary_signal_source": fc.get("primary_signal_source", "LLM_DISCRETIONARY"),
                 "ws_micro_live": bool(fc.get("ws_micro_live", False)),
                 "risk_reward_ratio": fc.get("risk_reward_ratio") or f"1:{trade_params.get('actual_rrr', 2.0)}",

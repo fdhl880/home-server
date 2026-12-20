@@ -157,10 +157,10 @@ class TestConfigSchemaAndPipelineAlignment(unittest.TestCase):
         with self.assertLogs("config_schema", level="INFO") as cm:
             cfg = config_schema.load_trading_config(cfg_path)
         self.assertTrue(any("sha256=" in m.lower() for m in cm.output))
-        self.assertEqual(cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
+        self.assertEqual(cfg["fixed_leverage"], 7)  # 7-Year 4H+6H CTA Barbell Ratchet (7x Isolated)
         self.assertEqual(cfg["max_drawdown_pct"], 25.0)
-        self.assertEqual(cfg["circuit_breaker_consecutive_losses"], 2)
-        self.assertEqual(cfg["breaker_consecutive_losses"], 2)
+        self.assertEqual(cfg["circuit_breaker_consecutive_losses"], 4)
+        self.assertEqual(cfg["breaker_consecutive_losses"], 4)
 
     def test_breaker_alias_normalization_and_bounds(self):
         import config_schema

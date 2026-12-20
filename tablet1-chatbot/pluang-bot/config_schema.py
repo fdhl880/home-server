@@ -60,6 +60,7 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "enable_h4_squeeze_primary": True,
     "enable_h4_ofi_brk_primary": True,
     "enable_h4_btc_cta30_primary": True,
+    "enable_h6_btc_cta20_primary": True,
     "auto_shadow_on_low_balance": True,
     "shadow_virtual_equity_usdt": 100.0,
     "committee_enabled": True,
@@ -131,6 +132,7 @@ _BOOL_FIELDS = (
     "enable_h4_squeeze_primary",
     "enable_h4_ofi_brk_primary",
     "enable_h4_btc_cta30_primary",
+    "enable_h6_btc_cta20_primary",
     "auto_shadow_on_low_balance",
     "maker_gtx_preserve_queue",
     "committee_enabled",
@@ -459,7 +461,7 @@ def validate_trading_config(
         sn.get("s5_stagnant_cut_hours", 72.0),
         "sniper_75_mode.s5_stagnant_cut_hours",
         min_val=0.0,
-        max_val=240.0,
+        max_val=400.0,
         min_inclusive=True,
     )
     sn["early_invalidation_max_loss_r"] = _check_number(

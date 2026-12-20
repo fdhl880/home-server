@@ -1931,6 +1931,7 @@ def get_multi_timeframe(symbol="BTC-USD"):
     Get institutional deep multi-timeframe data in parallel:
     - 1H: 500 bars (~20.8 days, true EMA-200/SMA-200 + 530+ quant factors)
     - 4H: 300 bars (50 days structural trend + true EMA-200)
+    - 6H: 260 bars (65 days CTA breakout trend + true EMA-200)
     - 1D: 365 bars (1 full year macro trend + 52-week High/Low + Daily EMA-200)
     """
     result = {"symbol": symbol}
@@ -1997,6 +1998,50 @@ def get_multi_timeframe(symbol="BTC-USD"):
         except Exception as e:
             return {"error": str(e), "candles_count": 0}
 
+    def _fetch_6h():
+        try:
+            klines_6h = get_binance_klines(binance_pair, "6h", 260)
+            if klines_6h and klines_6h["closes"]:
+                c6 = klines_6h["closes"]
+                o6 = klines_6h.get("opens") or c6
+                h6 = klines_6h.get("highs") or c6
+                l6 = klines_6h.get("lows") or c6
+                v6 = klines_6h.get("volumes") or [1.0] * len(c6)
+                tb6 = klines_6h.get("taker_buy_base") or []
+                has_tb6 = (len(tb6) == len(c6))
+                _n6_keep = min(len(c6), 250)
+                _klines_6h_closed = [
+                    {
+                        "open": float(o6[-_n6_keep + i]),
+                        "high": float(h6[-_n6_keep + i]),
+                        "low": float(l6[-_n6_keep + i]),
+                        "close": float(c6[-_n6_keep + i]),
+                        "volume": float(v6[-_n6_keep + i]),
+                        **({"taker_buy_base": float(tb6[-_n6_keep + i])} if has_tb6 else {}),
+                    }
+                    for i in range(_n6_keep)
+                ]
+                e20_6 = calculate_ema(c6, 20)
+                e50_6 = calculate_ema(c6, 50)
+                e200_6 = calculate_ema(c6, 200) if len(c6) >= 200 else calculate_ema(c6, min(len(c6), 100))
+                tr_6 = (
+                    "STRONG_BULLISH" if (c6[-1] > e20_6 > e50_6)
+                    else ("STRONG_BEARISH" if (c6[-1] < e20_6 < e50_6)
+                          else ("BULLISH" if e20_6 > e50_6 else "BEARISH"))
+                )
+                return {
+                    "rsi_14": calculate_rsi(c6, 14),
+                    "ema_20": e20_6,
+                    "ema_50": e50_6,
+                    "ema_200": e200_6,
+                    "trend": tr_6,
+                    "candles_count": len(c6),
+                    "_klines_6h_closed": _klines_6h_closed,
+                }
+            return {"error": "No 6H data", "candles_count": 0}
+        except Exception as e:
+            return {"error": str(e), "candles_count": 0}
+
     def _fetch_1d():
         try:
             klines_d = get_binance_klines(binance_pair, "1d", 365)
@@ -2022,12 +2067,14 @@ def get_multi_timeframe(symbol="BTC-USD"):
         except Exception as e:
             return {"error": str(e), "candles_count": 0}
 
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         f_1h = ex.submit(_fetch_1h)
         f_4h = ex.submit(_fetch_4h)
+        f_6h = ex.submit(_fetch_6h)
         f_1d = ex.submit(_fetch_1d)
         result["tf_1h"] = f_1h.result()
         result["tf_4h"] = f_4h.result()
+        result["tf_6h"] = f_6h.result()
         result["tf_1d"] = f_1d.result()
 
     return result

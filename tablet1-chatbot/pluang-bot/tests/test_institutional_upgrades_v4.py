@@ -1353,7 +1353,7 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         # 1) Live trading_config.json preserves Gear 1 20x ALL_IN + upgraded positive-skew Sniper payoff
         cfg_path = os.path.join(BOT_DIR, "trading_config.json")
         live_cfg = config_schema.load_trading_config(cfg_path)
-        self.assertEqual(live_cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated, 3.5%/trade)
+        self.assertEqual(live_cfg["fixed_leverage"], 7)  # 7-Year 4H+6H CTA Barbell Ratchet (7x Isolated, 10%->5%->3%)
         self.assertEqual(live_cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertEqual(live_cfg["maker_gtx_cycles"], 3)
         sn = live_cfg["sniper_75_mode"]

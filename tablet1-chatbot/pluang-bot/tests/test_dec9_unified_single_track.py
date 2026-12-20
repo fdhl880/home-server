@@ -254,7 +254,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
                 prof = mac._resolve_active_gear_profile(live_cfg, pipeline_context=None)
             finally:
                 mac.RESULTS_DIR = orig_mac_res
-        self.assertEqual(prof["leverage"], 6, f"Committee must refresh 6x from live config, not stale 20x: {prof}")
+        self.assertEqual(prof["leverage"], 7, f"Committee must refresh 7x from live config, not stale 20x: {prof}")
 
         # 4) Maker GTX FIFO queue preservation (no cancel/re-submit at same BBO) + post-fill SL/TP2 re-anchoring!
         client = BinanceFuturesClient(api_key="k", api_secret="s", testnet=True)
@@ -689,8 +689,9 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertTrue(cfg["enable_h4_squeeze_primary"])
         self.assertTrue(cfg["enable_h4_ofi_brk_primary"])
         self.assertTrue(cfg["enable_h4_btc_cta30_primary"])
+        self.assertTrue(cfg["enable_h6_btc_cta20_primary"])
         self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_tp2_runner_target_r"], 4.00, places=2)
-        self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_stagnant_cut_hours"], 240.0, places=1)
+        self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_stagnant_cut_hours"], 360.0, places=1)
 
         # Build 220 clean uptrend bars with ATR ~ 0.9% (well inside <= 1.50% cap), flat 48h range around 110..111
         kl = []
@@ -759,9 +760,10 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertTrue(cfg["enable_h4_squeeze_primary"])
         self.assertTrue(cfg["enable_h4_ofi_brk_primary"])
         self.assertTrue(cfg["enable_h4_btc_cta30_primary"])
+        self.assertTrue(cfg["enable_h6_btc_cta20_primary"])
         self.assertTrue(cfg["auto_shadow_on_low_balance"])
-        self.assertEqual(cfg["max_concurrent_positions"], 2)
-        self.assertEqual(cfg["max_same_direction_positions"], 1)
+        self.assertEqual(cfg["max_concurrent_positions"], 6)
+        self.assertEqual(cfg["max_same_direction_positions"], 3)
         self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93, places=2)
 
         # Pod 3: S6 ATR Envelope Snap (dist_ema50 <= -2.6xATR & dist_ema20 <= -2.05xATR, without triggering S4 Z20!)
@@ -865,9 +867,27 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
             market_state={"min_notional": 5.0, "step_size": 0.01, "min_qty": 0.01, "quantity_precision": 2},
         )
         self.assertTrue(res_slot1["allowed"], f"Slot 1 rejected unexpectedly: {res_slot1}")
-        self.assertLess(res_slot1["margin_usdt"], 1.85)
+        self.assertLessEqual(res_slot1["margin_usdt"], 3.744 * 0.94)
         self.assertGreaterEqual(res_slot1["notional_usdt"], 5.0)
         self.assertAlmostEqual(res_slot1["tp2_runner_price"], 105.6, places=2)
+        # Also verify explicit ALL_IN 2-slot symmetric 46.5% margin cap stays intact!
+        eng_all_in = HardRiskEngine(config={**cfg, "sizing_mode": "ALL_IN", "fixed_leverage": 12})
+        res_ai_slot1 = eng_all_in.validate_and_size(
+            decision={
+                "decision": "TRADE", "symbol": "SOLUSDT", "direction": "LONG",
+                "entry_price": 100.0, "sl_price": 98.6, "tp_price": 105.6,
+                "target_tp2_r": 4.00, "p_cal": 0.72, "p_hybrid": 0.72, "p_tp1": 0.72,
+                "rrr_net": 3.60, "ev_r": 0.50,
+            },
+            account_state={
+                "available_balance_usdt": 3.744, "live_equity": 3.744, "realized_equity": 3.744,
+                "open_positions_count": 0, "same_direction_count": 0, "max_same_direction_positions": 1,
+                "effective_all_in_fraction": 0.465,
+            },
+            market_state={"min_notional": 5.0, "step_size": 0.01, "min_qty": 0.01, "quantity_precision": 2},
+        )
+        self.assertTrue(res_ai_slot1["allowed"])
+        self.assertLess(res_ai_slot1["margin_usdt"], 1.85)
         # Same-direction LONG #2 MUST be blocked (Beta-Hedged Max 1 LONG + 1 SHORT!)
         res_dup_dir = eng.validate_and_size(
             decision={

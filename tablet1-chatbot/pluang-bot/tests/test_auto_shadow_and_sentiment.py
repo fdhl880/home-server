@@ -165,7 +165,43 @@ class TestSevenYear4HCTAPodsAndSizing(unittest.TestCase):
         )
         self.assertFalse(res_cta_blk["triggered"])
 
-    def test_hard_risk_engine_6x_fractional_micro_bridge_and_shadow_threshold(self):
+    def test_h6_btc_regime_cta20_pure_6h_long_short_and_btc_guard(self):
+        from strategies.quant_primary_engine import evaluate_quant_primary_signals
+
+        bars6_l = self._build_4h_bars("LONG", squeeze=False, taker_ratio=0.50)
+        res6_l = evaluate_quant_primary_signals(
+            klines_1h=None, klines_4h=None, klines_6h=bars6_l, min_sl_pct=0.90, max_sl_pct=6.50,
+            allow_s4_zscore=False, allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_h6_btc_cta20=True, btc_6h_above_ema200=True, h6_tp2_r=4.00, h6_max_hold_hours=360.0,
+        )
+        self.assertTrue(res6_l["triggered"], f"Expected H6 BTC CTA20 LONG: {res6_l}")
+        self.assertEqual(res6_l["setup_id"], "QUANT_H6_BTC_REGIME_CTA20")
+        self.assertEqual(res6_l["direction"], "LONG")
+        self.assertTrue(res6_l["is_breakout_setup"])
+        self.assertGreaterEqual(res6_l["sl_pct"], 1.50)
+        self.assertLessEqual(res6_l["sl_pct"], 6.50)
+        self.assertAlmostEqual(res6_l["target_tp2_r"], 4.00, places=2)
+        self.assertAlmostEqual(res6_l["max_hold_hours"], 360.0, places=1)
+
+        bars6_s = self._build_4h_bars("SHORT", squeeze=False, taker_ratio=0.50)
+        res6_s = evaluate_quant_primary_signals(
+            klines_1h=None, klines_4h=None, klines_6h=bars6_s, min_sl_pct=0.90, max_sl_pct=6.50,
+            allow_s4_zscore=False, allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_h6_btc_cta20=True, btc_6h_above_ema200=False,
+        )
+        self.assertTrue(res6_s["triggered"], f"Expected H6 BTC CTA20 SHORT: {res6_s}")
+        self.assertEqual(res6_s["setup_id"], "QUANT_H6_BTC_REGIME_CTA20")
+        self.assertEqual(res6_s["direction"], "SHORT")
+
+        # Misaligned BTC 6H regime must block SHORT
+        res6_blk = evaluate_quant_primary_signals(
+            klines_1h=None, klines_4h=None, klines_6h=bars6_s, min_sl_pct=0.90, max_sl_pct=6.50,
+            allow_s4_zscore=False, allow_legacy_wyckoff=False, allow_s3_momentum=False,
+            allow_h6_btc_cta20=True, btc_6h_above_ema200=True,
+        )
+        self.assertFalse(res6_blk["triggered"])
+
+    def test_hard_risk_engine_7x_barbell_650sl_liq_ratio_and_shadow_threshold(self):
         import config_schema
         from risk.engine import HardRiskEngine
 
@@ -173,21 +209,25 @@ class TestSevenYear4HCTAPodsAndSizing(unittest.TestCase):
         eng = HardRiskEngine(config=cfg)
         dec = {
             "decision": "TRADE", "symbol": "ETHUSDT", "direction": "LONG",
-            "entry_price": 3000.0, "sl_price": 2865.0, "tp_price": 3540.0,  # 4.5% SL, 4.0R TP
+            "entry_price": 3000.0, "sl_price": 2805.0, "tp_price": 3780.0,  # widest 6.50% 6H SL, 4.0R TP
             "target_tp2_r": 4.0, "p_cal": 0.72, "p_hybrid": 0.72, "conformal_set": ["WIN"],
         }
         mkt = {"min_notional": 5.0, "step_size": 0.001, "min_qty": 0.001, "quantity_precision": 3}
 
-        # $3.74 micro bridge at 6x RISK_FRACTIONAL -> safely clears $5 minNotional with bounded risk!
+        # $3.74 & $10.70 at 7x Isolated RISK_FRACTIONAL -> 6.50% SL clears liq_to_sl_ratio >= 2.0 (~2.14x)!
         ok_374 = eng.validate_and_size(dec, {"available_balance_usdt": 3.74, "live_equity": 3.74, "realized_equity": 3.74}, mkt)
-        self.assertTrue(ok_374["allowed"], f"Expected $3.74 micro bridge allowed at 6x: {ok_374}")
+        self.assertTrue(ok_374["allowed"], f"Expected $3.74 micro bridge allowed at 7x: {ok_374}")
         self.assertGreaterEqual(ok_374["notional_usdt"], 5.0)
         self.assertGreaterEqual(ok_374["liq_to_sl_ratio"], 2.0)
 
-        # $0.80 wallet -> too small even at 6x -> cleanly rejects SKIP_MIN_NOTIONAL (hands off to Auto-Shadow!)
-        rej_080 = eng.validate_and_size(dec, {"available_balance_usdt": 0.80, "live_equity": 0.80, "realized_equity": 0.80}, mkt)
-        self.assertFalse(rej_080["allowed"])
-        self.assertEqual(rej_080["reject_reason"], "SKIP_MIN_NOTIONAL")
+        ok_1070 = eng.validate_and_size(dec, {"available_balance_usdt": 10.70, "live_equity": 10.70, "realized_equity": 10.70}, mkt)
+        self.assertTrue(ok_1070["allowed"], f"Expected $10.70 Barbell sprint allowed at 7x: {ok_1070}")
+        self.assertGreaterEqual(ok_1070["liq_to_sl_ratio"], 2.0)
+
+        # $0.70 wallet -> too small even at 7x -> cleanly rejects SKIP_MIN_NOTIONAL (hands off to Auto-Shadow!)
+        rej_070 = eng.validate_and_size(dec, {"available_balance_usdt": 0.70, "live_equity": 0.70, "realized_equity": 0.70}, mkt)
+        self.assertFalse(rej_070["allowed"])
+        self.assertEqual(rej_070["reject_reason"], "SKIP_MIN_NOTIONAL")
 
 
 class TestAutoShadowLowBalance(unittest.TestCase):
@@ -236,6 +276,59 @@ class TestAutoShadowLowBalance(unittest.TestCase):
                         "off", {"auto_shadow_on_low_balance": False},
                     )
                 )
+            finally:
+                se_mod.ShadowEngine.__init__ = orig_init
+                journal.get_db = orig_get_db
+                at.send_telegram = orig_tg
+
+    def test_auto_shadow_6slot_and_virtual_gear_parity(self):
+        import auto_trader as at
+        import config_schema
+        import journal
+
+        live_cfg = config_schema.load_trading_config()
+        self.assertEqual(live_cfg["max_concurrent_positions"], 6)
+        self.assertEqual(live_cfg["max_same_direction_positions"], 3)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            db = os.path.join(tmp, "j6.db")
+            journal.init_db(db)
+            orig_get_db = journal.get_db
+            journal.get_db = lambda path=None: orig_get_db(db)
+            orig_tg = at.send_telegram
+            sent = []
+            at.send_telegram = lambda *a, **k: sent.append(a[0] if a else "")
+            try:
+                import shadow.engine as se_mod
+                orig_init = se_mod.ShadowEngine.__init__
+                se_mod.ShadowEngine.__init__ = lambda self, db_path=None, leverage=20, mmr=0.004: orig_init(self, db_path=db, leverage=leverage, mmr=mmr)
+                # 3 LONG + 3 SHORT allowed = 6 total; 4th LONG blocked!
+                for idx in range(3):
+                    s_l = {
+                        "symbol": f"L{idx}-USD", "binance_pair": f"L{idx}USDT", "direction": "LONG",
+                        "entry_price": 10.0, "stop_loss": 9.5, "take_profit_1": 10.75, "take_profit_2": 12.0,
+                        "quant_primary_id": "QUANT_H6_BTC_REGIME_CTA20", "max_hold_hours": 360.0,
+                    }
+                    self.assertTrue(at.register_auto_shadow_trade(s_l, "low_bal", live_cfg))
+                # 4th LONG blocked by max_same_direction_positions=3
+                s_l4 = {
+                    "symbol": "L3-USD", "binance_pair": "L3USDT", "direction": "LONG",
+                    "entry_price": 10.0, "stop_loss": 9.5, "take_profit_1": 10.75, "take_profit_2": 12.0,
+                    "quant_primary_id": "QUANT_H4_OFI_BREAKOUT",
+                }
+                self.assertIsNone(at.register_auto_shadow_trade(s_l4, "low_bal", live_cfg))
+                # 3 SHORTs succeed (total = 6/6)
+                for idx in range(3):
+                    s_s = {
+                        "symbol": f"S{idx}-USD", "binance_pair": f"S{idx}USDT", "direction": "SHORT",
+                        "entry_price": 10.0, "stop_loss": 10.5, "take_profit_1": 9.25, "take_profit_2": 8.0,
+                        "quant_primary_id": "QUANT_H4_SQUEEZE_BREAKOUT", "max_hold_hours": 240.0,
+                    }
+                    self.assertTrue(at.register_auto_shadow_trade(s_s, "low_bal", live_cfg))
+                # Virtual $100 equity resolves Gear 2 (5.0% risk = $5.00/1R) in Telegram alert & DB features!
+                self.assertTrue(any("Risk 5.0%" in msg for msg in sent), f"Expected Gear-2 5.0% virtual risk in {sent}")
+                with journal.get_db() as conn:
+                    r0 = conn.execute("SELECT vertical_barrier_bars FROM shadow_trades WHERE symbol='L0-USD'").fetchone()
+                    self.assertEqual(int(r0["vertical_barrier_bars"]), 360 * 4)
             finally:
                 se_mod.ShadowEngine.__init__ = orig_init
                 journal.get_db = orig_get_db

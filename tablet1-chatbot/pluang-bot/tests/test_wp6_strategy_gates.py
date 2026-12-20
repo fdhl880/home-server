@@ -97,7 +97,7 @@ class TestConfigAndDecision2B(unittest.TestCase):
         cfg = config_schema.load_trading_config()
         self.assertIn("enforce_backtest_gate", cfg)
         self.assertFalse(cfg["enforce_backtest_gate"])
-        self.assertEqual(cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
+        self.assertEqual(cfg["fixed_leverage"], 7)  # 7-Year 4H+6H CTA Barbell Ratchet (7x Isolated)
         self.assertEqual(cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
         self.assertEqual(cfg["margin_type"], "ISOLATED")

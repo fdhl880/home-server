@@ -159,7 +159,7 @@ class TestPhase0Core(unittest.TestCase):
         cfg_path = os.path.join(BASE_DIR, "trading_config.json")
         with open(cfg_path, "r", encoding="utf-8") as f:
             cfg = json.load(f)
-        self.assertEqual(cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
+        self.assertEqual(cfg["fixed_leverage"], 7)  # 7-Year 4H+6H CTA Barbell Ratchet (7x Isolated)
         self.assertEqual(cfg["margin_type"], "ISOLATED")
         self.assertEqual(cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve

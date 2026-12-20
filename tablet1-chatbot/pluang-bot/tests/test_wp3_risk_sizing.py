@@ -158,12 +158,12 @@ class TestDecision1BAndDecision4Mandates(unittest.TestCase):
 
         with open(os.path.join(BOT_DIR, "trading_config.json"), "r", encoding="utf-8") as f:
             live_cfg = json.load(f)
-        self.assertEqual(live_cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
+        self.assertEqual(live_cfg["fixed_leverage"], 7)  # 7-Year 4H+6H CTA Barbell Ratchet (7x Isolated, liq_ratio>=2.14x)
         self.assertEqual(live_cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertAlmostEqual(live_cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
-        self.assertEqual(live_cfg["breaker_daily_dd_pct"], 18.0)
-        self.assertEqual(live_cfg["circuit_breaker_consecutive_losses"], 2)
-        self.assertEqual(live_cfg["breaker_cooldown_hours"], 12)
+        self.assertEqual(live_cfg["breaker_daily_dd_pct"], 25.0)
+        self.assertEqual(live_cfg["circuit_breaker_consecutive_losses"], 4)
+        self.assertEqual(live_cfg["breaker_cooldown_hours"], 8)
 
         for rel in ("risk/engine.py", "auto_trader.py"):
             with open(os.path.join(BOT_DIR, rel), "r", encoding="utf-8") as f:
