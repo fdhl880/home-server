@@ -86,21 +86,22 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertTrue(os.path.exists(sample_zip))
             with zipfile.ZipFile(sample_zip, "r") as zf:
                 names = zf.namelist()
-                self.assertIn("Template_Presentasi_5Slide.pptx", names)
-                self.assertIn("EDIT_LANGSUNG_DI_BROWSER.html", names)
-                self.assertIn("IG_Feed_1080x1080.svg", names)
-                self.assertIn("IG_Story_1080x1920.svg", names)
-                self.assertIn("Poster_A4_SiapCetak.svg", names)
-                self.assertIn("Preview_Desain.png", names)
-                pptx_bytes = zf.read("Template_Presentasi_5Slide.pptx")
-                html_studio = zf.read("EDIT_LANGSUNG_DI_BROWSER.html").decode("utf-8")
-                self.assertIn("Download PNG HD", html_studio)
-            # Validate nested .pptx is a genuine 5-slide OOXML ZIP presentation
+                self.assertIn("01_Deck_Presentasi_8Slide_Agency.pptx", names)
+                self.assertIn("00_BUKA_EDITOR_STUDIO_PRO.html", names)
+                self.assertIn("02_IG_Feed_Bento_1080x1080.svg", names)
+                self.assertIn("03_IG_Story_TikTok_1080x1920.svg", names)
+                self.assertIn("03_Poster_A4_SiapCetak.svg", names)
+                self.assertIn("06_Siap_Upload_IG_Feed_1080x1080.png", names)
+                self.assertIn("07_Siap_Upload_Story_TikTok_1080x1920.png", names)
+                pptx_bytes = zf.read("01_Deck_Presentasi_8Slide_Agency.pptx")
+                html_studio = zf.read("00_BUKA_EDITOR_STUDIO_PRO.html").decode("utf-8")
+                self.assertIn("downloadPng()", html_studio)
+            # Validate nested .pptx is a genuine 8-slide OOXML ZIP presentation
             import io
             with zipfile.ZipFile(io.BytesIO(pptx_bytes), "r") as pzf:
                 self.assertIn("ppt/presentation.xml", pzf.namelist())
                 self.assertIn("ppt/slides/slide1.xml", pzf.namelist())
-                self.assertIn("ppt/slides/slide5.xml", pzf.namelist())
+                self.assertIn("ppt/slides/slide8.xml", pzf.namelist())
 
             png_path = generate_promo_card_png(
                 "Bundel Tahun Baru 2027",
@@ -368,6 +369,24 @@ class TestKazePlayPlatform(unittest.TestCase):
                 self.assertEqual(r_bad.status_code, 401)
             r_locked = client.get("/api/hq/overview", headers={"X-Admin-Key": cfg.admin_api_key})
             self.assertEqual(r_locked.status_code, 429)
+
+    def test_trend_researcher_classification_and_brand_safety(self):
+        from core.trend_researcher import _classify_trend_to_drop, _is_brand_safe, format_telegram_trend_brief
+
+        self.assertFalse(_is_brand_safe("Kasus Korupsi Pejabat & Slot Gacor"))
+        self.assertFalse(_is_brand_safe("Situs Nonton Film Ilegal LK21"))
+        self.assertTrue(_is_brand_safe("Film Horor Bioskop Indonesia Viral Minggu Ini"))
+
+        film_drop = _classify_trend_to_drop("Film Bioskop Horor Pulang Tembus 5 Juta Penonton", "film", 1)
+        self.assertIsNotNone(film_drop)
+        self.assertEqual(film_drop["layout_mode"], "a24_cinema")
+
+        cpns_drop = _classify_trend_to_drop("Formasi CPNS 2026 Resmi Dibuka", "gtrends", 2)
+        self.assertIsNotNone(cpns_drop)
+        self.assertEqual(cpns_drop["layout_mode"], "apple_minimal")
+
+        brief = format_telegram_trend_brief({"sources_ok": ["film", "gtrends"], "drops": [film_drop, cpns_drop]})
+        self.assertIn("TREND RESEARCHER", brief)
 
 
 if __name__ == "__main__":

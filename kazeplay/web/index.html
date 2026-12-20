@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#faf9f6" />
-  <link rel="icon" href="/icons/icon-192.png" />
-  <title>KazePlay Studio — Edit Template Event Indonesia &amp; Website di Tempat + Paid Promote All-Media</title>
+  <meta name="theme-color" content="#f5f5f7" />
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>KazePlay — Studio Desain Editorial &amp; Template Indonesia Anti-AI</title>
   <meta name="description" content="18+ template desain fotografi &amp; 3D studio untuk seluruh 17 event Indonesia (Tahun Baru, Imlek, Ramadhan, Lebaran, Kartini, Wisuda, 17 Agustus, Harbolnas, Natal), template website bisa edit langsung di website, plus paid promote 10+ media otomatis Anti-Judol." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,17 +25,17 @@
     <div class="container">
       <nav class="navbar">
         <a href="/" class="brand-logo">
-          <span class="brand-mark">K</span>
-          <span>KazePlay <span style="color:var(--brand);font-weight:700;">Studio</span></span>
+          <span class="brand-mark"><img src="/assets/brand/favicon.svg" alt="KazePlay" width="34" height="34" /></span>
+          <span>KazePlay</span>
         </a>
         <div class="nav-links">
-          <button type="button" class="nav-tab active" data-tab="katalog">Katalog &amp; Editor (37)</button>
-          <button type="button" class="nav-tab" data-tab="layanan">⚡ Layanan Pro (4)</button>
+          <button type="button" class="nav-tab active" data-tab="katalog">Katalog &amp; Studio (37)</button>
+          <button type="button" class="nav-tab" data-tab="layanan">Layanan Pro (4)</button>
           <button type="button" class="nav-tab" data-tab="iklan">Pasang Iklan All-Media</button>
           <button type="button" class="nav-tab" data-tab="tools">Tools Gaming</button>
           <button type="button" class="nav-tab" data-tab="radar">Radar Game</button>
         </div>
-        <button type="button" class="nav-cta" onclick="switchTab('layanan')">⚡ Layanan Pro ↗</button>
+        <button type="button" class="nav-cta" onclick="scrollToCatalog()">Buka Studio ↗</button>
       </nav>
     </div>
   </div>
@@ -45,43 +46,55 @@
     <!-- Hero with Real Photorealistic Artwork Mosaic -->
     <section class="hero">
       <div>
-        <div class="eyebrow"><span class="dot"></span><span>37 Template Studio + 4 Layanan Otomatis + 17 Event Indonesia</span></div>
-        <h1>Desain <span class="serif">kelas agensi</span> — edit langsung di sini, bayar QRIS langsung unduh.</h1>
+        <div class="eyebrow"><span class="dot"></span><span>Editorial Craft • 37+ Template • Live Trend Researcher</span></div>
+        <h1>Desain <span class="serif">kelas editorial</span> — bukan template mirip AI.</h1>
         <p class="lead">
-          Pilih dari <strong>37 template desain, CV ATS, Worksheet A4, Undangan, &amp; Website</strong> plus <strong>4 Mesin Layanan Pro</strong> (Sertifikat Massal PDF, Undangan Web Custom Link, AI Kalender Konten 30 Hari &amp; Bingkai Shopee Massal).
-          Edit langsung di tempat, export ke <strong>PNG / PDF / JPG / SVG</strong>, bayar <strong>QRIS 0% Fee</strong> langsung auto-lunas!
+          Dirancang dengan estetika <strong>Apple Minimal, A24 Cinema, Kinfolk Paper, Tokyo Café &amp; Swiss Brutalist</strong> plus <strong>Riset Tren Live Indonesia</strong>.
+          Edit langsung di browser, export ke <strong>PNG / PDF A4 / SVG / PPTX</strong>, bayar <strong>QRIS Dinamis</strong> auto-lunas 3 detik.
         </p>
         <div class="hero-actions">
-          <button type="button" class="btn btn-primary" onclick="scrollToCatalog()">✏️ Buka 37 Template Studio</button>
-          <button type="button" class="btn btn-ghost" onclick="switchTab('layanan')">⚡ Coba 4 Layanan Pro Otomatis</button>
+          <button type="button" class="btn btn-primary" onclick="scrollToCatalog()">Buka 37 Template Studio</button>
+          <button type="button" class="btn btn-ghost" onclick="switchTab('layanan')">Coba 4 Layanan Pro</button>
         </div>
         <div class="trust-row">
-          <span><span class="trust-check">✓</span> Edit Langsung di Tempat (Tanpa Canva Pro)</span>
-          <span><span class="trust-check">✓</span> Auto-Verifikasi Bayar 3 Detik</span>
-          <span><span class="trust-check">✓</span> Semua 17 Event Indonesia Lengkap</span>
+          <span><span class="trust-check">✓</span> Edit Langsung di HP / Laptop</span>
+          <span><span class="trust-check">✓</span> Auto-Verifikasi QRIS 3 Detik</span>
+          <span><span class="trust-check">✓</span> Riset Tren Film &amp; Viral Live</span>
         </div>
       </div>
 
       <div class="hero-mosaic">
         <div class="mosaic-grid">
-          <div class="mosaic-tile" onclick="openStudioEditor('PACK_NEWYEAR_2027')"><img src="/assets/templates/tpl_newyear_2027.webp" alt="Tahun Baru 2027" /><span class="mosaic-lbl">Tahun Baru • Edit</span></div>
-          <div class="mosaic-tile" onclick="openStudioEditor('PACK_RAMADHAN_2027')"><img src="/assets/templates/tpl_ramadhan_lebaran.webp" alt="Ramadhan 1448H" /><span class="mosaic-lbl">Ramadhan • Edit</span></div>
-          <div class="mosaic-tile" onclick="openStudioEditor('PACK_UMKM_CAFE')"><img src="/assets/templates/tpl_umkm_cafe.webp" alt="Cafe UMKM" /><span class="mosaic-lbl">UMKM Cafe • Edit</span></div>
-          <div class="mosaic-tile" onclick="openStudioEditor('PACK_ESPORTS_TOURNEY')"><img src="/assets/templates/tpl_esports_cyber.webp" alt="Esports Cup" /><span class="mosaic-lbl">Esports • Edit</span></div>
-          <div class="mosaic-tile" onclick="openStudioEditor('PACK_HARBOLNAS_SALE')"><img src="/assets/templates/tpl_harbolnas_sale.webp" alt="Harbolnas 3D" /><span class="mosaic-lbl">Flash Sale 3D</span></div>
-          <div class="mosaic-tile" onclick="openStudioEditor('PACK_PENSI_PEMUDA')"><img src="/assets/templates/tpl_pensi_pemuda.webp" alt="Pensi Pemuda" /><span class="mosaic-lbl">Pensi &amp; Fest</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_UMKM_CAFE')"><img src="/assets/social/promo_umkm.jpg" alt="Tokyo Cafe Menu" /><span class="mosaic-lbl">Tokyo Café • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_RAMADHAN_2027')"><img src="/assets/social/promo_ramadhan.jpg" alt="Kinfolk Ramadhan" /><span class="mosaic-lbl">Kinfolk Paper • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_ESPORTS_TOURNEY')"><img src="/assets/social/promo_esports.jpg" alt="VCT Brutalist Esports" /><span class="mosaic-lbl">VCT Brutalist • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_SULTAN_ALL_ACCESS')"><img src="/assets/social/promo_sultan.jpg" alt="Linear Obsidian All-Access" /><span class="mosaic-lbl">Linear Pro • 37 Pack</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_NEWYEAR_2027')"><img src="/assets/social/promo_newyear.jpg" alt="A24 Cinema Editorial" /><span class="mosaic-lbl">A24 Cinema • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_FREE_STARTER')"><img src="/assets/social/promo_launch.jpg" alt="Apple Minimal Gallery" /><span class="mosaic-lbl">Apple Minimal • Gratis</span></div>
         </div>
         <div class="hero-pay-strip">
-          <strong style="font-size:11.5px;">Kasir Auto-Lunas 24 Jam:</strong>
+          <strong style="font-size:11.5px;">Kasir QRIS Otomatis 24 Jam:</strong>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <span class="pay-chip">QRIS Semua Bank</span>
+            <span class="pay-chip">QRIS Dinamis</span>
             <span class="pay-chip">GoPay</span>
             <span class="pay-chip">DANA</span>
             <span class="pay-chip">OVO</span>
-            <span class="pay-chip">LinkAja</span>
+            <span class="pay-chip">m-Banking</span>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- LIVE VIRAL TREND RESEARCHER INDONESIA (Auto-Researched from Google Trends & Film Viral ID) -->
+    <section class="trends-section" aria-label="Riset Tren Live Indonesia">
+      <div class="trends-head">
+        <div>
+          <span class="trends-kicker">LIVE RESEARCHER  •  GOOGLE TRENDS &amp; FILM VIRAL INDONESIA</span>
+          <h2>Sedang Hits Hari Ini — Langsung Jadi Template Editorial</h2>
+        </div>
+        <span id="trendsSyncBadge" class="trends-status">Memuat riset live...</span>
+      </div>
+      <div id="liveTrendsGrid" class="trends-grid"></div>
     </section>
 
     <!-- 17 Indonesian Events Interactive Calendar Rail -->
@@ -386,14 +399,16 @@ Fajar Ramadhan</textarea></div>
               <div class="field">
                 <label>Gaya Layout Agensi</label>
                 <select id="edLayoutMode" onchange="rerenderStudioCanvas()">
-                  <option value="auto">Auto (Sesuai Produk)</option>
-                  <option value="bento">Bento 2.0 Modular Grid</option>
-                  <option value="swiss">Neo-Swiss Editorial</option>
-                  <option value="magazine">Vogue Magazine Full</option>
-                  <option value="kinetic">Kinetic Street Poster</option>
+                  <option value="auto">Auto (Anti-AI Sesuai Kategori)</option>
+                  <option value="apple_minimal">Apple Keynote Minimal (Gallery Light)</option>
+                  <option value="a24_cinema">A24 Cinema Full-Bleed (35mm Grain)</option>
+                  <option value="kinfolk_paper">Kinfolk Archival Paper (Linen)</option>
+                  <option value="vct_brutalist">VCT Brutalist 0px (Sharp Grid)</option>
+                  <option value="linear_dark">Linear Obsidian Dark (1px Hairline)</option>
+                  <option value="swiss">Neo-Swiss Editorial Grid</option>
+                  <option value="magazine">Vogue Magazine Cover</option>
+                  <option value="bento">Bento 2.0 Modular</option>
                   <option value="split">Split Studio Showcase</option>
-                  <option value="arch">Luxury Boutique Arch</option>
-                  <option value="minimal">Clean Print Minimal</option>
                 </select>
               </div>
               <div class="field">

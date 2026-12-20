@@ -121,134 +121,162 @@ def _render_scene_plates(
     art_path: Optional[str],
     out_dir: str,
 ) -> List[str]:
-    """Render 3 ultra-sharp 1080x1920 vertical scene plates with safe-zone TikTok/Reels typography."""
-    from PIL import Image, ImageDraw, ImageFilter
+    """
+    Render 3 ultra-clean Apple Keynote x Linear x A24 1080x1920 vertical scene plates:
+      - Scene 1: Matte Obsidian (#09090B) + 35mm grain + KazePlay monochrome mark + bold editorial hook + framed art specimen
+      - Scene 2: Crisp Contrast Cut -> Apple Gallery White (#F5F5F7) + 1px hairline numbered specs (01 / 02 / 03)
+      - Scene 3: Full-Bleed A24 Atmospheric Finish + sculptural serif CTA + solid monochrome pill (ZERO neon/orange borders!)
+    All typography stays cleanly inside TikTok/Reels safe zone (x: 76..940, y: 240..1540).
+    """
+    from PIL import Image, ImageDraw
 
-    acc = _hex_rgb(accent_hex)
-    on_acc = (15, 23, 42) if (0.299 * acc[0] + 0.587 * acc[1] + 0.114 * acc[2]) > 165 else (255, 255, 255)
+    from core.editorial_renderer import apply_subtle_grain, crop_cover, draw_kaze_mark, load_font, wrap_lines
 
-    if art_path and os.path.exists(art_path):
-        src = Image.open(art_path).convert("RGBA")
-        # Full-bleed vertical cover crop (1080x1920)
-        bg_base = src.resize((1920, 1920), Image.Resampling.LANCZOS).crop((420, 0, 1500, 1920))
-    else:
-        bg_base = Image.new("RGBA", (1080, 1920), (11, 15, 26, 255))
-
-    def _wrap(draw, txt: str, font, max_w: int, max_lines: int) -> List[str]:
-        words, lines, cur = (txt or "").split(), [], ""
-        for w in words:
-            cand = (cur + " " + w).strip()
-            bb = draw.textbbox((0, 0), cand, font=font)
-            if (bb[2] - bb[0]) <= max_w or not cur:
-                cur = cand
-            else:
-                lines.append(cur)
-                cur = w
-        if cur:
-            lines.append(cur)
-        return lines[:max_lines]
-
-    def _center(draw, txt: str, yp: int, font, col, cx: int = 516):
-        bb = draw.textbbox((0, 0), txt, font=font)
-        draw.text((cx - (bb[2] - bb[0]) // 2, yp), txt, fill=col, font=font)
-
-    def _base_with_vignette(blur_box: Tuple[int, int, int, int]) -> Tuple[Any, Any]:
-        blurred = bg_base.filter(ImageFilter.GaussianBlur(radius=18))
-        mask = Image.new("L", (1080, 1920), 0)
-        ImageDraw.Draw(mask).rounded_rectangle(blur_box, radius=42, fill=255)
-        comp = Image.composite(blurred, bg_base, mask)
-        ov = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-        od = ImageDraw.Draw(ov)
-        for i in range(320):
-            od.line([(0, i), (1080, i)], fill=(0, 0, 0, int(155 * (1 - i / 320))))
-        for i in range(480):
-            od.line([(0, 1440 + i), (1080, 1440 + i)], fill=(0, 0, 0, int(210 * (i / 480))))
-        od.rounded_rectangle([(blur_box[0] - 4, blur_box[1] + 6), (blur_box[2] + 4, blur_box[3] + 10)], radius=44, fill=(0, 0, 0, 82))
-        od.rounded_rectangle(blur_box, radius=42, fill=(10, 15, 30, 206), outline=(*acc, 245), width=4)
-        od.rounded_rectangle([(blur_box[0] + 16, blur_box[1] + 16), (blur_box[2] - 16, blur_box[3] - 16)], radius=30, outline=(255, 255, 255, 38), width=2)
-        img = Image.alpha_composite(comp, ov).convert("RGB")
-        return img, ImageDraw.Draw(img)
-
-    # TikTok/Reels safe zone: x=68..964 (leaves right icon rail clear), y=340..1460 (leaves top & caption rail clear)
-    box = (68, 360, 964, 1420)
-    cx = (box[0] + box[2]) // 2
     plates: List[str] = []
+    obsidian = (9, 9, 11)
+    gallery = (245, 245, 247)
+    white = (255, 255, 255)
+    mut_dark = (161, 161, 170)
+    mut_light = (102, 102, 110)
+    rule_dark = (42, 42, 48)
+    rule_light = (212, 212, 216)
 
-    # --- SCENE 1: VIRAL HOOK ---
-    img1, d1 = _base_with_vignette(box)
-    bf = _load_font(28, bold=True)
-    htxt = hook_pill.upper()[:34]
-    bbb = d1.textbbox((0, 0), htxt, font=bf)
-    bw = min(800, (bbb[2] - bbb[0]) + 64)
-    d1.rounded_rectangle([(cx - bw // 2, 438), (cx + bw // 2, 504)], radius=33, fill=(220, 38, 38))
-    _center(d1, htxt, 454, bf, (255, 255, 255), cx)
+    # -------------------------------------------------------------------------
+    # SCENE 1 — MATTE OBSIDIAN EDITORIAL HOOK (Apple / Linear Dark Keynote)
+    # -------------------------------------------------------------------------
+    img1 = Image.new("RGB", (1080, 1920), obsidian)
+    d1 = ImageDraw.Draw(img1)
 
-    y = 585
-    hf = _load_font(78, bold=True, serif=True)
-    for ln in _wrap(d1, title.upper(), hf, 780, 3):
-        _center(d1, ln, y, hf, (255, 255, 255), cx)
+    draw_kaze_mark(d1, 80, 260, 42, white)
+    d1.text((138, 268), "KAZEPLAY  /  STUDIO", fill=mut_dark, font=load_font(22, bold=True, mono=True))
+    d1.line([(80, 336), (940, 336)], fill=rule_dark, width=2)
+
+    d1.text((80, 382), hook_pill.upper()[:34], fill=(212, 212, 216), font=load_font(22, bold=True, mono=True))
+
+    y = 434
+    hf1 = load_font(84, bold=True, serif=False)
+    for ln in wrap_lines(d1, title, hf1, 850, 3):
+        d1.text((80, y), ln, fill=white, font=hf1)
         y += 94
-    d1.rounded_rectangle([(cx - 105, y + 18), (cx + 105, y + 28)], radius=5, fill=acc)
-    y += 66
-    sf = _load_font(34, bold=False)
-    for ln in _wrap(d1, subtitle, sf, 760, 3):
-        _center(d1, ln, y, sf, (226, 232, 240), cx)
-        y += 48
 
-    # Progress rail (Step 1/3)
-    d1.rounded_rectangle([(140, 1280), (892, 1294)], radius=7, fill=(51, 65, 85))
-    d1.rounded_rectangle([(140, 1280), (390, 1294)], radius=7, fill=acc)
-    _center(d1, "KAZEPLAY STUDIO  •  SWIPE / TONTON SAMPAI HABIS", 1326, _load_font(22, bold=True), (148, 163, 184), cx)
+    y += 18
+    for ln in wrap_lines(d1, subtitle, load_font(31, bold=False), 820, 2):
+        d1.text((80, y), ln, fill=mut_dark, font=load_font(31, bold=False))
+        y += 44
+
+    # Crisp unbordered framed studio specimen strip below typography
+    # If real rendered editorial social showcases exist, display a 3-card real design gallery!
+    spec_y = max(y + 48, 860)
+    spec_h = min(490, 1400 - spec_y)
+    social_dir = os.path.join(BASE_DIR, "web", "assets", "social")
+    triptych_cands = [
+        os.path.join(social_dir, "promo_umkm.jpg"),
+        os.path.join(social_dir, "promo_ramadhan.jpg"),
+        os.path.join(social_dir, "promo_esports.jpg"),
+    ]
+    from core.editorial_renderer import build_gallery_triptych
+
+    if spec_h >= 240 and all(os.path.exists(p) for p in triptych_cands) and (not art_path or "sultan" in os.path.basename(art_path).lower()):
+        trip = build_gallery_triptych(triptych_cands, 860, spec_h, bg_rgb=obsidian, gap=14)
+        if trip is not None:
+            img1.paste(trip, (80, spec_y))
+    else:
+        photo1 = crop_cover(art_path or "", 860, spec_h)
+        if photo1 is not None and spec_h >= 240:
+            img1.paste(photo1, (80, spec_y))
+            d1.rectangle([(80, spec_y), (940, spec_y + spec_h)], outline=(54, 54, 62), width=2)
+
+    # Razor-thin 3px monochrome progress hairline (Step 1/3)
+    d1.rectangle([(80, 1468), (940, 1472)], fill=rule_dark)
+    d1.rectangle([(80, 1468), (366, 1472)], fill=white)
+    d1.text((80, 1492), "01 / 03   EDITORIAL EDITION", fill=mut_dark, font=load_font(20, bold=True, mono=True))
+
+    img1 = apply_subtle_grain(img1, strength=7)
     p1 = os.path.join(out_dir, "scene1.png")
     img1.save(p1, format="PNG")
     plates.append(p1)
 
-    # --- SCENE 2: BENTO 3-POINT SHOWCASE ---
-    img2, d2 = _base_with_vignette(box)
-    d2.rounded_rectangle([(cx - 240, 424), (cx + 240, 484)], radius=30, fill=acc)
-    _center(d2, "APA SAJA ISI PAKETNYA?", 438, _load_font(26, bold=True), on_acc, cx)
+    # -------------------------------------------------------------------------
+    # SCENE 2 — CRISP CONTRAST CUT TO APPLE GALLERY WHITE (#F5F5F7)
+    # -------------------------------------------------------------------------
+    img2 = Image.new("RGB", (1080, 1920), gallery)
+    d2 = ImageDraw.Draw(img2)
 
-    cy_card = 536
+    draw_kaze_mark(d2, 80, 260, 42, obsidian)
+    d2.text((138, 268), "APA YANG KAMU DAPAT", fill=mut_light, font=load_font(22, bold=True, mono=True))
+    d2.line([(80, 336), (940, 336)], fill=rule_light, width=2)
+
+    d2.text((80, 386), "Satu paket.", fill=obsidian, font=load_font(82, bold=True))
+    d2.text((80, 474), "Tanpa ribet.", fill=mut_light, font=load_font(82, bold=True))
+
     safe_cards = cards[:3] if cards else [
-        ("Edit Langsung di Web", "Ganti teks, warna & logo di HP tanpa Canva Pro!"),
-        ("8 Gaya Layout Agensi", "Bento 2.0, Liquid Glass, Swiss & Vogue Magazine."),
-        ("Export 5 Format + PPTX", "PNG HD, PDF Cetak A4, SVG Vektor & 8 Slide PPTX."),
+        ("Edit Langsung di Web", "Ganti teks, palet & logo di HP tanpa Canva Pro."),
+        ("Gaya Anti-AI Editorial", "Apple Minimal, A24 Cinema, Kinfolk, Swiss & Brutalist."),
+        ("Siap Upload & Cetak", "PNG HD, PDF Cetak A4, SVG Vektor & Deck PPTX."),
     ]
+    ry = 636
     for ci, (ct, cd) in enumerate(safe_cards):
-        d2.rounded_rectangle([(118, cy_card), (914, cy_card + 206)], radius=24, fill=(22, 30, 52), outline=acc if ci == 1 else (71, 85, 105), width=3)
-        d2.rounded_rectangle([(146, cy_card + 28), (222, cy_card + 86)], radius=16, fill=acc)
-        _center(d2, f"0{ci + 1}", cy_card + 38, _load_font(30, bold=True), on_acc, cx=184)
-        d2.text((246, cy_card + 32), ct[:28], fill=(255, 255, 255), font=_load_font(34, bold=True))
-        sy = cy_card + 98
-        for ln in _wrap(d2, cd, _load_font(25, bold=False), 620, 2):
-            d2.text((246, sy), ln, fill=(203, 213, 225), font=_load_font(25, bold=False))
-            sy += 34
-        cy_card += 232
+        d2.line([(80, ry), (940, ry)], fill=rule_light, width=2)
+        d2.text((80, ry + 34), f"0{ci + 1}", fill=mut_light, font=load_font(26, bold=True, mono=True))
+        d2.text((168, ry + 28), ct[:28], fill=obsidian, font=load_font(40, bold=True))
+        sy = ry + 92
+        for ln in wrap_lines(d2, cd, load_font(28, bold=False), 760, 2):
+            d2.text((168, sy), ln, fill=mut_light, font=load_font(28, bold=False))
+            sy += 38
+        ry += 250
+    d2.line([(80, ry), (940, ry)], fill=rule_light, width=2)
 
-    d2.rounded_rectangle([(140, 1280), (892, 1294)], radius=7, fill=(51, 65, 85))
-    d2.rounded_rectangle([(140, 1280), (640, 1294)], radius=7, fill=acc)
-    _center(d2, "7,5 JUTA+ KOMBINASI DESAIN  •  TANPA WATERMARK", 1326, _load_font(22, bold=True), (148, 163, 184), cx)
+    # Progress hairline (Step 2/3)
+    d2.rectangle([(80, 1468), (940, 1472)], fill=rule_light)
+    d2.rectangle([(80, 1468), (654, 1472)], fill=obsidian)
+    d2.text((80, 1492), "02 / 03   DIRANCANG BUKAN SEPERTI AI", fill=mut_light, font=load_font(20, bold=True, mono=True))
+
+    img2 = apply_subtle_grain(img2, strength=5)
     p2 = os.path.join(out_dir, "scene2.png")
     img2.save(p2, format="PNG")
     plates.append(p2)
 
-    # --- SCENE 3: OFFER & CTA ---
-    img3, d3 = _base_with_vignette(box)
-    d3.rounded_rectangle([(cx - 250, 444), (cx + 250, 506)], radius=31, fill=(16, 185, 129))
-    _center(d3, "BAYAR QRIS  •  AUTO-LUNAS 3 DETIK", 460, _load_font(24, bold=True), (255, 255, 255), cx)
+    # -------------------------------------------------------------------------
+    # SCENE 3 — FULL-BLEED A24 ATMOSPHERIC FINISH (Zero Boxes, Pure Monochrome Pill)
+    # -------------------------------------------------------------------------
+    photo3 = crop_cover(art_path or "", 1080, 1920)
+    if photo3 is None:
+        photo3 = Image.new("RGB", (1080, 1920), obsidian)
+    base3 = photo3.convert("RGBA")
+    scrim = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scrim)
+    for row in range(1920):
+        # Smooth filmic gradient darker toward lower 60% for effortless reading
+        ratio = row / 1920.0
+        alpha = int(115 + 128 * (ratio ** 1.15))
+        sd.line([(0, row), (1080, row)], fill=(9, 9, 11, min(244, alpha)))
+    img3 = Image.alpha_composite(base3, scrim).convert("RGB")
+    d3 = ImageDraw.Draw(img3)
 
-    _center(d3, "COBA GRATIS SEKARANG", 568, _load_font(54, bold=True, serif=True), (255, 255, 255), cx)
-    _center(d3, "DI WEBSITE RESMI", 638, _load_font(54, bold=True, serif=True), acc, cx)
+    draw_kaze_mark(d3, 80, 260, 48, white)
+    d3.text((146, 271), "KAZEPLAY", fill=white, font=load_font(28, bold=True))
 
-    d3.rounded_rectangle([(126, 748), (906, 898)], radius=28, fill=acc)
-    _center(d3, price_cta[:34], 796, _load_font(40, bold=True), on_acc, cx)
+    d3.text((80, 680), "BAYAR QRIS  •  AUTO-LUNAS 3 DETIK", fill=(212, 212, 216), font=load_font(22, bold=True, mono=True))
+    d3.text((80, 734), "Coba gratis,", fill=white, font=load_font(86, bold=True, serif=True))
+    d3.text((80, 828), "langsung edit.", fill=(212, 212, 216), font=load_font(86, bold=True, serif=True))
 
-    d3.rounded_rectangle([(126, 944), (906, 1086)], radius=26, fill=(255, 255, 255))
-    _center(d3, "kazeplay.vercel.app", 974, _load_font(48, bold=True), (15, 23, 42), cx)
-    _center(d3, "Klik Link di Bio / Profil Sekarang!", 1038, _load_font(24, bold=True), (71, 85, 105), cx)
+    d3.line([(80, 964), (940, 964)], fill=(255, 255, 255), width=2)
+    d3.text((80, 1002), price_cta[:34], fill=white, font=load_font(42, bold=True))
+    d3.text((80, 1064), "37+ Template Studio  •  4 Website  •  Riset Tren Live", fill=mut_dark, font=load_font(26, bold=False))
 
-    d3.rounded_rectangle([(140, 1280), (892, 1294)], radius=7, fill=acc)
-    _center(d3, "38+ PAKET TEMPLATE  •  4 WEBSITE  •  JASA PROMO", 1326, _load_font(22, bold=True), (226, 232, 240), cx)
+    # Crisp pure white Apple pill CTA
+    d3.rounded_rectangle([(80, 1168), (940, 1282)], radius=57, fill=white)
+    url_txt = "kazeplay.vercel.app"
+    uf = load_font(44, bold=True)
+    ub = d3.textbbox((0, 0), url_txt, font=uf)
+    d3.text((80 + (860 - (ub[2] - ub[0])) // 2, 1196), url_txt, fill=obsidian, font=uf)
+
+    d3.text((80, 1316), "KLIK LINK DI BIO  •  TANPA WATERMARK SETELAH LUNAS", fill=(212, 212, 216), font=load_font(21, bold=True, mono=True))
+
+    d3.rectangle([(80, 1468), (940, 1472)], fill=white)
+    d3.text((80, 1492), "03 / 03   KAZEPLAY STUDIO 2027", fill=mut_dark, font=load_font(20, bold=True, mono=True))
+
+    img3 = apply_subtle_grain(img3, strength=9)
     p3 = os.path.join(out_dir, "scene3.png")
     img3.save(p3, format="PNG")
     plates.append(p3)

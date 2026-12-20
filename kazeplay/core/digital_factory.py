@@ -823,100 +823,19 @@ def generate_promo_card_png(
             light_art = cand_light
 
     if art_path and os.path.exists(art_path):
-        from PIL import ImageFilter
+        from core.editorial_renderer import infer_editorial_direction, render_editorial_square
 
-        base_img = Image.open(art_path).convert("RGBA").resize((1080, 1080), Image.Resampling.LANCZOS)
-        # Genuine Gaussian Frosted Glass Card so outer photorealistic art shines at 100% sharpness
-        # while text panel has crisp agency readability and subtle depth shadow!
-        card_box = (108, 196, 972, 884)
-        blurred = base_img.filter(ImageFilter.GaussianBlur(radius=16))
-        mask = Image.new("L", (1080, 1080), 0)
-        ImageDraw.Draw(mask).rounded_rectangle(card_box, radius=36, fill=255)
-        comp = Image.composite(blurred, base_img, mask)
-
-        overlay = Image.new("RGBA", (1080, 1080), (0, 0, 0, 0))
-        odraw = ImageDraw.Draw(overlay)
-        # Soft drop shadow ring + frosted glass tint + crisp accent stroke
-        odraw.rounded_rectangle([(104, 200), (976, 892)], radius=38, fill=(0, 0, 0, 58))
-        card_rgba = (255, 255, 255, 216) if light_art else (10, 15, 32, 188)
-        border_rgba = (*acc, 235)
-        odraw.rounded_rectangle(card_box, radius=36, fill=card_rgba, outline=border_rgba, width=4)
-        # Subtle inner hairline frame for luxury print aesthetic
-        inner_rgba = (15, 23, 42, 26) if light_art else (255, 255, 255, 36)
-        odraw.rounded_rectangle([(124, 212), (956, 868)], radius=26, outline=inner_rgba, width=2)
-        img = Image.alpha_composite(comp, overlay).convert("RGB")
-        draw = ImageDraw.Draw(img)
-
-        def _f_art(size: int, bold: bool = True, serif: bool = False):
-            cands = (
-                ("georgiab.ttf", "DejaVuSerif-Bold.ttf", "segoeuib.ttf", "arialbd.ttf", "/system/fonts/Roboto-Bold.ttf")
-                if serif
-                else (
-                    ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "/system/fonts/Roboto-Bold.ttf")
-                    if bold
-                    else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "/system/fonts/Roboto-Regular.ttf")
-                )
-            )
-            for c in cands:
-                try:
-                    return ImageFont.truetype(c, size)
-                except Exception:
-                    continue
-            return ImageFont.load_default()
-
-        def _wrap_art(txt: str, font, max_w: int, max_lines: int) -> List[str]:
-            words = (txt or "").split()
-            lines, cur = [], ""
-            for w in words:
-                cand = (cur + " " + w).strip()
-                bb = draw.textbbox((0, 0), cand, font=font)
-                if (bb[2] - bb[0]) <= max_w or not cur:
-                    cur = cand
-                else:
-                    lines.append(cur)
-                    cur = w
-            if cur:
-                lines.append(cur)
-            return lines[:max_lines]
-
-        def _center_art(txt: str, y_pos: int, font, col):
-            bb = draw.textbbox((0, 0), txt, font=font)
-            draw.text((540 - (bb[2] - bb[0]) // 2, y_pos), txt, fill=col, font=font)
-
-        fg_main = (15, 23, 42) if light_art else (255, 255, 255)
-        fg_sub = (51, 65, 85) if light_art else (226, 232, 240)
-        # Top Badge Pill
-        b_txt = (badge or "KAZEPLAY STUDIO").upper()[:40]
-        bf = _f_art(23, bold=True)
-        bbb = draw.textbbox((0, 0), b_txt, font=bf)
-        bw = (bbb[2] - bbb[0]) + 52
-        draw.rounded_rectangle([(540 - bw // 2, 255), (540 + bw // 2, 307)], radius=26, fill=acc)
-        _center_art(b_txt, 267, bf, (255, 255, 255))
-
-        # Big Editorial Headline
-        y = 344
-        hf = _f_art(60, bold=True, serif=True)
-        for ln in _wrap_art(title, hf, 740, 2):
-            _center_art(ln, y, hf, fg_main)
-            y += 74
-
-        # Subtle accent divider
-        draw.rounded_rectangle([(460, y + 10), (620, y + 16)], radius=3, fill=acc)
-        y += 38
-
-        # Subtitle / Ad Copy
-        sf = _f_art(29, bold=False)
-        for ln in _wrap_art(subtitle, sf, 730, 3):
-            _center_art(ln, y, sf, fg_sub)
-            y += 42
-
-        # High-Contrast CTA Bar
-        cta_y = 695
-        draw.rounded_rectangle([(185, cta_y), (895, cta_y + 90)], radius=20, fill=acc)
-        _center_art((price_text or "KLIK LINK SEKARANG")[:36], cta_y + 24, _f_art(34, bold=True), (255, 255, 255))
-        _center_art("KazePlay Studio  •  Verified Network  •  kazeplay.vercel.app", 812, _f_art(20, bold=False), fg_sub)
-        img.save(target, format="PNG", optimize=True)
-        return target
+        direction = infer_editorial_direction(style, title, badge)
+        return render_editorial_square(
+            direction=direction,
+            title=title,
+            subtitle=subtitle,
+            badge=badge,
+            cta=price_text or "BUKA KAZEPLAY.VERCEL.APP",
+            accent_rgb=acc,
+            art_path=art_path,
+            out_path=target,
+        )
 
     img = Image.new("RGB", (1080, 1080), bg)
     draw = ImageDraw.Draw(img)
@@ -1265,102 +1184,16 @@ def generate_vertical_reel_ad_png(
         cand_name, light_art, acc = "tpl_newyear_2027.webp", False, (212, 168, 67)
 
     art_path = os.path.join(TEMPLATES_ART_DIR, cand_name)
-    if os.path.exists(art_path):
-        src = Image.open(art_path).convert("RGBA")
-        # Full-bleed vertical cover crop (1080x1920)
-        bg_big = src.resize((1920, 1920), Image.Resampling.LANCZOS).crop((420, 0, 1500, 1920))
-    else:
-        bg_big = Image.new("RGBA", (1080, 1920), (14, 18, 34, 255))
+    from core.editorial_renderer import render_editorial_vertical
 
-    # Vertical safe-zone frosted glass card (respecting TikTok/Reels top bar & right/bottom icons!)
-    card_box = (72, 360, 960, 1340)
-    blurred = bg_big.filter(ImageFilter.GaussianBlur(radius=18))
-    mask = Image.new("L", (1080, 1920), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(card_box, radius=42, fill=255)
-    comp = Image.composite(blurred, bg_big, mask)
-
-    overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    # Top & bottom subtle cinematic vignette so TikTok/Reels HUD icons read clearly
-    for i in range(320):
-        a = int(145 * (1 - i / 320))
-        odraw.line([(0, i), (1080, i)], fill=(0, 0, 0, a))
-    for i in range(460):
-        a = int(195 * (i / 460))
-        odraw.line([(0, 1460 + i), (1080, 1460 + i)], fill=(0, 0, 0, a))
-
-    card_rgba = (255, 255, 255, 220) if light_art else (10, 15, 32, 194)
-    odraw.rounded_rectangle([(68, 366), (964, 1348)], radius=44, fill=(0, 0, 0, 64))
-    odraw.rounded_rectangle(card_box, radius=42, fill=card_rgba, outline=(*acc, 240), width=4)
-    inner_rgba = (15, 23, 42, 28) if light_art else (255, 255, 255, 38)
-    odraw.rounded_rectangle([(90, 382), (942, 1322)], radius=32, outline=inner_rgba, width=2)
-
-    img = Image.alpha_composite(comp, overlay).convert("RGB")
-    draw = ImageDraw.Draw(img)
-
-    def _f(sz: int, bold: bool = True, serif: bool = False):
-        cands = (
-            ("georgiab.ttf", "DejaVuSerif-Bold.ttf", "segoeuib.ttf", "arialbd.ttf")
-            if serif
-            else (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if bold else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"))
-        )
-        for c in cands:
-            try:
-                return ImageFont.truetype(c, sz)
-            except Exception:
-                continue
-        return ImageFont.load_default()
-
-    def _wrap(txt: str, font, max_w: int, max_lines: int) -> List[str]:
-        words, lines, cur = (txt or "").split(), [], ""
-        for w in words:
-            cand = (cur + " " + w).strip()
-            bb = draw.textbbox((0, 0), cand, font=font)
-            if (bb[2] - bb[0]) <= max_w or not cur:
-                cur = cand
-            else:
-                lines.append(cur)
-                cur = w
-        if cur:
-            lines.append(cur)
-        return lines[:max_lines]
-
-    cx = (card_box[0] + card_box[2]) // 2
-
-    def _center(txt: str, yp: int, font, col):
-        bb = draw.textbbox((0, 0), txt, font=font)
-        draw.text((cx - (bb[2] - bb[0]) // 2, yp), txt, fill=col, font=font)
-
-    fg_main = (15, 23, 42) if light_art else (255, 255, 255)
-    fg_sub = (51, 65, 85) if light_art else (226, 232, 240)
-
-    b_txt = (badge or "SPONSORED • KAZEPLAY").upper()[:36]
-    bf = _f(26, bold=True)
-    bbb = draw.textbbox((0, 0), b_txt, font=bf)
-    bw = (bbb[2] - bbb[0]) + 56
-    draw.rounded_rectangle([(cx - bw // 2, 430), (cx + bw // 2, 488)], radius=29, fill=acc)
-    _center(b_txt, 443, bf, (255, 255, 255))
-
-    y = 545
-    hf = _f(70, bold=True, serif=True)
-    for ln in _wrap(title, hf, 760, 3):
-        _center(ln, y, hf, fg_main)
-        y += 84
-    draw.rounded_rectangle([(cx - 90, y + 16), (cx + 90, y + 24)], radius=4, fill=acc)
-    y += 54
-
-    sf = _f(34, bold=False)
-    for ln in _wrap(subtitle, sf, 750, 4):
-        _center(ln, y, sf, fg_sub)
-        y += 50
-
-    cta_y = 1110
-    draw.rounded_rectangle([(140, cta_y), (892, cta_y + 104)], radius=24, fill=acc)
-    _center(cta_text[:34], cta_y + 28, _f(36, bold=True), (255, 255, 255))
-    _center("KazePlay Network  •  kazeplay.vercel.app", 1248, _f(23, bold=False), fg_sub)
-
-    img.save(target, format="PNG", optimize=True)
-    return target
+    return render_editorial_vertical(
+        title=title,
+        subtitle=subtitle,
+        badge=badge,
+        cta=cta_text,
+        art_path=art_path if os.path.exists(art_path) else None,
+        out_path=target,
+    )
 
 
 def _build_website_template_files(sku: str) -> Dict[str, str]:

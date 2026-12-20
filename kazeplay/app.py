@@ -40,6 +40,7 @@ from core.payments import (
 )
 from core.radar import run_radar_cycle
 from core.social_hub import SocialHub
+from core.trend_researcher import fetch_live_indonesia_trends
 
 logging.basicConfig(
     level=logging.INFO,
@@ -347,6 +348,11 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             }
         )
 
+    @app.route("/api/trends")
+    def api_live_trends():
+        force = str(request.args.get("refresh") or "").strip().lower() in ("1", "true", "yes")
+        return jsonify(fetch_live_indonesia_trends(force_refresh=force))
+
     @app.route("/api/media-kit")
     def api_media_kit():
         st = db.get_stats()
@@ -410,6 +416,7 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 },
                 "fallback_store_url": cfg.mayar_fallback_store_url,
                 "bot_username": bot._bot_username,
+                "connected_socials": social.connected_platforms(),
                 "active_event": ev,
                 "upcoming_events": get_upcoming_events(limit=17),
                 "products": safe_prods,
@@ -822,6 +829,10 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                     run_radar_cycle(cfg, db, social, max_posts_per_cycle=2)
                 except Exception as exc:
                     logger.debug("Radar cycle skipped: %s", exc)
+                try:
+                    fetch_live_indonesia_trends(force_refresh=False)
+                except Exception as exc:
+                    logger.debug("Live trend research tick skipped: %s", exc)
                 try:
                     evolve_monthly_designs_if_due(db, social, force=False)
                 except Exception as exc:

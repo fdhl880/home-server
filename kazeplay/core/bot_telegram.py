@@ -453,6 +453,11 @@ class KazePlayTelegramBot:
             if self._is_admin(chat_id):
                 res = self.broadcast_seasonal_promo()
                 self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+        elif cmd == "/riset_tren" and self._is_admin(chat_id):
+            from core.trend_researcher import fetch_live_indonesia_trends, format_telegram_trend_brief
+            self.send_message(chat_id, "🔎 Meriset tren film, pop-culture & Google Trends Indonesia live...")
+            tdata = fetch_live_indonesia_trends(force_refresh=True)
+            self.send_message(chat_id, format_telegram_trend_brief(tdata))
         elif cmd == "/video" and self._is_admin(chat_id):
             from core.video_factory import generate_vertical_promo_video
             sku_req = parts[1].upper() if len(parts) >= 2 else "PACK_SULTAN_ALL_ACCESS"
@@ -803,6 +808,7 @@ class KazePlayTelegramBot:
             f"• <code>/backup</code> — Backup DB SQLite langsung ke chat ini\n"
             f"• <code>/laporan [YYYY-MM]</code> — Laporan keuangan & kinerja bulanan\n"
             f"• <code>/broadcast_promo</code> — Kirim promo KazePlay + event ke semua medsos\n"
+            f"• <code>/riset_tren</code> — Riset tren film & viral Indonesia live\n"
             f"• <code>/video [SKU]</code> — Render & kirim video vertikal 9:16 HD TikTok/Reels\n"
             f"• <code>/acc ORDER_ID</code> — Konfirmasi order manual\n"
             f"• <code>/setcanva SKU https://canva.com/...</code> — Pasang link Canva di produk",
@@ -837,38 +843,58 @@ class KazePlayTelegramBot:
             f"⚡ Order otomatis 24 jam di {bot_u} atau Web — bayar QRIS, file langsung masuk 3 detik!\n\n"
             f"📢 <i>Punya usaha/turnamen/produk? Pasang iklan lintas medsos otomatis mulai Rp 20rb di {bot_u} (/iklan)!</i>"
         )
-        public_img_url = (
-            f"{self.settings.public_base_url}/media/{os.path.basename(img_path)}"
-            if img_path and os.path.exists(img_path)
-            else ""
-        )
+        # Map hero SKU to our verified public HTTPS JPEG on Vercel (guaranteed HTTP 200 for Make.com IG/FB!)
+        sku_u = str(hero.get("sku") or "").upper()
+        if "RAMADHAN" in sku_u or "LEBARAN" in sku_u:
+            pub_jpg = "promo_ramadhan.jpg"
+        elif "UMKM" in sku_u or "CAFE" in sku_u:
+            pub_jpg = "promo_umkm.jpg"
+        elif "ESPORTS" in sku_u:
+            pub_jpg = "promo_esports.jpg"
+        elif "SULTAN" in sku_u:
+            pub_jpg = "promo_sultan.jpg"
+        elif "NEWYEAR" in sku_u:
+            pub_jpg = "promo_newyear.jpg"
+        else:
+            pub_jpg = "promo_launch.jpg"
+        public_img_url = f"{self.settings.public_base_url.rstrip('/')}/assets/social/{pub_jpg}"
+
+        # Render 9:16 Apple/A24 vertical video BEFORE broadcast so TikTok (Buffer) auto-publishes the real video!
+        vid_path = None
+        vid_caption = ""
+        if "tiktok" in self.social.connected_platforms() or self.settings.telegram_admin_chat_id:
+            try:
+                from core.video_factory import generate_vertical_promo_video
+                vres = generate_vertical_promo_video(sku=hero["sku"], prod=hero)
+                if vres.get("ok") and vres.get("video_path"):
+                    vid_path = vres["video_path"]
+                    vid_caption = str(vres.get("caption") or "")
+            except Exception:
+                pass
+
         res = self.social.broadcast(
             post_type="SEASONAL_EVENT_PROMO",
-            title=f"🎨 {hero['name']}",
+            title=f"{hero['name']}",
             text=text,
             target_url=self.settings.public_base_url,
             image_path=img_path,
             image_url=public_img_url,
-            cta_label="💳 Ambil Paket Sekarang",
+            video_path=vid_path,
+            cta_label="Buka KazePlay",
         )
-        # Also send 1-Tap Ready visual + automated 9:16 MP4 Video package to Admin for TikTok / IG Reels / Shorts!
+        # Also send 1-Tap Ready visual + automated 9:16 MP4 Video package to Admin for backup!
         if img_path and self.settings.telegram_admin_chat_id:
             self.send_photo(
                 self.settings.telegram_admin_chat_id,
                 img_path,
                 caption=f"📱 <b>[1-TAP READY TIKTOK / IG STORY]</b>\n\n{text}\n🔗 {self.settings.public_base_url}",
             )
-            try:
-                from core.video_factory import generate_vertical_promo_video
-                vres = generate_vertical_promo_video(sku=hero["sku"], prod=hero)
-                if vres.get("ok") and vres.get("video_path"):
-                    self.send_video(
-                        self.settings.telegram_admin_chat_id,
-                        vres["video_path"],
-                        caption=f"🎬 <b>[VIDEO 9:16 HD SIAP UPLOAD TIKTOK / REELS / SHORTS]</b>\n\n{html.escape(vres.get('caption', ''))}",
-                    )
-            except Exception:
-                pass
+            if vid_path and os.path.exists(vid_path):
+                self.send_video(
+                    self.settings.telegram_admin_chat_id,
+                    vid_path,
+                    caption=f"🎬 <b>[VIDEO 9:16 HD TERKIRIM KE TIKTOK & SIAP REELS/SHORTS]</b>\n\n{html.escape(vid_caption)}",
+                )
         return res
 
     # ---------- Resilient Long-Polling Loop ----------

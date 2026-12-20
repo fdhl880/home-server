@@ -1,6 +1,6 @@
 {
-  "brand": "KazePlay Studio",
-  "payment_provider": "SAWERIA",
+  "brand": "KazePlay",
+  "payment_provider": "QIOSPAY",
   "sandbox_mode": false,
   "design_edition": {
     "edition_code": "v2026.12",
@@ -72,7 +72,7 @@
       "id": "HARDIKNAS_UTBK_2027",
       "name": "Hardiknas & Musim UTBK/SNBT",
       "date": "05-02",
-      "sku": "PACK_NEWYEAR_2027"
+      "sku": "PACK_BIMBEL_WEBINAR"
     },
     {
       "id": "WISUDA_2027",
@@ -90,7 +90,7 @@
       "id": "BACK_TO_SCHOOL_2027",
       "name": "PPDB, MPLS & Tahun Ajaran Baru",
       "date": "07-12",
-      "sku": "PACK_NEWYEAR_2027"
+      "sku": "PACK_STUDENT_PPT_CV"
     },
     {
       "id": "MERDEKA_82",
@@ -102,7 +102,7 @@
       "id": "HARI_SANTRI_2027",
       "name": "Maulid Nabi & Hari Santri Nasional",
       "date": "10-22",
-      "sku": "PACK_NEWYEAR_2027"
+      "sku": "PACK_IDUL_ADHA_SANTRI"
     },
     {
       "id": "SUMPAH_PEMUDA_2027",
@@ -120,13 +120,13 @@
       "id": "HARI_GURU_2027",
       "name": "Hari Guru Nasional",
       "date": "11-25",
-      "sku": "PACK_NEWYEAR_2027"
+      "sku": "PACK_KARTINI_GURU_IBU"
     },
     {
       "id": "HARI_IBU_2027",
       "name": "Hari Ibu Nasional",
       "date": "12-22",
-      "sku": "PACK_NEWYEAR_2027"
+      "sku": "PACK_KARTINI_GURU_IBU"
     },
     {
       "id": "NATAL_YEAREND_2027",

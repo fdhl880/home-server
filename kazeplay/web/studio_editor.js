@@ -1337,147 +1337,65 @@ window.KazeStudio = (function () {
     ctx.fillText(cfg.brand, W / 2, cardY + cardH - 26 * s);
   }
 
-  // ==================== ARCHETYPE 11: FORMAT-ADAPTIVE EVENT EDITORIAL (1:1, 9:16 STORY, A4 POSTER, 16:9 PPT) ====================
-  function drawEditorialEvent(ctx, W, H, cfg, s, logoImg) {
+  // ==================== ARCHETYPE 11: ANTI-AI FORMAT-ADAPTIVE EVENT EDITORIAL ====================
+  function drawKazeMarkCanvas(ctx, x, y, sz, col) {
+    ctx.save();
+    ctx.fillStyle = col;
+    const px = (nx) => x + sz * (nx - 22.5) / 55.0;
+    const py = (ny) => y + sz * (ny - 22.0) / 56.0;
+    ctx.beginPath();
+    ctx.moveTo(px(22.5), py(22)); ctx.lineTo(px(35), py(22)); ctx.lineTo(px(35), py(78)); ctx.lineTo(px(22.5), py(78));
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(px(62), py(22)); ctx.lineTo(px(77.5), py(22)); ctx.lineTo(px(56.8), py(50)); ctx.lineTo(px(77.5), py(78));
+    ctx.lineTo(px(62), py(78)); ctx.lineTo(px(41.3), py(50));
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(px(66.8), py(41.2)); ctx.lineTo(px(77.5), py(50)); ctx.lineTo(px(66.8), py(58.8));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  let _grainPatternCanvas = null;
+  function applySubtleCanvasGrain(ctx, W, H, opacity = 0.045) {
+    if (!_grainPatternCanvas) {
+      const g = document.createElement('canvas');
+      g.width = 160; g.height = 160;
+      const gx = g.getContext('2d');
+      const imgData = gx.createImageData(160, 160);
+      let seed = 202705;
+      for (let i = 0; i < imgData.data.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        imgData.data[i] = v; imgData.data[i + 1] = v; imgData.data[i + 2] = v; imgData.data[i + 3] = 255;
+      }
+      gx.putImageData(imgData, 0, 0);
+      _grainPatternCanvas = g;
+    }
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.globalCompositeOperation = 'overlay';
+    const pat = ctx.createPattern(_grainPatternCanvas, 'repeat');
+    if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+  }
+
+  function drawEditorialEvent(ctx, W, H, cfg, s, logoImg, bgImg) {
     const ratio = cfg.ratio || 'feed';
-    // Slide PPT 16:9 gets true 2-column executive presentation layout!
-    if (ratio === 'ppt') {
-      return drawProposalDeck(ctx, W, H, cfg, s);
+    if (ratio === 'ppt') return drawProposalDeck(ctx, W, H, cfg, s);
+
+    // Anti-AI Automatic Art Direction Routing (ZERO repetitive centered frosted boxes!)
+    const sku = String(cfg.sku || '');
+    if (sku === 'PACK_RAMADHAN_2027' || sku === 'PACK_LEBARAN_2027' || sku === 'PACK_VALENTINE_2027' || sku === 'PACK_KARTINI_GURU_IBU' || sku === 'PACK_WISUDA_GRAD') {
+      return drawAgencyVariant(ctx, W, H, { ...cfg, layoutMode: 'kinfolk_paper' }, s, logoImg, bgImg);
     }
-
-    const op = typeof cfg.glassOpacity === 'number' ? cfg.glassOpacity : 0.78;
-    const isLight = Boolean(cfg.light);
-    const acc = cfg.accent || '#D4AF37';
-    const fg = isLight ? '#0f172a' : '#ffffff';
-    const subCol = isLight ? '#334155' : '#e2e8f0';
-    const cx = W / 2;
-
-    if (ratio === 'story') {
-      // TRUE IG STORY / TIKTOK 9:16 FULL-HEIGHT STORYTELLING LAYOUT (respects top 14% & bottom 16% HUD safe zones!)
-      const padX = Math.round(W * 0.08), cardW = W - padX * 2;
-      const topSafe = Math.round(H * 0.14);
-      const cardH = Math.round(H * 0.66);
-
-      if (op > 0.02) {
-        rr(ctx, padX, topSafe, cardW, cardH, 38 * s);
-        ctx.fillStyle = isLight ? `rgba(255,255,255,${op})` : `rgba(10,16,34,${op})`;
-        ctx.fill();
-        ctx.lineWidth = 4 * s;
-        ctx.strokeStyle = acc;
-        ctx.stroke();
-      }
-      let y = topSafe + 68 * s;
-      if (logoImg) {
-        const lh = 86 * s, lw = Math.min(220 * s, (logoImg.width / logoImg.height) * lh);
-        ctx.drawImage(logoImg, cx - lw / 2, y, lw, lh);
-        y += lh + 32 * s;
-      }
-      y += drawBadge(ctx, cfg.badge, cx, y, acc, s) + 40 * s;
-      const hSz = Math.round((cfg.titleSize || 76) * s * 1.08);
-      ctx.font = fontSpec(cfg.font || 'serif', hSz, '800');
-      ctx.fillStyle = fg;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      wrapLines(ctx, cfg.title, cardW - 88 * s).slice(0, 3).forEach((ln) => {
-        ctx.fillText(ln, cx, y);
-        y += Math.round(hSz * 1.12);
-      });
-      rr(ctx, cx - 72 * s, y + 18 * s, 144 * s, 6 * s, 3);
-      ctx.fillStyle = acc;
-      ctx.fill();
-      y += 52 * s;
-
-      // Story Bullet Highlight Pills
-      const pts = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
-      pts.forEach((pt) => {
-        rr(ctx, padX + 54 * s, y, cardW - 108 * s, 72 * s, 18 * s);
-        ctx.fillStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.08)';
-        ctx.fill();
-        ctx.font = `700 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
-        ctx.fillStyle = fg;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`✦  ${pt.slice(0, 36)}`, cx, y + 36 * s);
-        y += 92 * s;
-      });
-
-      // Authentic Bottom IG Story / TikTok Link Sticker CTA inside bottom safe-zone!
-      const stY = topSafe + cardH - 134 * s;
-      rr(ctx, padX + 64 * s, stY, cardW - 128 * s, 82 * s, 41 * s);
-      ctx.fillStyle = acc;
-      ctx.fill();
-      ctx.font = `900 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = contrastOn(acc);
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`🔗 ${cfg.cta.slice(0, 34)}`, cx, stY + 41 * s);
-      ctx.font = `700 ${Math.round(22 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = subCol;
-      ctx.fillText(cfg.brand, cx, topSafe + cardH - 26 * s);
-      return;
+    if (sku === 'PACK_MERDEKA_82' || sku === 'PACK_PENSI_PEMUDA') {
+      return drawAgencyVariant(ctx, W, H, { ...cfg, layoutMode: 'vct_brutalist' }, s, logoImg, bgImg);
     }
-
-    // Standard IG Feed (1:1) & Poster A4 (3:4) Editorial Layout
-    const padX = Math.round(W * 0.09);
-    const cardW = W - padX * 2;
-    const cardH = Math.round(H * (ratio === 'poster' ? 0.74 : 0.62));
-    const cardY = Math.round((H - cardH) / 2);
-
-    if (op > 0.02) {
-      rr(ctx, padX, cardY, cardW, cardH, 34 * s);
-      ctx.fillStyle = isLight ? `rgba(255,255,255,${op})` : `rgba(10,16,34,${op})`;
-      ctx.fill();
-      ctx.lineWidth = Math.max(2, 3 * s);
-      ctx.strokeStyle = acc;
-      ctx.stroke();
+    if (cfg.light) {
+      return drawAgencyVariant(ctx, W, H, { ...cfg, layoutMode: 'apple_minimal' }, s, logoImg, bgImg);
     }
-
-    let curY = cardY + Math.round(cardH * 0.11);
-    if (logoImg) {
-      const lh = Math.round(76 * s);
-      const lw = Math.min(Math.round(220 * s), Math.round((logoImg.width / logoImg.height) * lh));
-      ctx.drawImage(logoImg, cx - lw / 2, curY, lw, lh);
-      curY += lh + 24 * s;
-    }
-    curY += drawBadge(ctx, cfg.badge, cx, curY, acc, s) + 32 * s;
-
-    const hSize = Math.round((cfg.titleSize || 74) * s);
-    ctx.font = fontSpec(cfg.font || 'serif', hSize, '800');
-    ctx.fillStyle = fg;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    wrapLines(ctx, cfg.title, cardW - 88 * s).slice(0, 3).forEach((ln) => {
-      ctx.fillText(ln, cx, curY);
-      curY += Math.round(hSize * 1.12);
-    });
-    rr(ctx, cx - 65 * s, curY + 12 * s, 130 * s, 6 * s, 3);
-    ctx.fillStyle = acc;
-    ctx.fill();
-    curY += 42 * s;
-
-    const sSize = Math.round(29 * s);
-    ctx.font = `500 ${sSize}px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillStyle = subCol;
-    wrapLines(ctx, cfg.sub, cardW - 104 * s).slice(0, ratio === 'poster' ? 4 : 3).forEach((ln) => {
-      ctx.fillText(ln, cx, curY);
-      curY += Math.round(sSize * 1.38);
-    });
-
-    const ctaH = Math.round(72 * s), ctaW = Math.min(cardW - 92 * s, 720 * s);
-    const ctaY = cardY + cardH - ctaH - 58 * s;
-    if (cfg.cta) {
-      rr(ctx, cx - ctaW / 2, ctaY, ctaW, ctaH, 18 * s);
-      ctx.fillStyle = acc;
-      ctx.fill();
-      ctx.font = `800 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = contrastOn(acc);
-      ctx.textBaseline = 'middle';
-      ctx.fillText(cfg.cta.slice(0, 42), cx, ctaY + ctaH / 2 + 1);
-    }
-    if (cfg.brand) {
-      ctx.font = `700 ${Math.round(21 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = subCol;
-      ctx.textBaseline = 'middle';
-      ctx.fillText(cfg.brand, cx, cardY + cardH - 26 * s);
-    }
+    return drawAgencyVariant(ctx, W, H, { ...cfg, layoutMode: 'a24_cinema' }, s, logoImg, bgImg);
   }
 
   // ==================== 2026 AGENCY LAYOUT OVERRIDES (BENTO 2.0 / SWISS / VOGUE / KINETIC / SPLIT / ARCH / MINIMAL) ====================
@@ -1507,15 +1425,365 @@ window.KazeStudio = (function () {
     { label: 'Obsidian Sultan Gold', src: '/assets/templates/tpl_sultan_obsidian.webp', light: false },
   ];
 
-  function drawAgencyVariant(ctx, W, H, cfg, s, logoImg) {
+  function drawAgencyVariant(ctx, W, H, cfg, s, logoImg, bgImg) {
     const mode = cfg.layoutMode;
-    const acc = cfg.accent || '#D4AF37';
+    const acc = cfg.accent || '#0A0A0B';
     const isLight = Boolean(cfg.light);
-    const pad = Math.round(W * 0.075);
+    const pad = Math.round(W * 0.072);
     const cx = W / 2;
-    const fg = isLight ? '#0f172a' : '#ffffff';
-    const subCol = isLight ? '#334155' : '#e2e8f0';
+    const fg = isLight ? '#0a0a0b' : '#ffffff';
+    const subCol = isLight ? '#52525b' : '#d4d4d8';
     const op = cfg.glassOpacity != null ? cfg.glassOpacity : 0.84;
+
+    if (mode === 'apple_minimal') {
+      // APPLE KEYNOTE MINIMAL — Pure #F5F5F7 gallery canvas, crisp monochrome type, framed photo inset!
+      ctx.fillStyle = '#F5F5F7';
+      ctx.fillRect(0, 0, W, H);
+      drawKazeMarkCanvas(ctx, pad, pad * 0.85, Math.round(34 * s), '#0A0A0B');
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#71717A';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'STUDIO EDITION').toUpperCase().slice(0, 34), W - pad, pad * 0.92);
+      ctx.strokeStyle = '#D4D4D8';
+      ctx.lineWidth = Math.max(1, 1.5 * s);
+      ctx.beginPath(); ctx.moveTo(pad, pad * 1.58); ctx.lineTo(W - pad, pad * 1.58); ctx.stroke();
+
+      let y = pad * 2.05;
+      const hSz = Math.round((cfg.titleSize || 72) * s * 0.96);
+      ctx.font = fontSpec(cfg.font === 'serif' ? 'serif' : 'bold', hSz, '800');
+      ctx.fillStyle = '#0A0A0B';
+      ctx.textAlign = 'left';
+      wrapLines(ctx, cfg.title, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.1);
+      });
+      y += 14 * s;
+      ctx.font = `500 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#52525B';
+      wrapLines(ctx, cfg.sub, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(36 * s);
+      });
+
+      // Framed crisp gallery photo inset (zero thick colored border!)
+      const photoY = Math.max(y + 28 * s, H * 0.42);
+      const footArea = Math.round(135 * s);
+      const photoH = Math.max(180 * s, H - photoY - footArea);
+      if (bgImg) {
+        ctx.save();
+        rr(ctx, pad + 4 * s, photoY + 8 * s, W - pad * 2, photoH, 16 * s);
+        ctx.fillStyle = 'rgba(10,10,11,0.08)';
+        ctx.fill();
+        rr(ctx, pad, photoY, W - pad * 2, photoH, 16 * s);
+        ctx.clip();
+        const ir = bgImg.width / bgImg.height, cr = (W - pad * 2) / photoH;
+        let sw = bgImg.width, sh = bgImg.height, sx = 0, sy = 0;
+        if (ir > cr) { sw = bgImg.height * cr; sx = (bgImg.width - sw) / 2; }
+        else { sh = bgImg.width / cr; sy = (bgImg.height - sh) / 2; }
+        ctx.drawImage(bgImg, sx, sy, sw, sh, pad, photoY, W - pad * 2, photoH);
+        ctx.restore();
+      }
+      if (logoImg) {
+        const lh = 56 * s, lw = Math.min(160 * s, (logoImg.width / logoImg.height) * lh);
+        ctx.drawImage(logoImg, W - pad - lw - 16 * s, photoY + 16 * s, lw, lh);
+      }
+
+      const fy = H - pad * 1.4;
+      ctx.strokeStyle = '#D4D4D8';
+      ctx.beginPath(); ctx.moveTo(pad, fy - 18 * s); ctx.lineTo(W - pad, fy - 18 * s); ctx.stroke();
+      ctx.font = `700 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#0A0A0B';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((cfg.brand || '@brandkamu.id').slice(0, 30), pad, fy + 26 * s);
+
+      const ctaT = (cfg.cta || 'COBA SEKARANG').slice(0, 26);
+      ctx.font = `700 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
+      const cw = Math.min(W * 0.46, ctx.measureText(ctaT).width + 52 * s);
+      rr(ctx, W - pad - cw, fy - 2 * s, cw, 56 * s, 28 * s);
+      ctx.fillStyle = '#0A0A0B';
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.fillText(ctaT, W - pad - cw / 2, fy + 26 * s);
+      applySubtleCanvasGrain(ctx, W, H, 0.035);
+      return;
+    }
+
+    if (mode === 'a24_cinema') {
+      // A24 CINEMA EDITORIAL — Full-bleed filmic scrim, zero box, huge lower-third serif + cinema billing line!
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(9,9,11,0.52)');
+      g.addColorStop(0.32, 'rgba(9,9,11,0.12)');
+      g.addColorStop(0.62, 'rgba(9,9,11,0.78)');
+      g.addColorStop(1, 'rgba(9,9,11,0.96)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      drawKazeMarkCanvas(ctx, pad, pad * 0.85, Math.round(32 * s), '#FFFFFF');
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#E4E4E7';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'A24 EDITORIAL').toUpperCase().slice(0, 34), W - pad, pad * 0.92);
+
+      let y = Math.round(H * 0.56);
+      const hSz = Math.round((cfg.titleSize || 78) * s * 1.04);
+      ctx.font = fontSpec('serif', hSz, '800');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      wrapLines(ctx, cfg.title, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.08);
+      });
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = Math.max(1.5, 2 * s);
+      ctx.beginPath(); ctx.moveTo(pad, y + 16 * s); ctx.lineTo(W - pad, y + 16 * s); ctx.stroke();
+      y += 42 * s;
+      ctx.font = `500 ${Math.round(25 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#D4D4D8';
+      wrapLines(ctx, cfg.sub, W * 0.58).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(36 * s);
+      });
+
+      // Right crisp monochrome white pill CTA
+      const ctaT = (cfg.cta || 'LIHAT DETAIL').slice(0, 24);
+      ctx.font = `800 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
+      const cw = Math.min(W * 0.36, ctx.measureText(ctaT).width + 44 * s);
+      const ctaY = H - pad * 2.15;
+      rr(ctx, W - pad - cw, ctaY, cw, 58 * s, 29 * s);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.fillStyle = '#09090B';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ctaT, W - pad - cw / 2, ctaY + 29 * s);
+
+      // Authentic cinema bottom credit line
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad, H - pad * 1.15); ctx.lineTo(W - pad, H - pad * 1.15); ctx.stroke();
+      ctx.font = `700 ${Math.round(17 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#A1A1AA';
+      ctx.textAlign = 'left';
+      ctx.fillText((cfg.brand || 'KAZEPLAY STUDIO').toUpperCase(), pad, H - pad * 0.72);
+      ctx.textAlign = 'right';
+      ctx.fillText('EDITION 2027', W - pad, H - pad * 0.72);
+      applySubtleCanvasGrain(ctx, W, H, 0.06);
+      return;
+    }
+
+    if (mode === 'kinfolk_paper') {
+      // KINFOLK ARCHIVAL PAPER — Warm unbleached #F4F0E6 linen paper, 1px hairline border, serene serif!
+      ctx.fillStyle = '#F4F0E6';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#D6CEBE';
+      ctx.lineWidth = Math.max(1.5, 2 * s);
+      ctx.strokeRect(pad * 0.55, pad * 0.55, W - pad * 1.1, H - pad * 1.1);
+
+      drawKazeMarkCanvas(ctx, pad, pad * 0.85, Math.round(28 * s), '#182A21');
+      ctx.font = `700 ${Math.round(17 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#A88042';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'KINFOLK EDITION').toUpperCase().slice(0, 34), W - pad, pad * 0.9);
+
+      const photoH = Math.round(H * 0.42);
+      const photoY = Math.round(pad * 1.55);
+      if (bgImg) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(pad, photoY, W - pad * 2, photoH); ctx.clip();
+        const ir = bgImg.width / bgImg.height, cr = (W - pad * 2) / photoH;
+        let sw = bgImg.width, sh = bgImg.height, sx = 0, sy = 0;
+        if (ir > cr) { sw = bgImg.height * cr; sx = (bgImg.width - sw) / 2; }
+        else { sh = bgImg.width / cr; sy = (bgImg.height - sh) / 2; }
+        ctx.drawImage(bgImg, sx, sy, sw, sh, pad, photoY, W - pad * 2, photoH);
+        ctx.restore();
+      }
+
+      let y = photoY + photoH + 38 * s;
+      const hSz = Math.round((cfg.titleSize || 64) * s * 0.9);
+      ctx.font = fontSpec('serif', hSz, '700');
+      ctx.fillStyle = '#182A21';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      wrapLines(ctx, cfg.title, W - pad * 2.2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, cx, y);
+        y += Math.round(hSz * 1.12);
+      });
+      ctx.strokeStyle = '#A88042';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath(); ctx.moveTo(cx - 72 * s, y + 12 * s); ctx.lineTo(cx + 72 * s, y + 12 * s); ctx.stroke();
+      y += 36 * s;
+      ctx.font = `500 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#5F6B62';
+      wrapLines(ctx, cfg.sub, W - pad * 2.6).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, cx, y);
+        y += Math.round(35 * s);
+      });
+
+      const ctaW = Math.min(W - pad * 3, 520 * s), ctaH = 60 * s, ctaY = H - pad * 2.15;
+      ctx.fillStyle = '#182A21';
+      ctx.fillRect(cx - ctaW / 2, ctaY, ctaW, ctaH);
+      ctx.font = `700 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F0E6';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((cfg.cta || 'LIHAT KOLEKSI').slice(0, 32), cx, ctaY + ctaH / 2);
+      ctx.font = `700 ${Math.round(16 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#5F6B62';
+      ctx.fillText((cfg.brand || 'KAZEPLAY STUDIO').toUpperCase(), cx, H - pad * 0.9);
+      applySubtleCanvasGrain(ctx, W, H, 0.045);
+      return;
+    }
+
+    if (mode === 'vct_brutalist') {
+      // VCT BRUTALIST 0PX — Matte Carbon #0C0C0E, Sharp 0px Corners, Diagonal Crimson Slash, 1px Broadcast Grid!
+      ctx.fillStyle = '#0C0C0E';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = acc === '#0A0A0B' ? '#DC2626' : acc;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.72, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.38); ctx.lineTo(W * 0.85, H * 0.38);
+      ctx.closePath(); ctx.fill();
+
+      if (bgImg) {
+        const ax = Math.round(W * 0.61), ay = Math.round(pad * 1.45), aw = W - pad - ax, ah = aw;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(ax, ay, aw, ah); ctx.clip();
+        ctx.drawImage(bgImg, ax, ay, aw, ah);
+        ctx.restore();
+        ctx.strokeStyle = '#FAFAFA';
+        ctx.lineWidth = 2 * s;
+        ctx.strokeRect(ax, ay, aw, ah);
+      }
+
+      drawKazeMarkCanvas(ctx, pad, pad * 0.85, Math.round(32 * s), '#FAFAFA');
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#A1A1AA';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('BROADCAST EDITION', pad + 46 * s, pad * 0.92);
+
+      // Sharp 0px Tag Block
+      const bTxt = (cfg.badge || 'LIVE DROP').toUpperCase().slice(0, 26);
+      ctx.font = `800 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+      const bw = ctx.measureText(bTxt).width + 32 * s;
+      ctx.fillStyle = acc === '#0A0A0B' ? '#DC2626' : acc;
+      ctx.fillRect(pad, pad * 1.8, bw, 42 * s);
+      ctx.fillStyle = contrastOn(ctx.fillStyle);
+      ctx.fillText(bTxt, pad + 16 * s, pad * 1.8 + 11 * s);
+
+      let y = pad * 2.65;
+      const hSz = Math.round((cfg.titleSize || 70) * s * 0.94);
+      ctx.font = `900 ${hSz}px "Plus Jakarta Sans", Impact, sans-serif`;
+      ctx.fillStyle = '#FAFAFA';
+      wrapLines(ctx, cfg.title.toUpperCase(), W * 0.52).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.06);
+      });
+
+      y = Math.max(y + 18 * s, H * 0.5);
+      ctx.font = `500 ${Math.round(25 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#A1A1AA';
+      wrapLines(ctx, cfg.sub, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(36 * s);
+      });
+
+      // Sharp 0px 3-Col Data Grid
+      const gy = H - pad * 4.4, gh = Math.round(130 * s), gw = W - pad * 2;
+      ctx.strokeStyle = '#2E2E35';
+      ctx.lineWidth = 2 * s;
+      ctx.strokeRect(pad, gy, gw, gh);
+      const cols = String(cfg.sub || 'HD READY • EDIT DI HP • QRIS 3 DETIK').split(/[•|]/).map((x) => x.trim()).filter(Boolean);
+      for (let i = 0; i < 3; i++) {
+        const cx1 = pad + i * (gw / 3);
+        if (i > 0) { ctx.beginPath(); ctx.moveTo(cx1, gy); ctx.lineTo(cx1, gy + gh); ctx.stroke(); }
+        ctx.font = `700 ${Math.round(16 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = i === 0 ? (acc === '#0A0A0B' ? '#DC2626' : acc) : '#71717A';
+        ctx.fillText(`0${i + 1} / SPEC`, cx1 + 20 * s, gy + 24 * s);
+        ctx.font = `800 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#FAFAFA';
+        ctx.fillText((cols[i] || 'SIAP PAKAI').slice(0, 16), cx1 + 20 * s, gy + 64 * s);
+      }
+
+      // Sharp Full-Width High-Contrast White CTA Bar
+      const ctaY = H - pad * 2.25;
+      ctx.fillStyle = '#FAFAFA';
+      ctx.fillRect(pad, ctaY, gw, 76 * s);
+      ctx.font = `900 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#0C0C0E';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((cfg.cta || 'DAFTAR SEKARANG').toUpperCase().slice(0, 36), cx, ctaY + 38 * s);
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#A1A1AA';
+      ctx.textAlign = 'left';
+      ctx.fillText((cfg.brand || 'KAZEPLAY').toUpperCase(), pad, H - pad * 0.72);
+      applySubtleCanvasGrain(ctx, W, H, 0.05);
+      return;
+    }
+
+    if (mode === 'linear_dark') {
+      // LINEAR / VERCEL OBSIDIAN — Pure #09090B, 1px Architectural Frame, Monochrome White Pill!
+      ctx.fillStyle = '#09090B';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#27272A';
+      ctx.lineWidth = Math.max(1.5, 2 * s);
+      ctx.strokeRect(pad * 0.6, pad * 0.6, W - pad * 1.2, H - pad * 1.2);
+      drawKazeMarkCanvas(ctx, pad, pad * 0.95, Math.round(32 * s), '#FAFAFA');
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#A1A1AA';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('KAZEPLAY  /  PRO', pad + 44 * s, pad * 1.02);
+      ctx.beginPath(); ctx.moveTo(pad * 0.6, pad * 1.72); ctx.lineTo(W - pad * 0.6, pad * 1.72); ctx.stroke();
+
+      let y = pad * 2.25;
+      ctx.fillStyle = '#D4D4D8';
+      ctx.fillText((cfg.badge || 'STUDIO EDITION').toUpperCase().slice(0, 30), pad, y);
+      y += 38 * s;
+      const hSz = Math.round((cfg.titleSize || 68) * s * 0.92);
+      ctx.font = `800 ${hSz}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FAFAFA';
+      wrapLines(ctx, cfg.title, W * 0.54).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.1);
+      });
+      if (bgImg) {
+        const ax = Math.round(W * 0.62), ay = Math.round(pad * 2.25), aw = W - pad - ax, ah = Math.round(aw * 1.12);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(ax, ay, aw, ah); ctx.clip();
+        ctx.drawImage(bgImg, ax, ay, aw, ah);
+        ctx.restore();
+        ctx.strokeStyle = '#3F3F46';
+        ctx.strokeRect(ax, ay, aw, ah);
+      }
+      y += 16 * s;
+      ctx.font = `500 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#A1A1AA';
+      wrapLines(ctx, cfg.sub, W * 0.54).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += 34 * s;
+      });
+
+      const ctaY = H - pad * 2.4;
+      rr(ctx, pad, ctaY, Math.min(W - pad * 2, 540 * s), 76 * s, 38 * s);
+      ctx.fillStyle = '#FAFAFA';
+      ctx.fill();
+      ctx.font = `800 ${Math.round(25 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#09090B';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((cfg.cta || 'AKSES SEKARANG').slice(0, 28), pad + Math.min(W - pad * 2, 540 * s) / 2, ctaY + 38 * s);
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#71717A';
+      ctx.textAlign = 'left';
+      ctx.fillText((cfg.brand || 'KAZEPLAY.VERCEL.APP').toUpperCase(), pad, H - pad * 0.95);
+      applySubtleCanvasGrain(ctx, W, H, 0.045);
+      return;
+    }
 
     if (mode === 'magazine') {
       // Full-Bleed Vogue Magazine Cover (artwork shines 100% sharp on upper half!)
@@ -1870,7 +2138,7 @@ window.KazeStudio = (function () {
     const arch = merged.archetype || 'editorial_event';
 
     if (merged.layoutMode && merged.layoutMode !== 'auto') {
-      drawAgencyVariant(ctx, W, H, merged, s, logoImg);
+      drawAgencyVariant(ctx, W, H, merged, s, logoImg, bgImg);
     } else if (arch === 'worksheet') drawWorksheet(ctx, W, H, merged, s);
     else if (arch === 'cv_ats') drawCvAts(ctx, W, H, merged, s);
     else if (arch === 'budget_planner') drawBudgetPlanner(ctx, W, H, merged, s);
@@ -1880,8 +2148,8 @@ window.KazeStudio = (function () {
     else if (arch === 'commerce_frame') drawCommerceFrame(ctx, W, H, merged, s, logoImg);
     else if (arch === 'thumbnail_creator') drawThumbnailCreator(ctx, W, H, merged, s, logoImg);
     else if (arch === 'proposal_deck') drawProposalDeck(ctx, W, H, merged, s);
-    else if (arch === 'sultan_bundle') drawSultanBundle(ctx, W, H, merged, s);
-    else drawEditorialEvent(ctx, W, H, merged, s, logoImg);
+    else if (arch === 'sultan_bundle') drawAgencyVariant(ctx, W, H, { ...merged, layoutMode: 'linear_dark' }, s, logoImg, bgImg);
+    else drawEditorialEvent(ctx, W, H, merged, s, logoImg, bgImg);
 
     // Protective Preview Watermark (vanishes automatically for Free Starter & paid orders!)
     if (!cfg.unlocked) {

@@ -1,6 +1,7 @@
 // KazePlay Studio v5 — 18+ Photorealistic Templates, Canva-Style In-Web Editor,
 // Broker-Style Auto-Mutation Cashier Checkout (3-sec auto-lunas!), & All-Media Ad Studio.
 let BOOTSTRAP = null;
+let LIVE_TRENDS = [];
 let ACTIVE_CAT = 'ALL';
 let CURRENT_STUDIO_SKU = null;
 let CURRENT_STUDIO_RATIO = 'feed';
@@ -184,26 +185,48 @@ function renderProducts() {
     editorial_event: '🎨 HD Event Studio',
   };
 
-  grid.innerHTML = prods.map((p) => {
+  const HERO_SOCIAL_PREVIEWS = {
+    PACK_SULTAN_ALL_ACCESS: '/assets/social/promo_sultan.jpg',
+    PACK_FREE_STARTER: '/assets/social/promo_launch.jpg',
+    PACK_NEWYEAR_2027: '/assets/social/promo_newyear.jpg',
+    PACK_RAMADHAN_2027: '/assets/social/promo_ramadhan.jpg',
+    PACK_UMKM_CAFE: '/assets/social/promo_umkm.jpg',
+    PACK_ESPORTS_TOURNEY: '/assets/social/promo_esports.jpg',
+  };
+
+  grid.innerHTML = prods.map((p, idx) => {
     const isWeb = p.category === 'WEBSITE_TEMPLATE';
     const def = window.KazeStudio.DEFAULTS[p.sku] || { archetype: 'editorial_event', badge: p.format_label.slice(0, 30), title: p.name.split('—')[0], sub: p.description };
-    const archTag = isWeb ? '💻 Web Builder' : (ARCH_LABELS[def.archetype] || '🎨 HD Studio');
+    const archTag = isWeb ? 'WEB BUILDER' : (ARCH_LABELS[def.archetype] || 'EDITORIAL').replace(/^[^\w\s]+\s*/, '');
     const discPct = p.original_price_idr > p.price_idr ? Math.round((1 - p.price_idr / p.original_price_idr) * 100) : 0;
     const isFree = Number(p.price_idr) === 0;
     const isUnlocked = isFree || UNLOCKED_SKUS.has(p.sku) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
+
+    const directPreview = HERO_SOCIAL_PREVIEWS[p.sku];
+    let overlayHtml = '';
+    if (!directPreview) {
+      const cleanTitle = (isWeb ? p.name.replace('Template Website ', '') : def.title).replace(/\n/g, ' ');
+      const kicker = (isWeb ? 'WEBSITE LIVE' : def.badge).slice(0, 28).toUpperCase();
+      if (['esports_hud', 'commerce_frame', 'thumbnail_creator'].includes(def.archetype) || p.sku === 'PACK_MERDEKA_82' || p.sku === 'PACK_PENSI_PEMUDA') {
+        overlayHtml = `<div class="p-ed-brutal"><span class="ed-k">${esc(kicker)}</span><div class="ed-t">${esc(cleanTitle)}</div></div>`;
+      } else if (['wedding_invite', 'menu_pricelist'].includes(def.archetype) || p.sku === 'PACK_LEBARAN_2027' || p.sku === 'PACK_KARTINI_GURU_IBU' || p.sku === 'PACK_BEAUTY_SKINCARE') {
+        overlayHtml = `<div class="p-ed-kinfolk"><div class="ed-k">${esc(kicker)}</div><div class="ed-t">${esc(cleanTitle)}</div></div>`;
+      } else if (['cv_ats', 'worksheet', 'budget_planner', 'proposal_deck'].includes(def.archetype) || isWeb || p.light) {
+        overlayHtml = `<div class="p-ed-apple"><div class="ed-k">${esc(kicker)}</div><div class="ed-t">${esc(cleanTitle)}</div></div>`;
+      } else {
+        overlayHtml = `<div class="p-ed-a24"><div class="ed-k">${esc(kicker)}</div><div class="ed-t">${esc(cleanTitle)}</div></div>`;
+      }
+    }
+
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
           <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')">
-            <img src="${esc(p.artwork)}" alt="${esc(p.name)}" loading="lazy" />
-            <div class="p-art-glass ${p.light ? 'light' : 'dark'}">
-              <span style="background:${esc(def.accent || p.accent_color || '#D4AF37')};color:${['#FACC15','#EAB308','#D4AF37','#A3E635','#F59E0B','#38BDF8','#06B6D4'].includes((def.accent || p.accent_color || '').toUpperCase()) ? '#0f172a' : '#fff'};font-size:9px;font-weight:800;padding:3px 9px;border-radius:99px;margin-bottom:8px;letter-spacing:.04em;">${esc(isWeb ? 'LIVE WEBSITE TEMPLATE' : def.badge)}</span>
-              <div class="${def.font === 'serif' ? 'serif' : ''}" style="font-size:${def.font === 'serif' ? '22px' : '17.5px'};font-weight:800;line-height:1.12;margin-bottom:6px;">${esc((isWeb ? p.name.replace('Template Website ', '') : def.title).replace(/\n/g, ' '))}</div>
-              <div style="font-size:10.5px;opacity:.88;line-height:1.35;">${esc((isWeb ? 'Edit Nama, Menu & Nomor WA Langsung di Website!' : def.sub).slice(0, 76))}</div>
-            </div>
+            <img src="${esc(directPreview || p.artwork)}" alt="${esc(p.name)}" loading="lazy" />
+            ${overlayHtml}
             <div class="p-art-bar">
-              <span class="thumb-badge">${isFree ? '🎁 GRATIS RP 0' : (isUnlocked ? '✅ SUDAH MILIKMU' : archTag)}</span>
-              <span class="thumb-edit-pill">✏️ Edit di Tempat</span>
+              <span class="thumb-badge">${isFree ? 'GRATIS RP 0' : (isUnlocked ? 'MILIKMU' : esc(archTag))}</span>
+              <span class="thumb-edit-pill">Edit di Sini ↗</span>
             </div>
           </div>
           <div class="p-body">
@@ -217,8 +240,8 @@ function renderProducts() {
             ${isFree ? '<span class="p-disc" style="background:var(--emerald-soft);color:var(--emerald);">FREE</span>' : (discPct ? `<span class="p-disc">-${discPct}%</span>` : '')}
           </div>
           <div class="p-actions">
-            <button type="button" class="btn btn-ghost" style="padding:9px 10px;font-size:12.5px;" onclick="openStudioEditor('${esc(p.sku)}')">✏️ Edit di Sini</button>
-            <button type="button" class="btn ${isFree ? 'btn-emerald' : 'btn-primary'}" style="padding:9px 10px;font-size:12.5px;" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? '🎁 Pakai Gratis' : (isUnlocked ? '⬇️ Unduh' : 'Beli Sekarang')}</button>
+            <button type="button" class="btn btn-ghost" style="padding:9px 10px;font-size:12.5px;" onclick="openStudioEditor('${esc(p.sku)}')">Edit di Sini</button>
+            <button type="button" class="btn ${isFree ? 'btn-emerald' : 'btn-primary'}" style="padding:9px 10px;font-size:12.5px;" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Pakai Gratis' : (isUnlocked ? 'Unduh' : 'Beli Sekarang')}</button>
           </div>
         </div>
       </article>
@@ -350,7 +373,7 @@ function randomizeStudioLook() {
   const laySel = document.getElementById('edLayoutMode');
   const artSel = document.getElementById('edArtwork');
   const fontSel = document.getElementById('edFont');
-  const layouts = ['auto', 'bento', 'swiss', 'magazine', 'kinetic', 'split', 'arch', 'minimal'];
+  const layouts = ['apple_minimal', 'a24_cinema', 'kinfolk_paper', 'vct_brutalist', 'linear_dark', 'swiss', 'magazine', 'bento', 'split'];
   if (laySel) laySel.value = layouts[Math.floor(Math.random() * layouts.length)];
   if (artSel && window.KazeStudio.ARTWORKS) {
     artSel.value = String(Math.floor(Math.random() * window.KazeStudio.ARTWORKS.length));
@@ -905,6 +928,71 @@ function calcDiamond() {
   document.getElementById('dmResult').innerHTML = `💰 Estimasi <strong>${need} Diamond</strong> ≈ <strong>${rp(Math.ceil((need / 100) * rate))}</strong>`;
 }
 
+// === LIVE VIRAL TREND RESEARCHER INDONESIA ===
+async function loadLiveTrends() {
+  const mount = document.getElementById('liveTrendsGrid');
+  const badge = document.getElementById('trendsSyncBadge');
+  if (!mount) return;
+  try {
+    const r = await fetch('/api/trends');
+    if (r.ok) {
+      const data = await r.json();
+      LIVE_TRENDS = Array.isArray(data.drops) ? data.drops : [];
+      if (badge) {
+        const srcs = (data.sources_ok || []).length;
+        badge.textContent = data.live ? `● LIVE (${srcs} Feed Indonesia Aktif)` : '● Edisi Kurasi Editorial';
+      }
+      renderLiveTrends();
+      return;
+    }
+  } catch (_) {}
+  if (badge) badge.textContent = '● Offline Fallback';
+}
+
+function renderLiveTrends() {
+  const mount = document.getElementById('liveTrendsGrid');
+  if (!mount || !LIVE_TRENDS.length) return;
+  const MODE_LABELS = {
+    a24_cinema: 'A24 Cinema',
+    apple_minimal: 'Apple Minimal',
+    kinfolk_paper: 'Kinfolk Paper',
+    vct_brutalist: 'VCT Brutalist',
+    linear_dark: 'Linear Dark',
+    swiss: 'Swiss Grid',
+  };
+  mount.innerHTML = LIVE_TRENDS.slice(0, 4).map((t) => `
+    <button type="button" class="trend-card" onclick="openTrendDropInStudio('${esc(t.id)}')">
+      <div>
+        <div class="trend-cat">${esc(t.category_label || 'TREN INDONESIA')}</div>
+        <div class="trend-title" style="margin-top:4px;">${esc((t.design_title || t.topic || '').replace(/\n/g, ' '))}</div>
+        <div class="trend-sub" style="margin-top:5px;">${esc((t.topic || '').slice(0, 74))}</div>
+      </div>
+      <div class="trend-foot">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);">${esc(MODE_LABELS[t.layout_mode] || 'Editorial')}</span>
+        <span>Edit Langsung ↗</span>
+      </div>
+    </button>
+  `).join('');
+}
+
+function openTrendDropInStudio(trendId) {
+  const drop = LIVE_TRENDS.find((t) => t.id === trendId);
+  if (!drop) return;
+  openStudioEditor(drop.target_sku || 'PACK_NEWYEAR_2027');
+  setTimeout(() => {
+    const laySel = document.getElementById('edLayoutMode');
+    if (laySel && drop.layout_mode) laySel.value = drop.layout_mode;
+    const bEl = document.getElementById('edBadge'); if (bEl) bEl.value = drop.design_badge || 'LIVE TREND DROP';
+    const tEl = document.getElementById('edTitle'); if (tEl) tEl.value = drop.design_title || drop.topic;
+    const sEl = document.getElementById('edSub'); if (sEl) sEl.value = drop.design_sub || '';
+    const cEl = document.getElementById('edCta'); if (cEl) cEl.value = drop.design_cta || 'COBA SEKARANG';
+    const brEl = document.getElementById('edBrand'); if (brEl) brEl.value = drop.design_brand || '@brandkamu.id';
+    if (drop.accent_hex) CURRENT_STUDIO_ACCENT = drop.accent_hex;
+    rerenderStudioCanvas();
+  }, 60);
+}
+
 generateNicks();
 loadBootstrap();
+loadLiveTrends();
 setTimeout(() => { if (window.KazeProServices) { window.KazeProServices.previewCert(); window.KazeProServices.previewBulkFrame(); } }, 400);
