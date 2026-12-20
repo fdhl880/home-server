@@ -556,34 +556,8 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
 
     @app.route("/api/orders/<order_id>/confirm-transfer", methods=["POST"])
     def api_confirm_transfer(order_id: str):
-        """Allow web buyers to upload Transfer Proof Screenshot (Bukti TF) -> instant Telegram photo + 1-tap ACC!"""
-        if not limiter.allow(f"confirm:{_client_ip()}", limit=10, window_sec=60):
-            return jsonify({"ok": False, "error": "Tunggu sebentar sebelum mengirim konfirmasi lagi."}), 429
-        oid = order_id.strip().upper()
-        order = db.get_order(oid)
-        if not order:
-            return jsonify({"ok": False, "error": "Order tidak ditemukan."}), 404
-        body = request.get_json(silent=True) or {}
-        note = str(body.get("note") or "Sudah transfer dari website").strip()[:200]
-        proof_path = ""
-        proof_b64 = str(body.get("proof_image_b64") or "").strip()
-        if proof_b64 and "base64," in proof_b64:
-            import base64
-            try:
-                raw_img = base64.b64decode(proof_b64.split("base64,", 1)[1], validate=True)
-                if len(raw_img) <= 2 * 1024 * 1024:
-                    san = validate_and_sanitize_ad_image(raw_img, MEDIA_DIR)
-                    if san.get("ok") and san.get("filename"):
-                        proof_path = os.path.join(MEDIA_DIR, san["filename"])
-            except Exception:
-                proof_path = ""
-        bot.notify_manual_transfer_confirmation(order, note=note, proof_path=proof_path)
-        return jsonify({
-            "ok": True,
-            "order_id": oid,
-            "proof_received": bool(proof_path),
-            "message": "Bukti transfer berhasil diterima! Admin & sistem mutasi KazePlay sedang memverifikasi — akses file/iklan otomatis terbuka begitu terkonfirmasi.",
-        })
+        """Manual transfer proof upload disabled — strict server-verified webhooks only."""
+        return jsonify({"ok": False, "error": "Upload bukti manual dinonaktifkan demi keamanan."}), 410
 
     # ---------- Order Status Check & Secure Digital Download ----------
     @app.route("/api/orders/<order_id>")
@@ -679,6 +653,44 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 if paid:
                     bot.deliver_paid_order(paid)
         return jsonify({"status": "ok"})
+
+    @app.route("/api/webhooks/saweria", methods=["POST"])
+    def webhook_saweria():
+        """
+        Official Saweria HTTP Webhook (HMAC-SHA256 verified via `Saweria-Callback-Signature`).
+        Signature formula per saweria.co docs: HMAC_SHA256(stream_key, f"{version}{id}{amount_raw}{donator_name}{donator_email}")
+        Matches Order ID (`KP...`) inside `message` AND requires `amount_raw >= order.amount_idr`!
+        """
+        import re as _re
+
+        stream_key = (os.environ.get("SAWERIA_STREAM_KEY") or "").strip()
+        if not stream_key:
+            return jsonify({"ok": False, "error": "SAWERIA_STREAM_KEY belum dikonfigurasi"}), 503
+        data = request.get_json(silent=True) or {}
+        inc_sig = (request.headers.get("Saweria-Callback-Signature") or "").strip().lower()
+        msg_str = "".join(
+            str(data.get(k, ""))
+            for k in ("version", "id", "amount_raw", "donator_name", "donator_email")
+        )
+        expected = hmac.new(stream_key.encode("utf-8"), msg_str.encode("utf-8"), "sha256").hexdigest().lower()
+        if not inc_sig or not hmac.compare_digest(inc_sig, expected):
+            return jsonify({"ok": False, "error": "Invalid Saweria-Callback-Signature"}), 403
+
+        amount_raw = int(data.get("amount_raw") or 0)
+        message_txt = str(data.get("message") or "").upper()
+        m_oid = _re.search(r"\bKP[0-9]{6}[A-F0-9]{6}\b", message_txt)
+        order = db.get_order(m_oid.group(0)) if m_oid else db.find_pending_order_by_exact_amount(amount_raw, max_age_hours=3)
+        if not order:
+            logger.info("Saweria webhook Rp %d (no matching order in message='%s')", amount_raw, message_txt[:60])
+            return jsonify({"ok": True, "matched": False}), 200
+        if amount_raw < int(order["amount_idr"]):
+            logger.warning("Saweria underpayment for %s: got Rp %d < Rp %d", order["order_id"], amount_raw, order["amount_idr"])
+            return jsonify({"ok": False, "matched": False, "error": "Underpayment"}), 200
+
+        paid = db.mark_order_paid(order["order_id"])
+        fulfillment = bot.deliver_paid_order(paid) if paid else {"already_processed": True}
+        logger.info("SAWERIA WEBHOOK LUNAS! Order %s (Rp %d)", order["order_id"], amount_raw)
+        return jsonify({"ok": True, "matched": True, "order_id": order["order_id"], "status": "DELIVERED", "fulfillment": fulfillment})
 
     # ---------- Real-Time HP Server Auto-Mutation Webhook (Termux Listener / Tasker / MacroDroid) ----------
     @app.route("/api/webhooks/mutation", methods=["POST"])

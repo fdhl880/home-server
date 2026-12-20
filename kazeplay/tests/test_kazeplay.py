@@ -297,7 +297,25 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertEqual(va_ord["payment_method"], "BCAVA")
             self.assertTrue(bool(va_ord.get("va_number")))
             cf = client.post(f"/api/orders/{va_ord['order_id']}/confirm-transfer", json={"note": "Sudah bayar via BCA"})
-            self.assertEqual(cf.status_code, 200)
+            self.assertEqual(cf.status_code, 410)
+            # Test Official Saweria HMAC-SHA256 Webhook (tampered -> 403, underpayment -> rejected, exact -> DELIVERED!)
+            os.environ["SAWERIA_STREAM_KEY"] = "test_saweria_key_2027"
+            saw_ord = client.post("/api/orders/product", json={"sku": "PACK_CV_ATS_PRO", "buyer_name": "Saweria Buyer"}).get_json()
+            saw_payload = {
+                "version": "2022.01",
+                "id": "saw_tx_99",
+                "amount_raw": 22000,
+                "donator_name": "Saweria Buyer",
+                "donator_email": "buyer@example.com",
+                "message": f"Bayar {saw_ord['order_id']}",
+            }
+            self.assertEqual(client.post("/api/webhooks/saweria", json=saw_payload, headers={"Saweria-Callback-Signature": "bad"}).status_code, 403)
+            saw_msg = "".join(str(saw_payload[k]) for k in ("version", "id", "amount_raw", "donator_name", "donator_email")).encode("utf-8")
+            saw_sig = hmac.new(b"test_saweria_key_2027", saw_msg, hashlib.sha256).hexdigest()
+            saw_ok = client.post("/api/webhooks/saweria", json=saw_payload, headers={"Saweria-Callback-Signature": saw_sig})
+            self.assertEqual(saw_ok.status_code, 200)
+            self.assertTrue(saw_ok.get_json()["matched"])
+            self.assertEqual(db.get_order(saw_ord["order_id"])["status"], "DELIVERED")
             # Pay the formula-name order & verify CSV formula injection neutralization!
             client.post(f"/api/payments/mock-pay/{va_ord['order_id']}")
             csv_safe = client.get(f"/api/hq/report/{ym}.csv", headers={"X-Admin-Key": cfg.admin_api_key}).data.decode("utf-8")

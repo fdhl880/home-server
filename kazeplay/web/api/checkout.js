@@ -105,59 +105,16 @@ function loadCatalog() {
   return JSON.parse(JSON.stringify(STATIC_CATALOG));
 }
 
-function makeUnlockCode(orderId) {
-  const secret = (process.env.ADMIN_API_KEY || process.env.TELEGRAM_BOT_TOKEN || 'kazeplay_secret').trim();
-  const digest = crypto.createHmac('sha256', secret).update(String(orderId || '').trim().toUpperCase()).digest('hex');
-  return `KZP-${digest.slice(0, 8).toUpperCase()}`;
-}
-
-function verifyUnlockCode(orderId, inputCode) {
-  const expected = Buffer.from(makeUnlockCode(orderId), 'utf8');
-  const provided = Buffer.from(String(inputCode || '').trim().toUpperCase(), 'utf8');
-  if (expected.length !== provided.length) return false;
-  return crypto.timingSafeEqual(expected, provided);
-}
-
-async function pingTelegramAdmin(text, replyMarkup) {
+async function pingTelegramAdmin(text) {
   const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
   if (!tok || !cid) return false;
   try {
-    const payload = { chat_id: cid, text: text.slice(0, 3900), parse_mode: 'HTML' };
-    if (replyMarkup) payload.reply_markup = replyMarkup;
     const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ chat_id: cid, text: text.slice(0, 3900), parse_mode: 'HTML' }),
       signal: AbortSignal.timeout(6000),
-    });
-    return r.ok;
-  } catch (_) {
-    return false;
-  }
-}
-
-async function sendTelegramPhotoAdmin(dataUrl, caption, replyMarkup) {
-  const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-  const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
-  if (!tok || !cid) return false;
-  const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) return false;
-  const mime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1];
-  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-  const buf = Buffer.from(m[2], 'base64');
-  if (buf.length < 100 || buf.length > 2 * 1024 * 1024) return false;
-  try {
-    const form = new FormData();
-    form.append('chat_id', cid);
-    form.append('caption', caption.slice(0, 1000));
-    form.append('parse_mode', 'HTML');
-    if (replyMarkup) form.append('reply_markup', JSON.stringify(replyMarkup));
-    form.append('photo', new Blob([buf], { type: mime }), `bukti_tf.${ext}`);
-    const r = await fetch(`https://api.telegram.org/bot${tok}/sendPhoto`, {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(9000),
     });
     return r.ok;
   } catch (_) {
@@ -198,70 +155,9 @@ module.exports = async (req, res) => {
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
 
-  // --- POST ?action=verify-code : Instant Stateless Cloud Unlock via Admin HMAC Code ---
-  if (action === 'verify-code') {
-    const oid = String(body.order_id || '').trim().toUpperCase();
-    const code = String(body.code || '').trim().toUpperCase();
-    if (!oid || !code) return res.status(400).json({ ok: false, error: 'Order ID dan Kode Aktivasi wajib diisi.' });
-    if (!verifyUnlockCode(oid, code)) {
-      return res.status(403).json({ ok: false, error: 'Kode Aktivasi tidak cocok. Pastikan sesuai dengan kode dari Admin KazePlay.' });
-    }
-    return res.status(200).json({
-      ok: true,
-      order_id: oid,
-      status: 'DELIVERED',
-      message: 'Kode valid! Akses HD & layanan Pro kamu langsung aktif sekarang.',
-    });
-  }
-
-  // --- POST ?action=confirm : Buyer Transfer Proof Screenshot (Bukti TF) Upload -> Telegram Photo + 1-Tap ACC! ---
-  if (action === 'confirm') {
-    const oid = String(body.order_id || '').trim().toUpperCase();
-    const note = String(body.note || 'Pembeli mengirim bukti transfer dari website').trim().slice(0, 200);
-    const proofB64 = String(body.proof_image_b64 || '').trim();
-    if (!oid) return res.status(400).json({ ok: false, error: 'order_id kosong' });
-    if (backend) {
-      try {
-        const r = await fetch(`${backend}/api/orders/${encodeURIComponent(oid)}/confirm-transfer`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ note, proof_image_b64: proofB64 }),
-          signal: AbortSignal.timeout(9000),
-        });
-        return res.status(r.status).json(await r.json());
-      } catch (_) {}
-    }
-    const unlockCode = makeUnlockCode(oid);
-    const caption =
-      `🧾 <b>[BUKTI TRANSFER WEB MASUK]</b>\n` +
-      `🆔 Order: <code>${escapeHtml(oid)}</code>\n` +
-      `📦 Item: ${escapeHtml(body.item_name || '-')}\n` +
-      `💰 Nominal Tepat: <b>Rp ${Number(body.amount_idr || 0).toLocaleString('id-ID')}</b>\n` +
-      `👤 Kontak Pembeli: ${escapeHtml(body.buyer_contact || '-')}\n` +
-      `📝 Catatan: ${escapeHtml(note)}\n\n` +
-      `🔑 Kode Aktivasi Pembeli (jika Termux offline): <code>${unlockCode}</code>\n` +
-      `<i>Cek kecocokan foto struk dengan saldo GoPay Merchant / BNI sebelum klik ACC!</i>`;
-    const markup = {
-      inline_keyboard: [
-        [{ text: `✅ ACC & Kirim Otomatis (${oid})`, callback_data: `ADMINACC:${oid}` }],
-      ],
-    };
-    let photoSent = false;
-    if (proofB64) {
-      photoSent = await sendTelegramPhotoAdmin(proofB64, caption, markup);
-    }
-    if (!photoSent) {
-      await pingTelegramAdmin(caption, markup);
-    }
-    return res.status(200).json({
-      ok: true,
-      order_id: oid,
-      proof_received: Boolean(proofB64),
-      telegram_photo_sent: photoSent,
-      message: photoSent
-        ? '✅ Foto bukti transfer berhasil terkirim ke Admin KazePlay! Tunggu sejenak — halaman ini otomatis terbuka begitu mutasi terkonfirmasi (atau masukkan Kode Aktivasi dari Admin).'
-        : 'Konfirmasi pembayaran diterima! Tim verifikasi otomatis KazePlay sedang mencocokkan mutasi dana.',
-    });
+  // Manual receipt upload & manual unlock codes intentionally disabled (strict server-verified webhooks only!)
+  if (action === 'confirm' || action === 'verify-code') {
+    return res.status(410).json({ ok: false, error: 'Verifikasi manual dinonaktifkan demi keamanan. Gunakan pembayaran otomatis (QRIS / Saweria / Mayar / Tripay).' });
   }
 
   // --- POST: Create Product or Ad Order ---
@@ -413,6 +309,29 @@ module.exports = async (req, res) => {
         });
       }
     } catch (_) {}
+  }
+
+  // 2B-2: Saweria Webhook Checkout Mode (when PAYMENT_PROVIDER=SAWERIA & SAWERIA_USERNAME is configured!)
+  const saweriaUser = (process.env.SAWERIA_USERNAME || '').trim().replace(/^@/, '');
+  if (saweriaUser && String(process.env.PAYMENT_PROVIDER || '').toUpperCase() === 'SAWERIA') {
+    const saweriaUrl = `https://saweria.co/${encodeURIComponent(saweriaUser)}`;
+    await pingTelegramAdmin(
+      `🧾 <b>[ORDER SAWERIA BARU]</b>\n🆔 <code>${orderId}</code>\n📦 ${escapeHtml(itemName)}\n💰 Nominal: <b>Rp ${amountIdr.toLocaleString('id-ID')}</b>\n👤 ${escapeHtml(buyerName)}`
+    );
+    return res.status(200).json({
+      ok: true,
+      order_id: orderId,
+      campaign_id: campaignId,
+      item_name: itemName,
+      amount_idr: amountIdr,
+      promo_applied: appliedPromo,
+      provider: 'SAWERIA',
+      payment_method: methodKey,
+      payment_method_label: 'Saweria Auto-Webhook (QRIS / GoPay / DANA / OVO / LinkAja)',
+      saweria_url: saweriaUrl,
+      payment_url: saweriaUrl,
+      sandbox: false,
+    });
   }
 
   // 2C: Dynamic EMVCo QRIS (GoPay Merchant 0% Fee!) + Direct Bank Transfer BNI (Unique 3-Digit Code) directly on website!
