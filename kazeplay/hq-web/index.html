@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="KazePlay HQ" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>KazePlay Office HQ — Kantor Virtual 2.5D &amp; Laporan Keuangan Founder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070d1b;
+      --surface: #0f172a;
+      --surface-2: #17233d;
+      --border: #253456;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #10b981;
+      --sky: #38bdf8;
+      --brand: #6366f1;
+      --gold: #f59e0b;
+      --rose: #f43f5e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #152447 0%, var(--bg) 58%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 54px;
+    }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 14px 16px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      flex-wrap: wrap; padding: 10px 0 14px; border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; }
+    .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: var(--brand); color: #fff; border: none; border-radius: 11px;
+      padding: 8px 14px; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    }
+    .btn-ok { background: var(--ok); }
+    .btn-gold { background: #d97706; }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { border-color: var(--sky); }
+
+    .status-strip {
+      background: linear-gradient(90deg, rgba(16,185,129,0.14), rgba(56,189,248,0.12));
+      border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 14px; padding: 11px 16px; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .office-shell {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+      padding: 16px; margin-bottom: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .office-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .canvas-frame {
+      border-radius: 16px; overflow: hidden; border: 1.5px solid #2a3b61; background: #070d1b;
+    }
+    canvas#officeCanvas { display: block; width: 100%; height: auto; cursor: pointer; }
+
+    .worker-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-top: 12px;
+    }
+    .w-card {
+      background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 13px;
+      padding: 11px 13px; cursor: pointer; transition: border-color .15s, transform .15s;
+    }
+    .w-card:hover { transform: translateY(-2px); }
+    .w-card.selected { border-color: var(--sky); background: rgba(56,189,248,0.08); }
+    .w-card .h { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 13.5px; }
+    .w-card .pill { font-size: 10.5px; padding: 2px 8px; border-radius: 99px; background: rgba(16,185,129,0.18); color: #34d399; font-weight: 800; }
+    .w-card .b { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .w-card .m { font-size: 12px; color: var(--sky); font-weight: 800; margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.38fr 1fr; gap: 16px; }
+    @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+    }
+    .panel h3 { font-size: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; padding: 12px; }
+    .kpi .l { font-size: 11.5px; color: var(--muted); }
+    .kpi .v { font-size: 19px; font-weight: 800; margin-top: 4px; color: var(--sky); }
+    .kpi .v.ok { color: #34d399; }
+    .kpi .v.gold { color: #fbbf24; }
+    .alloc-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .alloc-row { background: var(--surface-2); border-radius: 11px; padding: 10px 13px; display: flex; justify-content: space-between; font-size: 13px; }
+    .trend-bars {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: end;
+      height: 128px; padding-top: 14px; border-bottom: 1px solid var(--border); margin-bottom: 8px;
+    }
+    .t-col { display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
+    .t-bar { width: 68%; min-height: 8px; background: linear-gradient(180deg, var(--sky), var(--brand)); border-radius: 6px 6px 0 0; }
+    .t-lbl { font-size: 11px; color: var(--muted); }
+
+    .feed { display: flex; flex-direction: column; gap: 8px; max-height: 330px; overflow-y: auto; }
+    .feed-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px; font-size: 12.5px; }
+    .feed-item .meta { font-size: 11px; color: var(--sky); font-weight: 800; margin-bottom: 2px; }
+
+    .ops-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+    /* Founder PIN Security Gate Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(4, 8, 20, 0.84); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 99;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      max-width: 450px; width: 100%; padding: 24px;
+    }
+    input {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 13px; border-radius: 11px; font-family: inherit; font-size: 14px; margin: 6px 0 12px;
+    }
+    label { font-size: 12.5px; font-weight: 700; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <span class="live-dot"></span>
+        <span>🏢 KazePlay Office HQ <span style="font-size:11.5px;color:var(--sky);font-weight:700;">FOUNDER PRIVATE</span></span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-outline" id="lightBtn" onclick="toggleDayNight()">🌙 Mode Malam / Siang</button>
+        <button type="button" class="btn btn-outline" onclick="openConnModal()">🔐 Server &amp; PIN</button>
+        <button type="button" class="btn btn-ok" id="installBtn" onclick="installAndroidPWA()">📲 Install Android App</button>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <div>
+        <strong>📱 Aplikasi Pemantau Kantor Bot Khusus Owner</strong> — Terpisah 100% dari website toko publik &amp; tidak terindeks Google.
+      </div>
+      <span id="connStatusBadge" style="font-weight:800;color:#fbbf24;">● Mode Preview (Hubungkan Server Termux)</span>
+    </div>
+
+    <!-- VIRAL 2.5D ISOMETRIC VIRTUAL OFFICE -->
+    <div class="office-shell">
+      <div class="office-top">
+        <div>
+          <h2 style="font-size:17.5px;">🖥️ Lantai Kantor Virtual 2.5D — Tim Bot KazePlay</h2>
+          <p style="font-size:12.5px;color:var(--muted);">Tap karyawan bot di lantai kantor untuk memantau tugas, laporan setoran, &amp; status server real-time.</p>
+        </div>
+        <div id="officeTicker" style="font-size:12.5px;color:var(--sky);font-weight:700;">⚡ 4 divisi bot aktif bertugas...</div>
+      </div>
+
+      <div class="canvas-frame">
+        <canvas id="officeCanvas"></canvas>
+      </div>
+
+      <div class="worker-grid" id="workerGrid"></div>
+
+      <div class="ops-bar">
+        <button type="button" class="btn btn-outline" onclick="runFounderAction('broadcast_promo')">📢 Broadcast Promo Sekarang</button>
+        <button type="button" class="btn btn-outline" onclick="runFounderAction('backup_db')">🛡️ Backup Database Sekarang</button>
+        <button type="button" class="btn btn-outline" onclick="promptAccOrder()">✅ ACC Order Transfer Manual</button>
+        <span id="opsFeedback" style="font-size:12.5px;color:#34d399;align-self:center;font-weight:700;"></span>
+      </div>
+    </div>
+
+    <!-- MONTHLY FINANCIAL & KPI REPORTS -->
+    <div class="grid-2">
+      <div class="panel">
+        <h3>
+          <span>💰 Laporan Keuangan &amp; Kinerja Bulanan</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="month" id="monthPicker" style="width:auto;margin:0;padding:6px 10px;font-size:12.5px;" onchange="loadHQ()" />
+            <button type="button" class="btn btn-ok" style="padding:7px 11px;" onclick="downloadCSV()">📄 Excel CSV</button>
+            <button type="button" class="btn btn-gold" style="padding:7px 11px;" onclick="openPDF()">🖨️ PDF</button>
+          </div>
+        </h3>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="l">Omzet Kotor Bulan Ini</div><div class="v ok" id="fGross">Rp 0</div></div>
+          <div class="kpi"><div class="l">Laba Bersih (Net Profit)</div><div class="v ok" id="fNet">Rp 0</div></div>
+          <div class="kpi"><div class="l">Order Lunas / Konversi</div><div class="v" id="fOrders">0/0 (0%)</div></div>
+          <div class="kpi"><div class="l">Iklan Tayang &amp; Klik</div><div class="v gold" id="fAds">0 / 0 klik</div></div>
+        </div>
+
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px;">
+          Produk Digital: <strong style="color:var(--text)" id="fDig">Rp 0</strong> •
+          Jasa Iklan: <strong style="color:var(--text)" id="fAdRev">Rp 0</strong> •
+          Fee Gateway: <strong style="color:#fbbf24" id="fFee">Rp 0</strong> •
+          Grade: <strong style="color:#34d399" id="fGrade">-</strong>
+        </div>
+
+        <div class="alloc-list">
+          <div class="alloc-row"><span>🍛 Alokasi Uang Makan &amp; Harian (65%)</span><strong style="color:#34d399" id="aEat">Rp 0</strong></div>
+          <div class="alloc-row"><span>🚀 Alokasi Compounding / Investasi (25%)</span><strong style="color:var(--sky)" id="aComp">Rp 0</strong></div>
+          <div class="alloc-row"><span>🏦 Dana Cadangan Bisnis &amp; Domain (10%)</span><strong style="color:#fbbf24" id="aRes">Rp 0</strong></div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div style="font-size:12px;font-weight:700;color:var(--muted);">📈 Tren Omzet 6 Bulan Terakhir</div>
+          <div class="trend-bars" id="trendBars"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3><span>📡 Log Aktivitas Kantor Real-Time</span><span style="font-size:11px;color:var(--muted);" id="bankSetLbl">Terkunci PIN</span></h3>
+        <div class="feed" id="activityFeed"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECURE FOUNDER CONNECTION & PIN MODAL (Zero Hardcoded PIN in Client!) -->
+  <div class="modal-bg" id="connModal">
+    <div class="modal">
+      <h3 style="margin-bottom:6px;">🔐 Hubungkan Kantor HQ ke Server Termux</h3>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">
+        PIN disimpan hanya di HP kamu sendiri (tidak pernah ditanam di kode publik). Dilindungi anti brute-force 8x salah = blokir 5 menit.
+      </p>
+      <label for="inApiBase">URL Cloudflare Tunnel Server Termux</label>
+      <input id="inApiBase" placeholder="https://server-kamu.trycloudflare.com (kosongkan jika localhost)" />
+      <label for="inAdminKey">ADMIN_API_KEY / PIN Rahasia (dari file .env Termux)</label>
+      <input id="inAdminKey" type="password" placeholder="Masukkan PIN rahasia dari .env..." />
+      <div id="connErr" style="color:var(--rose);font-size:12.5px;font-weight:700;margin-bottom:10px;"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-ok" style="flex:1;justify-content:center;" onclick="saveConn()">💾 Sambungkan Live</button>
+        <button type="button" class="btn btn-outline" onclick="closeConnModal()">Mode Preview</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/office_engine.js"></script>
+  <script>
+    // Android PWA Install Handler
+    let deferredPrompt = null;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+    async function installAndroidPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        alert('Cara Install KazePlay HQ jadi Aplikasi Android:\n1. Buka URL ini di Google Chrome Android.\n2. Tekan ikon titik tiga (⋮) di pojok kanan atas.\n3. Pilih "Install aplikasi" atau "Tambahkan ke Layar Utama".');
+      }
+    }
+
+    const nowD = new Date();
+    document.getElementById('monthPicker').value = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}`;
+
+    let API_BASE = (localStorage.getItem('kp_hq_api_base') || '').replace(/\/$/, '');
+    let ADMIN_KEY = localStorage.getItem('kp_hq_admin_key') || '';
+    let HQ_DATA = null;
+    let SELECTED_ID = 'bima';
+
+    const PREVIEW_DATA = {
+      ok: true,
+      demo: true,
+      payment_provider: 'MULTI-PAY',
+      bank_settlement: 'Hubungkan Server Termux',
+      workers: [
+        { id: 'raka', name: 'Raka', dept: 'Studio Desain', status: 'WORKING', bubble: '8 Bundel Studio (IG, Poster, PPT, 2 Website) + Live Preview aktif!', metric: '8 Bundel Aktif' },
+        { id: 'sinta', name: 'Sinta', dept: 'Medsos & Iklan', status: 'ONLINE', bubble: 'Auto-promosi Telegram, Discord, IG, Threads, Bluesky + Click Tracker siap!', metric: 'Multi-Medsos API' },
+        { id: 'bima', name: 'Bima', dept: 'Kasir & Finance', status: 'WORKING', bubble: 'Checkout website QRIS / VA Bank / E-Wallet / Alfamart / BNI aktif!', metric: 'Multi-Pay 24/7' },
+        { id: 'ardi', name: 'Ardi', dept: 'Security & Server', status: 'ONLINE', bubble: 'Anti-Judol 100%, Rate Limit, Anti-SSRF, Anti-XSS & Backup 24j aktif!', metric: 'Hardened Ops' },
+      ],
+      activity_feed: [
+        { agent: 'Raka • Studio Desain', icon: '🎨', text: '8 paket studio + live interactive preview aktif di website komersial.' },
+        { agent: 'Bima • Kasir & Finance', icon: '💳', text: 'Pembayaran multi-metode (QRIS, VA, E-Wallet, Retail, BNI) langsung di web.' },
+        { agent: 'Ardi • Security Guard', icon: '🛡️', text: 'Audit keamanan aktif: HMAC-SHA256, brute-force lockout, & safe banner upload.' },
+        { agent: 'Sinta • Growth & Ads', icon: '📢', text: 'Klik tombol "🔐 Server & PIN" untuk tarik data omzet live dari Termux kamu.' },
+      ],
+      monthly_report: {
+        month: document.getElementById('monthPicker').value,
+        financials: {
+          gross_revenue_idr: 0, digital_revenue_idr: 0, ad_revenue_idr: 0, gateway_fees_idr: 0, net_profit_idr: 0,
+          founder_allocation: { uang_makan_65pct_idr: 0, compounding_25pct_idr: 0, cadangan_bisnis_10pct_idr: 0 },
+        },
+        kpi: { orders_total: 0, orders_paid: 0, conversion_rate_pct: 0, ads_published: 0, ads_total_clicks: 0, performance_grade: 'PREVIEW (Hubungkan Termux)' },
+      },
+      six_month_trend: [
+        { month: '2026-07', gross_revenue_idr: 0 }, { month: '2026-08', gross_revenue_idr: 0 },
+        { month: '2026-09', gross_revenue_idr: 0 }, { month: '2026-10', gross_revenue_idr: 0 },
+        { month: '2026-11', gross_revenue_idr: 0 }, { month: document.getElementById('monthPicker').value, gross_revenue_idr: 0 },
+      ],
+    };
+
+    function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    function toggleDayNight() {
+      const isNight = window.KazeOffice.toggleLighting();
+      document.getElementById('lightBtn').textContent = isNight ? '☀️ Mode Siang' : '🌙 Mode Malam';
+    }
+
+    function openConnModal() {
+      document.getElementById('inApiBase').value = API_BASE;
+      document.getElementById('inAdminKey').value = ADMIN_KEY;
+      document.getElementById('connErr').textContent = '';
+      document.getElementById('connModal').classList.add('open');
+    }
+    function closeConnModal() { document.getElementById('connModal').classList.remove('open'); }
+
+    async function saveConn() {
+      API_BASE = (document.getElementById('inApiBase').value || '').trim().replace(/\/$/, '');
+      ADMIN_KEY = (document.getElementById('inAdminKey').value || '').trim();
+      localStorage.setItem('kp_hq_api_base', API_BASE);
+      localStorage.setItem('kp_hq_admin_key', ADMIN_KEY);
+      const ok = await loadHQ();
+      if (ok) closeConnModal();
+      else document.getElementById('connErr').textContent = 'Gagal terhubung (cek URL Tunnel Termux & PIN ADMIN_API_KEY di .env).';
+    }
+
+    async function loadHQ() {
+      const ym = document.getElementById('monthPicker').value;
+      const badge = document.getElementById('connStatusBadge');
+      if (!ADMIN_KEY) {
+        HQ_DATA = PREVIEW_DATA;
+        badge.textContent = '● Mode Preview 2.5D (Klik "Server & PIN" untuk Data Live)';
+        badge.style.color = '#fbbf24';
+        renderUI();
+        return false;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/hq/overview?month=${encodeURIComponent(ym)}`, {
+          headers: { 'X-Admin-Key': ADMIN_KEY },
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        HQ_DATA = await res.json();
+        badge.textContent = `● LIVE TERHUBUNG (${HQ_DATA.payment_provider})`;
+        badge.style.color = '#34d399';
+        renderUI();
+        return true;
+      } catch (_) {
+        HQ_DATA = PREVIEW_DATA;
+        badge.textContent = '● Server Termux Offline / PIN Belum Cocok (Mode Preview)';
+        badge.style.color = '#fbbf24';
+        renderUI();
+        return false;
+      }
+    }
+
+    async function runFounderAction(action, extra = {}) {
+      const fb = document.getElementById('opsFeedback');
+      if (!ADMIN_KEY || HQ_DATA?.demo) {
+        fb.textContent = 'Hubungkan Server Termux & PIN dulu di tombol "🔐 Server & PIN".';
+        fb.style.color = '#fbbf24';
+        return;
+      }
+      fb.textContent = '⏳ Menjalankan perintah ke tim bot...';
+      try {
+        const r = await fetch(`${API_BASE}/api/hq/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY },
+          body: JSON.stringify({ action, ...extra }),
+        });
+        const d = await r.json();
+        fb.textContent = d.ok ? `✅ Selesai: ${action}` : `❌ ${d.error || 'Gagal'}`;
+        fb.style.color = d.ok ? '#34d399' : '#f43f5e';
+        loadHQ();
+      } catch (_) {
+        fb.textContent = '❌ Gagal menghubungi Termux.';
+        fb.style.color = '#f43f5e';
+      }
+    }
+
+    function promptAccOrder() {
+      const oid = prompt('Masukkan Order ID transfer manual yang sudah masuk ke BNI (contoh: KP261220XXXXXX):');
+      if (oid && oid.trim()) runFounderAction('acc_order', { order_id: oid.trim().toUpperCase() });
+    }
+
+    function downloadCSV() {
+      const ym = document.getElementById('monthPicker').value;
+      if (HQ_DATA?.demo) { alert('Hubungkan Server Termux & PIN dulu untuk download laporan Excel CSV live.'); return; }
+      fetch(`${API_BASE}/api/hq/report/${encodeURIComponent(ym)}.csv`, { headers: { 'X-Admin-Key': ADMIN_KEY } })
+        .then((r) => r.blob())
+        .then((blob) => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `KazePlay_Laporan_${ym}.csv`;
+          a.click();
+        });
+    }
+
+    function openPDF() {
+      const ym = document.getElementById('monthPicker').value;
+      if (HQ_DATA?.demo) { alert('Hubungkan Server Termux & PIN dulu untuk cetak PDF laporan bulanan.'); return; }
+      fetch(`${API_BASE}/api/hq/report/${encodeURIComponent(ym)}.html`, { headers: { 'X-Admin-Key': ADMIN_KEY } })
+        .then((r) => r.text())
+        .then((html) => {
+          const w = window.open('', '_blank');
+          w.document.open(); w.document.write(html); w.document.close();
+        });
+    }
+
+    function renderUI() {
+      if (!HQ_DATA) return;
+      const rep = HQ_DATA.monthly_report || {};
+      const fin = rep.financials || {};
+      const kpi = rep.kpi || {};
+      const alloc = fin.founder_allocation || {};
+
+      document.getElementById('fGross').textContent = rp(fin.gross_revenue_idr);
+      document.getElementById('fNet').textContent = rp(fin.net_profit_idr);
+      document.getElementById('fOrders').textContent = `${kpi.orders_paid || 0}/${kpi.orders_total || 0} (${kpi.conversion_rate_pct || 0}%)`;
+      document.getElementById('fAds').textContent = `${kpi.ads_published || 0} / ${kpi.ads_total_clicks || 0} klik`;
+      document.getElementById('fDig').textContent = rp(fin.digital_revenue_idr);
+      document.getElementById('fAdRev').textContent = rp(fin.ad_revenue_idr);
+      document.getElementById('fFee').textContent = rp(fin.gateway_fees_idr);
+      document.getElementById('fGrade').textContent = kpi.performance_grade || '-';
+      document.getElementById('aEat').textContent = rp(alloc.uang_makan_65pct_idr);
+      document.getElementById('aComp').textContent = rp(alloc.compounding_25pct_idr);
+      document.getElementById('aRes').textContent = rp(alloc.cadangan_bisnis_10pct_idr);
+      document.getElementById('bankSetLbl').textContent = HQ_DATA.bank_settlement || 'Terkunci PIN';
+
+      const wMap = {};
+      (HQ_DATA.workers || []).forEach((w) => { wMap[w.id] = w; });
+      window.KazeOffice.updateTelemetry({
+        workersData: wMap,
+        netProfitText: rp(fin.net_profit_idr),
+        paidOrders: kpi.orders_paid || 0,
+        gateway: HQ_DATA.payment_provider || 'MULTI-PAY',
+        selectedId: SELECTED_ID,
+      });
+
+      document.getElementById('workerGrid').innerHTML = (HQ_DATA.workers || []).map((w) => `
+        <div class="w-card ${SELECTED_ID === w.id ? 'selected' : ''}" onclick="selectWorker('${w.id}')">
+          <div class="h"><span>${esc(w.name)} • ${esc(w.dept)}</span><span class="pill">${esc(w.status)}</span></div>
+          <div class="b">${esc(w.bubble)}</div>
+          <div class="m">${esc(w.metric)}</div>
+        </div>
+      `).join('');
+
+      const activeW = wMap[SELECTED_ID];
+      if (activeW) document.getElementById('officeTicker').textContent = `💬 ${activeW.name}: "${activeW.bubble}"`;
+
+      const trend = HQ_DATA.six_month_trend || [];
+      const maxR = Math.max(100000, ...trend.map((t) => t.gross_revenue_idr || 0));
+      document.getElementById('trendBars').innerHTML = trend.map((t) => {
+        const pct = Math.max(8, Math.round(((t.gross_revenue_idr || 0) / maxR) * 100));
+        return `<div class="t-col"><div style="font-size:10px;color:#34d399">${t.gross_revenue_idr ? Math.round(t.gross_revenue_idr / 1000) + 'k' : '0'}</div><div class="t-bar" style="height:${pct}%"></div><div class="t-lbl">${esc(t.month.slice(5))}</div></div>`;
+      }).join('');
+
+      document.getElementById('activityFeed').innerHTML = (HQ_DATA.activity_feed || []).map((item) => `
+        <div class="feed-item">
+          <div class="meta">${item.icon || '⚡'} ${esc(item.agent)}</div>
+          <div>${esc(item.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectWorker(id) {
+      SELECTED_ID = id;
+      renderUI();
+    }
+
+    window.KazeOffice.init(document.getElementById('officeCanvas'), (id) => {
+      SELECTED_ID = id;
+      renderUI();
+    });
+
+    loadHQ();
+    setInterval(loadHQ, 30000);
+  </script>
+</body>
+</html>

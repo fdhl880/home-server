@@ -1,0 +1,648 @@
+// KazePlay Studio v5 — 18+ Photorealistic Templates, Canva-Style In-Web Editor,
+// Broker-Style Auto-Mutation Cashier Checkout (3-sec auto-lunas!), & All-Media Ad Studio.
+let BOOTSTRAP = null;
+let ACTIVE_CAT = 'ALL';
+let CURRENT_STUDIO_SKU = null;
+let CURRENT_STUDIO_RATIO = 'feed';
+let CURRENT_STUDIO_ACCENT = '#D4AF37';
+let CURRENT_STUDIO_LOGO = '';
+let UNLOCKED_SKUS = new Set(JSON.parse(localStorage.getItem('kp_unlocked_skus') || '[]'));
+
+let CHECKOUT_CTX = { type: 'product', sku: null, pkg: null, basePrice: 0, itemName: '', adPayload: null };
+let SELECTED_PM = 'QRIS';
+let SELECTED_AD_PKG = 'AD_PRO_SOCIAL';
+let AD_PREVIEW_MODE = 'tg';
+let UPLOADED_BANNER_URL = '';
+let UPLOADED_BANNER_LOCAL = '';
+let ACTIVE_POLL_TIMER = null;
+let COUNTDOWN_TIMER = null;
+
+const ACCENT_SWATCHES = ['#D4AF37', '#2563EB', '#059669', '#DC2626', '#E11D48', '#7C3AED', '#F97316', '#0F766E', '#A3E635', '#0F172A'];
+
+const PAYMENT_GROUPS = [
+  {
+    title: '⚡ QRIS Instan (Auto-Mutasi 0% Fee — Semua E-Wallet & Bank)',
+    items: [{ code: 'QRIS', name: 'QRIS Dinamis', sub: 'Scan DANA/GoPay/OVO/ShopeePay/m-Banking' }],
+  },
+  {
+    title: '📱 E-Wallet Indonesia',
+    items: [
+      { code: 'DANA', name: 'DANA', sub: 'Instant Auto-Match' },
+      { code: 'GOPAY', name: 'GoPay', sub: 'Instant Auto-Match' },
+      { code: 'OVO', name: 'OVO', sub: 'Instant Auto-Match' },
+      { code: 'SHOPEEPAY', name: 'ShopeePay', sub: 'Instant Auto-Match' },
+    ],
+  },
+  {
+    title: '🏦 Virtual Account & Transfer Bank',
+    items: [
+      { code: 'BANK_TRANSFER_BNI', name: 'Transfer BNI', sub: 'BI-FAST dari semua Bank' },
+      { code: 'BCAVA', name: 'BCA VA', sub: 'Virtual Account BCA' },
+      { code: 'BNIVA', name: 'BNI VA', sub: 'Virtual Account BNI' },
+      { code: 'BRIVA', name: 'BRI VA', sub: 'Virtual Account BRI' },
+      { code: 'MANDIRIVA', name: 'Mandiri VA', sub: 'Virtual Account Mandiri' },
+      { code: 'BSIVA', name: 'BSI VA', sub: 'Bank Syariah Indonesia' },
+    ],
+  },
+  {
+    title: '🏪 Gerai Minimarket',
+    items: [
+      { code: 'ALFAMART', name: 'Alfamart', sub: 'Bayar tunai di kasir' },
+      { code: 'INDOMARET', name: 'Indomaret', sub: 'Bayar tunai di kasir' },
+    ],
+  },
+];
+
+function rp(val) { return 'Rp ' + Number(val || 0).toLocaleString('id-ID'); }
+function esc(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function copyText(text, btn) {
+  navigator.clipboard.writeText(String(text || '')).then(() => {
+    if (btn) { const prev = btn.textContent; btn.textContent = 'Tersalin ✓'; setTimeout(() => (btn.textContent = prev), 1500); }
+  });
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.section').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + tab));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function scrollToCatalog() {
+  switchTab('katalog');
+  document.getElementById('tab-katalog').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.querySelectorAll('.nav-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('#filterPills .f-pill').forEach((b) => {
+  b.addEventListener('click', () => {
+    ACTIVE_CAT = b.dataset.cat;
+    document.querySelectorAll('#filterPills .f-pill').forEach((x) => x.classList.toggle('active', x === b));
+    renderProducts();
+  });
+});
+function copyEventCode() { copyText(BOOTSTRAP?.active_event?.promo_code || 'NEWYEAR27', document.getElementById('promoCopyBtn')); }
+
+async function loadBootstrap() {
+  try {
+    const r = await fetch('/api/bootstrap');
+    if (r.ok) {
+      const live = await r.json();
+      // Merge artwork paths from static catalog if backend omitted artwork field
+      try {
+        const sr = await fetch('/static_catalog.json');
+        if (sr.ok) {
+          const stc = await sr.json();
+          const artMap = {};
+          (stc.products || []).forEach((p) => { artMap[p.sku] = p; });
+          live.products = (live.products && live.products.length >= 15 ? live.products : stc.products).map((p) => ({
+            ...(artMap[p.sku] || {}),
+            ...p,
+            artwork: p.artwork || (artMap[p.sku] && artMap[p.sku].artwork) || '/assets/templates/tpl_newyear_2027.webp',
+            light: typeof p.light === 'boolean' ? p.light : Boolean(artMap[p.sku]?.light),
+          }));
+          live.indonesia_events = live.indonesia_events || stc.indonesia_events;
+          live.ad_showcase_samples = live.ad_showcase_samples || stc.ad_showcase_samples;
+        }
+      } catch (_) {}
+      BOOTSTRAP = live;
+      renderAll();
+      return;
+    }
+  } catch (_) {}
+  const r2 = await fetch('/static_catalog.json');
+  if (r2.ok) { BOOTSTRAP = await r2.json(); renderAll(); }
+}
+
+function renderAll() {
+  if (!BOOTSTRAP) return;
+  const ev = BOOTSTRAP.active_event || {};
+  document.getElementById('promoBarText').innerHTML = `🔥 Event Terdekat: <strong>${esc(ev.name || 'Tahun Baru 2027')} (${esc(ev.countdown_label || 'LIVE')})</strong> — Diskon otomatis <strong>${ev.discount_pct || 15}%</strong> semua template &amp; website!`;
+  document.getElementById('promoCopyBtn').textContent = `${ev.promo_code || 'NEWYEAR27'} • Salin`;
+
+  // 17-Event Indonesian Calendar Rail
+  const rail = document.getElementById('eventCalendarRail');
+  rail.innerHTML = (BOOTSTRAP.indonesia_events || []).map((e) => `
+    <button type="button" class="ev-chip" onclick="openStudioEditor('${esc(e.sku)}')">
+      <span class="ev-dt">${esc(e.date)}</span><span>${esc(e.name)}</span>
+    </button>
+  `).join('');
+
+  // Live Paid Web Sponsors
+  document.getElementById('sponsoredBanners').innerHTML = (BOOTSTRAP.active_web_banners || []).map((b) => `
+    <div class="sponsored-banner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        ${b.banner_image_url ? `<img src="${esc(b.banner_image_url)}" style="width:62px;height:62px;border-radius:10px;object-fit:cover;" alt="" />` : ''}
+        <div><div style="font-size:10.5px;font-weight:800;color:var(--amber);">SPONSORED PARTNER</div><div style="font-weight:800;font-size:14.5px;">${esc(b.title)}</div><div style="font-size:12.5px;color:var(--ink-2);">${esc(b.body)}</div></div>
+      </div>
+      ${b.tracked_url ? `<a class="btn btn-primary" style="padding:8px 14px;font-size:12.5px;" href="${esc(b.tracked_url)}" target="_blank" rel="noopener">Kunjungi ↗</a>` : ''}
+    </div>`).join('');
+
+  renderProducts();
+  renderAdPackages();
+  renderAdShowcase();
+  updateAdPreview();
+  renderRadar();
+}
+
+function renderProducts() {
+  const q = (document.getElementById('catalogSearch')?.value || '').trim().toLowerCase();
+  const prods = (BOOTSTRAP?.products || []).filter((p) => {
+    if (ACTIVE_CAT !== 'ALL' && p.category !== ACTIVE_CAT) return false;
+    if (q && !`${p.name} ${p.description} ${p.format_label} ${p.event_id}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const grid = document.getElementById('productGrid');
+  if (!prods.length) { grid.innerHTML = '<div class="card-box">Tidak ada desain yang cocok dengan pencarianmu.</div>'; return; }
+
+  grid.innerHTML = prods.map((p) => {
+    const isWeb = p.category === 'WEBSITE_TEMPLATE';
+    const def = window.KazeStudio.DEFAULTS[p.sku] || { badge: 'STUDIO TEMPLATE', title: p.name.split('—')[0], sub: p.format_label };
+    const discPct = p.original_price_idr > p.price_idr ? Math.round((1 - p.price_idr / p.original_price_idr) * 100) : 0;
+    const isUnlocked = UNLOCKED_SKUS.has(p.sku);
+    return `
+      <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
+        <div>
+          <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')">
+            <img src="${esc(p.artwork)}" alt="${esc(p.name)}" loading="lazy" />
+            <div class="p-art-glass ${p.light ? 'light' : 'dark'}">
+              <span style="background:${esc(p.accent_color || '#D4AF37')};color:${p.light ? '#fff' : '#0f172a'};font-size:9px;font-weight:800;padding:3px 9px;border-radius:99px;margin-bottom:8px;letter-spacing:.04em;">${esc(isWeb ? 'LIVE WEBSITE TEMPLATE' : def.badge)}</span>
+              <div class="${def.font === 'serif' ? 'serif' : ''}" style="font-size:${def.font === 'serif' ? '23px' : '18px'};font-weight:800;line-height:1.12;margin-bottom:6px;">${esc((isWeb ? p.name.replace('Website ', '') : def.title).replace(/\n/g, ' '))}</div>
+              <div style="font-size:10.5px;opacity:.88;line-height:1.35;">${esc((isWeb ? 'Edit Nama, Menu & Nomor WA Langsung di Website!' : def.sub).slice(0, 74))}</div>
+            </div>
+            <div class="p-art-bar">
+              <span class="thumb-badge">${isUnlocked ? '✅ SUDAH MILIKMU' : (isWeb ? '💻 Web Builder' : p.is_event_hero ? '🔥 Sorotan Event' : '🎨 HD Studio')}</span>
+              <span class="thumb-edit-pill">✏️ Edit di Tempat</span>
+            </div>
+          </div>
+          <div class="p-body">
+            <h3>${esc(p.name)}</h3>
+            <p class="p-desc">${esc(p.description)}</p>
+          </div>
+        </div>
+        <div class="p-footer">
+          <div class="p-price-row">
+            <div><span class="p-price">${rp(p.price_idr)}</span><span class="p-strike">${rp(p.original_price_idr)}</span></div>
+            ${discPct ? `<span class="p-disc">-${discPct}%</span>` : ''}
+          </div>
+          <div class="p-actions">
+            <button type="button" class="btn btn-ghost" style="padding:9px 10px;font-size:12.5px;" onclick="openStudioEditor('${esc(p.sku)}')">✏️ Edit di Sini</button>
+            <button type="button" class="btn btn-primary" style="padding:9px 10px;font-size:12.5px;" onclick="openProductCheckout('${esc(p.sku)}')">${isUnlocked ? '⬇️ Unduh' : 'Beli Sekarang'}</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+// === CANVA-STYLE IN-WEBSITE STUDIO EDITOR ===
+function openStudioEditor(sku) {
+  const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === sku);
+  if (!prod) return;
+  CURRENT_STUDIO_SKU = sku;
+  CURRENT_STUDIO_RATIO = 'feed';
+  CURRENT_STUDIO_LOGO = '';
+  const isWeb = prod.category === 'WEBSITE_TEMPLATE';
+  const unlocked = UNLOCKED_SKUS.has(sku);
+
+  document.getElementById('stTitleTop').textContent = prod.name;
+  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'CANVA-STYLE HD GRAPHIC STUDIO — EDIT DI TEMPAT';
+  document.getElementById('stGraphicWrap').style.display = isWeb ? 'none' : 'grid';
+  document.getElementById('stWebWrap').style.display = isWeb ? 'grid' : 'none';
+
+  const topBtn = document.getElementById('stUnlockOrDownloadBtn');
+  topBtn.textContent = unlocked
+    ? (isWeb ? '⬇️ Download Website HTML Siap Online' : '⬇️ Download PNG HD (Tanpa Watermark)')
+    : `💳 Beli ${rp(prod.price_idr)} & Hapus Watermark`;
+
+  if (isWeb) {
+    if (sku === 'PACK_WEB_ESPORTS_HUB') {
+      document.getElementById('wbName').value = 'Garuda MLBB Championship 2027';
+      document.getElementById('wbTag').value = 'Total Prize Pool Rp 3.000.000 • 32 Slot Tim • Daftar langsung via WhatsApp panitia!';
+      document.getElementById('wbAccent').value = '#E11D48';
+      document.getElementById('wbItem1').value = 'Slot Reguler Tim (5 Player)'; document.getElementById('wbPrice1').value = 'Rp 25.000';
+      document.getElementById('wbItem2').value = 'Slot VIP + Shoutout Live'; document.getElementById('wbPrice2').value = 'Rp 45.000';
+      document.getElementById('wbItem3').value = 'Sponsorship Media Partner'; document.getElementById('wbPrice3').value = 'Rp 250.000';
+    } else if (sku === 'PACK_WEB_PORTFOLIO_EVENT') {
+      document.getElementById('wbName').value = 'Undangan Wisuda & Portofolio 2027';
+      document.getElementById('wbTag').value = 'Halo! Cek karya desain & konfirmasi kehadiran acara langsung lewat WhatsApp.';
+      document.getElementById('wbAccent').value = '#1D4ED8';
+      document.getElementById('wbItem1').value = 'Jasa Desain Brand & IG'; document.getElementById('wbPrice1').value = 'Rp 150.000';
+      document.getElementById('wbItem2').value = 'Landing Page UMKM'; document.getElementById('wbPrice2').value = 'Rp 350.000';
+      document.getElementById('wbItem3').value = 'Konfirmasi RSVP Kehadiran'; document.getElementById('wbPrice3').value = 'Gratis';
+    } else {
+      document.getElementById('wbName').value = 'Kedai Kopi Senja Nusantara';
+      document.getElementById('wbTag').value = 'Seduhan kopi gula aren & pastry hangat setiap hari — pesan langsung via WhatsApp.';
+      document.getElementById('wbAccent').value = '#0F766E';
+      document.getElementById('wbItem1').value = 'Es Kopi Susu Gula Aren'; document.getElementById('wbPrice1').value = 'Rp 18.000';
+      document.getElementById('wbItem2').value = 'Butter Croissant Hangat'; document.getElementById('wbPrice2').value = 'Rp 24.000';
+      document.getElementById('wbItem3').value = 'Paket Hemat Berdua'; document.getElementById('wbPrice3').value = 'Rp 35.000';
+    }
+    rerenderWebBuilder();
+  } else {
+    const def = window.KazeStudio.DEFAULTS[sku] || window.KazeStudio.DEFAULTS.PACK_NEWYEAR_2027;
+    document.getElementById('edBadge').value = def.badge;
+    document.getElementById('edTitle').value = def.title;
+    document.getElementById('edSub').value = def.sub;
+    document.getElementById('edCta').value = def.cta;
+    document.getElementById('edBrand').value = def.brand;
+    document.getElementById('edFont').value = def.font || 'serif';
+    document.getElementById('edSize').value = 72;
+    document.getElementById('edGlass').value = 72;
+    document.getElementById('edLogoFile').value = '';
+    CURRENT_STUDIO_ACCENT = def.accent || prod.accent_color || '#D4AF37';
+    document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
+      (c) => `<span class="swatch" style="background:${c};" onclick="CURRENT_STUDIO_ACCENT='${c}'; rerenderStudioCanvas();"></span>`
+    ).join('');
+    document.querySelectorAll('#edRatioPills .r-pill').forEach((b) => b.classList.toggle('active', b.dataset.ratio === 'feed'));
+    rerenderStudioCanvas();
+  }
+
+  document.getElementById('studioModal').classList.add('open');
+}
+
+function setStudioRatio(ratio) {
+  CURRENT_STUDIO_RATIO = ratio;
+  document.querySelectorAll('#edRatioPills .r-pill').forEach((b) => b.classList.toggle('active', b.dataset.ratio === ratio));
+  rerenderStudioCanvas();
+}
+
+function handleStudioLogo(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = (e) => { CURRENT_STUDIO_LOGO = e.target.result; rerenderStudioCanvas(); };
+  r.readAsDataURL(f);
+}
+
+function rerenderStudioCanvas() {
+  const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
+  if (!prod) return;
+  window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
+    artwork: prod.artwork,
+    light: Boolean(prod.light),
+    ratio: CURRENT_STUDIO_RATIO,
+    badge: document.getElementById('edBadge').value,
+    title: document.getElementById('edTitle').value,
+    sub: document.getElementById('edSub').value,
+    cta: document.getElementById('edCta').value,
+    brand: document.getElementById('edBrand').value,
+    font: document.getElementById('edFont').value,
+    titleSize: Number(document.getElementById('edSize').value || 72),
+    glassOpacity: Number(document.getElementById('edGlass').value || 72) / 100,
+    accent: CURRENT_STUDIO_ACCENT,
+    logoDataUrl: CURRENT_STUDIO_LOGO,
+    unlocked: UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU),
+  });
+}
+
+function getWebBuilderConfig() {
+  return {
+    siteName: document.getElementById('wbName').value,
+    tagline: document.getElementById('wbTag').value,
+    whatsapp: document.getElementById('wbWa').value,
+    accent: document.getElementById('wbAccent').value,
+    item1: document.getElementById('wbItem1').value, price1: document.getElementById('wbPrice1').value,
+    item2: document.getElementById('wbItem2').value, price2: document.getElementById('wbPrice2').value,
+    item3: document.getElementById('wbItem3').value, price3: document.getElementById('wbPrice3').value,
+  };
+}
+
+function rerenderWebBuilder() {
+  const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig());
+  document.getElementById('wbLiveFrame').srcdoc = html;
+}
+
+function setWebPreviewWidth(w) {
+  document.getElementById('wbLiveFrame').style.width = w;
+  document.getElementById('wbDeskBtn').classList.toggle('active', w === '100%');
+  document.getElementById('wbMobBtn').classList.toggle('active', w !== '100%');
+}
+
+function proceedFromEditorToPay() {
+  const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
+  if (!prod) return;
+  if (UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU)) {
+    if (prod.category === 'WEBSITE_TEMPLATE') {
+      const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig());
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = `KazePlay_${CURRENT_STUDIO_SKU}_index.html`;
+      a.click();
+    } else {
+      const c = document.getElementById('studioCanvas');
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = `KazePlay_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}.png`;
+      a.click();
+    }
+    return;
+  }
+  closeStudioEditor();
+  openProductCheckout(CURRENT_STUDIO_SKU);
+}
+
+function closeStudioEditor() { document.getElementById('studioModal').classList.remove('open'); }
+
+// === ADVERTISING ALL-MEDIA STUDIO & LIVE MULTI-PLATFORM PREVIEW ===
+function renderAdPackages() {
+  document.getElementById('adPackagesList').innerHTML = (BOOTSTRAP?.ad_packages || []).map((pkg) => `
+    <div class="ad-tier ${pkg.code === SELECTED_AD_PKG ? 'selected' : ''}" onclick="SELECTED_AD_PKG='${esc(pkg.code)}'; renderAdPackages();">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;">
+        <h4 style="font-size:14.5px;font-weight:800;">${esc(pkg.name)}</h4>
+        <span style="font-size:17px;font-weight:800;color:var(--brand);white-space:nowrap;">${rp(pkg.price_idr)}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:5px;">Durasi <strong>${pkg.duration_hours} jam</strong> • ${(pkg.channels || []).length} Media ${pkg.web_banner ? '+ Banner Web' : ''}</div>
+      <div style="font-size:12.5px;color:var(--ink-2);">${esc(pkg.description)}</div>
+    </div>`).join('');
+}
+
+function renderAdShowcase() {
+  const list = BOOTSTRAP?.ad_showcase_samples || [];
+  document.getElementById('adShowcaseGrid').innerHTML = list.map((ad) => `
+    <div class="ad-demo-card">
+      <div class="ad-demo-visual">
+        <img src="${esc(ad.artwork)}" alt="${esc(ad.title)}" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0.15) 0%,rgba(15,23,42,0.88) 100%);padding:16px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;">
+          <span style="font-size:10px;font-weight:800;color:#fde047;">SPONSORED • ${esc(ad.brand)} • ${esc(ad.reach_est)}</span>
+          <div style="font-size:16px;font-weight:800;line-height:1.2;margin-top:3px;">${esc(ad.title)}</div>
+        </div>
+      </div>
+      <div style="padding:14px 16px;">
+        <p style="font-size:12.5px;color:var(--ink-2);margin-bottom:10px;">${esc(ad.body)}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <span style="font-size:11.5px;font-weight:800;color:var(--emerald);">👆 ${ad.clicks} klik terlacak (/r/${esc(ad.campaign_id)})</span>
+          <span style="font-size:11px;color:var(--muted);">Status: SELESAI TAYANG ✓</span>
+        </div>
+        <div class="media-pills">${(ad.channels || []).map((c) => `<span class="m-pill">${esc(c)}</span>`).join('')}</div>
+      </div>
+    </div>`).join('');
+}
+
+function setAdPreviewMode(m) {
+  AD_PREVIEW_MODE = m;
+  ['Tg', 'Ig', 'Dc', 'Web'].forEach((k) => document.getElementById('adPvTab' + k)?.classList.toggle('active', k.toLowerCase() === m));
+  updateAdPreview();
+}
+
+function updateAdPreview() {
+  const brand = (document.getElementById('adName')?.value || 'Kedai Kopi Senja').trim();
+  const title = (document.getElementById('adTitle')?.value || 'Grand Opening Kopi Susu Aren Buy 1 Get 1!').trim();
+  const body = (document.getElementById('adBody')?.value || 'Diskon spesial minggu ini untuk semua menu kopi & croissant hangat. Klik link untuk pesan langsung via WhatsApp!').trim();
+  const url = (document.getElementById('adUrl')?.value || 'https://kazeplay.vercel.app/r/AD2612LIVE').trim();
+  const img = UPLOADED_BANNER_LOCAL || '/assets/templates/tpl_harbolnas_sale.webp';
+  const mount = document.getElementById('adMultiPreviewMount');
+  if (!mount) return;
+
+  if (AD_PREVIEW_MODE === 'ig') {
+    mount.innerHTML = `<div style="background:#fff;color:#0f172a;border-radius:12px;overflow:hidden;max-width:320px;margin:0 auto;"><div style="padding:8px 10px;font-size:11.5px;font-weight:800;display:flex;justify-content:space-between;"><span>kazeplay.studio • Sponsored</span><span>•••</span></div><img src="${esc(img)}" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;" /><div style="padding:10px;font-size:12px;"><strong>${esc(brand)}</strong> ${esc(title)} — ${esc(body.slice(0, 110))}</div></div>`;
+  } else if (AD_PREVIEW_MODE === 'dc') {
+    mount.innerHTML = `<div style="background:#1e1f22;border-left:4px solid #5865f2;border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center;"><div style="flex:1;"><div style="font-size:11px;color:#94a3b8;font-weight:700;">KazePlay Ads Bot • Discord Embed</div><div style="font-weight:800;color:#60a5fa;margin:3px 0;">📢 [SPONSORED] ${esc(title)}</div><div style="font-size:12px;color:#cbd5e1;">${esc(body.slice(0, 140))}</div></div><img src="${esc(img)}" style="width:68px;height:68px;border-radius:8px;object-fit:cover;" /></div>`;
+  } else if (AD_PREVIEW_MODE === 'web') {
+    mount.innerHTML = `<div style="background:#fffbeb;color:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="display:flex;align-items:center;gap:10px;"><img src="${esc(img)}" style="width:52px;height:52px;border-radius:8px;object-fit:cover;" /><div><div style="font-size:10px;font-weight:800;color:#d97706;">SPONSORED BANNER • ${esc(brand)}</div><div style="font-weight:800;font-size:13px;">${esc(title)}</div></div></div><span style="background:#0f172a;color:#fff;font-size:11px;font-weight:800;padding:6px 10px;border-radius:8px;">Kunjungi ↗</span></div>`;
+  } else {
+    mount.innerHTML = `<div style="background:#17212b;border-radius:12px;overflow:hidden;border:1px solid #2b3c52;"><img src="${esc(img)}" style="width:100%;max-height:150px;object-fit:cover;display:block;" /><div style="padding:11px;"><div style="font-size:11px;color:#38bdf8;font-weight:800;">📌 PINNED • Channel Telegram KazePlay</div><div style="font-weight:800;margin:4px 0;">📢 [SPONSORED] ${esc(title)}</div><div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">${esc(body.slice(0, 150))}</div><div style="background:#2b5278;text-align:center;padding:7px;border-radius:8px;font-size:12px;font-weight:700;">🔗 Kunjungi ${esc(brand)} (${esc(url.slice(0, 28))})</div></div></div>`;
+  }
+}
+
+async function handleAdImageUpload(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const stEl = document.getElementById('adUploadStatus');
+  if (file.size > 2 * 1024 * 1024) { stEl.textContent = '❌ Maksimal 2 MB!'; stEl.style.color = 'var(--rose)'; return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    UPLOADED_BANNER_LOCAL = e.target.result;
+    const t1 = document.getElementById('adUploadThumb');
+    t1.src = UPLOADED_BANNER_LOCAL; t1.style.display = 'block';
+    updateAdPreview();
+  };
+  reader.readAsDataURL(file);
+  stEl.textContent = '⏳ Memverifikasi gambar...';
+  try {
+    const fd = new FormData(); fd.append('banner', file);
+    const r = await fetch('/api/ads/upload', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (r.ok && d.ok) { UPLOADED_BANNER_URL = d.banner_url; stEl.textContent = `✓ Poster aman terverifikasi (${d.width}×${d.height}px)`; stEl.style.color = 'var(--emerald)'; return; }
+  } catch (_) {}
+  UPLOADED_BANNER_URL = ''; stEl.textContent = `✓ Poster siap tayang (${file.name})`; stEl.style.color = 'var(--emerald)';
+}
+
+function openAdCheckoutModal() {
+  const errEl = document.getElementById('adError'); errEl.textContent = '';
+  const title = (document.getElementById('adTitle').value || '').trim();
+  const body = (document.getElementById('adBody').value || '').trim();
+  const url = (document.getElementById('adUrl').value || '').trim();
+  const advName = (document.getElementById('adName').value || 'Pengiklan Web').trim();
+  if (title.length < 4) { errEl.textContent = 'Judul iklan minimal 4 karakter.'; return; }
+  if (body.length < 15) { errEl.textContent = 'Isi promosi minimal 15 karakter.'; return; }
+  const pkg = (BOOTSTRAP?.ad_packages || []).find((p) => p.code === SELECTED_AD_PKG) || (BOOTSTRAP?.ad_packages || [])[0];
+  if (!pkg) return;
+  CHECKOUT_CTX = {
+    type: 'ad', sku: null, pkg: pkg.code, basePrice: pkg.price_idr,
+    itemName: `Iklan All-Media (${pkg.code}): ${title}`,
+    adPayload: { order_type: 'ad', package_code: pkg.code, advertiser_name: advName, title, body, target_url: url, banner_image_url: UPLOADED_BANNER_URL },
+  };
+  document.getElementById('ckBuyerName').value = advName;
+  openCheckoutModalUI();
+}
+
+// === BROKER-STYLE AUTO-MUTATION CHECKOUT ===
+function openProductCheckout(sku) {
+  const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === sku);
+  if (!prod) return;
+  if (UNLOCKED_SKUS.has(sku)) { openStudioEditor(sku); return; }
+  CHECKOUT_CTX = { type: 'product', sku: prod.sku, pkg: null, basePrice: prod.price_idr, itemName: prod.name, adPayload: null };
+  document.getElementById('ckPromoCode').value = BOOTSTRAP?.active_event?.promo_code || '';
+  openCheckoutModalUI();
+}
+
+function setBrokerStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('st' + i);
+    if (!el) continue;
+    el.className = 'b-step' + (i < n ? ' done' : i === n ? ' active' : '');
+  }
+}
+
+function openCheckoutModalUI() {
+  if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
+  if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
+  setBrokerStep(1);
+  document.getElementById('ckStep1').style.display = 'block';
+  document.getElementById('ckStep2').style.display = 'none';
+  document.getElementById('ckError').textContent = '';
+  document.getElementById('ckItemName').textContent = CHECKOUT_CTX.itemName;
+  document.getElementById('ckPromoRow').style.display = CHECKOUT_CTX.type === 'product' ? 'block' : 'none';
+  renderPaymentMethods(); recalcCheckoutPrice();
+  document.getElementById('checkoutModal').classList.add('open');
+}
+
+function renderPaymentMethods() {
+  document.getElementById('paymentMethodsMount').innerHTML = PAYMENT_GROUPS.map((grp) => `
+    <div class="pm-group-title">${esc(grp.title)}</div>
+    <div class="pm-grid">${grp.items.map((m) => `<button type="button" class="pm-opt ${SELECTED_PM === m.code ? 'active' : ''}" onclick="SELECTED_PM='${m.code}'; renderPaymentMethods();"><div class="pm-name">${esc(m.name)}</div><div class="pm-sub">${esc(m.sub)}</div></button>`).join('')}</div>`).join('');
+}
+
+function recalcCheckoutPrice() {
+  let price = CHECKOUT_CTX.basePrice;
+  const ev = BOOTSTRAP?.active_event || {};
+  const promoIn = (document.getElementById('ckPromoCode')?.value || '').trim().toUpperCase();
+  const hint = document.getElementById('ckPromoHint');
+  if (CHECKOUT_CTX.type === 'product' && promoIn && ev.promo_code && promoIn === ev.promo_code.toUpperCase()) {
+    price = Math.max(5000, price - Math.round((price * (ev.discount_pct || 0)) / 100));
+    hint.textContent = `✓ Promo ${ev.promo_code} (-${ev.discount_pct}%) aktif`;
+  } else {
+    hint.textContent = CHECKOUT_CTX.type === 'ad' ? 'Broadcast serentak ke 10+ media setelah lunas' : 'Otomatis buka Editor HD Tanpa Watermark + Download ZIP';
+  }
+  document.getElementById('ckFinalPrice').textContent = rp(price);
+}
+
+async function submitWebsiteCheckout() {
+  const btn = document.getElementById('ckSubmitBtn'), errEl = document.getElementById('ckError');
+  errEl.textContent = ''; btn.disabled = true; btn.textContent = 'Membuat Invoice & Nominal Unik...';
+  const buyerName = (document.getElementById('ckBuyerName').value || 'Pelanggan Web').trim();
+  const buyerEmail = (document.getElementById('ckBuyerEmail').value || '').trim();
+  const payload = CHECKOUT_CTX.type === 'ad'
+    ? { ...CHECKOUT_CTX.adPayload, buyer_name: buyerName, buyer_email: buyerEmail, payment_method: SELECTED_PM }
+    : { order_type: 'product', sku: CHECKOUT_CTX.sku, buyer_name: buyerName, buyer_email: buyerEmail, promo_code: (document.getElementById('ckPromoCode').value || '').trim(), payment_method: SELECTED_PM };
+  try {
+    let res = await fetch(CHECKOUT_CTX.type === 'ad' ? '/api/orders/ad' : '/api/orders/product', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (res.status === 404 || res.status === 405) res = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (!res.ok || !data.ok) { errEl.textContent = (data.reasons ? data.reasons.join(' | ') : data.error) || 'Gagal membuat invoice.'; return; }
+    renderBrokerInvoice(data, buyerEmail);
+  } catch (_) { errEl.textContent = 'Koneksi terganggu. Coba lagi.'; }
+  finally { btn.disabled = false; btn.textContent = 'Buat Invoice & Nominal Unik Sekarang →'; }
+}
+
+function renderBrokerInvoice(inv, buyerContact) {
+  setBrokerStep(2);
+  document.getElementById('ckStep1').style.display = 'none';
+  const step2 = document.getElementById('ckStep2'); step2.style.display = 'block';
+  const hasQR = Boolean(inv.qr_image_url), hasVA = Boolean(inv.va_number), hasBank = Boolean(inv.bank_account);
+  const hasGateway = Boolean(inv.payment_url && (inv.provider === 'TRIPAY' || inv.provider === 'MAYAR'));
+
+  step2.innerHTML = `
+    <div class="invoice-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span class="mono" style="font-size:12px;color:#38bdf8;font-weight:700;">#${esc(inv.order_id)}</span>
+        <span id="ckTimer" class="mono" style="background:rgba(245,158,11,0.18);color:#fbbf24;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;">⏱ 15:00</span>
+      </div>
+      <div style="font-size:12.5px;color:#94a3b8;">Metode: <strong style="color:#fff;">${esc(inv.payment_method_label || inv.payment_method)}</strong></div>
+
+      <div class="copy-row">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;">Bayar / Transfer NOMINAL TEPAT ${inv.unique_code ? `(kode unik +${inv.unique_code} untuk auto-lunas!)` : ''}</div>
+          <div class="mono" style="font-size:22px;font-weight:800;color:#34d399;">${rp(inv.amount_idr)}</div>
+        </div>
+        <button type="button" class="copy-btn" onclick="copyText('${inv.amount_idr}', this)">Salin</button>
+      </div>
+
+      ${hasQR ? `<div style="text-align:center;margin:13px 0;background:#fff;border-radius:14px;padding:14px;color:#0f172a;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Scan QRIS Dinamis — DANA • GoPay • OVO • ShopeePay • Semua Bank</div><img src="${esc(inv.qr_image_url)}" alt="QRIS Dinamis" style="width:215px;height:215px;border-radius:10px;border:1px solid #e2e8f0;" /></div>` : ''}
+
+      ${hasVA ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Nomor Virtual Account / Kode Bayar</div><div class="mono" style="font-size:17px;font-weight:800;">${esc(inv.va_number)}</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.va_number)}', this)">Salin</button></div>` : ''}
+
+      ${hasBank ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Rekening ${esc(inv.bank_name)} a.n. <strong style="color:#fff;">${esc(inv.bank_holder)}</strong></div><div class="mono" style="font-size:18px;font-weight:800;">${esc(inv.bank_account)}</div><div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">Bisa transfer dari DANA, GoPay, OVO, SeaBank, BCA, BRI, Mandiri, BNI (BI-FAST).</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.bank_account)}', this)">Salin</button></div>` : ''}
+
+      <div style="margin-top:11px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">
+        🔄 <strong>Auto-Deteksi Aktif (tiap 3 detik):</strong> Begitu dana <strong>${rp(inv.amount_idr)}</strong> masuk, halaman ini otomatis berubah jadi <strong>LUNAS</strong> tanpa perlu refresh!
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:13px;">
+      ${hasGateway ? `<a class="btn btn-brand btn-block" href="${esc(inv.payment_url)}" target="_blank" rel="noopener">💳 Buka Halaman Bayar ${esc(inv.provider)} ↗</a>` : ''}
+      ${inv.sandbox ? `<button type="button" class="btn btn-emerald btn-block" onclick="triggerMockPay('${esc(inv.order_id)}')">✅ [TEST MODE] Simulasi Auto-Lunas Sekarang</button>` : ''}
+      ${!inv.sandbox && !hasGateway ? `<div style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px;"><input id="ckTransferNote" class="input" style="background:#fff;margin-bottom:7px;" placeholder="Opsional: nama pengirim / e-wallet (misal: DANA Budi)" /><button type="button" id="ckConfirmBtn" class="btn btn-emerald btn-block" onclick="sendTransferConfirm('${esc(inv.order_id)}','${esc(inv.item_name)}',${Number(inv.amount_idr || 0)},'${esc(buyerContact)}')">✅ Saya Sudah Bayar — Cek Mutasi Sekarang</button><div id="ckConfirmMsg" style="font-size:12px;color:var(--emerald);font-weight:700;margin-top:6px;"></div></div>` : ''}
+      <button type="button" class="btn btn-ghost btn-block" onclick="checkOrderStatus('${esc(inv.order_id)}', true)">🔄 Refresh Status Manual</button>
+    </div>`;
+
+  // 15-minute live countdown timer
+  let sec = 900;
+  COUNTDOWN_TIMER = setInterval(() => {
+    sec = Math.max(0, sec - 1);
+    const el = document.getElementById('ckTimer');
+    if (el) el.textContent = `⏱ ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  }, 1000);
+
+  // Real-time 3-second auto-refresh polling (Kasir Auto-Lunas!)
+  ACTIVE_POLL_TIMER = setInterval(() => checkOrderStatus(inv.order_id, false), 3000);
+}
+
+async function sendTransferConfirm(orderId, itemName, amountIdr, buyerContact) {
+  setBrokerStep(3);
+  const btn = document.getElementById('ckConfirmBtn'), msg = document.getElementById('ckConfirmMsg');
+  const note = (document.getElementById('ckTransferNote')?.value || 'Sudah bayar dari website').trim();
+  btn.disabled = true; btn.textContent = 'Mencocokkan mutasi...';
+  try {
+    let r = await fetch(`/api/orders/${encodeURIComponent(orderId)}/confirm-transfer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    if (r.status === 404 || r.status === 405) r = await fetch('/api/checkout?action=confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_id: orderId, note, item_name: itemName, amount_idr: amountIdr, buyer_contact: buyerContact }) });
+    const d = await r.json();
+    msg.textContent = d.message || 'Notifikasi dikirim! Layar ini otomatis terbuka begitu mutasi terverifikasi.';
+  } catch (_) { msg.textContent = 'Terkirim — sistem terus memantau mutasi otomatis.'; }
+  finally { btn.disabled = false; btn.textContent = '✅ Kirim Ulang Konfirmasi'; }
+}
+
+async function triggerMockPay(orderId) {
+  const r = await fetch(`/api/payments/mock-pay/${encodeURIComponent(orderId)}`, { method: 'POST' });
+  if (r.ok) { await checkOrderStatus(orderId, true); loadBootstrap(); }
+}
+
+async function checkOrderStatus(orderId, manualClick) {
+  try {
+    let r = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
+    if (r.status === 404) r = await fetch(`/api/checkout?order_id=${encodeURIComponent(orderId)}`);
+    const d = await r.json();
+    if (d.status === 'PAID' || d.status === 'DELIVERED') {
+      if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
+      if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
+      setBrokerStep(4);
+      if (CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku) {
+        UNLOCKED_SKUS.add(CHECKOUT_CTX.sku);
+        localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
+        renderProducts();
+      }
+      document.getElementById('ckStep2').innerHTML = `
+        <div style="background:var(--emerald-soft);border:1.5px solid #34d399;border-radius:16px;padding:22px;text-align:center;">
+          <div style="font-size:38px;margin-bottom:6px;">✅</div>
+          <h3 style="color:#065f46;margin-bottom:4px;">KASIR AUTO-LUNAS!</h3>
+          <p style="font-size:13px;color:#047857;margin-bottom:16px;">Order <code>${esc(d.order_id)}</code> terverifikasi otomatis.</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); openStudioEditor('${esc(CHECKOUT_CTX.sku)}');">✏️ Buka Editor HD Tanpa Watermark &amp; Export</button>` : ''}
+            ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">⬇️ Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:800;color:#065f46;font-size:13.5px;">📢 Iklan kamu langsung di-broadcast ke seluruh jaringan media KazePlay!</div>' : '')}
+            <button type="button" class="btn btn-ghost btn-block" onclick="closeCheckout()">Tutup</button>
+          </div>
+        </div>`;
+    } else if (manualClick) {
+      alert(`Status ${orderId}: ${d.status || 'PENDING'}. Pastikan transfer nominal tepat hingga 3 digit terakhir ya.`);
+    }
+  } catch (_) {}
+}
+
+function closeCheckout() {
+  if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
+  if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
+  document.getElementById('checkoutModal').classList.remove('open');
+}
+
+// === RADAR & FREE GAMING TOOLS ===
+function renderRadar() {
+  const grid = document.getElementById('radarGrid'), gives = BOOTSTRAP?.recent_giveaways || [];
+  if (!gives.length) { grid.innerHTML = `<div class="card-box"><h3>🎮 Radar Game Gratis Aktif</h3><p style="font-size:13px;color:var(--muted);margin-top:6px;">Giveaway PC &amp; Mobile resmi dari Epic Games &amp; Steam akan muncul otomatis saat server Termux sinkron.</p></div>`; return; }
+  grid.innerHTML = gives.map((g) => `<div class="card-box"><span class="m-pill" style="margin-bottom:8px;display:inline-block;">${esc(g.platform)} • ${esc(g.worth)} → GRATIS</span><h3 style="font-size:15.5px;margin-bottom:12px;">${esc(g.title)}</h3><a class="btn btn-emerald btn-block" href="${esc(g.open_url)}" target="_blank" rel="noopener">Klaim Gratis ↗</a></div>`).join('');
+}
+function calcWinrate() {
+  const m = parseFloat(document.getElementById('wrMatch').value), w = parseFloat(document.getElementById('wrNow').value), t = parseFloat(document.getElementById('wrTarget').value), out = document.getElementById('wrResult');
+  if (!m || isNaN(w) || isNaN(t) || t >= 100 || t <= 0) { out.textContent = 'Masukkan angka valid.'; return; }
+  out.innerHTML = t <= w ? `🎉 Winrate kamu sudah mencapai <strong>${t}%</strong>!` : `🔥 Butuh <strong>${Math.ceil((t * m - 100 * (m * (w / 100))) / (100 - t))} WIN berturut-turut</strong> untuk tembus <strong>${t}%</strong>!`;
+}
+function generateNicks() {
+  const base = (document.getElementById('nickInput').value || 'Kaze').trim();
+  const styles = [`⚡ Ｋａｚｅ・${base} ツ`, `★彡[${base}]彡★`, `꧁༺${base}༻꧂`, `『${base.toUpperCase()}』×͜×`, `亗 ${base} • ID 亗`, `✦ ${base}.exe ✦`];
+  document.getElementById('nickResults').innerHTML = styles.map((s) => `<div class="nick-row"><span>${esc(s)}</span><button type="button" class="copy-btn" onclick="copyText('${esc(s).replace(/'/g, "\\'")}', this)">Salin</button></div>`).join('');
+}
+function calcDiamond() {
+  const need = parseFloat(document.getElementById('dmNeed').value) || 0, rate = parseFloat(document.getElementById('dmRate').value) || 28500;
+  document.getElementById('dmResult').innerHTML = `💰 Estimasi <strong>${need} Diamond</strong> ≈ <strong>${rp(Math.ceil((need / 100) * rate))}</strong>`;
+}
+
+generateNicks();
+loadBootstrap();

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#faf9f6" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <title>KazePlay Studio — Edit Template Event Indonesia &amp; Website di Tempat + Paid Promote All-Media</title>
+  <meta name="description" content="18+ template desain fotografi &amp; 3D studio untuk seluruh 17 event Indonesia (Tahun Baru, Imlek, Ramadhan, Lebaran, Kartini, Wisuda, 17 Agustus, Harbolnas, Natal), template website bisa edit langsung di website, plus paid promote 10+ media otomatis Anti-Judol." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Event Promo Top Bar -->
+  <div class="promo-bar">
+    <span id="promoBarText">🔥 Event Terdekat: Tahun Baru 2027 (H-12) — Diskon otomatis 15% semua bundel &amp; website!</span>
+    <button type="button" class="promo-code-chip" id="promoCopyBtn" onclick="copyEventCode()">NEWYEAR27 • Salin</button>
+  </div>
+
+  <!-- Clean Commercial Studio Navigation -->
+  <div class="navbar-wrap">
+    <div class="container">
+      <nav class="navbar">
+        <a href="/" class="brand-logo">
+          <span class="brand-mark">K</span>
+          <span>KazePlay <span style="color:var(--brand);font-weight:700;">Studio</span></span>
+        </a>
+        <div class="nav-links">
+          <button type="button" class="nav-tab active" data-tab="katalog">Katalog &amp; Editor (18)</button>
+          <button type="button" class="nav-tab" data-tab="iklan">Pasang Iklan All-Media</button>
+          <button type="button" class="nav-tab" data-tab="tools">Tools Gaming</button>
+          <button type="button" class="nav-tab" data-tab="radar">Radar Game Gratis</button>
+        </div>
+        <button type="button" class="nav-cta" onclick="switchTab('iklan')">Pasang Iklan ↗</button>
+      </nav>
+    </div>
+  </div>
+
+  <main class="container">
+    <div id="sponsoredBanners" class="sponsored-wrap"></div>
+
+    <!-- Hero with Real Photorealistic Artwork Mosaic -->
+    <section class="hero">
+      <div>
+        <div class="eyebrow"><span class="dot"></span><span>18+ Template Studio &amp; 17 Event Indonesia • Edit Langsung di Website</span></div>
+        <h1>Desain <span class="serif">kelas agensi</span> — edit langsung di sini, bayar langsung unduh.</h1>
+        <p class="lead">
+          Pilih dari <strong>18+ template fotografi, 3D &amp; website</strong> untuk seluruh kalender event Indonesia.
+          <strong>Edit teks, font, warna, rasio IG/Story/Poster &amp; upload logo kamu langsung di website ini</strong>, lalu selesaikan pembayaran cepat ala kasir broker (QRIS 0% Fee, VA Bank, E-Wallet, Alfamart) dan langsung unduh HD tanpa watermark!
+        </p>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-primary" onclick="scrollToCatalog()">✏️ Buka Studio &amp; 18 Template</button>
+          <button type="button" class="btn btn-ghost" onclick="switchTab('iklan')">📢 Pasang Iklan 10+ Media</button>
+        </div>
+        <div class="trust-row">
+          <span><span class="trust-check">✓</span> Edit Langsung di Tempat (Tanpa Canva Pro)</span>
+          <span><span class="trust-check">✓</span> Auto-Verifikasi Bayar 3 Detik</span>
+          <span><span class="trust-check">✓</span> Semua 17 Event Indonesia Lengkap</span>
+        </div>
+      </div>
+
+      <div class="hero-mosaic">
+        <div class="mosaic-grid">
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_NEWYEAR_2027')"><img src="/assets/templates/tpl_newyear_2027.webp" alt="Tahun Baru 2027" /><span class="mosaic-lbl">Tahun Baru • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_RAMADHAN_2027')"><img src="/assets/templates/tpl_ramadhan_lebaran.webp" alt="Ramadhan 1448H" /><span class="mosaic-lbl">Ramadhan • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_UMKM_CAFE')"><img src="/assets/templates/tpl_umkm_cafe.webp" alt="Cafe UMKM" /><span class="mosaic-lbl">UMKM Cafe • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_ESPORTS_TOURNEY')"><img src="/assets/templates/tpl_esports_cyber.webp" alt="Esports Cup" /><span class="mosaic-lbl">Esports • Edit</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_HARBOLNAS_SALE')"><img src="/assets/templates/tpl_harbolnas_sale.webp" alt="Harbolnas 3D" /><span class="mosaic-lbl">Flash Sale 3D</span></div>
+          <div class="mosaic-tile" onclick="openStudioEditor('PACK_PENSI_PEMUDA')"><img src="/assets/templates/tpl_pensi_pemuda.webp" alt="Pensi Pemuda" /><span class="mosaic-lbl">Pensi &amp; Fest</span></div>
+        </div>
+        <div class="hero-pay-strip">
+          <strong style="font-size:11.5px;">Kasir Auto-Lunas 24 Jam:</strong>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <span class="pay-chip">QRIS Instant</span>
+            <span class="pay-chip">DANA / GoPay / OVO</span>
+            <span class="pay-chip">BCA / BNI / BRI / Mandiri</span>
+            <span class="pay-chip">Alfamart / Indomaret</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 17 Indonesian Events Interactive Calendar Rail -->
+    <div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <strong style="font-size:13px;color:var(--ink-2);">🇮🇩 Kalender Lengkap 17 Event Indonesia (Klik untuk langsung buka editornya):</strong>
+      <span style="font-size:12px;color:var(--muted);">Otomatis sorot &amp; promo tiap mendekati hari H</span>
+    </div>
+    <div id="eventCalendarRail" class="event-rail"></div>
+
+    <!-- TAB 1: KATALOG 18 TEMPLATE + IN-WEBSITE EDITOR -->
+    <section id="tab-katalog" class="section active">
+      <div class="catalog-toolbar">
+        <div class="filter-pills" id="filterPills">
+          <button type="button" class="f-pill active" data-cat="ALL">Semua Desain (18)</button>
+          <button type="button" class="f-pill" data-cat="EVENT_SEASONAL">Event Indonesia (12)</button>
+          <button type="button" class="f-pill" data-cat="WEBSITE_TEMPLATE">Template Website (3)</button>
+          <button type="button" class="f-pill" data-cat="UMKM_EVERGREEN">UMKM &amp; Cafe</button>
+          <button type="button" class="f-pill" data-cat="GAMING_EVERGREEN">Esports</button>
+          <button type="button" class="f-pill" data-cat="STUDENT_EVERGREEN">Pelajar &amp; Kampus</button>
+        </div>
+        <input id="catalogSearch" class="search-box" type="search" placeholder="Cari event / tema (Imlek, Ramadhan, Qurban, Cafe, Web...)" oninput="renderProducts()" />
+      </div>
+      <div id="productGrid" class="product-grid"></div>
+    </section>
+
+    <!-- TAB 2: ADVERTISING ALL-MEDIA + LIVE RESULT SHOWCASE -->
+    <section id="tab-iklan" class="section">
+      <div class="card-box" style="margin-bottom:20px;background:linear-gradient(135deg,#ffffff 0%,#eff6ff 100%);">
+        <div style="font-size:11.5px;font-weight:800;color:var(--brand);letter-spacing:.05em;">KAZEPLAY ALL-MEDIA ADS NETWORK • 100% ANTI-JUDOL &amp; VERIFIED CLICK TRACKER</div>
+        <h2 style="font-size:23px;margin:4px 0;">Pasang Iklan Otomatis ke Seluruh Media Sekaligus</h2>
+        <p id="mediaKitLine" style="font-size:13.5px;color:var(--muted);">Begitu pembayaran lunas terdeteksi otomatis, server langsung memposting iklan &amp; poster kamu serentak ke seluruh jaringan media resmi + melacak jumlah klik real-time!</p>
+        <div class="media-pills">
+          <span class="m-pill">✈️ Telegram Pin 24j</span>
+          <span class="m-pill">📸 Instagram</span>
+          <span class="m-pill">🧵 Threads</span>
+          <span class="m-pill">📘 Facebook Page</span>
+          <span class="m-pill">🎮 Discord Gaming</span>
+          <span class="m-pill">𝕏 X / Twitter</span>
+          <span class="m-pill">🦋 Bluesky</span>
+          <span class="m-pill">📌 Pinterest</span>
+          <span class="m-pill">💼 LinkedIn</span>
+          <span class="m-pill">💬 WhatsApp Channel</span>
+          <span class="m-pill">🌐 Banner Web KazePlay</span>
+        </div>
+      </div>
+
+      <div class="ads-layout">
+        <div>
+          <h3 style="font-size:15px;margin-bottom:10px;color:var(--ink-2);">1. Pilih Paket Broadcast Media</h3>
+          <div id="adPackagesList" style="display:flex;flex-direction:column;gap:11px;"></div>
+        </div>
+
+        <div class="card-box">
+          <h3 style="font-size:18px;margin-bottom:4px;">2. Buat Materi Iklan &amp; Lihat Hasil Tayangnya</h3>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Upload postermu sendiri (atau biarkan studio buatkan otomatis di atas artwork HD), cek tampilan tayangnya di berbagai media, lalu bayar langsung di website.</p>
+
+          <div class="field"><label for="adName">Nama Brand / Pengiklan</label><input id="adName" class="input" placeholder="Contoh: Kedai Kopi Senja / Garuda MLBB Cup" oninput="updateAdPreview()" /></div>
+          <div class="field"><label for="adTitle">Judul Iklan (4–90 karakter)</label><input id="adTitle" class="input" placeholder="Contoh: Grand Opening Kopi Susu Aren Buy 1 Get 1!" oninput="updateAdPreview()" /></div>
+          <div class="field"><label for="adBody">Isi Promosi Lengkap (15–700 karakter)</label><textarea id="adBody" rows="3" placeholder="Tulis info promo, harga spesial, tanggal acara, atau cara daftar..." oninput="updateAdPreview()"></textarea></div>
+          <div class="field"><label for="adUrl">Link Tujuan (Opsional — WA / Instagram / Website)</label><input id="adUrl" class="input" placeholder="https://wa.me/628... atau https://instagram.com/tokomu" oninput="updateAdPreview()" /></div>
+
+          <div class="field">
+            <label>Upload Poster Iklan (Opsional — PNG/JPG/WEBP maks 2 MB)</label>
+            <div class="upload-zone">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <img id="adUploadThumb" style="width:56px;height:56px;border-radius:9px;object-fit:cover;display:none;border:1px solid var(--line);" alt="" />
+                <div>
+                  <div id="adUploadStatus" style="font-size:12.5px;font-weight:700;">Otomatis pakai artwork studio HD jika kosong</div>
+                  <div style="font-size:11px;color:var(--muted);">Diverifikasi aman (anti-malware &amp; hapus EXIF) sebelum tayang.</div>
+                </div>
+              </div>
+              <label for="adBannerFile" class="btn btn-ghost" style="padding:7px 12px;font-size:12px;margin:0;cursor:pointer;">Upload Gambar</label>
+              <input id="adBannerFile" type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleAdImageUpload(this)" />
+            </div>
+          </div>
+
+          <!-- Multi-Media Live Preview Switcher -->
+          <div style="background:#0b1120;color:#f8fafc;border-radius:15px;padding:14px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <span style="font-size:11px;font-weight:800;color:#fbbf24;">👁️ LIVE PREVIEW HASIL TAYANG IKLAN</span>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="r-pill active" id="adPvTabTg" onclick="setAdPreviewMode('tg')">Telegram</button>
+                <button type="button" class="r-pill" id="adPvTabIg" onclick="setAdPreviewMode('ig')">Instagram</button>
+                <button type="button" class="r-pill" id="adPvTabDc" onclick="setAdPreviewMode('dc')">Discord</button>
+                <button type="button" class="r-pill" id="adPvTabWeb" onclick="setAdPreviewMode('web')">Banner Web</button>
+              </div>
+            </div>
+            <div id="adMultiPreviewMount"></div>
+          </div>
+
+          <button type="button" class="btn btn-brand btn-block" onclick="openAdCheckoutModal()">Bayar &amp; Broadcast ke Seluruh Media Sekarang →</button>
+          <div id="adError" style="color:var(--rose);font-size:13px;font-weight:700;margin-top:9px;"></div>
+        </div>
+      </div>
+
+      <!-- Real Ad Output Showcase Gallery -->
+      <div style="margin-top:28px;">
+        <h3 style="font-size:19px;margin-bottom:4px;">📣 Contoh Hasil Iklan yang Tayang di Jaringan KazePlay</h3>
+        <p style="font-size:13.5px;color:var(--muted);">Setiap kampanye otomatis dibuatkan visual HD, link click-tracker `/r/&lt;id&gt;`, dan laporan jumlah klik transparan.</p>
+        <div id="adShowcaseGrid" class="ad-showcase-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FREE GAMING TOOLS -->
+    <section id="tab-tools" class="section">
+      <div style="margin-bottom:16px;"><h2 style="font-size:23px;">Tools Gaming Gratis</h2><p style="font-size:13.5px;color:var(--muted);">Kalkulator instan gratis untuk komunitas gamer Indonesia.</p></div>
+      <div class="tools-grid">
+        <div class="card-box"><h3 style="margin-bottom:6px;">🏆 Kalkulator Winrate MLBB</h3><div class="field"><label>Total Match</label><input id="wrMatch" type="number" class="input" value="150" /></div><div class="field"><label>Winrate Saat Ini (%)</label><input id="wrNow" type="number" class="input" value="52.5" step="0.1" /></div><div class="field"><label>Target Winrate (%)</label><input id="wrTarget" type="number" class="input" value="60" step="0.1" /></div><button type="button" class="btn btn-primary btn-block" onclick="calcWinrate()">Hitung Win Streak</button><div id="wrResult" class="result-pill">Masukkan angka lalu klik Hitung.</div></div>
+        <div class="card-box"><h3 style="margin-bottom:6px;">✨ Generator Nickname &amp; Squad</h3><div class="field"><label>Nama Dasar</label><input id="nickInput" class="input" value="Kaze" /></div><button type="button" class="btn btn-primary btn-block" onclick="generateNicks()">Buat Variasi Nama</button><div id="nickResults"></div></div>
+        <div class="card-box"><h3 style="margin-bottom:6px;">💎 Kalkulator Estimasi Top-Up</h3><div class="field"><label>Target Diamond</label><input id="dmNeed" type="number" class="input" value="344" /></div><div class="field"><label>Harga per 100 Diamond (Rp)</label><input id="dmRate" type="number" class="input" value="28500" /></div><button type="button" class="btn btn-primary btn-block" onclick="calcDiamond()">Hitung Estimasi</button><div id="dmResult" class="result-pill">Hasil estimasi tampil di sini.</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RADAR GAME GRATIS -->
+    <section id="tab-radar" class="section">
+      <div style="margin-bottom:16px;"><h2 style="font-size:23px;">Radar Game PC &amp; Mobile Gratis</h2><p style="font-size:13.5px;color:var(--muted);">Update otomatis dari Epic Games, Steam &amp; Indie Store (GamerPower.com).</p></div>
+      <div id="radarGrid" class="product-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong style="color:var(--ink);">KazePlay Studio</strong> — 18+ Template Desain Event Indonesia, Website Siap Pakai &amp; Paid Promote All-Media.</div>
+      <div>Kasir Otomatis 24 Jam: QRIS Auto-Mutasi • VA Bank • DANA/GoPay/OVO/ShopeePay • Alfamart/Indomaret</div>
+    </div>
+  </footer>
+
+  <!-- CANVA-STYLE IN-WEBSITE GRAPHIC & WEBSITE STUDIO EDITOR MODAL -->
+  <div id="studioModal" class="modal-backdrop">
+    <div class="modal-sheet studio-wide">
+      <div class="modal-head">
+        <div>
+          <div id="stBadgeTop" style="font-size:11px;font-weight:800;color:#38bdf8;letter-spacing:.06em;">CANVA-STYLE LIVE STUDIO EDITOR</div>
+          <h3 id="stTitleTop" style="font-size:17px;">Edit Template Langsung di Website</h3>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="stUnlockOrDownloadBtn" class="btn btn-emerald" style="padding:8px 15px;font-size:13px;" onclick="proceedFromEditorToPay()">💳 Beli &amp; Download HD Tanpa Watermark</button>
+          <button type="button" class="modal-close" onclick="closeStudioEditor()">×</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <!-- Graphic Canvas Editor Mode -->
+        <div id="stGraphicWrap" class="studio-grid">
+          <div class="studio-panel">
+            <div class="field"><label>Label / Badge Atas</label><input id="edBadge" class="input" oninput="rerenderStudioCanvas()" /></div>
+            <div class="field"><label>Judul Utama (bisa Enter untuk baris baru)</label><textarea id="edTitle" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
+            <div class="field"><label>Sub-Judul / Detail Promo</label><textarea id="edSub" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
+            <div class="field"><label>Tombol CTA / Harga / Jadwal</label><input id="edCta" class="input" oninput="rerenderStudioCanvas()" /></div>
+            <div class="field"><label>Nama Brand / IG / Kontak</label><input id="edBrand" class="input" oninput="rerenderStudioCanvas()" /></div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field">
+                <label>Gaya Font</label>
+                <select id="edFont" onchange="rerenderStudioCanvas()">
+                  <option value="serif">Editorial Mewah (Serif)</option>
+                  <option value="bold">Modern Bold</option>
+                  <option value="impact">Esports / Poster Impact</option>
+                  <option value="clean">Minimalis Clean</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Ukuran Judul</label>
+                <input id="edSize" type="range" min="48" max="96" value="72" oninput="rerenderStudioCanvas()" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Warna Aksen &amp; Transparansi Latar Teks</label>
+              <div class="swatch-row" id="edSwatches"></div>
+              <input id="edGlass" type="range" min="0" max="92" value="72" oninput="rerenderStudioCanvas()" />
+            </div>
+
+            <div class="field">
+              <label>Upload Logo / Foto Produk Kamu (Opsional)</label>
+              <input id="edLogoFile" type="file" accept="image/*" class="input" onchange="handleStudioLogo(this)" />
+            </div>
+          </div>
+
+          <div class="studio-stage">
+            <div class="ratio-pills" id="edRatioPills">
+              <button type="button" class="r-pill active" data-ratio="feed" onclick="setStudioRatio('feed')">IG Feed (1:1)</button>
+              <button type="button" class="r-pill" data-ratio="story" onclick="setStudioRatio('story')">IG Story / TikTok (9:16)</button>
+              <button type="button" class="r-pill" data-ratio="poster" onclick="setStudioRatio('poster')">Poster A4 (3:4)</button>
+              <button type="button" class="r-pill" data-ratio="ppt" onclick="setStudioRatio('ppt')">Slide PPT (16:9)</button>
+            </div>
+            <canvas id="studioCanvas"></canvas>
+            <div id="stStatusNote" style="font-size:12px;color:#94a3b8;margin-top:10px;text-align:center;">
+              ✨ Bebas ubah teks, font, warna &amp; rasio sepuasnya! Begitu bayar lunas, watermark hilang otomatis &amp; langsung bisa download HD 1080px + bundel PPTX.
+            </div>
+          </div>
+        </div>
+
+        <!-- Website Template Live Builder Mode -->
+        <div id="stWebWrap" class="studio-grid" style="display:none;">
+          <div class="studio-panel">
+            <div class="field"><label>Nama Toko / Brand / Turnamen</label><input id="wbName" class="input" value="Kedai Kopi Nusantara" oninput="rerenderWebBuilder()" /></div>
+            <div class="field"><label>Tagline / Deskripsi Utama</label><textarea id="wbTag" rows="2" oninput="rerenderWebBuilder()">Seduhan kopi gula aren &amp; pastry hangat setiap hari — pesan langsung lewat WhatsApp.</textarea></div>
+            <div class="field"><label>Nomor WhatsApp Order (628...)</label><input id="wbWa" class="input" value="6281234567890" oninput="rerenderWebBuilder()" /></div>
+            <div class="field"><label>Warna Tema Website</label><input id="wbAccent" type="color" value="#0F766E" style="height:40px;padding:4px;" oninput="rerenderWebBuilder()" /></div>
+            <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:6px;">
+              <div class="field"><label>Menu / Paket 1</label><input id="wbItem1" class="input" value="Kopi Susu Gula Aren" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Harga 1</label><input id="wbPrice1" class="input" value="Rp 18.000" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Menu / Paket 2</label><input id="wbItem2" class="input" value="Butter Croissant" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Harga 2</label><input id="wbPrice2" class="input" value="Rp 24.000" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Menu / Paket 3</label><input id="wbItem3" class="input" value="Paket Hemat Berdua" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Harga 3</label><input id="wbPrice3" class="input" value="Rp 35.000" oninput="rerenderWebBuilder()" /></div>
+            </div>
+          </div>
+          <div class="studio-stage">
+            <div class="ratio-pills">
+              <button type="button" class="r-pill active" id="wbDeskBtn" onclick="setWebPreviewWidth('100%')">🖥️ Tampilan Desktop</button>
+              <button type="button" class="r-pill" id="wbMobBtn" onclick="setWebPreviewWidth('360px')">📱 Tampilan HP</button>
+            </div>
+            <iframe id="wbLiveFrame" title="Live Editable Website Preview" style="width:100%;height:460px;border:2px solid #334155;border-radius:14px;background:#fff;transition:width .2s;"></iframe>
+            <div style="font-size:12px;color:#94a3b8;margin-top:10px;text-align:center;">
+              🚀 Semua perubahan di kiri langsung jadi file website sungguhan — setelah bayar langsung klik Download `index.html` siap upload GRATIS ke Vercel/Netlify!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BROKER / FINTECH PRO CASHIER CHECKOUT MODAL (AUTO-MUTATION 3 SEC!) -->
+  <div id="checkoutModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:var(--emerald);letter-spacing:.05em;">KASIR PEMBAYARAN OTOMATIS • PRO CASHIER</div>
+          <h3 id="ckTitle" style="font-size:17px;">Selesaikan Pembayaran di Website</h3>
+        </div>
+        <button type="button" class="modal-close" onclick="closeCheckout()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="broker-steps" id="ckSteps">
+          <div class="b-step active" id="st1">1. Metode</div>
+          <div class="b-step" id="st2">2. Bayar Tepat</div>
+          <div class="b-step" id="st3">3. Auto-Cek</div>
+          <div class="b-step" id="st4">4. Lunas!</div>
+        </div>
+
+        <div id="ckStep1">
+          <div style="background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-bottom:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div id="ckItemName" style="font-weight:800;font-size:13.5px;"></div>
+              <div id="ckPromoHint" style="font-size:11.5px;color:var(--emerald);font-weight:700;"></div>
+            </div>
+            <div id="ckFinalPrice" style="font-size:19px;font-weight:800;white-space:nowrap;"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+            <div class="field"><label for="ckBuyerName">Nama Lengkap</label><input id="ckBuyerName" class="input" placeholder="Nama kamu" /></div>
+            <div class="field"><label for="ckBuyerEmail">Email / No. WA (struk)</label><input id="ckBuyerEmail" class="input" placeholder="email@kamu.com" /></div>
+          </div>
+          <div class="field" id="ckPromoRow"><label for="ckPromoCode">Kode Promo Event</label><input id="ckPromoCode" class="input mono" oninput="recalcCheckoutPrice()" /></div>
+
+          <div style="margin-bottom:14px;">
+            <label style="display:block;font-size:12.5px;font-weight:800;">Pilih Metode Pembayaran (Bebas Pilih Seperti Kasir Broker!)</label>
+            <div id="paymentMethodsMount"></div>
+          </div>
+
+          <button id="ckSubmitBtn" type="button" class="btn btn-brand btn-block" onclick="submitWebsiteCheckout()">Buat Invoice &amp; Nominal Unik Sekarang →</button>
+          <div id="ckError" style="color:var(--rose);font-size:12.5px;font-weight:700;margin-top:9px;"></div>
+        </div>
+
+        <div id="ckStep2" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/studio_editor.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

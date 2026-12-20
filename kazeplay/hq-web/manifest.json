@@ -1,0 +1,15 @@
+{
+  "name": "KazePlay Office HQ",
+  "short_name": "KazePlay HQ",
+  "description": "Kantor Virtual 2.5D Tim Bot KazePlay & Laporan Keuangan Bulanan Founder.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: kazeplay-failover
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8090
+      - key: BRAND_NAME
+        value: KazePlay
+      - key: PAYMENT_PROVIDER
+        value: MOCK_QRIS
