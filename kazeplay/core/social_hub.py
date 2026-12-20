@@ -16,11 +16,17 @@ Broadcasts paid advertiser campaigns & KazePlay seasonal promos simultaneously a
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import logging
 import os
+import secrets
+import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 
 import requests
 
@@ -64,7 +70,11 @@ class SocialHub:
             active.append("facebook")
         if self.settings.pinterest_access_token and self.settings.pinterest_board_id:
             active.append("pinterest")
-        if os.environ.get("X_BEARER_USER_TOKEN", "").strip():
+        has_x_oauth1 = all(
+            os.environ.get(k, "").strip()
+            for k in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET")
+        )
+        if has_x_oauth1 or os.environ.get("X_BEARER_USER_TOKEN", "").strip():
             active.append("twitter")
         if os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip():
             active.append("linkedin")
@@ -338,16 +348,64 @@ class SocialHub:
         ).json()
         return {"ok": True, "status": "SENT", "external_id": str(r["id"])} if r.get("id") else {"ok": False, "status": "FAILED", "error": str(r)}
 
+    @staticmethod
+    def _oauth1_header(
+        method: str,
+        url: str,
+        api_key: str,
+        api_secret: str,
+        access_token: str,
+        access_token_secret: str,
+    ) -> str:
+        """Pure-stdlib RFC 5849 OAuth 1.0a HMAC-SHA1 Authorization header (zero extra Termux deps)."""
+        def _pct(v: str) -> str:
+            return quote(str(v), safe="")
+
+        parts = urlsplit(url)
+        base_url = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, "", ""))
+        oauth_params = {
+            "oauth_consumer_key": api_key,
+            "oauth_nonce": secrets.token_hex(16),
+            "oauth_signature_method": "HMAC-SHA1",
+            "oauth_timestamp": str(int(time.time())),
+            "oauth_token": access_token,
+            "oauth_version": "1.0",
+        }
+        sig_pairs = [(_pct(k), _pct(v)) for k, v in parse_qsl(parts.query, keep_blank_values=True)]
+        sig_pairs.extend((_pct(k), _pct(v)) for k, v in oauth_params.items())
+        sig_pairs.sort()
+        param_str = "&".join(f"{k}={v}" for k, v in sig_pairs)
+        base_str = f"{method.upper()}&{_pct(base_url)}&{_pct(param_str)}"
+        signing_key = f"{_pct(api_secret)}&{_pct(access_token_secret)}"
+        digest = hmac.new(signing_key.encode("utf-8"), base_str.encode("utf-8"), hashlib.sha1).digest()
+        oauth_params["oauth_signature"] = base64.b64encode(digest).decode("utf-8")
+        return "OAuth " + ", ".join(f'{_pct(k)}="{_pct(v)}"' for k, v in sorted(oauth_params.items()))
+
     def _post_x_twitter(self, title: str, text: str, target_url: str) -> Dict[str, Any]:
-        tok = os.environ.get("X_BEARER_USER_TOKEN", "").strip()
-        if not tok:
-            return {"ok": False, "status": "NOT_CONFIGURED", "error": "X_BEARER_USER_TOKEN belum diisi"}
+        api_key = os.environ.get("X_API_KEY", "").strip()
+        api_secret = os.environ.get("X_API_SECRET", "").strip()
+        acc_tok = os.environ.get("X_ACCESS_TOKEN", "").strip()
+        acc_sec = os.environ.get("X_ACCESS_TOKEN_SECRET", "").strip()
+        bearer_tok = os.environ.get("X_BEARER_USER_TOKEN", "").strip()
+
+        endpoint = "https://api.x.com/2/tweets"
+        if api_key and api_secret and acc_tok and acc_sec:
+            auth_header = self._oauth1_header("POST", endpoint, api_key, api_secret, acc_tok, acc_sec)
+        elif bearer_tok:
+            auth_header = f"Bearer {bearer_tok}"
+        else:
+            return {
+                "ok": False,
+                "status": "NOT_CONFIGURED",
+                "error": "Isi X_ACCESS_TOKEN & X_ACCESS_TOKEN_SECRET (atau X_BEARER_USER_TOKEN)",
+            }
+
         tweet = f"{title}\n{text}"
         if target_url:
             tweet = f"{tweet[:235]}\n{target_url}"
         r = requests.post(
-            "https://api.x.com/2/tweets",
-            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            endpoint,
+            headers={"Authorization": auth_header, "Content-Type": "application/json"},
             json={"text": tweet[:278]},
             timeout=15,
         ).json()
