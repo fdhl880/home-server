@@ -1,31 +1,265 @@
-// KazePlay Studio — Real Canva-Style In-Website Graphic & Website Template Editor!
-// Renders crisp 1080px HTML5 Canvas compositing REAL photorealistic studio artworks + custom typography + uploaded logos,
-// AND includes a Live Website Builder (with instant HTML export upon payment unlock!).
+// KazePlay Studio v6 — True Multi-Archetype Canva-Style In-Website Graphic & Website Editor!
+// Every single one of the 37 products has its OWN exact Indonesian preset, default format ratio,
+// AND purpose-built visual layout archetype (Worksheet A4, CV ATS Resume, Budget Planner Ledger,
+// Formal Wedding/Aqiqah Invitation, Pricelist/Menu Card, Esports Broadcast HUD, Marketplace Frame,
+// High-CTR YouTube Thumbnail, 2-Column Executive PPT Slide, Sultan Bundle Showcase, & Event Poster)
+// PLUS true format-specific adaptation for IG Feed (1:1), IG Story/TikTok (9:16), Poster A4 (3:4), & PPT (16:9)!
 
 window.KazeStudio = (function () {
   const DEFAULTS = {
-    PACK_NEWYEAR_2027: { badge: 'EDISI TAHUN BARU 2027', title: 'SELAMAT TAHUN\nBARU 2027', sub: 'Promo Spesial Awal Tahun • Diskon 25% Semua Menu & Layanan', cta: 'ORDER WA • 0812-3456-7890', brand: '@brandkamu.id', font: 'serif', accent: '#D4AF37' },
-    PACK_RAMADHAN_2027: { badge: 'RAMADHAN KAREEM 1448H', title: 'MARHABAN YA\nRAMADHAN', sub: 'Open PO Hampers Lebaran • Jadwal Imsakiyah & Buka Bersama', cta: 'PESAN HAMPERS • MULAI Rp 85RB', brand: '@berkahhampers.id', font: 'serif', accent: '#EAB308' },
-    PACK_LEBARAN_2027: { badge: 'IDUL FITRI 1448 HIJRIAH', title: 'TAQABBALALLAHU\nMINNA WA MINKUM', sub: 'Mohon Maaf Lahir & Batin • Toko Buka Kembali 25 Maret', cta: 'PARCEL LEBARAN READY STOCK', brand: '@tokokamu.id', font: 'serif', accent: '#10B981' },
-    PACK_IMLEK_2027: { badge: 'IMLEK 2578 • GONG XI FA CAI', title: 'HONGBAO SALE\nDISKON 28%', sub: 'Kue Keranjang, Lapis Legit & Hampers Spesial Tahun Baru Imlek', cta: 'KLAIM ANGPAO • WA 0812-XXXX', brand: '@kedaimakmur.id', font: 'serif', accent: '#FACC15' },
-    PACK_VALENTINE_2027: { badge: 'SWEET VALENTINE EDITION', title: 'COUPLE PROMO\nBUY 1 GET 1', sub: 'Buket Bunga Mawar, Cake & Menu Spesial Pasangan 10–16 Feb', cta: 'RESERVASI MEJA / PESAN BUKET', brand: '@floristcantik.id', font: 'serif', accent: '#E11D48' },
-    PACK_MERDEKA_82: { badge: 'DIRGAHAYU RI KE-82 • 17 AGUSTUS', title: 'GEBYAR LOMBA\nKEMERDEKAAN', sub: 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Menarik', cta: 'DAFTAR GRATIS • MINGGU 07.30 WIB', brand: 'KARANG TARUNA MERDEKA', font: 'bold', accent: '#DC2626' },
-    PACK_IDUL_ADHA_SANTRI: { badge: 'IDUL ADHA 1448H & QURBAN', title: 'PANITIA QURBAN\nMASJID AL-IKHLAS', sub: 'Penerimaan Hewan Qurban Sapi & Kambing • Penyaluran Amanah', cta: 'INFO PENDAFTARAN • 0812-XXXX', brand: 'DKM MASJID AL-IKHLAS', font: 'serif', accent: '#F59E0B' },
-    PACK_KARTINI_GURU_IBU: { badge: 'SELAMAT HARI KARTINI / GURU / IBU', title: 'HABIS GELAP\nTERBITLAH TERANG', sub: 'Apresiasi Spesial Perempuan & Pendidik Hebat Indonesia • Diskon 20%', cta: 'PROMO SPESIAL HARI INI', brand: '@butiknusantara.id', font: 'serif', accent: '#BE185D' },
-    PACK_WISUDA_GRAD: { badge: 'HAPPY GRADUATION • CLASS OF 2027', title: 'SELAMAT WISUDA\nSARJANA MUDA', sub: 'Katalog Buket Bunga, Boneka Wisuda & Sesi Foto Studio Elegan', cta: 'ORDER BUKET • SAME-DAY DELIVERY', brand: '@gradstudio.id', font: 'serif', accent: '#1E3A8A' },
-    PACK_PENSI_PEMUDA: { badge: 'SUMPAH PEMUDA • MUSIC FEST 2027', title: 'PENSI AKBAR\nYOUTH VIBES', sub: 'Guest Star Nasional • Food Bazaar • Band Competition • Doorprize', cta: 'PRESALE TIKET Rp 35.000', brand: 'OSIS SMAN NUSANTARA', font: 'impact', accent: '#A3E635' },
-    PACK_HARBOLNAS_SALE: { badge: 'HARBOLNAS 11.11 / 12.12 MEGA SALE', title: 'FLASH SALE\nUP TO 70% OFF', sub: 'Gratis Ongkir Se-Indonesia + Ekstra Voucher Cashback Khusus Hari Ini!', cta: 'CHECKOUT SEKARANG • STOK TERBATAS', brand: '@olshopresmi.id', font: 'bold', accent: '#F97316' },
-    PACK_NATAL_YEAREND: { badge: 'MERRY CHRISTMAS & YEAR-END SALE', title: 'SEASON OF JOY\nCLEARANCE 40%', sub: 'Hampers Natal Eksklusif & Promo Akhir Tahun Seluruh Koleksi', cta: 'KIRIM HAMPERS HARI INI', brand: '@giftspecial.id', font: 'serif', accent: '#D4AF37' },
-    PACK_UMKM_CAFE: { badge: 'BEST SELLER • KOPI & PASTRY', title: 'KOPI SUSU AREN\n& CROISSANT', sub: 'Kopi Susu Rp 18rb • Matcha Latte Rp 22rb • Bundling Hemat Rp 32rb', cta: 'PESAN VIA GOFOOD / WA 0812-XXXX', brand: 'KEDAI KOPI SENJA', font: 'serif', accent: '#B45309' },
-    PACK_ESPORTS_TOURNEY: { badge: 'OPEN REGISTRATION • MLBB / FF / VALO', title: 'GARUDA ESPORTS\nCUP SEASON 2027', sub: 'Total Prize Pool Rp 3.000.000 • 32 Slot Tim • Live Stream Grand Final', cta: 'REGISTRASI Rp 25RB/TIM • WA PANITIA', brand: 'GARUDA ARENA ID', font: 'impact', accent: '#EF4444' },
-    PACK_STUDENT_PPT_CV: { badge: 'PRESENTASI • SKRIPSI • CV ATS • PPDB', title: 'SLIDE DECK &\nPORTFOLIO PRO', sub: 'Layout Bersih Editorial Siap Presentasi Dosen, Beasiswa & PPDB Sekolah', cta: 'EDIT DI PPT / CANVA / BROWSER', brand: 'NAMA KAMU • NIM / KELAS', font: 'clean', accent: '#4F46E5' },
+    // === BUNDLE & FREE ===
+    PACK_SULTAN_ALL_ACCESS: {
+      archetype: 'sultan_bundle', defaultRatio: 'feed',
+      badge: 'ALL-ACCESS SULTAN • 37 PAKET LENGKAP',
+      title: 'SEMUA 37 TEMPLATE\n+ 4 WEBSITE LIVE',
+      sub: '17 Event Indonesia • Undangan & UMKM • CV ATS & Worksheet • Update Otomatis Tiap Bulan',
+      cta: 'CUMA Rp 99.000 • AKSES SELAMANYA', brand: 'KAZEPLAY STUDIO PRO', font: 'bold', accent: '#F59E0B',
+      items: ['17 Event Indonesia (12 Paket)', 'Undangan Nikah & Acara', 'UMKM, Shopee & Kreator', '4 Website + Auto Update Bulanan'],
+    },
+    PACK_FREE_STARTER: {
+      archetype: 'menu_pricelist', defaultRatio: 'feed',
+      badge: 'STARTER PACK GRATIS • RP 0',
+      title: 'PROMO SPESIAL\nKEDAI & UMKM',
+      sub: 'Es Kopi Susu Aren | Rp 18.000 • Matcha Latte | Rp 22.000 • Croissant Butter | Rp 20.000',
+      cta: 'ORDER VIA WA • 0812-3456-7890', brand: '@brandkamu.id', font: 'serif', accent: '#10B981',
+    },
+
+    // === 17 INDONESIAN EVENTS (12 PACKS) ===
+    PACK_NEWYEAR_2027: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'EDISI TAHUN BARU 2027',
+      title: 'SELAMAT TAHUN\nBARU 2027',
+      sub: 'Promo Spesial Awal Tahun • Diskon 25% Semua Menu & Layanan • Berlaku 1–15 Jan',
+      cta: 'ORDER WA • 0812-3456-7890', brand: '@brandkamu.id', font: 'serif', accent: '#D4AF37',
+    },
+    PACK_RAMADHAN_2027: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'RAMADHAN KAREEM 1448H',
+      title: 'MARHABAN YA\nRAMADHAN',
+      sub: 'Open PO Hampers Lebaran • Jadwal Imsakiyah & Paket Bukber • Gratis Kartu Ucapan',
+      cta: 'PESAN HAMPERS • MULAI Rp 85RB', brand: '@berkahhampers.id', font: 'serif', accent: '#EAB308',
+    },
+    PACK_LEBARAN_2027: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'IDUL FITRI 1448 HIJRIAH',
+      title: 'TAQABBALALLAHU\nMINNA WA MINKUM',
+      sub: 'Mohon Maaf Lahir & Batin • Info Libur & Buka Kembali Toko • Katalog Parcel Lebaran',
+      cta: 'PARCEL LEBARAN READY STOCK', brand: '@tokokamu.id', font: 'serif', accent: '#10B981',
+    },
+    PACK_IMLEK_2027: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'IMLEK 2578 • GONG XI FA CAI',
+      title: 'HONGBAO SALE\nDISKON 28%',
+      sub: 'Kue Keranjang, Lapis Legit & Hampers Spesial Imlek • Free Angpao Eksklusif',
+      cta: 'KLAIM ANGPAO • WA 0812-XXXX', brand: '@kedaimakmur.id', font: 'serif', accent: '#FACC15',
+    },
+    PACK_VALENTINE_2027: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'SWEET VALENTINE EDITION',
+      title: 'COUPLE PROMO\nBUY 1 GET 1',
+      sub: 'Buket Bunga Mawar, Cake & Menu Spesial Pasangan • Periode 10–16 Februari',
+      cta: 'RESERVASI MEJA / PESAN BUKET', brand: '@floristcantik.id', font: 'serif', accent: '#E11D48',
+    },
+    PACK_MERDEKA_82: {
+      archetype: 'editorial_event', defaultRatio: 'poster',
+      badge: 'DIRGAHAYU RI KE-82 • 17 AGUSTUS',
+      title: 'GEBYAR LOMBA\nKEMERDEKAAN',
+      sub: 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik',
+      cta: 'DAFTAR GRATIS • MINGGU 07.30 WIB', brand: 'KARANG TARUNA MERDEKA', font: 'bold', accent: '#DC2626',
+    },
+    PACK_IDUL_ADHA_SANTRI: {
+      archetype: 'editorial_event', defaultRatio: 'poster',
+      badge: 'IDUL ADHA 1448H & QURBAN',
+      title: 'PANITIA QURBAN\nMASJID AL-IKHLAS',
+      sub: 'Penerimaan Hewan Qurban Sapi & Kambing • Penyaluran Amanah & Transparan',
+      cta: 'INFO PENDAFTARAN • 0812-XXXX', brand: 'DKM MASJID AL-IKHLAS', font: 'serif', accent: '#F59E0B',
+    },
+    PACK_KARTINI_GURU_IBU: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'SELAMAT HARI KARTINI / GURU / IBU',
+      title: 'HABIS GELAP\nTERBITLAH TERANG',
+      sub: 'Apresiasi Spesial Perempuan & Pendidik Hebat Indonesia • Diskon Khusus 20%',
+      cta: 'PROMO SPESIAL HARI INI', brand: '@butiknusantara.id', font: 'serif', accent: '#BE185D',
+    },
+    PACK_WISUDA_GRAD: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'HAPPY GRADUATION • CLASS OF 2027',
+      title: 'SELAMAT WISUDA\nSARJANA MUDA',
+      sub: 'Katalog Buket Bunga, Boneka Wisuda & Sesi Foto Studio Elegan • Same-Day Delivery',
+      cta: 'ORDER BUKET • WA 0812-3456', brand: '@gradstudio.id', font: 'serif', accent: '#1E3A8A',
+    },
+    PACK_PENSI_PEMUDA: {
+      archetype: 'editorial_event', defaultRatio: 'poster',
+      badge: 'SUMPAH PEMUDA • MUSIC FEST 2027',
+      title: 'PENSI AKBAR\nYOUTH VIBES',
+      sub: 'Guest Star Nasional • Food Bazaar • Band Competition • Open Gate 15.00 WIB',
+      cta: 'PRESALE TIKET Rp 35.000', brand: 'OSIS SMAN NUSANTARA', font: 'impact', accent: '#A3E635',
+    },
+    PACK_HARBOLNAS_SALE: {
+      archetype: 'commerce_frame', defaultRatio: 'feed',
+      badge: 'HARBOLNAS 11.11 / 12.12 MEGA SALE',
+      title: 'FLASH SALE\nUP TO 70% OFF',
+      sub: 'Gratis Ongkir Se-Indonesia • Ekstra Voucher Cashback Rp 50rb • Stok Terbatas!',
+      cta: 'CHECKOUT SEKARANG • HARI INI', brand: '@olshopresmi.id', font: 'bold', accent: '#F97316',
+    },
+    PACK_NATAL_YEAREND: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'MERRY CHRISTMAS & YEAR-END SALE',
+      title: 'SEASON OF JOY\nCLEARANCE 40%',
+      sub: 'Hampers Natal Eksklusif & Cuci Gudang Akhir Tahun Seluruh Koleksi',
+      cta: 'KIRIM HAMPERS HARI INI', brand: '@giftspecial.id', font: 'serif', accent: '#D4AF37',
+    },
+
+    // === UNDANGAN DIGITAL & ACARA KELUARGA ===
+    PACK_UNDANGAN_NIKAH: {
+      archetype: 'wedding_invite', defaultRatio: 'story',
+      badge: 'THE WEDDING INVITATION',
+      title: 'Dinda & Raka',
+      sub: 'Minggu, 25 Mei 2027 • 09.00 – 13.00 WIB • Ballroom Hotel Nusantara, Medan',
+      cta: 'KONFIRMASI KEHADIRAN (RSVP WA)', brand: 'Keluarga Besar Mempelai', font: 'serif', accent: '#B45309',
+      monogram: 'D & R',
+    },
+    PACK_AQIQAH_KHITANAN: {
+      archetype: 'wedding_invite', defaultRatio: 'poster',
+      badge: 'TASYAKURAN AQIQAH & KHITANAN',
+      title: 'Muhammad Arkan\nAl-Fatih',
+      sub: 'Sabtu, 14 Maret 2027 • 10.00 WIB • Kediaman Jl. Melati No. 12 • Mohon Doa Restu',
+      cta: 'TURUT MENGUNDANG • KELUARGA BESAR', brand: 'Bpk. Ahmad & Ibu Siti', font: 'serif', accent: '#10B981',
+      monogram: 'A',
+    },
+    PACK_ULANG_TAHUN_PARTY: {
+      archetype: 'wedding_invite', defaultRatio: 'story',
+      badge: 'YOU ARE INVITED • BIRTHDAY PARTY',
+      title: 'Alya Sweet 17th\nCelebration!',
+      sub: 'Sabtu, 18 April 2027 • 16.00 WIB • Rooftop Cafe Senja • Dresscode: Pastel White',
+      cta: 'RSVP VIA WA • 0812-3456-7890', brand: 'SEE YOU THERE!', font: 'serif', accent: '#EC4899',
+      monogram: '17',
+    },
+
+    // === UMKM, KULINER, BEAUTY, BARBER, PROPERTI, OTOMOTIF, BRAND KIT ===
+    PACK_UMKM_CAFE: {
+      archetype: 'menu_pricelist', defaultRatio: 'poster',
+      badge: 'ARTISAN COFFEE & PASTRY MENU',
+      title: 'KEDAI KOPI SENJA',
+      sub: 'Es Kopi Susu Gula Aren | Rp 18.000 • Matcha Latte Creamy | Rp 22.000 • Butter Croissant | Rp 20.000 • Paket Hemat Berdua | Rp 35.000',
+      cta: 'ORDER GOFOOD / WA 0812-3456-7890', brand: 'BUKA 08.00 – 22.00 WIB', font: 'serif', accent: '#B45309',
+    },
+    PACK_BEAUTY_SKINCARE: {
+      archetype: 'menu_pricelist', defaultRatio: 'poster',
+      badge: 'BEAUTY SALON & SKINCARE PRICELIST',
+      title: 'GLOW STUDIO BEAUTY',
+      sub: 'Facial Glowing Express | Rp 95.000 • Lash Lift & Tint | Rp 120.000 • Nail Gel Polish | Rp 85.000 • Makeup Wisuda/Event | Rp 250.000',
+      cta: 'BOOKING SLOT • WA 0812-XXXX', brand: '@glowstudio.id', font: 'serif', accent: '#DB2777',
+    },
+    PACK_BARBER_DISTRO: {
+      archetype: 'menu_pricelist', defaultRatio: 'poster',
+      badge: 'GENTLEMEN GROOMING • BARBERSHOP',
+      title: 'IRON BLADE BARBER',
+      sub: 'Premium Haircut + Wash | Rp 40.000 • Beard Trim & Shave | Rp 25.000 • Hair Coloring Ash | Rp 150.000 • Paket Komplit Styling | Rp 60.000',
+      cta: 'RESERVASI KURSI • WA 0812-XXXX', brand: 'OPEN DAILY 10.00 – 21.00', font: 'impact', accent: '#E11D48',
+    },
+    PACK_PROPERTI_KOS: {
+      archetype: 'menu_pricelist', defaultRatio: 'poster',
+      badge: 'HUNIAN EKSKLUSIF • SIAP HUNI',
+      title: 'KOST & RESIDENCE\nDEKAT KAMPUS',
+      sub: 'Kamar AC + WiFi 100Mbps | Rp 1,2 Jt/bln • Kamar VIP Balkon + KM Dalam | Rp 1,8 Jt/bln • Parkir Motor & Mobil Aman 24 Jam | CCTV',
+      cta: 'SURVEY LOKASI • WA 0812-3456', brand: 'GREEN RESIDENCE MEDAN', font: 'serif', accent: '#0F766E',
+    },
+    PACK_OTOMOTIF_BENGKEL: {
+      archetype: 'menu_pricelist', defaultRatio: 'poster',
+      badge: 'PROMO SERVIS BERKALA & DETAILING',
+      title: 'GARASI PRO MOTOR',
+      sub: 'Tune Up + Ganti Oli Matic | Rp 85.000 • Servis CVT & Roller | Rp 65.000 • Cuci Salju + Wax Kilap | Rp 25.000 • Nano Ceramic Coating | Rp 350.000',
+      cta: 'BOOKING SERVIS TANPA ANTRE', brand: '@garasipro.id • BUKA TIAP HARI', font: 'impact', accent: '#EA580C',
+    },
+    PACK_BRAND_KIT_UMKM: {
+      archetype: 'proposal_deck', defaultRatio: 'ppt',
+      badge: 'BRAND IDENTITY GUIDELINES • UMKM',
+      title: 'BRAND KIT\nNUSANTARA CO.',
+      sub: 'Logo Monogram & Tipografi Resmi • Palet Warna Eksklusif & Kartu Nama • Template Stiker Kemasan & Nota Invoice',
+      cta: 'SIAP CETAK & EDIT DI BROWSER', brand: 'BRAND KIT v2027 • FULL EDITABLE', font: 'serif', accent: '#B45309',
+    },
+
+    // === SHOPEE / TIKTOK SHOP, YOUTUBE, INFLUENCER, ESPORTS ===
+    PACK_SHOPEE_TIKTOK_FRAME: {
+      archetype: 'commerce_frame', defaultRatio: 'feed',
+      badge: 'OFFICIAL MALL • GRATIS ONGKIR XTRA',
+      title: 'DISKON 50%\nBEST SELLER!',
+      sub: 'Upload Foto Produkmu di Tombol Logo → Otomatis Masuk ke Bingkai Jualan Ini! • COD Tersedia',
+      cta: 'CHECKOUT KERANJANG KUNING', brand: 'STOK TERBATAS • GARANSI ORI', font: 'impact', accent: '#06B6D4',
+    },
+    PACK_YOUTUBE_THUMBNAIL: {
+      archetype: 'thumbnail_creator', defaultRatio: 'ppt',
+      badge: 'TRENDING #1 • WAJIB TONTON!',
+      title: 'CARA DAPAT 10 JUTA\nDARI HP SAJA?!',
+      sub: 'Tutorial Full Otomatis Pemula 2027 • Modal Rp 0 Langsung Praktek!',
+      cta: 'TONTON SEKARANG • FULL GUIDE', brand: '@CHANNELKAMU • 1080P HD', font: 'impact', accent: '#A3E635',
+    },
+    PACK_MEDIA_KIT_INFLUENCER: {
+      archetype: 'proposal_deck', defaultRatio: 'ppt',
+      badge: 'CREATOR MEDIA KIT & RATE CARD 2027',
+      title: '@NAMAKAMU.ID\nCONTENT CREATOR',
+      sub: '48.5K Followers Aktif (ER 6.8%) • IG Reels / TikTok Video: Rp 350.000 • Paket Bundling 3 Story + Link: Rp 150.000',
+      cta: 'ENDORSE & COLLAB • WA 0812-XXXX', brand: 'EMAIL: COLLAB@NAMAKAMU.ID', font: 'bold', accent: '#8B5CF6',
+    },
+    PACK_ESPORTS_TOURNEY: {
+      archetype: 'esports_hud', defaultRatio: 'feed',
+      badge: 'OPEN REGISTRATION • MLBB / FF / VALO',
+      title: 'GARUDA ESPORTS\nCHAMPIONSHIP',
+      sub: 'Rp 3.000.000 | 32 SLOT TIM | Rp 25.000/TIM',
+      cta: 'DAFTAR TIM SEKARANG • WA PANITIA', brand: 'LIVE STREAM YOUTUBE & TIKTOK', font: 'impact', accent: '#EF4444',
+    },
+
+    // === KARIER, PELAJAR, WORKSHEET ANAK, PLANNER, WEBINAR ===
+    PACK_CV_ATS_PRO: {
+      archetype: 'cv_ats', defaultRatio: 'poster',
+      badge: 'CURRICULUM VITAE • ATS FRIENDLY',
+      title: 'RIZKY PRATAMA, S.Kom',
+      sub: 'Digital Marketing & Web Developer | rizky@email.com | 0812-3456-7890 | Jakarta',
+      cta: 'Siap Kerja Full-Time / Magang • Tersedia Segera', brand: 'linkedin.com/in/rizkypratama', font: 'clean', accent: '#2563EB',
+    },
+    PACK_STUDENT_PPT_CV: {
+      archetype: 'proposal_deck', defaultRatio: 'ppt',
+      badge: 'PRESENTASI AKADEMIK & SIDANG SKRIPSI',
+      title: 'ANALISIS STRATEGI\nDIGITAL UMKM 2027',
+      sub: '01. Latar Belakang & Rumusan Masalah • 02. Metodologi & Analisis Data (+42%) • 03. Kesimpulan & Rekomendasi Solusi',
+      cta: 'DISUSUN OLEH: NAMA KAMU (NIM 202401)', brand: 'FAKULTAS EKONOMI & BISNIS • 2027', font: 'clean', accent: '#4F46E5',
+    },
+    PACK_PROPOSAL_SPONSOR: {
+      archetype: 'proposal_deck', defaultRatio: 'ppt',
+      badge: 'PROPOSAL SPONSORSHIP & PARTNERSHIP',
+      title: 'FESTIVAL KREATIF\nPELAJAR 2027',
+      sub: 'Target 1.500+ Peserta & Pengunjung • Paket Silver Rp 500rb / Gold Rp 1,5Jt • Benefit Logo Poster, MC Adlibs & Booth',
+      cta: 'CP SPONSORSHIP • WA 0812-3456-7890', brand: 'PANITIA OSIS / BEM NUSANTARA', font: 'bold', accent: '#1D4ED8',
+    },
+    PACK_WORKSHEET_ANAK: {
+      archetype: 'worksheet', defaultRatio: 'poster',
+      badge: 'LEMBAR AKTIVITAS PAUD & TK • PRINTABLE A4',
+      title: 'BELAJAR HURUF &\nBERHITUNG SERU!',
+      sub: 'Tebalkan huruf di bawah ini dengan rapi lalu hitung jumlah buah bersama Bunda!',
+      cta: 'NILAI: ★★★★★   •   HEBAT SEKALI!', brand: 'PAUD / TK CERIA NUSANTARA', font: 'bold', accent: '#F59E0B',
+    },
+    PACK_BUDGET_PLANNER: {
+      archetype: 'budget_planner', defaultRatio: 'poster',
+      badge: 'MONTHLY BUDGET & SAVING TRACKER A4',
+      title: 'RENCANA KEUANGAN\nBULAN INI',
+      sub: 'Rp 3.500.000 | Rp 2.100.000 | Rp 1.400.000',
+      cta: 'TARGET TABUNGAN DANA DARURAT: 40% TERCAPAI', brand: 'CATATAN KEUANGAN PRIBADI • 2027', font: 'clean', accent: '#0EA5E9',
+    },
+    PACK_BIMBEL_WEBINAR: {
+      archetype: 'proposal_deck', defaultRatio: 'poster',
+      badge: 'WEBINAR NASIONAL + E-SERTIFIKAT',
+      title: 'SUKSES LOLOS\nUTBK & BEASISWA',
+      sub: 'Pembicara: Dr. Budi Santoso (Alumni PTN) • Minggu, 18 Mei 2027 • 19.00 WIB via Zoom • Bonus Modul Latihan + E-Sertifikat',
+      cta: 'DAFTAR GRATIS • KUOTA 200 ORANG', brand: '@bimbelsukses.id • WA 0812-XXXX', font: 'bold', accent: '#4F46E5',
+    },
   };
 
   const RATIOS = {
     feed: { w: 1080, h: 1080, label: 'IG Feed (1:1)' },
     story: { w: 1080, h: 1920, label: 'IG Story / TikTok (9:16)' },
-    poster: { w: 1080, h: 1440, label: 'Poster Cetak A4 (3:4)' },
-    ppt: { w: 1280, h: 720, label: 'Slide PPT (16:9)' },
+    poster: { w: 1080, h: 1440, label: 'Poster / Cetak A4 (3:4)' },
+    ppt: { w: 1280, h: 720, label: 'Slide PPT / YouTube (16:9)' },
   };
 
   const imgCache = {};
@@ -48,10 +282,15 @@ window.KazeStudio = (function () {
     return `800 ${size}px "Plus Jakarta Sans", sans-serif`;
   }
 
+  function contrastOn(hex) {
+    const h = String(hex || '#D4AF37').toUpperCase();
+    return ['#FACC15', '#EAB308', '#D4AF37', '#A3E635', '#F59E0B', '#38BDF8', '#06B6D4'].includes(h) ? '#0f172a' : '#ffffff';
+  }
+
   function wrapLines(ctx, text, maxW) {
     const out = [];
     String(text || '').split('\n').forEach((para) => {
-      const words = para.trim().split(/\s+/);
+      const words = para.trim().split(/\s+/).filter(Boolean);
       let line = '';
       for (const w of words) {
         const test = line ? `${line} ${w}` : w;
@@ -67,21 +306,12 @@ window.KazeStudio = (function () {
     return out;
   }
 
-  function drawRoundedRect(ctx, x, y, w, h, r) {
+  function rr(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
   }
 
-  async function renderToCanvas(canvas, cfg) {
-    const ratio = RATIOS[cfg.ratio || 'feed'] || RATIOS.feed;
-    canvas.width = ratio.w;
-    canvas.height = ratio.h;
-    const ctx = canvas.getContext('2d');
-    const W = ratio.w, H = ratio.h;
-    const scale = W / 1080;
-
-    // 1. Background real studio artwork (center-crop cover!)
-    const bgImg = await loadImg(cfg.artwork);
+  function drawCoverBg(ctx, bgImg, W, H, light) {
     if (bgImg) {
       const ir = bgImg.width / bgImg.height;
       const cr = W / H;
@@ -90,133 +320,1207 @@ window.KazeStudio = (function () {
       else { sh = bgImg.width / cr; sy = (bgImg.height - sh) / 2; }
       ctx.drawImage(bgImg, sx, sy, sw, sh, 0, 0, W, H);
     } else {
-      ctx.fillStyle = cfg.light ? '#faf9f6' : '#0f172a';
+      ctx.fillStyle = light ? '#faf9f6' : '#0f172a';
       ctx.fillRect(0, 0, W, H);
     }
+  }
 
-    // 2. Subtle customizable glass panel behind text (adjustable opacity so artwork shines!)
-    const op = typeof cfg.glassOpacity === 'number' ? cfg.glassOpacity : 0.72;
+  function drawBadge(ctx, text, cx, y, accent, s) {
+    if (!text) return 0;
+    const bSize = Math.round(21 * s);
+    ctx.font = `800 ${bSize}px "Plus Jakarta Sans", sans-serif`;
+    const bTxt = text.toUpperCase().slice(0, 46);
+    const bw = Math.min(920 * s, ctx.measureText(bTxt).width + Math.round(44 * s));
+    const bh = Math.round(42 * s);
+    rr(ctx, cx - bw / 2, y, bw, bh, bh / 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.fillStyle = contrastOn(accent);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bTxt, cx, y + bh / 2 + 1);
+    return bh;
+  }
+
+  // ==================== ARCHETYPE 1: PRINTABLE KIDS WORKSHEET A4 ====================
+  function drawWorksheet(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#F59E0B';
+    const m = Math.round(52 * s);
+    // Crisp printable white paper sheet over pastel frame
+    rr(ctx, m, m, W - m * 2, H - m * 2, 32 * s);
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.fill();
+    ctx.lineWidth = 5 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    // Top Student Name & Date Header Strip
+    const innerX = m + 42 * s;
+    const innerW = W - (m + 42 * s) * 2;
+    let y = m + 36 * s;
+    ctx.font = `700 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#475569';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Nama: _______________________', innerX, y);
+    ctx.textAlign = 'right';
+    ctx.fillText('Kelas / Tgl: ______________', innerX + innerW, y);
+    y += 46 * s;
+
+    // Playful Pill + Big Kids Title
+    y += drawBadge(ctx, cfg.badge, W / 2, y, acc, s * 0.92) + 22 * s;
+    const hSz = Math.round((cfg.titleSize || 62) * s * 0.85);
+    ctx.font = `900 ${hSz}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#1e293b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    wrapLines(ctx, cfg.title, innerW).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, W / 2, y);
+      y += Math.round(hSz * 1.12);
+    });
+    ctx.font = `600 ${Math.round(23 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#64748b';
+    wrapLines(ctx, cfg.sub, innerW - 20 * s).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, W / 2, y + 6 * s);
+      y += 32 * s;
+    });
+    y += 28 * s;
+
+    // SECTION 1: Dashed Letter Tracing Practice Boxes (A a B b C c)
+    ctx.textAlign = 'left';
+    ctx.font = `800 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = acc;
+    ctx.fillText('1. TEBALKAN HURUF DI DALAM KOTAK:', innerX, y);
+    y += 38 * s;
+
+    const letters = ['A', 'a', 'B', 'b', 'C', 'c'];
+    const cols = cfg.ratio === 'ppt' ? 6 : 3;
+    const gap = 18 * s;
+    const boxW = (innerW - gap * (cols - 1)) / cols;
+    const boxH = Math.min(145 * s, Math.max(92 * s, (H - y - 280 * s) * 0.36));
+    letters.slice(0, cfg.ratio === 'ppt' ? 6 : 6).forEach((ch, idx) => {
+      const r = Math.floor(idx / cols), c = idx % cols;
+      const bx = innerX + c * (boxW + gap);
+      const by = y + r * (boxH + gap);
+      rr(ctx, bx, by, boxW, boxH, 18 * s);
+      ctx.fillStyle = idx % 2 === 0 ? '#FFFBEB' : '#F0FDF4';
+      ctx.fill();
+      ctx.save();
+      ctx.setLineDash([9 * s, 7 * s]);
+      ctx.lineWidth = 3 * s;
+      ctx.strokeStyle = idx % 2 === 0 ? '#F59E0B' : '#10B981';
+      ctx.stroke();
+      ctx.restore();
+      // Tracing guide center line
+      ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(bx + 16 * s, by + boxH * 0.55);
+      ctx.lineTo(bx + boxW - 16 * s, by + boxH * 0.55);
+      ctx.stroke();
+      // Dashed faint letter to trace
+      ctx.font = `900 ${Math.round(boxH * 0.68)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = 'rgba(30,41,59,0.22)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ch, bx + boxW / 2, by + boxH / 2 + 2 * s);
+    });
+    y += Math.ceil(6 / cols) * (boxH + gap) + 22 * s;
+
+    // SECTION 2: Visual Counting & Coloring Math Cards (only when height permits)
+    if (H - y > 220 * s) {
+      ctx.textAlign = 'left';
+      ctx.font = `800 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#0EA5E9';
+      ctx.fillText('2. HITUNG & TULIS JAWABANNYA:', innerX, y);
+      y += 38 * s;
+
+      const probs = [
+        { q: '●●●  +  ●●  =', col: '#FEF2F2', bd: '#F87171' },
+        { q: '★★★★  +  ★  =', col: '#EFF6FF', bd: '#60A5FA' },
+      ];
+      const pw = (innerW - gap) / 2;
+      const ph = Math.min(130 * s, H - y - 145 * s);
+      probs.forEach((pr, i) => {
+        const px = innerX + i * (pw + gap);
+        rr(ctx, px, y, pw, ph, 18 * s);
+        ctx.fillStyle = pr.col;
+        ctx.fill();
+        ctx.lineWidth = 3 * s;
+        ctx.strokeStyle = pr.bd;
+        ctx.stroke();
+        ctx.font = `800 ${Math.round(30 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#1e293b';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pr.q, px + 24 * s, y + ph / 2);
+        // Answer blank square
+        const aw = 68 * s;
+        rr(ctx, px + pw - aw - 20 * s, y + (ph - aw) / 2, aw, aw, 12 * s);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = pr.bd;
+        ctx.stroke();
+      });
+    }
+
+    // Bottom Reward Bar
+    const fy = H - m - 88 * s;
+    rr(ctx, innerX, fy, innerW, 58 * s, 16 * s);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.font = `800 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = contrastOn(acc);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${cfg.cta}   •   ${cfg.brand}`, W / 2, fy + 29 * s);
+  }
+
+  // ==================== ARCHETYPE 2: MODERN CV ATS-FRIENDLY ====================
+  function drawCvAts(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#2563EB';
+    const m = Math.round(48 * s);
+    // Crisp executive paper
+    rr(ctx, m, m, W - m * 2, H - m * 2, 18 * s);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 3 * s;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+
+    // Top Accent Header Band
+    const hdrH = Math.min(Math.round(265 * s), Math.round(H * (cfg.ratio === 'ppt' ? 0.3 : 0.22)));
+    rr(ctx, m, m, W - m * 2, hdrH, 18 * s);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.fillStyle = acc;
+    ctx.fillRect(m, m + hdrH - 8 * s, W - m * 2, 8 * s);
+
+    const pad = m + 46 * s;
+    const cw = W - pad * 2;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `800 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillText((cfg.badge || 'CURRICULUM VITAE').toUpperCase(), pad, m + 30 * s);
+
+    const nameSz = Math.round((cfg.titleSize || 58) * s * 0.78);
+    ctx.font = `900 ${nameSz}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(cfg.title || 'NAMA LENGKAP').replace(/\n/g, ' '), pad, m + 62 * s);
+
+    ctx.font = `500 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#cbd5e1';
+    wrapLines(ctx, cfg.sub, cw).slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, pad, m + 68 * s + nameSz + i * 28 * s);
+    });
+
+    // Body Sections (ATS Clean Structured Columns)
+    let y = m + hdrH + 34 * s;
+    const drawSecHead = (label, x, yy, w) => {
+      ctx.font = `800 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = acc;
+      ctx.fillText(label, x, yy);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x, yy + 28 * s, w, 2 * s);
+      return yy + 42 * s;
+    };
+
+    const twoCol = cfg.ratio === 'ppt';
+    const leftW = twoCol ? cw * 0.56 : cw;
+    y = drawSecHead('RINGKASAN PROFIL', pad, y, leftW);
+    ctx.font = `400 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#334155';
+    const profLines = wrapLines(ctx, 'Profesional adaptif dengan rekam jejak terukur di pemasaran digital, pengelolaan proyek, dan otomasi operasional. Siap berkontribusi langsung dalam tim.', leftW);
+    profLines.slice(0, 3).forEach((ln) => { ctx.fillText(ln, pad, y); y += 29 * s; });
+    y += 18 * s;
+
+    y = drawSecHead('PENGALAMAN KERJA & PROYEK', pad, y, leftW);
+    const jobs = [
+      ['Digital Growth & Content Lead — Studio Lokal', '2025 – Sekarang', '• Meningkatkan konversi penjualan online +65% dalam 4 bulan.\n• Mengelola kampanye lintas Instagram, TikTok & Website.'],
+      ['Staff Administrasi & Operasional — PT Nusantara', '2024 – 2025', '• Merapikan laporan keuangan bulanan & database 1.200+ klien.'],
+    ];
+    jobs.slice(0, twoCol ? 1 : 2).forEach(([role, dt, desc]) => {
+      ctx.font = `800 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(role, pad, y);
+      ctx.textAlign = 'right';
+      ctx.font = `700 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = acc;
+      ctx.fillText(dt, pad + leftW, y + 2 * s);
+      ctx.textAlign = 'left';
+      y += 30 * s;
+      ctx.font = `400 ${Math.round(19 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#475569';
+      wrapLines(ctx, desc, leftW).slice(0, 3).forEach((ln) => { ctx.fillText(ln, pad, y); y += 27 * s; });
+      y += 16 * s;
+    });
+
+    // Right Column (PPT) or Lower Section (A4/Feed/Story): Pendidikan + Skills Pills
+    let rx = twoCol ? pad + leftW + 38 * s : pad;
+    let rw = twoCol ? cw - leftW - 38 * s : cw;
+    let ry = twoCol ? m + hdrH + 34 * s : y + 8 * s;
+
+    if (H - ry > 180 * s) {
+      ry = drawSecHead('PENDIDIKAN', rx, ry, rw);
+      ctx.font = `800 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText('S1 Sistem Informasi / Manajemen — IPK 3.82/4.00', rx, ry);
+      ry += 44 * s;
+
+      ry = drawSecHead('KEAHLIAN UTAMA (ATS KEYWORDS)', rx, ry, rw);
+      const skills = ['Microsoft Excel', 'Canva & Figma', 'Copywriting', 'Meta & TikTok Ads', 'Public Speaking', 'HTML / Web'];
+      let sx = rx, sy = ry;
+      ctx.font = `700 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+      skills.forEach((sk) => {
+        const sw = ctx.measureText(sk).width + 30 * s;
+        if (sx + sw > rx + rw) { sx = rx; sy += 44 * s; }
+        rr(ctx, sx, sy, sw, 34 * s, 10 * s);
+        ctx.fillStyle = '#EFF6FF';
+        ctx.fill();
+        ctx.strokeStyle = acc;
+        ctx.lineWidth = 1.5 * s;
+        ctx.stroke();
+        ctx.fillStyle = '#1e3a8a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sk, sx + sw / 2, sy + 17 * s);
+        sx += sw + 12 * s;
+      });
+    }
+
+    // Bottom Status Strip
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(`${cfg.cta}  •  ${cfg.brand}`, W / 2, H - m - 28 * s);
+  }
+
+  // ==================== ARCHETYPE 3: BUDGET PLANNER & TRACKER ====================
+  function drawBudgetPlanner(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#0EA5E9';
+    const m = Math.round(48 * s);
+    rr(ctx, m, m, W - m * 2, H - m * 2, 24 * s);
+    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    ctx.fill();
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    const pad = m + 42 * s, cw = W - pad * 2;
+    let y = m + 36 * s;
+    y += drawBadge(ctx, cfg.badge, W / 2, y, acc, s * 0.9) + 18 * s;
+
+    const hSz = Math.round((cfg.titleSize || 58) * s * 0.8);
+    ctx.font = `900 ${hSz}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(String(cfg.title || 'BUDGET PLANNER').replace(/\n/g, ' '), W / 2, y);
+    y += hSz + 26 * s;
+
+    // 3 KPI Summary Cards parsed from subtitle (`Rp 3.500.000 | Rp 2.100.000 | Rp 1.400.000`)
+    const vals = String(cfg.sub || 'Rp 3.500.000 | Rp 2.100.000 | Rp 1.400.000').split(/[|•]/).map((x) => x.trim());
+    const kpis = [
+      ['TOTAL PEMASUKAN', vals[0] || 'Rp 3.500.000', '#ECFDF5', '#059669'],
+      ['PENGELUARAN', vals[1] || 'Rp 2.100.000', '#FEF2F2', '#DC2626'],
+      ['SISA TABUNGAN', vals[2] || 'Rp 1.400.000', '#EFF6FF', acc],
+    ];
+    const kgap = 16 * s, kw = (cw - kgap * 2) / 3, kh = 104 * s;
+    kpis.forEach(([lbl, val, bg, col], i) => {
+      const kx = pad + i * (kw + kgap);
+      rr(ctx, kx, y, kw, kh, 16 * s);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2 * s;
+      ctx.stroke();
+      ctx.font = `800 ${Math.round(15 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'center';
+      ctx.fillText(lbl, kx + kw / 2, y + 20 * s);
+      ctx.font = `900 ${Math.round(25 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = col;
+      ctx.fillText(val.slice(0, 14), kx + kw / 2, y + 54 * s);
+    });
+    y += kh + 30 * s;
+
+    // Structured Expense Ledger Table
+    const hdrH = 44 * s;
+    rr(ctx, pad, y, cw, hdrH, 10 * s);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.font = `800 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('KATEGORI PENGELUARAN', pad + 20 * s, y + hdrH / 2);
+    ctx.textAlign = 'right';
+    ctx.fillText('ANGGARAN  /  REALISASI', pad + cw - 20 * s, y + hdrH / 2);
+    y += hdrH + 10 * s;
+
+    const rows = [
+      ['Makan & Kebutuhan Harian', 'Rp 900.000', '[ ✓ ]'],
+      ['Kos / Listrik / Internet', 'Rp 750.000', '[ ✓ ]'],
+      ['Transportasi & Bensin', 'Rp 250.000', '[ ✓ ]'],
+      ['Tabungan & Dana Darurat', 'Rp 1.000.000', '[ ✓ ]'],
+      ['Self-Reward & Hiburan', 'Rp 200.000', '[   ]'],
+    ];
+    const maxRows = cfg.ratio === 'ppt' ? 3 : 5;
+    const rowH = Math.min(58 * s, Math.max(42 * s, (H - y - 190 * s) / maxRows));
+    rows.slice(0, maxRows).forEach(([cat, amt, chk], i) => {
+      if (i % 2 === 0) {
+        rr(ctx, pad, y, cw, rowH, 8 * s);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+      }
+      ctx.font = `700 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#1e293b';
+      ctx.textAlign = 'left';
+      ctx.fillText(cat, pad + 18 * s, y + rowH / 2);
+      ctx.font = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = acc;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${amt}   ${chk}`, pad + cw - 18 * s, y + rowH / 2);
+      y += rowH + 6 * s;
+    });
+
+    // Optional Weekly Habit / Saving Tracker Strip on tall A4 / Story sheets
+    if (H - y > 240 * s) {
+      y += 14 * s;
+      ctx.textAlign = 'left';
+      ctx.font = `800 ${Math.round(17 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#475569';
+      ctx.fillText('CHECKLIST HEMAT MINGGUAN (NO-SPEND TRACKER):', pad, y);
+      y += 28 * s;
+      const days = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN'];
+      const dw = (cw - 12 * s * 6) / 7;
+      days.forEach((dy, i) => {
+        const dx = pad + i * (dw + 12 * s);
+        rr(ctx, dx, y, dw, 58 * s, 12 * s);
+        ctx.fillStyle = i < 4 ? '#ECFDF5' : '#f8fafc';
+        ctx.fill();
+        ctx.strokeStyle = i < 4 ? '#10B981' : '#cbd5e1';
+        ctx.lineWidth = 2 * s;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${Math.round(15 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = i < 4 ? '#047857' : '#64748b';
+        ctx.fillText(dy, dx + dw / 2, y + 20 * s);
+        ctx.fillText(i < 4 ? '✓' : '○', dx + dw / 2, y + 42 * s);
+      });
+    }
+
+    // Bottom Saving Goal Progress Bar
+    const gy = H - m - 115 * s;
+    ctx.textAlign = 'left';
+    ctx.font = `800 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(cfg.cta.slice(0, 48), pad, gy);
+    rr(ctx, pad, gy + 22 * s, cw, 22 * s, 11 * s);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fill();
+    rr(ctx, pad, gy + 22 * s, cw * 0.65, 22 * s, 11 * s);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(cfg.brand, W / 2, H - m - 30 * s);
+  }
+
+  // ==================== ARCHETYPE 4: CEREMONIAL WEDDING / AQIQAH / PARTY INVITATION ====================
+  function drawWeddingInvite(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#B45309';
     const isLight = Boolean(cfg.light);
     const padX = Math.round(W * 0.1);
     const cardW = W - padX * 2;
-    const cardH = Math.round(H * (cfg.ratio === 'ppt' ? 0.76 : 0.58));
+    const cardH = Math.round(H * (cfg.ratio === 'story' ? 0.72 : cfg.ratio === 'ppt' ? 0.8 : 0.76));
     const cardY = Math.round((H - cardH) / 2);
+    const op = typeof cfg.glassOpacity === 'number' ? Math.max(0.75, cfg.glassOpacity) : 0.88;
 
-    if (op > 0.02) {
-      ctx.save();
-      drawRoundedRect(ctx, padX, cardY, cardW, cardH, Math.round(34 * scale));
-      ctx.fillStyle = isLight ? `rgba(255,255,255,${op})` : `rgba(10,16,34,${op})`;
-      ctx.fill();
-      ctx.lineWidth = Math.max(2, 3 * scale);
-      ctx.strokeStyle = cfg.accent || '#D4AF37';
-      ctx.stroke();
-      ctx.restore();
+    // Ornate Double-Frame Ceremonial Arch Card
+    rr(ctx, padX, cardY, cardW, cardH, 40 * s);
+    ctx.fillStyle = isLight ? `rgba(255,253,248,${op})` : `rgba(11,22,20,${op})`;
+    ctx.fill();
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+    rr(ctx, padX + 18 * s, cardY + 18 * s, cardW - 36 * s, cardH - 36 * s, 28 * s);
+    ctx.lineWidth = 1.5 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    const fg = isLight ? '#1c1917' : '#ffffff';
+    const subCol = isLight ? '#57534e' : '#d6d3d1';
+    const cx = W / 2;
+    let y = cardY + Math.round(cardH * 0.11);
+
+    // Circular Ornate Monogram Emblem
+    const mr = Math.round(46 * s);
+    ctx.beginPath();
+    ctx.arc(cx, y + mr, mr, 0, Math.PI * 2);
+    ctx.strokeStyle = acc;
+    ctx.lineWidth = 3 * s;
+    ctx.stroke();
+    ctx.font = `700 ${Math.round(30 * s)}px "Instrument Serif", Georgia, serif`;
+    ctx.fillStyle = acc;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cfg.monogram || '♡', cx, y + mr + 2 * s);
+    y += mr * 2 + 26 * s;
+
+    ctx.font = `800 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = acc;
+    ctx.fillText((cfg.badge || 'UNDANGAN RESMI').toUpperCase(), cx, y);
+    y += 32 * s;
+
+    const hSz = Math.round((cfg.titleSize || 76) * s * (cfg.ratio === 'ppt' ? 0.82 : 1.05));
+    ctx.font = `700 ${hSz}px "Instrument Serif", Georgia, serif`;
+    ctx.fillStyle = fg;
+    ctx.textBaseline = 'top';
+    wrapLines(ctx, cfg.title, cardW - 100 * s).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, cx, y);
+      y += Math.round(hSz * 1.12);
+    });
+
+    // Ornamental divider line with center diamond
+    y += 14 * s;
+    ctx.strokeStyle = acc;
+    ctx.lineWidth = 2 * s;
+    ctx.beginPath();
+    ctx.moveTo(cx - 120 * s, y);
+    ctx.lineTo(cx + 120 * s, y);
+    ctx.stroke();
+    y += 28 * s;
+
+    // Structured Date / Time / Venue Strip parsed from subtitle
+    const parts = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean);
+    const boxH = Math.round(126 * s);
+    rr(ctx, padX + 54 * s, y, cardW - 108 * s, boxH, 18 * s);
+    ctx.fillStyle = isLight ? 'rgba(180,83,9,0.06)' : 'rgba(255,255,255,0.06)';
+    ctx.fill();
+    ctx.strokeStyle = acc;
+    ctx.lineWidth = 1.5 * s;
+    ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(25 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = fg;
+    ctx.fillText(parts[0] || 'Minggu, 25 Mei 2027', cx, y + boxH * 0.3);
+    ctx.font = `600 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = subCol;
+    ctx.fillText((parts.slice(1).join('  •  ') || '09.00 WIB • Gedung Serbaguna').slice(0, 58), cx, y + boxH * 0.7);
+
+    // Warm Formal Blessing Quote on tall Story / A4 Invitation Cards
+    if (H >= 1300) {
+      ctx.font = `italic 500 ${Math.round(23 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = subCol;
+      ctx.textBaseline = 'top';
+      wrapLines(
+        ctx,
+        'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir untuk memberikan doa restu.',
+        cardW - 140 * s
+      ).slice(0, 3).forEach((ln, idx) => {
+        ctx.fillText(ln, cx, y + boxH + 44 * s + idx * 34 * s);
+      });
     }
 
-    const fg = isLight ? '#0f172a' : '#ffffff';
-    const subCol = isLight ? '#334155' : '#e2e8f0';
-    const accent = cfg.accent || '#D4AF37';
-    const cx = W / 2;
-    let curY = cardY + Math.round(cardH * 0.14);
+    // Bottom RSVP Button + Family Name
+    const ctaH = Math.round(66 * s), ctaW = Math.min(cardW - 120 * s, 600 * s);
+    const ctaY = cardY + cardH - ctaH - 68 * s;
+    rr(ctx, cx - ctaW / 2, ctaY, ctaW, ctaH, 999);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.font = `800 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = contrastOn(acc);
+    ctx.fillText(cfg.cta.slice(0, 40), cx, ctaY + ctaH / 2 + 1);
 
-    // 3. Optional Uploaded Buyer Logo!
-    if (cfg.logoDataUrl) {
-      const logoImg = await loadImg(cfg.logoDataUrl);
+    ctx.font = `700 ${Math.round(19 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = subCol;
+    ctx.fillText(cfg.brand, cx, cardY + cardH - 34 * s);
+  }
+
+  // ==================== ARCHETYPE 5: COMMERCIAL PRICELIST / MENU CARD ====================
+  function drawMenuPricelist(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#B45309';
+    const isLight = Boolean(cfg.light);
+    const padX = Math.round(W * 0.08);
+    const cardW = W - padX * 2;
+    const cardH = Math.round(H * (cfg.ratio === 'story' ? 0.72 : cfg.ratio === 'ppt' ? 0.82 : 0.8));
+    const cardY = Math.round((H - cardH) / 2);
+    const op = typeof cfg.glassOpacity === 'number' ? Math.max(0.82, cfg.glassOpacity) : 0.9;
+
+    rr(ctx, padX, cardY, cardW, cardH, 32 * s);
+    ctx.fillStyle = isLight ? `rgba(255,253,249,${op})` : `rgba(14,18,30,${op})`;
+    ctx.fill();
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    const fg = isLight ? '#1c1917' : '#ffffff';
+    const subCol = isLight ? '#57534e' : '#cbd5e1';
+    const ix = padX + 48 * s, iw = cardW - 96 * s;
+    let y = cardY + 38 * s;
+
+    y += drawBadge(ctx, cfg.badge, W / 2, y, acc, s * 0.9) + 18 * s;
+    const hSz = Math.round((cfg.titleSize || 64) * s * (cfg.ratio === 'ppt' ? 0.72 : 0.86));
+    ctx.font = fontSpec(cfg.font || 'serif', hSz, '900');
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    wrapLines(ctx, cfg.title, iw).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, W / 2, y);
+      y += Math.round(hSz * 1.08);
+    });
+    y += 22 * s;
+
+    // Parse Itemized Menu / Pricelist Rows from `sub` (`Item A | Rp 18.000 • Item B | Rp 22.000`)
+    const rawItems = String(cfg.sub || '').split(/[•\n]/).map((x) => x.trim()).filter(Boolean);
+    const parsedRows = rawItems.map((row) => {
+      const sp = row.split('|');
+      return { name: (sp[0] || row).trim(), price: (sp[1] || 'Tersedia').trim() };
+    }).slice(0, cfg.ratio === 'ppt' ? 3 : 4);
+
+    const rowH = Math.min(92 * s, Math.max(60 * s, (cardY + cardH - y - 165 * s) / Math.max(1, parsedRows.length)));
+    parsedRows.forEach((row) => {
+      rr(ctx, ix, y, iw, rowH - 12 * s, 14 * s);
+      ctx.fillStyle = isLight ? 'rgba(15,23,42,0.04)' : 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.font = `800 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.name.slice(0, 34), ix + 22 * s, y + (rowH - 12 * s) / 2);
+      ctx.font = `800 ${Math.round(24 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = acc;
+      ctx.textAlign = 'right';
+      ctx.fillText(row.price.slice(0, 18), ix + iw - 22 * s, y + (rowH - 12 * s) / 2);
+      y += rowH;
+    });
+
+    // Bottom Order CTA & Brand
+    const ctaH = Math.round(68 * s);
+    const ctaY = cardY + cardH - ctaH - 56 * s;
+    rr(ctx, ix, ctaY, iw, ctaH, 16 * s);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.font = `800 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = contrastOn(acc);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cfg.cta.slice(0, 42), W / 2, ctaY + ctaH / 2 + 1);
+    ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = subCol;
+    ctx.fillText(cfg.brand, W / 2, cardY + cardH - 26 * s);
+  }
+
+  // ==================== ARCHETYPE 6: ESPORTS BROADCAST HUD ====================
+  function drawEsportsHud(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#EF4444';
+    const padX = Math.round(W * 0.08);
+    const cardW = W - padX * 2;
+    const cardH = Math.round(H * (cfg.ratio === 'story' ? 0.66 : cfg.ratio === 'ppt' ? 0.8 : 0.72));
+    const cardY = Math.round((H - cardH) / 2);
+
+    rr(ctx, padX, cardY, cardW, cardH, 24 * s);
+    ctx.fillStyle = 'rgba(10,14,26,0.88)';
+    ctx.fill();
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    // Tactical Yellow Corner HUD Brackets
+    const br = 36 * s;
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 6 * s;
+    [
+      [padX - 8 * s, cardY - 8 * s, br, br],
+      [padX + cardW + 8 * s, cardY - 8 * s, -br, br],
+      [padX - 8 * s, cardY + cardH + 8 * s, br, -br],
+      [padX + cardW + 8 * s, cardY + cardH + 8 * s, -br, -br],
+    ].forEach(([bx, by, dx, dy]) => {
+      ctx.beginPath();
+      ctx.moveTo(bx + dx, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by + dy);
+      ctx.stroke();
+    });
+
+    let y = cardY + 42 * s;
+    y += drawBadge(ctx, cfg.badge, W / 2, y, acc, s) + 26 * s;
+    const hSz = Math.round((cfg.titleSize || 74) * s * (cfg.ratio === 'ppt' ? 0.8 : 0.95));
+    ctx.font = `900 ${hSz}px "Plus Jakarta Sans", Impact, sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    wrapLines(ctx, cfg.title.toUpperCase(), cardW - 80 * s).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, W / 2, y);
+      y += Math.round(hSz * 1.08);
+    });
+    y += 28 * s;
+
+    // 3-Tile Esports HUD Scoreboard (`PRIZE POOL | SLOT | REG FEE`)
+    const vals = String(cfg.sub || 'Rp 3.000.000 | 32 SLOT TIM | Rp 25.000/TIM').split(/[|•]/).map((x) => x.trim());
+    const tiles = [
+      ['TOTAL PRIZE POOL', vals[0] || 'Rp 3.000.000', '#FACC15'],
+      ['KUOTA SLOT', vals[1] || '32 TIM', '#38BDF8'],
+      ['BIAYA DAFTAR', vals[2] || 'Rp 25.000', '#34D399'],
+    ];
+    const ix = padX + 42 * s, iw = cardW - 84 * s, tgap = 16 * s, tw = (iw - tgap * 2) / 3, th = 112 * s;
+    tiles.forEach(([lbl, val, col], i) => {
+      const tx = ix + i * (tw + tgap);
+      rr(ctx, tx, y, tw, th, 14 * s);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2 * s;
+      ctx.stroke();
+      ctx.font = `800 ${Math.round(14 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(lbl, tx + tw / 2, y + 20 * s);
+      ctx.font = `900 ${Math.round(25 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = col;
+      ctx.fillText(val.slice(0, 14), tx + tw / 2, y + 58 * s);
+    });
+
+    const ctaH = Math.round(74 * s), ctaY = cardY + cardH - ctaH - 60 * s;
+    rr(ctx, ix, ctaY, iw, ctaH, 16 * s);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.font = `900 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cfg.cta.slice(0, 40), W / 2, ctaY + ctaH / 2 + 1);
+    ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(cfg.brand, W / 2, cardY + cardH - 26 * s);
+  }
+
+  // ==================== ARCHETYPE 7: SHOPEE / TIKTOK SHOP PRODUCT FRAME ====================
+  function drawCommerceFrame(ctx, W, H, cfg, s, logoImg) {
+    const acc = cfg.accent || '#F97316';
+    // Top Official Promo Header Ribbon
+    const topH = Math.round(H * 0.14);
+    ctx.fillStyle = acc;
+    ctx.fillRect(0, 0, W, topH);
+    ctx.font = `900 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = contrastOn(acc);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((cfg.badge || 'OFFICIAL STORE • GRATIS ONGKIR').toUpperCase(), W / 2, topH / 2);
+
+    // Center Product Photo Showcase Window (buyer's uploaded photo/logo drops cleanly inside!)
+    const padX = Math.round(W * 0.08);
+    const winY = topH + 34 * s;
+    const winW = W - padX * 2;
+    const winH = Math.round(H * (cfg.ratio === 'story' ? 0.44 : cfg.ratio === 'ppt' ? 0.52 : 0.46));
+    rr(ctx, padX, winY, winW, winH, 28 * s);
+    ctx.fillStyle = 'rgba(255,255,255,0.93)';
+    ctx.fill();
+    ctx.lineWidth = 6 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    if (logoImg) {
+      ctx.save();
+      rr(ctx, padX + 10 * s, winY + 10 * s, winW - 20 * s, winH - 20 * s, 22 * s);
+      ctx.clip();
+      drawCoverBg(ctx, logoImg, winW, winH, true);
+      ctx.restore();
+    } else {
+      ctx.font = `900 ${Math.round(62 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const lines = wrapLines(ctx, cfg.title, winW - 80 * s).slice(0, 2);
+      lines.forEach((ln, i) => ctx.fillText(ln, W / 2, winY + winH * 0.4 + i * 68 * s));
+      ctx.font = `600 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#475569';
+      ctx.fillText('[Upload Foto Produkmu di Tombol Logo Kiri]', W / 2, winY + winH * 0.78);
+    }
+
+    // Floating Circular Red/Yellow Promo Burst Sticker Top-Right
+    const sr = Math.round(78 * s);
+    const sx = W - padX - 24 * s, sy = winY + 26 * s;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fillStyle = '#DC2626';
+    ctx.fill();
+    ctx.lineWidth = 5 * s;
+    ctx.strokeStyle = '#FACC15';
+    ctx.stroke();
+    ctx.font = `900 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#FACC15';
+    ctx.fillText('HOT', sx, sy - 20 * s);
+    ctx.font = `900 ${Math.round(30 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('PROMO!', sx, sy + 14 * s);
+
+    // Bottom High-Conversion Marketplace Price & CTA Dock
+    const dockY = winY + winH + 28 * s;
+    const dockH = H - dockY - 36 * s;
+    rr(ctx, padX, dockY, winW, dockH, 24 * s);
+    ctx.fillStyle = 'rgba(15,23,42,0.92)';
+    ctx.fill();
+    ctx.font = `600 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#e2e8f0';
+    wrapLines(ctx, cfg.sub, winW - 60 * s).slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, W / 2, dockY + 42 * s + i * 32 * s);
+    });
+    const ctaH = Math.round(68 * s);
+    rr(ctx, padX + 40 * s, dockY + dockH - ctaH - 44 * s, winW - 80 * s, ctaH, 16 * s);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.font = `900 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = contrastOn(acc);
+    ctx.fillText(cfg.cta.slice(0, 38), W / 2, dockY + dockH - ctaH / 2 - 44 * s);
+    ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(cfg.brand, W / 2, dockY + dockH - 20 * s);
+  }
+
+  // ==================== ARCHETYPE 8: HIGH-CTR YOUTUBE THUMBNAIL / REELS COVER ====================
+  function drawThumbnailCreator(ctx, W, H, cfg, s, logoImg) {
+    const acc = cfg.accent || '#A3E635';
+    // Dark dramatic side vignette for ultra-high CTR readability
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, 'rgba(9,11,22,0.94)');
+    grad.addColorStop(0.62, 'rgba(9,11,22,0.78)');
+    grad.addColorStop(1, 'rgba(9,11,22,0.38)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const isWide = W >= H;
+    const lx = 58 * s;
+    const maxW = isWide ? W * 0.56 : W - 116 * s;
+    let y = isWide ? H * 0.14 : H * 0.2;
+
+    // Top Viral Pill
+    ctx.font = `900 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+    const bTxt = (cfg.badge || 'TRENDING #1').toUpperCase();
+    const bw = ctx.measureText(bTxt).width + 38 * s;
+    rr(ctx, lx, y, bw, 46 * s, 10 * s);
+    ctx.fillStyle = '#EF4444';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bTxt, lx + 18 * s, y + 23 * s);
+    y += 72 * s;
+
+    // Massive High-CTR Impact Headline with Highlighted Last Line!
+    const hSz = Math.round((cfg.titleSize || 80) * s * (isWide ? 0.92 : 1.0));
+    ctx.font = `900 ${hSz}px "Plus Jakarta Sans", Impact, sans-serif`;
+    ctx.textBaseline = 'top';
+    const lines = wrapLines(ctx, cfg.title.toUpperCase(), maxW).slice(0, 3);
+    lines.forEach((ln, idx) => {
+      if (idx === lines.length - 1) {
+        const lw = ctx.measureText(ln).width + 26 * s;
+        rr(ctx, lx - 10 * s, y - 4 * s, lw, hSz * 1.12, 12 * s);
+        ctx.fillStyle = acc;
+        ctx.fill();
+        ctx.fillStyle = contrastOn(acc);
+      } else {
+        ctx.fillStyle = '#ffffff';
+      }
+      ctx.fillText(ln, lx, y);
+      y += Math.round(hSz * 1.18);
+    });
+
+    y += 18 * s;
+    ctx.font = `700 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#e2e8f0';
+    wrapLines(ctx, cfg.sub, maxW).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, lx, y);
+      y += 36 * s;
+    });
+
+    // Right-Side Creator Cutout / Photo Frame on Widescreen
+    if (isWide) {
+      const fx = W * 0.65, fy = H * 0.14, fw = W * 0.3, fh = H * 0.72;
+      rr(ctx, fx, fy, fw, fh, 26 * s);
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.fill();
+      ctx.lineWidth = 5 * s;
+      ctx.strokeStyle = acc;
+      ctx.stroke();
       if (logoImg) {
-        const lh = Math.round(78 * scale);
-        const lw = Math.min(Math.round(220 * scale), Math.round((logoImg.width / logoImg.height) * lh));
         ctx.save();
-        drawRoundedRect(ctx, cx - lw / 2, curY - lh * 0.45, lw, lh, 12 * scale);
+        rr(ctx, fx + 6 * s, fy + 6 * s, fw - 12 * s, fh - 12 * s, 20 * s);
         ctx.clip();
-        ctx.drawImage(logoImg, cx - lw / 2, curY - lh * 0.45, lw, lh);
+        ctx.drawImage(logoImg, fx + 6 * s, fy + 6 * s, fw - 12 * s, fh - 12 * s);
         ctx.restore();
-        curY += Math.round(66 * scale);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = acc;
+        ctx.fillText('UPLOAD FOTO', fx + fw / 2, fy + fh / 2 - 16 * s);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('KREATOR / PRODUK', fx + fw / 2, fy + fh / 2 + 18 * s);
       }
     }
 
-    // 4. Badge Pill
-    if (cfg.badge) {
-      const bSize = Math.round(22 * scale);
-      ctx.font = `800 ${bSize}px "Plus Jakarta Sans", sans-serif`;
-      const bTxt = cfg.badge.toUpperCase().slice(0, 44);
-      const bw = ctx.measureText(bTxt).width + Math.round(44 * scale);
-      const bh = Math.round(44 * scale);
-      drawRoundedRect(ctx, cx - bw / 2, curY, bw, bh, bh / 2);
-      ctx.fillStyle = accent;
+    // Bottom Brand / Duration Pill
+    ctx.textAlign = 'left';
+    ctx.font = `800 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = acc;
+    ctx.fillText(`${cfg.cta}   •   ${cfg.brand}`, lx, H - 56 * s);
+  }
+
+  // ==================== ARCHETYPE 9: 2-COLUMN EXECUTIVE SLIDE / PROPOSAL / WEBINAR ====================
+  function drawProposalDeck(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#4F46E5';
+    const isLight = Boolean(cfg.light);
+    const m = Math.round(48 * s);
+    const op = typeof cfg.glassOpacity === 'number' ? Math.max(0.84, cfg.glassOpacity) : 0.92;
+    rr(ctx, m, m, W - m * 2, H - m * 2, 28 * s);
+    ctx.fillStyle = isLight ? `rgba(255,255,255,${op})` : `rgba(12,17,33,${op})`;
+    ctx.fill();
+    ctx.lineWidth = 3 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    const fg = isLight ? '#0f172a' : '#ffffff';
+    const subCol = isLight ? '#475569' : '#cbd5e1';
+    const pad = m + 46 * s, cw = W - pad * 2;
+    const isWide = W >= H;
+    const points = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+
+    if (isWide) {
+      // TRUE 2-COLUMN 16:9 EXECUTIVE PRESENTATION SLIDE!
+      const lw = cw * 0.48;
+      let y = m + 56 * s;
+      ctx.font = `800 ${Math.round(18 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = acc;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'PRESENTATION DECK').toUpperCase(), pad, y);
+      y += 34 * s;
+      const hSz = Math.round((cfg.titleSize || 60) * s * 0.78);
+      ctx.font = fontSpec(cfg.font || 'clean', hSz, '800');
+      ctx.fillStyle = fg;
+      wrapLines(ctx, cfg.title, lw).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.12);
+      });
+      rr(ctx, pad, y + 14 * s, 96 * s, 6 * s, 3);
+      ctx.fillStyle = acc;
       ctx.fill();
-      ctx.fillStyle = ['#FACC15', '#EAB308', '#D4AF37', '#A3E635', '#F59E0B'].includes(accent.toUpperCase()) ? '#0f172a' : '#ffffff';
+      ctx.font = `700 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = subCol;
+      ctx.fillText(cfg.cta.slice(0, 42), pad, H - m - 96 * s);
+      ctx.font = `700 ${Math.round(17 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillText(`${cfg.brand}   |   SLIDE 01 / 05`, pad, H - m - 54 * s);
+
+      // Right Column: 3 Numbered Structured Data Cards
+      const rx = pad + lw + 36 * s, rw = cw - lw - 36 * s;
+      let ry = m + 58 * s;
+      const ch = (H - m * 2 - 140 * s) / 3;
+      (points.length ? points : ['Poin Strategis Pertama', 'Data & Pencapaian Utama', 'Rekomendasi Implementasi']).forEach((pt, i) => {
+        rr(ctx, rx, ry, rw, ch - 14 * s, 16 * s);
+        ctx.fillStyle = isLight ? '#F8FAFC' : 'rgba(255,255,255,0.06)';
+        ctx.fill();
+        ctx.strokeStyle = acc;
+        ctx.lineWidth = 2 * s;
+        ctx.stroke();
+        ctx.font = `900 ${Math.round(28 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = acc;
+        ctx.fillText(`0${i + 1}`, rx + 20 * s, ry + 18 * s);
+        ctx.font = `700 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = fg;
+        wrapLines(ctx, pt, rw - 92 * s).slice(0, 2).forEach((ln, li) => {
+          ctx.fillText(ln, rx + 76 * s, ry + 18 * s + li * 27 * s);
+        });
+        ry += ch;
+      });
+    } else {
+      // Vertical Editorial Poster / Story Deck Layout
+      let y = m + 48 * s;
+      y += drawBadge(ctx, cfg.badge, W / 2, y, acc, s) + 26 * s;
+      const hSz = Math.round((cfg.titleSize || 66) * s * 0.9);
+      ctx.font = fontSpec(cfg.font || 'clean', hSz, '800');
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      wrapLines(ctx, cfg.title, cw).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, W / 2, y);
+        y += Math.round(hSz * 1.12);
+      });
+      y += 28 * s;
+      const ch = Math.min(115 * s, (H - m - y - 180 * s) / Math.max(1, points.length || 3));
+      (points.length ? points : ['Highlight Utama Acara', 'Jadwal & Benefit Lengkap', 'Info Pendaftaran Resmi']).forEach((pt, i) => {
+        rr(ctx, pad, y, cw, ch - 14 * s, 16 * s);
+        ctx.fillStyle = isLight ? '#F8FAFC' : 'rgba(255,255,255,0.07)';
+        ctx.fill();
+        ctx.strokeStyle = acc;
+        ctx.lineWidth = 2 * s;
+        ctx.stroke();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = `900 ${Math.round(26 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = acc;
+        ctx.fillText(`0${i + 1}`, pad + 22 * s, y + (ch - 14 * s) / 2);
+        ctx.font = `700 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = fg;
+        ctx.fillText(pt.slice(0, 46), pad + 78 * s, y + (ch - 14 * s) / 2);
+        y += ch;
+      });
+      const ctaH = 68 * s, ctaY = H - m - ctaH - 64 * s;
+      rr(ctx, pad, ctaY, cw, ctaH, 16 * s);
+      ctx.fillStyle = acc;
+      ctx.fill();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(bTxt, cx, curY + bh / 2 + 1);
-      curY += bh + Math.round(34 * scale);
+      ctx.font = `800 ${Math.round(24 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
+      ctx.fillText(cfg.cta.slice(0, 42), W / 2, ctaY + ctaH / 2);
+      ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = subCol;
+      ctx.fillText(cfg.brand, W / 2, H - m - 28 * s);
+    }
+  }
+
+  // ==================== ARCHETYPE 10: SULTAN ALL-ACCESS BUNDLE ====================
+  function drawSultanBundle(ctx, W, H, cfg, s) {
+    const acc = cfg.accent || '#F59E0B';
+    const padX = Math.round(W * 0.08), cardW = W - padX * 2;
+    const cardH = Math.round(H * (cfg.ratio === 'story' ? 0.68 : 0.78));
+    const cardY = Math.round((H - cardH) / 2);
+    rr(ctx, padX, cardY, cardW, cardH, 32 * s);
+    ctx.fillStyle = 'rgba(10,14,28,0.9)';
+    ctx.fill();
+    ctx.lineWidth = 4 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    let y = cardY + 38 * s;
+    y += drawBadge(ctx, cfg.badge, W / 2, y, acc, s) + 22 * s;
+    const hSz = Math.round((cfg.titleSize || 66) * s * (cfg.ratio === 'ppt' ? 0.76 : 0.92));
+    ctx.font = `900 ${hSz}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    wrapLines(ctx, cfg.title, cardW - 80 * s).slice(0, 2).forEach((ln) => {
+      ctx.fillText(ln, W / 2, y);
+      y += Math.round(hSz * 1.1);
+    });
+    y += 24 * s;
+
+    // 2x2 Category Showcase Grid
+    const feats = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean).slice(0, 4);
+    const ix = padX + 42 * s, iw = cardW - 84 * s, gap = 16 * s, fw = (iw - gap) / 2, fh = 76 * s;
+    (feats.length ? feats : ['17 Event Indonesia', 'Undangan & UMKM', 'CV ATS & Worksheet', '4 Website + Auto Update']).forEach((ft, i) => {
+      const fx = ix + (i % 2) * (fw + gap), fy = y + Math.floor(i / 2) * (fh + gap);
+      rr(ctx, fx, fy, fw, fh, 14 * s);
+      ctx.fillStyle = 'rgba(245,158,11,0.12)';
+      ctx.fill();
+      ctx.strokeStyle = acc;
+      ctx.lineWidth = 2 * s;
+      ctx.stroke();
+      ctx.font = `800 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`✓ ${ft.slice(0, 24)}`, fx + fw / 2, fy + fh / 2);
+    });
+
+    const ctaH = 74 * s, ctaY = cardY + cardH - ctaH - 58 * s;
+    rr(ctx, ix, ctaY, iw, ctaH, 18 * s);
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.font = `900 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(cfg.cta.slice(0, 38), W / 2, ctaY + ctaH / 2 + 1);
+    ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(cfg.brand, W / 2, cardY + cardH - 26 * s);
+  }
+
+  // ==================== ARCHETYPE 11: FORMAT-ADAPTIVE EVENT EDITORIAL (1:1, 9:16 STORY, A4 POSTER, 16:9 PPT) ====================
+  function drawEditorialEvent(ctx, W, H, cfg, s, logoImg) {
+    const ratio = cfg.ratio || 'feed';
+    // Slide PPT 16:9 gets true 2-column executive presentation layout!
+    if (ratio === 'ppt') {
+      return drawProposalDeck(ctx, W, H, cfg, s);
     }
 
-    // 5. Main Headline (Editable + Live Font Size)
-    const hSize = Math.round((cfg.titleSize || 74) * scale * (cfg.ratio === 'ppt' ? 0.85 : 1));
+    const op = typeof cfg.glassOpacity === 'number' ? cfg.glassOpacity : 0.78;
+    const isLight = Boolean(cfg.light);
+    const acc = cfg.accent || '#D4AF37';
+    const fg = isLight ? '#0f172a' : '#ffffff';
+    const subCol = isLight ? '#334155' : '#e2e8f0';
+    const cx = W / 2;
+
+    if (ratio === 'story') {
+      // TRUE IG STORY / TIKTOK 9:16 FULL-HEIGHT STORYTELLING LAYOUT (respects top 14% & bottom 16% HUD safe zones!)
+      const padX = Math.round(W * 0.08), cardW = W - padX * 2;
+      const topSafe = Math.round(H * 0.14);
+      const cardH = Math.round(H * 0.66);
+
+      if (op > 0.02) {
+        rr(ctx, padX, topSafe, cardW, cardH, 38 * s);
+        ctx.fillStyle = isLight ? `rgba(255,255,255,${op})` : `rgba(10,16,34,${op})`;
+        ctx.fill();
+        ctx.lineWidth = 4 * s;
+        ctx.strokeStyle = acc;
+        ctx.stroke();
+      }
+      let y = topSafe + 68 * s;
+      if (logoImg) {
+        const lh = 86 * s, lw = Math.min(220 * s, (logoImg.width / logoImg.height) * lh);
+        ctx.drawImage(logoImg, cx - lw / 2, y, lw, lh);
+        y += lh + 32 * s;
+      }
+      y += drawBadge(ctx, cfg.badge, cx, y, acc, s) + 40 * s;
+      const hSz = Math.round((cfg.titleSize || 76) * s * 1.08);
+      ctx.font = fontSpec(cfg.font || 'serif', hSz, '800');
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      wrapLines(ctx, cfg.title, cardW - 88 * s).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, cx, y);
+        y += Math.round(hSz * 1.12);
+      });
+      rr(ctx, cx - 72 * s, y + 18 * s, 144 * s, 6 * s, 3);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      y += 52 * s;
+
+      // Story Bullet Highlight Pills
+      const pts = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+      pts.forEach((pt) => {
+        rr(ctx, padX + 54 * s, y, cardW - 108 * s, 72 * s, 18 * s);
+        ctx.fillStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.08)';
+        ctx.fill();
+        ctx.font = `700 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = fg;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`✦  ${pt.slice(0, 36)}`, cx, y + 36 * s);
+        y += 92 * s;
+      });
+
+      // Authentic Bottom IG Story / TikTok Link Sticker CTA inside bottom safe-zone!
+      const stY = topSafe + cardH - 134 * s;
+      rr(ctx, padX + 64 * s, stY, cardW - 128 * s, 82 * s, 41 * s);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      ctx.font = `900 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🔗 ${cfg.cta.slice(0, 34)}`, cx, stY + 41 * s);
+      ctx.font = `700 ${Math.round(22 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = subCol;
+      ctx.fillText(cfg.brand, cx, topSafe + cardH - 26 * s);
+      return;
+    }
+
+    // Standard IG Feed (1:1) & Poster A4 (3:4) Editorial Layout
+    const padX = Math.round(W * 0.09);
+    const cardW = W - padX * 2;
+    const cardH = Math.round(H * (ratio === 'poster' ? 0.74 : 0.62));
+    const cardY = Math.round((H - cardH) / 2);
+
+    if (op > 0.02) {
+      rr(ctx, padX, cardY, cardW, cardH, 34 * s);
+      ctx.fillStyle = isLight ? `rgba(255,255,255,${op})` : `rgba(10,16,34,${op})`;
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, 3 * s);
+      ctx.strokeStyle = acc;
+      ctx.stroke();
+    }
+
+    let curY = cardY + Math.round(cardH * 0.11);
+    if (logoImg) {
+      const lh = Math.round(76 * s);
+      const lw = Math.min(Math.round(220 * s), Math.round((logoImg.width / logoImg.height) * lh));
+      ctx.drawImage(logoImg, cx - lw / 2, curY, lw, lh);
+      curY += lh + 24 * s;
+    }
+    curY += drawBadge(ctx, cfg.badge, cx, curY, acc, s) + 32 * s;
+
+    const hSize = Math.round((cfg.titleSize || 74) * s);
     ctx.font = fontSpec(cfg.font || 'serif', hSize, '800');
     ctx.fillStyle = fg;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const hLines = wrapLines(ctx, cfg.title || 'JUDUL PROMO KAMU', cardW - Math.round(90 * scale)).slice(0, 3);
-    hLines.forEach((ln) => {
+    wrapLines(ctx, cfg.title, cardW - 88 * s).slice(0, 3).forEach((ln) => {
       ctx.fillText(ln, cx, curY);
       curY += Math.round(hSize * 1.12);
     });
-
-    // Accent bar
-    curY += Math.round(12 * scale);
-    drawRoundedRect(ctx, cx - Math.round(65 * scale), curY, Math.round(130 * scale), Math.round(6 * scale), 3);
-    ctx.fillStyle = accent;
+    rr(ctx, cx - 65 * s, curY + 12 * s, 130 * s, 6 * s, 3);
+    ctx.fillStyle = acc;
     ctx.fill();
-    curY += Math.round(28 * scale);
+    curY += 42 * s;
 
-    // 6. Subtitle
-    const sSize = Math.round(30 * scale * (cfg.ratio === 'ppt' ? 0.85 : 1));
+    const sSize = Math.round(29 * s);
     ctx.font = `500 ${sSize}px "Plus Jakarta Sans", sans-serif`;
     ctx.fillStyle = subCol;
-    const sLines = wrapLines(ctx, cfg.sub || '', cardW - Math.round(110 * scale)).slice(0, 3);
-    sLines.forEach((ln) => {
+    wrapLines(ctx, cfg.sub, cardW - 104 * s).slice(0, ratio === 'poster' ? 4 : 3).forEach((ln) => {
       ctx.fillText(ln, cx, curY);
       curY += Math.round(sSize * 1.38);
     });
 
-    // 7. CTA Pill at bottom of card
-    const ctaH = Math.round(74 * scale);
-    const ctaW = Math.min(cardW - Math.round(96 * scale), Math.round(720 * scale));
-    const ctaY = cardY + cardH - ctaH - Math.round(58 * scale);
+    const ctaH = Math.round(72 * s), ctaW = Math.min(cardW - 92 * s, 720 * s);
+    const ctaY = cardY + cardH - ctaH - 58 * s;
     if (cfg.cta) {
-      drawRoundedRect(ctx, cx - ctaW / 2, ctaY, ctaW, ctaH, Math.round(18 * scale));
-      ctx.fillStyle = accent;
+      rr(ctx, cx - ctaW / 2, ctaY, ctaW, ctaH, 18 * s);
+      ctx.fillStyle = acc;
       ctx.fill();
-      ctx.font = `800 ${Math.round(27 * scale)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = ['#FACC15', '#EAB308', '#D4AF37', '#A3E635', '#F59E0B'].includes(accent.toUpperCase()) ? '#0f172a' : '#ffffff';
+      ctx.font = `800 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
       ctx.textBaseline = 'middle';
       ctx.fillText(cfg.cta.slice(0, 42), cx, ctaY + ctaH / 2 + 1);
     }
-
-    // 8. Brand Handle Footer
     if (cfg.brand) {
-      ctx.font = `700 ${Math.round(21 * scale)}px "JetBrains Mono", monospace`;
+      ctx.font = `700 ${Math.round(21 * s)}px "JetBrains Mono", monospace`;
       ctx.fillStyle = subCol;
       ctx.textBaseline = 'middle';
-      ctx.fillText(cfg.brand, cx, cardY + cardH - Math.round(26 * scale));
+      ctx.fillText(cfg.brand, cx, cardY + cardH - 26 * s);
     }
+  }
 
-    // 9. Protective Preview Watermark (vanishes automatically once paid!)
+  async function renderToCanvas(canvas, cfg) {
+    const ratioObj = RATIOS[cfg.ratio || 'feed'] || RATIOS.feed;
+    canvas.width = ratioObj.w;
+    canvas.height = ratioObj.h;
+    const ctx = canvas.getContext('2d');
+    const W = ratioObj.w, H = ratioObj.h;
+    const s = Math.min(W, H) / 1080;
+
+    const [bgImg, logoImg] = await Promise.all([loadImg(cfg.artwork), loadImg(cfg.logoDataUrl)]);
+    drawCoverBg(ctx, bgImg, W, H, Boolean(cfg.light));
+
+    const def = DEFAULTS[cfg.sku] || {};
+    const merged = { ...def, ...cfg };
+    const arch = merged.archetype || 'editorial_event';
+
+    if (arch === 'worksheet') drawWorksheet(ctx, W, H, merged, s);
+    else if (arch === 'cv_ats') drawCvAts(ctx, W, H, merged, s);
+    else if (arch === 'budget_planner') drawBudgetPlanner(ctx, W, H, merged, s);
+    else if (arch === 'wedding_invite') drawWeddingInvite(ctx, W, H, merged, s);
+    else if (arch === 'menu_pricelist') drawMenuPricelist(ctx, W, H, merged, s);
+    else if (arch === 'esports_hud') drawEsportsHud(ctx, W, H, merged, s);
+    else if (arch === 'commerce_frame') drawCommerceFrame(ctx, W, H, merged, s, logoImg);
+    else if (arch === 'thumbnail_creator') drawThumbnailCreator(ctx, W, H, merged, s, logoImg);
+    else if (arch === 'proposal_deck') drawProposalDeck(ctx, W, H, merged, s);
+    else if (arch === 'sultan_bundle') drawSultanBundle(ctx, W, H, merged, s);
+    else drawEditorialEvent(ctx, W, H, merged, s, logoImg);
+
+    // Protective Preview Watermark (vanishes automatically for Free Starter & paid orders!)
     if (!cfg.unlocked) {
       ctx.save();
       ctx.translate(W / 2, H / 2);
       ctx.rotate(-0.42);
-      ctx.font = `800 ${Math.round(48 * scale)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = isLight ? 'rgba(15,23,42,0.11)' : 'rgba(255,255,255,0.13)';
+      ctx.font = `800 ${Math.round(44 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = cfg.light ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.12)';
       ctx.textAlign = 'center';
-      ctx.fillText('KAZEPLAY STUDIO PREVIEW', 0, -Math.round(150 * scale));
-      ctx.fillText('KAZEPLAY STUDIO PREVIEW', 0, Math.round(180 * scale));
+      ctx.fillText('KAZEPLAY STUDIO PREVIEW', 0, -Math.round(160 * s));
+      ctx.fillText('KAZEPLAY STUDIO PREVIEW', 0, Math.round(180 * s));
       ctx.restore();
     }
   }
 
-  // Generate real deployable single-file HTML for the 3 Website Templates using the buyer's live edits!
   function buildEditableWebsiteHTML(sku, wcfg) {
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const name = esc(wcfg.siteName || 'Kedai Kopi Nusantara');
@@ -228,14 +1532,18 @@ window.KazeStudio = (function () {
       { n: esc(wcfg.item2 || 'Paket Favorit B'), p: esc(wcfg.price2 || 'Rp 24.000') },
       { n: esc(wcfg.item3 || 'Paket Komplit Hemat'), p: esc(wcfg.price3 || 'Rp 35.000') },
     ];
+    if (sku === 'PACK_WEB_LINK_BIO') {
+      return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name}</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;background:linear-gradient(160deg,#0f172a,${acc});color:#fff;min-height:100vh;padding:34px 16px;text-align:center}.wrap{max-width:440px;margin:0 auto}.av{width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900;margin:0 auto 12px;border:2px solid rgba(255,255,255,.35)}h1{font-size:24px;margin-bottom:6px}p{font-size:14px;opacity:.9;margin-bottom:22px}.lnk{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.24);color:#fff;text-decoration:none;padding:15px 18px;border-radius:14px;margin-bottom:12px;font-weight:800}</style></head>
+<body><div class="wrap"><div class="av">${name.charAt(0).toUpperCase()}</div><h1>${name}</h1><p>${tag}</p>${items.map((it) => `<a class="lnk" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', info ' + it.n)}" target="_blank"><span>${it.n}</span><span style="opacity:.85;font-size:13px;">${it.p} ↗</span></a>`).join('')}</div></body></html>`;
+    }
     const dark = sku === 'PACK_WEB_ESPORTS_HUB';
     const bg = dark ? '#09090b' : '#faf9f6';
     const card = dark ? '#18181b' : '#ffffff';
     const fg = dark ? '#ffffff' : '#0f172a';
     const mut = dark ? '#a1a1aa' : '#475569';
     const bdr = dark ? '#27272a' : '#e2e8f0';
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${name}</title>
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name}</title>
 <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,sans-serif;background:${bg};color:${fg};line-height:1.55}.wrap{max-width:920px;margin:0 auto;padding:28px 18px 70px}.hero{background:${acc};color:#fff;border-radius:22px;padding:34px 26px;margin-bottom:22px}.hero h1{font-size:32px;line-height:1.15;margin-bottom:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.card{background:${card};border:1px solid ${bdr};border-radius:16px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.price{font-size:20px;font-weight:800;color:${acc}}.btn{display:inline-block;background:${acc};color:#fff;text-decoration:none;font-weight:800;padding:11px 16px;border-radius:10px;text-align:center}</style></head>
 <body><div class="wrap"><div class="hero"><div style="font-size:11px;font-weight:800;letter-spacing:1px;opacity:.9;margin-bottom:6px;">OFFICIAL WEBSITE • INSTANT WHATSAPP</div><h1>${name}</h1><p style="opacity:.92;margin-bottom:16px;">${tag}</p><a class="btn" style="background:#fff;color:${acc};" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya tertarik info & pemesanan!')}" target="_blank">Hubungi via WhatsApp ↗</a></div>
 <div class="grid">${items.map((it) => `<div class="card"><div><h3 style="margin-bottom:4px;">${it.n}</h3><p style="font-size:13px;color:${mut};">Siap pesan langsung tanpa antre.</p></div><div><div class="price" style="margin-bottom:10px;">${it.p}</div><a class="btn" style="display:block;" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya mau pesan ' + it.n)}" target="_blank">Pesan via WA</a></div></div>`).join('')}</div></div></body></html>`;

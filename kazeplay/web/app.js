@@ -169,9 +169,24 @@ function renderProducts() {
   const grid = document.getElementById('productGrid');
   if (!prods.length) { grid.innerHTML = '<div class="card-box">Tidak ada desain yang cocok dengan pencarianmu.</div>'; return; }
 
+  const ARCH_LABELS = {
+    worksheet: '📄 Worksheet A4',
+    cv_ats: '📋 CV ATS HRD',
+    budget_planner: '💰 Budget Planner',
+    wedding_invite: '💍 Undangan Digital',
+    menu_pricelist: '☕ Pricelist & Menu',
+    esports_hud: '🎮 Esports HUD',
+    commerce_frame: '🛒 Bingkai Shopee/Live',
+    thumbnail_creator: '🎬 Thumbnail 16:9',
+    proposal_deck: '📊 Slide PPT / Deck',
+    sultan_bundle: '🔥 37-in-1 Sultan',
+    editorial_event: '🎨 HD Event Studio',
+  };
+
   grid.innerHTML = prods.map((p) => {
     const isWeb = p.category === 'WEBSITE_TEMPLATE';
-    const def = window.KazeStudio.DEFAULTS[p.sku] || { badge: 'STUDIO TEMPLATE', title: p.name.split('—')[0], sub: p.format_label };
+    const def = window.KazeStudio.DEFAULTS[p.sku] || { archetype: 'editorial_event', badge: p.format_label.slice(0, 30), title: p.name.split('—')[0], sub: p.description };
+    const archTag = isWeb ? '💻 Web Builder' : (ARCH_LABELS[def.archetype] || '🎨 HD Studio');
     const discPct = p.original_price_idr > p.price_idr ? Math.round((1 - p.price_idr / p.original_price_idr) * 100) : 0;
     const isFree = Number(p.price_idr) === 0;
     const isUnlocked = isFree || UNLOCKED_SKUS.has(p.sku) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
@@ -181,12 +196,12 @@ function renderProducts() {
           <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')">
             <img src="${esc(p.artwork)}" alt="${esc(p.name)}" loading="lazy" />
             <div class="p-art-glass ${p.light ? 'light' : 'dark'}">
-              <span style="background:${esc(p.accent_color || '#D4AF37')};color:${p.light ? '#fff' : '#0f172a'};font-size:9px;font-weight:800;padding:3px 9px;border-radius:99px;margin-bottom:8px;letter-spacing:.04em;">${esc(isWeb ? 'LIVE WEBSITE TEMPLATE' : def.badge)}</span>
-              <div class="${def.font === 'serif' ? 'serif' : ''}" style="font-size:${def.font === 'serif' ? '23px' : '18px'};font-weight:800;line-height:1.12;margin-bottom:6px;">${esc((isWeb ? p.name.replace('Website ', '') : def.title).replace(/\n/g, ' '))}</div>
-              <div style="font-size:10.5px;opacity:.88;line-height:1.35;">${esc((isWeb ? 'Edit Nama, Menu & Nomor WA Langsung di Website!' : def.sub).slice(0, 74))}</div>
+              <span style="background:${esc(def.accent || p.accent_color || '#D4AF37')};color:${['#FACC15','#EAB308','#D4AF37','#A3E635','#F59E0B','#38BDF8','#06B6D4'].includes((def.accent || p.accent_color || '').toUpperCase()) ? '#0f172a' : '#fff'};font-size:9px;font-weight:800;padding:3px 9px;border-radius:99px;margin-bottom:8px;letter-spacing:.04em;">${esc(isWeb ? 'LIVE WEBSITE TEMPLATE' : def.badge)}</span>
+              <div class="${def.font === 'serif' ? 'serif' : ''}" style="font-size:${def.font === 'serif' ? '22px' : '17.5px'};font-weight:800;line-height:1.12;margin-bottom:6px;">${esc((isWeb ? p.name.replace('Template Website ', '') : def.title).replace(/\n/g, ' '))}</div>
+              <div style="font-size:10.5px;opacity:.88;line-height:1.35;">${esc((isWeb ? 'Edit Nama, Menu & Nomor WA Langsung di Website!' : def.sub).slice(0, 76))}</div>
             </div>
             <div class="p-art-bar">
-              <span class="thumb-badge">${isUnlocked ? '✅ SUDAH MILIKMU' : (isWeb ? '💻 Web Builder' : p.is_event_hero ? '🔥 Sorotan Event' : '🎨 HD Studio')}</span>
+              <span class="thumb-badge">${isFree ? '🎁 GRATIS RP 0' : (isUnlocked ? '✅ SUDAH MILIKMU' : archTag)}</span>
               <span class="thumb-edit-pill">✏️ Edit di Tempat</span>
             </div>
           </div>
@@ -262,21 +277,32 @@ function openStudioEditor(sku) {
     }
     rerenderWebBuilder();
   } else {
-    const def = window.KazeStudio.DEFAULTS[sku] || window.KazeStudio.DEFAULTS.PACK_NEWYEAR_2027;
+    const def = window.KazeStudio.DEFAULTS[sku] || {
+      archetype: 'editorial_event',
+      defaultRatio: 'feed',
+      badge: (prod.format_label || 'KAZEPLAY STUDIO').slice(0, 38),
+      title: prod.name.split('—')[0].trim().toUpperCase(),
+      sub: prod.description || '',
+      cta: 'HUBUNGI WA • 0812-3456-7890',
+      brand: '@brandkamu.id',
+      font: 'serif',
+      accent: prod.accent_color || '#D4AF37',
+    };
+    CURRENT_STUDIO_RATIO = def.defaultRatio || 'feed';
     document.getElementById('edBadge').value = def.badge;
     document.getElementById('edTitle').value = def.title;
     document.getElementById('edSub').value = def.sub;
     document.getElementById('edCta').value = def.cta;
     document.getElementById('edBrand').value = def.brand;
     document.getElementById('edFont').value = def.font || 'serif';
-    document.getElementById('edSize').value = 72;
-    document.getElementById('edGlass').value = 72;
+    document.getElementById('edSize').value = def.archetype === 'cv_ats' || def.archetype === 'budget_planner' ? 58 : 72;
+    document.getElementById('edGlass').value = 78;
     document.getElementById('edLogoFile').value = '';
     CURRENT_STUDIO_ACCENT = def.accent || prod.accent_color || '#D4AF37';
     document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
       (c) => `<span class="swatch" style="background:${c};" onclick="CURRENT_STUDIO_ACCENT='${c}'; rerenderStudioCanvas();"></span>`
     ).join('');
-    document.querySelectorAll('#edRatioPills .r-pill').forEach((b) => b.classList.toggle('active', b.dataset.ratio === 'feed'));
+    document.querySelectorAll('#edRatioPills .r-pill').forEach((b) => b.classList.toggle('active', b.dataset.ratio === CURRENT_STUDIO_RATIO));
     rerenderStudioCanvas();
   }
 
@@ -300,7 +326,12 @@ function handleStudioLogo(input) {
 function rerenderStudioCanvas() {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
   if (!prod) return;
+  const def = window.KazeStudio.DEFAULTS[CURRENT_STUDIO_SKU] || {};
+  const isUnlocked = Number(prod.price_idr) === 0 || UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
   window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
+    sku: CURRENT_STUDIO_SKU,
+    archetype: def.archetype || 'editorial_event',
+    monogram: def.monogram || '',
     artwork: prod.artwork,
     light: Boolean(prod.light),
     ratio: CURRENT_STUDIO_RATIO,
@@ -311,10 +342,10 @@ function rerenderStudioCanvas() {
     brand: document.getElementById('edBrand').value,
     font: document.getElementById('edFont').value,
     titleSize: Number(document.getElementById('edSize').value || 72),
-    glassOpacity: Number(document.getElementById('edGlass').value || 72) / 100,
+    glassOpacity: Number(document.getElementById('edGlass').value || 78) / 100,
     accent: CURRENT_STUDIO_ACCENT,
     logoDataUrl: CURRENT_STUDIO_LOGO,
-    unlocked: UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU),
+    unlocked: isUnlocked,
   });
 }
 
