@@ -20,13 +20,16 @@ module.exports = async (req, res) => {
   try {
     const data = JSON.parse(JSON.stringify(STATIC_CATALOG));
     data.cloud_direct = true;
-    data.payment_provider = process.env.TRIPAY_API_KEY
-      ? 'TRIPAY'
-      : process.env.MAYAR_API_KEY
-        ? 'MAYAR'
-        : process.env.STATIC_QRIS_PAYLOAD
-          ? 'STATIC_QRIS_DYNAMIC'
-          : 'MULTI_PAYMENT';
+    data.payment_provider =
+      String(process.env.PAYMENT_PROVIDER || '').toUpperCase() === 'SAWERIA' && process.env.SAWERIA_USERNAME
+        ? 'SAWERIA'
+        : process.env.TRIPAY_API_KEY
+          ? 'TRIPAY'
+          : process.env.MAYAR_API_KEY
+            ? 'MAYAR'
+            : process.env.STATIC_QRIS_PAYLOAD
+              ? 'STATIC_QRIS_DYNAMIC'
+              : 'MULTI_PAYMENT';
     data.bank_configured = Boolean(process.env.BANK_SETTLEMENT_ACCOUNT);
     return res.status(200).json(data);
   } catch (err) {

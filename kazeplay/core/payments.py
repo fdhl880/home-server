@@ -118,7 +118,8 @@ SUPPORTED_PAYMENT_METHODS: Dict[str, Dict[str, str]] = {
     "OVO": {"label": "OVO E-Wallet", "group": "EWALLET", "tripay_code": "OVO"},
     "DANA": {"label": "DANA E-Wallet", "group": "EWALLET", "tripay_code": "DANA"},
     "SHOPEEPAY": {"label": "ShopeePay", "group": "EWALLET", "tripay_code": "SHOPEEPAY"},
-    "GOPAY": {"label": "GoPay (via QRIS Instant)", "group": "EWALLET", "tripay_code": "QRIS"},
+    "GOPAY": {"label": "GoPay", "group": "EWALLET", "tripay_code": "QRIS"},
+    "LINKAJA": {"label": "LinkAja", "group": "EWALLET", "tripay_code": "QRIS"},
     "ALFAMART": {"label": "Alfamart / Alfamidi", "group": "RETAIL", "tripay_code": "ALFAMART"},
     "INDOMARET": {"label": "Indomaret", "group": "RETAIL", "tripay_code": "INDOMARET"},
     "BANK_TRANSFER_BNI": {"label": "Transfer Bank Langsung (BNI — Bebas dari Bank/E-Wallet Mana Saja)", "group": "BANK", "tripay_code": "BNIVA"},
@@ -138,6 +139,8 @@ class PaymentManager:
     @property
     def active_provider(self) -> str:
         prov = (self.settings.payment_provider or "MOCK_QRIS").upper()
+        if prov == "SAWERIA" and os.environ.get("SAWERIA_USERNAME", "").strip():
+            return "SAWERIA"
         if prov == "TRIPAY" and self.settings.tripay_api_key and self.settings.tripay_private_key and self.settings.tripay_merchant_code:
             return "TRIPAY"
         if prov == "MAYAR" and self.settings.mayar_api_key:
@@ -152,6 +155,8 @@ class PaymentManager:
         """Create an invoice using the buyer's chosen Indonesian payment method (QRIS, VA, E-Wallet, Retail, or BNI)."""
         method = normalize_payment_method(payment_method)
         prov = self.active_provider
+        if prov == "SAWERIA":
+            return self._create_saweria_invoice(order, method)
         # If buyer explicitly chooses Direct Bank Transfer and BNI is configured, honor it immediately!
         if method == "BANK_TRANSFER_BNI" and self.settings.bank_settlement_account and prov != "MOCK_QRIS":
             return self._create_bank_transfer_invoice(order, method)
@@ -168,6 +173,29 @@ class PaymentManager:
         if prov == "BANK_TRANSFER_BNI":
             return self._create_bank_transfer_invoice(order, method)
         return self._create_mock_qris(order, method)
+
+    def _create_saweria_invoice(self, order: Dict[str, Any], method: str = "QRIS") -> Dict[str, Any]:
+        """Broker-style Saweria Gateway Checkout (QRIS / GoPay / DANA / OVO / LinkAja) with HMAC-SHA256 Webhook."""
+        oid = order["order_id"]
+        amt = int(order["amount_idr"])
+        user = os.environ.get("SAWERIA_USERNAME", "kazeplay").strip().lstrip("@") or "kazeplay"
+        saweria_url = f"https://saweria.co/{urllib.parse.quote(user)}"
+        ref = f"SAWERIA_{oid}"
+        self.db.attach_payment_details(oid, ref, saweria_url, saweria_url, exact_amount_idr=amt)
+        return {
+            "ok": True,
+            "provider": "SAWERIA",
+            "payment_method": method,
+            "payment_method_label": SUPPORTED_PAYMENT_METHODS[method]["label"],
+            "provider_ref": ref,
+            "payment_url": saweria_url,
+            "saweria_url": saweria_url,
+            "qr_string": saweria_url,
+            "qr_image_url": qr_image_url_for_string(saweria_url),
+            "unique_code": 0,
+            "exact_amount_idr": amt,
+            "sandbox": False,
+        }
 
     def _create_static_dynamic_qris(self, order: Dict[str, Any], method: str = "QRIS") -> Dict[str, Any]:
         """Self-hosted 0%-fee Dynamic QRIS with collision-free exact nominal + EMVCo Tag 54 & CRC16-CCITT!"""

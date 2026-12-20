@@ -22,6 +22,7 @@ const PAYMENT_METHODS = {
   MANDIRIVA: { label: 'Mandiri Virtual Account', group: 'VA', tripay: 'MANDIRIVA' },
   BSIVA: { label: 'BSI Virtual Account', group: 'VA', tripay: 'BSIVA' },
   GOPAY: { label: 'GoPay', group: 'EWALLET', tripay: 'QRIS' },
+  LINKAJA: { label: 'LinkAja', group: 'EWALLET', tripay: 'QRIS' },
   DANA: { label: 'DANA', group: 'EWALLET', tripay: 'DANA' },
   OVO: { label: 'OVO', group: 'EWALLET', tripay: 'OVO' },
   SHOPEEPAY: { label: 'ShopeePay', group: 'EWALLET', tripay: 'SHOPEEPAY' },
@@ -327,9 +328,10 @@ module.exports = async (req, res) => {
       promo_applied: appliedPromo,
       provider: 'SAWERIA',
       payment_method: methodKey,
-      payment_method_label: 'Saweria Auto-Webhook (QRIS / GoPay / DANA / OVO / LinkAja)',
+      payment_method_label: methodMeta.label,
       saweria_url: saweriaUrl,
       payment_url: saweriaUrl,
+      qr_image_url: `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(saweriaUrl)}`,
       sandbox: false,
     });
   }

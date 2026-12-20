@@ -1,6 +1,6 @@
 {
   "brand": "KazePlay Studio",
-  "payment_provider": "STATIC_QRIS_DYNAMIC",
+  "payment_provider": "SAWERIA",
   "sandbox_mode": false,
   "design_edition": {
     "edition_code": "v2026.12",

@@ -577,8 +577,28 @@ function openCheckoutModalUI() {
   document.getElementById('checkoutModal').classList.add('open');
 }
 
+const SAWERIA_PAYMENT_GROUPS = [
+  {
+    title: '⚡ Instan QRIS (Otomatis Lunas — Semua Bank & E-Wallet Indonesia)',
+    items: [{ code: 'QRIS', name: 'QRIS Nasional', sub: 'BCA • BNI • BRI • Mandiri • SeaBank • Jago • E-Wallet' }],
+  },
+  {
+    title: '📱 E-Wallet Langsung (Verifikasi Real-Time)',
+    items: [
+      { code: 'GOPAY', name: 'GoPay', sub: 'Instant Checkout' },
+      { code: 'DANA', name: 'DANA', sub: 'Instant Checkout' },
+      { code: 'OVO', name: 'OVO', sub: 'Instant Checkout' },
+      { code: 'LINKAJA', name: 'LinkAja', sub: 'Instant Checkout' },
+    ],
+  },
+];
+
 function renderPaymentMethods() {
-  document.getElementById('paymentMethodsMount').innerHTML = PAYMENT_GROUPS.map((grp) => `
+  const isSaweria = String(BOOTSTRAP?.payment_provider || '').toUpperCase() === 'SAWERIA';
+  const groups = isSaweria ? SAWERIA_PAYMENT_GROUPS : PAYMENT_GROUPS;
+  const validCodes = groups.flatMap((g) => g.items.map((i) => i.code));
+  if (!validCodes.includes(SELECTED_PM)) SELECTED_PM = 'QRIS';
+  document.getElementById('paymentMethodsMount').innerHTML = groups.map((grp) => `
     <div class="pm-group-title">${esc(grp.title)}</div>
     <div class="pm-grid">${grp.items.map((m) => `<button type="button" class="pm-opt ${SELECTED_PM === m.code ? 'active' : ''}" onclick="SELECTED_PM='${m.code}'; renderPaymentMethods();"><div class="pm-name">${esc(m.name)}</div><div class="pm-sub">${esc(m.sub)}</div></button>`).join('')}</div>`).join('');
 }
@@ -615,58 +635,108 @@ async function submitWebsiteCheckout() {
   finally { btn.disabled = false; btn.textContent = 'Buat Invoice & Nominal Unik Sekarang →'; }
 }
 
+function openSaweriaWithAutoCopy(url, orderId, btn) {
+  setBrokerStep(3);
+  if (navigator.clipboard) navigator.clipboard.writeText(orderId).catch(() => {});
+  const tip = document.getElementById('saweriaAutoTip');
+  if (tip) {
+    tip.style.display = 'block';
+    tip.innerHTML = `✅ Kode Referensi <strong>${esc(orderId)}</strong> sudah otomatis tersalin ke clipboard! Tinggal <strong>Tempel (Paste)</strong> di kolom Pesan lalu selesaikan pembayaran <strong>QRIS / E-Wallet</strong>.`;
+  }
+  if (btn) {
+    const prev = btn.textContent;
+    btn.textContent = '✓ Kode Tersalin — Membuka Kasir...';
+    setTimeout(() => (btn.textContent = prev), 2200);
+  }
+  window.open(url, '_blank', 'noopener');
+}
+
 function renderBrokerInvoice(inv, buyerContact) {
   setBrokerStep(2);
   document.getElementById('ckStep1').style.display = 'none';
   const step2 = document.getElementById('ckStep2'); step2.style.display = 'block';
+  const isSaweria = inv.provider === 'SAWERIA' || Boolean(inv.saweria_url);
   const hasQR = Boolean(inv.qr_image_url), hasVA = Boolean(inv.va_number), hasBank = Boolean(inv.bank_account);
   const hasGateway = Boolean(inv.payment_url && (inv.provider === 'TRIPAY' || inv.provider === 'MAYAR'));
 
-  step2.innerHTML = `
-    <div class="invoice-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span class="mono" style="font-size:12px;color:#38bdf8;font-weight:700;">#${esc(inv.order_id)}</span>
-        <span id="ckTimer" class="mono" style="background:rgba(245,158,11,0.18);color:#fbbf24;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;">⏱ 15:00</span>
-      </div>
-      <div style="font-size:12.5px;color:#94a3b8;">Metode: <strong style="color:#fff;">${esc(inv.payment_method_label || inv.payment_method)}</strong></div>
-
-      <div class="copy-row">
-        <div>
-          <div style="font-size:11px;color:#94a3b8;">Bayar / Transfer NOMINAL TEPAT ${inv.unique_code ? `(kode unik +${inv.unique_code} untuk auto-lunas!)` : ''}</div>
-          <div class="mono" style="font-size:22px;font-weight:800;color:#34d399;">${rp(inv.amount_idr)}</div>
+  if (isSaweria) {
+    step2.innerHTML = `
+      <div class="invoice-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <span class="mono" style="font-size:12px;color:#38bdf8;font-weight:800;">🔒 SECURE GATEWAY • #${esc(inv.order_id)}</span>
+          <span id="ckTimer" class="mono" style="background:rgba(245,158,11,0.18);color:#fbbf24;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;">⏱ 15:00</span>
         </div>
-        <button type="button" class="copy-btn" onclick="copyText('${inv.amount_idr}', this)">Salin</button>
-      </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Metode Terpilih: <strong style="color:#fff;">${esc(inv.payment_method_label || inv.payment_method)}</strong></div>
 
-      ${hasQR ? `<div style="text-align:center;margin:13px 0;background:#fff;border-radius:14px;padding:14px;color:#0f172a;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Scan QRIS Dinamis — DANA • GoPay • OVO • ShopeePay • Semua Bank</div><img src="${esc(inv.qr_image_url)}" alt="QRIS Dinamis" style="width:215px;height:215px;border-radius:10px;border:1px solid #e2e8f0;" /></div>` : ''}
-
-      ${hasVA ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Nomor Virtual Account / Kode Bayar</div><div class="mono" style="font-size:17px;font-weight:800;">${esc(inv.va_number)}</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.va_number)}', this)">Salin</button></div>` : ''}
-
-      ${hasBank ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Rekening ${esc(inv.bank_name)} a.n. <strong style="color:#fff;">${esc(inv.bank_holder)}</strong></div><div class="mono" style="font-size:18px;font-weight:800;">${esc(inv.bank_account)}</div><div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">Bisa transfer dari DANA, GoPay, OVO, SeaBank, BCA, BRI, Mandiri, BNI (BI-FAST).</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.bank_account)}', this)">Salin</button></div>` : ''}
-
-      <div style="margin-top:11px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">
-        🔄 <strong>Auto-Deteksi Aktif (tiap 3 detik):</strong> Begitu dana <strong>${rp(inv.amount_idr)}</strong> masuk, halaman ini otomatis berubah jadi <strong>LUNAS</strong> tanpa perlu refresh!
-      </div>
-    </div>
-
-    <div style="display:flex;flex-direction:column;gap:8px;margin-top:13px;">
-      ${hasGateway ? `<a class="btn btn-brand btn-block" href="${esc(inv.payment_url)}" target="_blank" rel="noopener">💳 Buka Halaman Bayar ${esc(inv.provider)} ↗</a>` : ''}
-      ${inv.sandbox ? `<button type="button" class="btn btn-emerald btn-block" onclick="triggerMockPay('${esc(inv.order_id)}')">✅ [TEST MODE] Simulasi Auto-Lunas Sekarang</button>` : ''}
-      ${inv.saweria_url ? `
-        <div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:14px;padding:13px;color:#78350f;">
-          <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">⚡ Bayar Otomatis via Saweria (QRIS / GoPay / DANA / OVO / LinkAja)</div>
-          <div style="font-size:12px;margin-bottom:8px;">1. Klik <strong>Salin Kode Order</strong> di bawah, lalu tempel di kolom <strong>Pesan</strong> Saweria.<br>2. Isi nominal tepat <strong>${rp(inv.amount_idr)}</strong> — otomatis lunas dalam 2 detik!</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" style="flex:1;padding:9px 12px;font-size:12.5px;" onclick="copyText('${esc(inv.order_id)}', this)">📋 Salin Kode: ${esc(inv.order_id)}</button>
-            <a class="btn btn-emerald" style="flex:1;padding:9px 12px;font-size:12.5px;" href="${esc(inv.saweria_url)}" target="_blank" rel="noopener">💳 Buka Saweria ↗</a>
+        <div class="copy-row">
+          <div>
+            <div style="font-size:11px;color:#94a3b8;">1. Nominal Pembayaran Tepat</div>
+            <div class="mono" style="font-size:23px;font-weight:800;color:#34d399;">${rp(inv.amount_idr)}</div>
           </div>
-        </div>` : ''}
-      ${!inv.sandbox && !hasGateway && !inv.saweria_url ? `
-        <div style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:12px;color:var(--muted);">
-          🔒 <strong>Verifikasi 100% Otomatis dari Mutasi/Webhook Server (Tanpa Upload Struk):</strong> Pastikan bayar sesuai nominal tepat hingga 3 digit terakhir agar sistem langsung membuka akses otomatis.
-        </div>` : ''}
-      <button type="button" class="btn btn-ghost btn-block" onclick="checkOrderStatus('${esc(inv.order_id)}', true)">🔄 Refresh Status Manual</button>
-    </div>`;
+          <button type="button" class="copy-btn" onclick="copyText('${inv.amount_idr}', this)">Salin Angka</button>
+        </div>
+
+        <div class="copy-row" style="border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.10);">
+          <div>
+            <div style="font-size:11px;color:#bae6fd;">2. Kode Referensi Wajib (Tempel di kolom Pesan)</div>
+            <div class="mono" style="font-size:19px;font-weight:800;color:#ffffff;letter-spacing:.05em;">${esc(inv.order_id)}</div>
+          </div>
+          <button type="button" class="copy-btn" onclick="copyText('${esc(inv.order_id)}', this)">Salin Kode</button>
+        </div>
+
+        <div style="display:flex;gap:12px;align-items:center;margin-top:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:12px;flex-wrap:wrap;">
+          ${hasQR ? `<div style="background:#fff;padding:7px;border-radius:10px;flex-shrink:0;"><img src="${esc(inv.qr_image_url)}" alt="QR Gateway" style="width:94px;height:94px;display:block;" /></div>` : ''}
+          <div style="flex:1;min-width:170px;font-size:12px;color:#cbd5e1;line-height:1.5;">
+            <strong style="color:#fff;display:block;margin-bottom:3px;">Panduan Bayar 20 Detik:</strong>
+            • Klik tombol hijau di bawah (Kode otomatis tersalin)<br>
+            • Isi nominal <strong>${rp(inv.amount_idr)}</strong> &amp; tempel <strong>${esc(inv.order_id)}</strong> di Pesan<br>
+            • Pilih <strong>QRIS / GoPay / DANA / OVO / LinkAja</strong>
+          </div>
+        </div>
+
+        <div id="saweriaAutoTip" style="display:none;margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.4);font-size:11.5px;color:#e0f2fe;"></div>
+
+        <div style="margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">
+          🔄 <strong>Auto-Verify Webhook Aktif (tiap 3 detik):</strong> Begitu pembayaran sukses, halaman ini otomatis berubah jadi <strong>LUNAS</strong> &amp; langsung membuka akses file/iklan kamu!
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:13px;">
+        <button type="button" class="btn btn-emerald btn-block" style="padding:13px;font-size:14px;" onclick="openSaweriaWithAutoCopy('${esc(inv.saweria_url || inv.payment_url)}', '${esc(inv.order_id)}', this)">💳 Salin Kode &amp; Lanjut Bayar Sekarang ↗</button>
+        <button type="button" class="btn btn-ghost btn-block" onclick="checkOrderStatus('${esc(inv.order_id)}', true)">🔄 Cek Status Pembayaran Sekarang</button>
+      </div>`;
+  } else {
+    step2.innerHTML = `
+      <div class="invoice-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span class="mono" style="font-size:12px;color:#38bdf8;font-weight:700;">#${esc(inv.order_id)}</span>
+          <span id="ckTimer" class="mono" style="background:rgba(245,158,11,0.18);color:#fbbf24;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;">⏱ 15:00</span>
+        </div>
+        <div style="font-size:12.5px;color:#94a3b8;">Metode: <strong style="color:#fff;">${esc(inv.payment_method_label || inv.payment_method)}</strong></div>
+
+        <div class="copy-row">
+          <div>
+            <div style="font-size:11px;color:#94a3b8;">Bayar / Transfer NOMINAL TEPAT ${inv.unique_code ? `(kode unik +${inv.unique_code} untuk auto-lunas!)` : ''}</div>
+            <div class="mono" style="font-size:22px;font-weight:800;color:#34d399;">${rp(inv.amount_idr)}</div>
+          </div>
+          <button type="button" class="copy-btn" onclick="copyText('${inv.amount_idr}', this)">Salin</button>
+        </div>
+
+        ${hasQR ? `<div style="text-align:center;margin:13px 0;background:#fff;border-radius:14px;padding:14px;color:#0f172a;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Scan QRIS Dinamis — DANA • GoPay • OVO • ShopeePay • Semua Bank</div><img src="${esc(inv.qr_image_url)}" alt="QRIS Dinamis" style="width:215px;height:215px;border-radius:10px;border:1px solid #e2e8f0;" /></div>` : ''}
+        ${hasVA ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Nomor Virtual Account / Kode Bayar</div><div class="mono" style="font-size:17px;font-weight:800;">${esc(inv.va_number)}</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.va_number)}', this)">Salin</button></div>` : ''}
+        ${hasBank ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Rekening ${esc(inv.bank_name)} a.n. <strong style="color:#fff;">${esc(inv.bank_holder)}</strong></div><div class="mono" style="font-size:18px;font-weight:800;">${esc(inv.bank_account)}</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.bank_account)}', this)">Salin</button></div>` : ''}
+
+        <div style="margin-top:11px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">
+          🔄 <strong>Auto-Deteksi Aktif (tiap 3 detik):</strong> Begitu dana <strong>${rp(inv.amount_idr)}</strong> masuk, halaman ini otomatis berubah jadi <strong>LUNAS</strong> tanpa perlu refresh!
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:13px;">
+        ${hasGateway ? `<a class="btn btn-brand btn-block" href="${esc(inv.payment_url)}" target="_blank" rel="noopener">💳 Buka Halaman Bayar ${esc(inv.provider)} ↗</a>` : ''}
+        ${inv.sandbox ? `<button type="button" class="btn btn-emerald btn-block" onclick="triggerMockPay('${esc(inv.order_id)}')">✅ [TEST MODE] Simulasi Auto-Lunas Sekarang</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-block" onclick="checkOrderStatus('${esc(inv.order_id)}', true)">🔄 Refresh Status Manual</button>
+      </div>`;
+  }
 
   // 15-minute live countdown timer
   let sec = 900;
