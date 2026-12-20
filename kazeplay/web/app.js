@@ -6,7 +6,15 @@ let CURRENT_STUDIO_SKU = null;
 let CURRENT_STUDIO_RATIO = 'feed';
 let CURRENT_STUDIO_ACCENT = '#D4AF37';
 let CURRENT_STUDIO_LOGO = '';
-let UNLOCKED_SKUS = new Set(JSON.parse(localStorage.getItem('kp_unlocked_skus') || '[]'));
+let UNLOCKED_SKUS = new Set(JSON.parse(localStorage.getItem('kp_unlocked_skus') || '["PACK_FREE_STARTER"]'));
+UNLOCKED_SKUS.add('PACK_FREE_STARTER');
+const URL_REF = new URLSearchParams(window.location.search).get('ref');
+if (URL_REF) localStorage.setItem('kp_referrer', URL_REF.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 32));
+function getActiveRef() { return localStorage.getItem('kp_referrer') || ''; }
+function copyResellerLink(btn) {
+  const code = (document.getElementById('refCodeInput')?.value || 'kaze').trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 24) || 'kaze';
+  copyText(`${window.location.origin}/?ref=${encodeURIComponent(code)}`, btn);
+}
 
 let CHECKOUT_CTX = { type: 'product', sku: null, pkg: null, basePrice: 0, itemName: '', adPayload: null };
 let SELECTED_PM = 'QRIS';
@@ -114,7 +122,9 @@ async function loadBootstrap() {
 function renderAll() {
   if (!BOOTSTRAP) return;
   const ev = BOOTSTRAP.active_event || {};
-  document.getElementById('promoBarText').innerHTML = `🔥 Event Terdekat: <strong>${esc(ev.name || 'Tahun Baru 2027')} (${esc(ev.countdown_label || 'LIVE')})</strong> — Diskon otomatis <strong>${ev.discount_pct || 15}%</strong> semua template &amp; website!`;
+  const ed = BOOTSTRAP.design_edition || {};
+  const edTag = ed.edition_code ? ` • ✨ Auto-Drop ${esc(ed.edition_code)}` : '';
+  document.getElementById('promoBarText').innerHTML = `🔥 Event Terdekat: <strong>${esc(ev.name || 'Tahun Baru 2027')} (${esc(ev.countdown_label || 'LIVE')})</strong> — Diskon <strong>${ev.discount_pct || 15}%</strong> semua desain${edTag}!`;
   document.getElementById('promoCopyBtn').textContent = `${ev.promo_code || 'NEWYEAR27'} • Salin`;
 
   // 17-Event Indonesian Calendar Rail
@@ -145,7 +155,13 @@ function renderAll() {
 function renderProducts() {
   const q = (document.getElementById('catalogSearch')?.value || '').trim().toLowerCase();
   const prods = (BOOTSTRAP?.products || []).filter((p) => {
-    if (ACTIVE_CAT !== 'ALL' && p.category !== ACTIVE_CAT) return false;
+    if (ACTIVE_CAT === 'BUNDLE_AND_FREE') {
+      if (p.category !== 'BUNDLE_SULTAN' && p.category !== 'FREE_STARTER') return false;
+    } else if (ACTIVE_CAT === 'CREATOR_COMMERCE') {
+      if (p.category !== 'CREATOR_COMMERCE' && p.category !== 'GAMING_EVERGREEN') return false;
+    } else if (ACTIVE_CAT !== 'ALL' && p.category !== ACTIVE_CAT) {
+      return false;
+    }
     if (q && !`${p.name} ${p.description} ${p.format_label} ${p.event_id}`.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -157,7 +173,8 @@ function renderProducts() {
     const isWeb = p.category === 'WEBSITE_TEMPLATE';
     const def = window.KazeStudio.DEFAULTS[p.sku] || { badge: 'STUDIO TEMPLATE', title: p.name.split('—')[0], sub: p.format_label };
     const discPct = p.original_price_idr > p.price_idr ? Math.round((1 - p.price_idr / p.original_price_idr) * 100) : 0;
-    const isUnlocked = UNLOCKED_SKUS.has(p.sku);
+    const isFree = Number(p.price_idr) === 0;
+    const isUnlocked = isFree || UNLOCKED_SKUS.has(p.sku) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
@@ -180,12 +197,12 @@ function renderProducts() {
         </div>
         <div class="p-footer">
           <div class="p-price-row">
-            <div><span class="p-price">${rp(p.price_idr)}</span><span class="p-strike">${rp(p.original_price_idr)}</span></div>
-            ${discPct ? `<span class="p-disc">-${discPct}%</span>` : ''}
+            <div><span class="p-price" style="${isFree ? 'color:var(--emerald);' : ''}">${isFree ? 'GRATIS Rp 0' : rp(p.price_idr)}</span><span class="p-strike">${rp(p.original_price_idr)}</span></div>
+            ${isFree ? '<span class="p-disc" style="background:var(--emerald-soft);color:var(--emerald);">FREE</span>' : (discPct ? `<span class="p-disc">-${discPct}%</span>` : '')}
           </div>
           <div class="p-actions">
             <button type="button" class="btn btn-ghost" style="padding:9px 10px;font-size:12.5px;" onclick="openStudioEditor('${esc(p.sku)}')">✏️ Edit di Sini</button>
-            <button type="button" class="btn btn-primary" style="padding:9px 10px;font-size:12.5px;" onclick="openProductCheckout('${esc(p.sku)}')">${isUnlocked ? '⬇️ Unduh' : 'Beli Sekarang'}</button>
+            <button type="button" class="btn ${isFree ? 'btn-emerald' : 'btn-primary'}" style="padding:9px 10px;font-size:12.5px;" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? '🎁 Pakai Gratis' : (isUnlocked ? '⬇️ Unduh' : 'Beli Sekarang')}</button>
           </div>
         </div>
       </article>
@@ -201,7 +218,7 @@ function openStudioEditor(sku) {
   CURRENT_STUDIO_RATIO = 'feed';
   CURRENT_STUDIO_LOGO = '';
   const isWeb = prod.category === 'WEBSITE_TEMPLATE';
-  const unlocked = UNLOCKED_SKUS.has(sku);
+  const unlocked = Number(prod.price_idr) === 0 || UNLOCKED_SKUS.has(sku) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
 
   document.getElementById('stTitleTop').textContent = prod.name;
   document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'CANVA-STYLE HD GRAPHIC STUDIO — EDIT DI TEMPAT';
@@ -214,7 +231,14 @@ function openStudioEditor(sku) {
     : `💳 Beli ${rp(prod.price_idr)} & Hapus Watermark`;
 
   if (isWeb) {
-    if (sku === 'PACK_WEB_ESPORTS_HUB') {
+    if (sku === 'PACK_WEB_LINK_BIO') {
+      document.getElementById('wbName').value = '@BrandKamu.ID — Link-in-Bio Pro';
+      document.getElementById('wbTag').value = 'Pengganti Linktree & Lynk.id sendiri tanpa biaya bulanan! Klik tombol di bawah untuk order.';
+      document.getElementById('wbAccent').value = '#7C3AED';
+      document.getElementById('wbItem1').value = 'Order Cepat via WhatsApp'; document.getElementById('wbPrice1').value = 'Chat WA';
+      document.getElementById('wbItem2').value = 'Toko Shopee / TikTok Shop'; document.getElementById('wbPrice2').value = 'Buka Toko';
+      document.getElementById('wbItem3').value = 'Katalog Produk & Pricelist'; document.getElementById('wbPrice3').value = 'Lihat';
+    } else if (sku === 'PACK_WEB_ESPORTS_HUB') {
       document.getElementById('wbName').value = 'Garuda MLBB Championship 2027';
       document.getElementById('wbTag').value = 'Total Prize Pool Rp 3.000.000 • 32 Slot Tim • Daftar langsung via WhatsApp panitia!';
       document.getElementById('wbAccent').value = '#E11D48';
@@ -502,8 +526,8 @@ async function submitWebsiteCheckout() {
   const buyerName = (document.getElementById('ckBuyerName').value || 'Pelanggan Web').trim();
   const buyerEmail = (document.getElementById('ckBuyerEmail').value || '').trim();
   const payload = CHECKOUT_CTX.type === 'ad'
-    ? { ...CHECKOUT_CTX.adPayload, buyer_name: buyerName, buyer_email: buyerEmail, payment_method: SELECTED_PM }
-    : { order_type: 'product', sku: CHECKOUT_CTX.sku, buyer_name: buyerName, buyer_email: buyerEmail, promo_code: (document.getElementById('ckPromoCode').value || '').trim(), payment_method: SELECTED_PM };
+    ? { ...CHECKOUT_CTX.adPayload, buyer_name: buyerName, buyer_email: buyerEmail, payment_method: SELECTED_PM, referrer: getActiveRef() }
+    : { order_type: 'product', sku: CHECKOUT_CTX.sku, buyer_name: buyerName, buyer_email: buyerEmail, promo_code: (document.getElementById('ckPromoCode').value || '').trim(), payment_method: SELECTED_PM, referrer: getActiveRef() };
   try {
     let res = await fetch(CHECKOUT_CTX.type === 'ad' ? '/api/orders/ad' : '/api/orders/product', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     if (res.status === 404 || res.status === 405) res = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -597,6 +621,9 @@ async function checkOrderStatus(orderId, manualClick) {
       setBrokerStep(4);
       if (CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku) {
         UNLOCKED_SKUS.add(CHECKOUT_CTX.sku);
+        if (CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS') {
+          (BOOTSTRAP?.products || []).forEach((p) => UNLOCKED_SKUS.add(p.sku));
+        }
         localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
         renderProducts();
       }

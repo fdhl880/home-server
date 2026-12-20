@@ -67,7 +67,20 @@ class TestKazePlayPlatform(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             db = KazePlayDB(os.path.join(tmp, "kp.db"))
             paths = ensure_product_packs(db, force_rebuild=True)
-            self.assertGreaterEqual(len(paths), 18)
+            self.assertGreaterEqual(len(paths), 37)
+
+            # Verify Monthly Auto-Evolving Design Refresh Engine
+            from core.design_evolver import evolve_monthly_designs_if_due
+            ev_res = evolve_monthly_designs_if_due(db, force=False, today=date(2027, 2, 1))
+            self.assertTrue(ev_res["evolved"])
+            self.assertEqual(ev_res["edition"]["edition_code"], "v2027.02")
+            ev_skip = evolve_monthly_designs_if_due(db, force=False, today=date(2027, 2, 15))
+            self.assertFalse(ev_skip["evolved"])
+
+            # Verify 9:16 Vertical TikTok/Reels Ad Generator
+            from core.digital_factory import generate_vertical_reel_ad_png
+            reel_p = generate_vertical_reel_ad_png("Turnamen MLBB", "Prize Pool Rp 3 Juta", out_path=os.path.join(tmp, "reel.png"))
+            self.assertTrue(reel_p and os.path.exists(reel_p) and os.path.getsize(reel_p) > 20000)
 
             sample_zip = paths["PACK_NEWYEAR_2027"]
             self.assertTrue(os.path.exists(sample_zip))
@@ -119,9 +132,10 @@ class TestKazePlayPlatform(unittest.TestCase):
             h = client.get("/health").get_json()
             self.assertEqual(h["status"], "ok")
             boot = client.get("/api/bootstrap").get_json()
-            self.assertGreaterEqual(len(boot["products"]), 18)
+            self.assertGreaterEqual(len(boot["products"]), 37)
             self.assertGreaterEqual(len(boot["upcoming_events"]), 17)
             self.assertTrue(boot["products"][0]["artwork_url"].startswith("/assets/templates/"))
+            self.assertIn("edition_code", boot.get("design_edition", {}))
 
             # 2. Digital Product Checkout + Sandbox Mock Pay + ZIP Download
             co = client.post(

@@ -226,6 +226,30 @@ class KazePlayTelegramBot:
                 f"📌 {safe_title}\n"
                 f"📡 Sent: {', '.join(ok_plats) or 'Web Banner'}"
             )
+            # Also auto-generate 9:16 Vertical Kit (TikTok / IG Reels / WA Story) & deliver to Admin for 1-tap upload!
+            try:
+                from core.digital_factory import generate_vertical_reel_ad_png
+                reel_png = generate_vertical_reel_ad_png(
+                    title=camp["title"],
+                    subtitle=camp["body"][:130],
+                    badge="SPONSORED • KAZEPLAY",
+                    cta_text="KLIK LINK DI BIO  >",
+                    out_path=os.path.join(MEDIA_DIR, f"{camp['campaign_id']}_9x16.png"),
+                )
+                if reel_png and os.path.exists(reel_png) and self.settings.telegram_admin_chat_id:
+                    self.send_photo(
+                        self.settings.telegram_admin_chat_id,
+                        reel_png,
+                        caption=(
+                            f"📱 <b>KIT TIKTOK / IG REELS / WA STORY (9:16 SIAP UPLOAD)</b>\n"
+                            f"Judul: {safe_title}\n"
+                            f"Caption: {safe_body[:250]}\n"
+                            f"Link: {tracked_url}\n"
+                            f"#KazePlayAds #PromoIndonesia"
+                        ),
+                    )
+            except Exception:
+                pass
             return {"ok": True, "type": "AD_CAMPAIGN", "campaign_id": camp["campaign_id"], "tracked_url": tracked_url, "image_url": public_img_url, "dispatch": disp}
 
         return {"ok": False, "error": f"Unknown order_type {otype}"}
@@ -350,13 +374,42 @@ class KazePlayTelegramBot:
         elif cmd == "/claimadmin":
             if not self.settings.telegram_admin_chat_id:
                 self.settings.telegram_admin_chat_id = chat_id
+                self._persist_env_key("TELEGRAM_ADMIN_CHAT_ID", chat_id)
                 self.send_message(
                     chat_id,
-                    f"👑 Chat ID kamu (<code>{chat_id}</code>) sekarang terdaftar sebagai <b>Admin KazePlay</b> (sesi aktif).\n"
-                    f"Simpan permanen di <code>.env</code>: <code>TELEGRAM_ADMIN_CHAT_ID={chat_id}</code>",
+                    f"👑 Chat ID kamu (<code>{chat_id}</code>) sekarang terdaftar & <b>otomatis tersimpan permanen di .env</b> sebagai Admin KazePlay!\n"
+                    f"Sekarang kamu bisa ubah setting medsos/payment langsung dari chat pakai <code>/set NAMA_KEY nilai</code> tanpa buka nano!",
                 )
             else:
                 self.send_message(chat_id, "🔒 Admin sudah terdaftar.")
+        elif cmd == "/set" and len(parts) >= 3 and self._is_admin(chat_id):
+            allowed = {
+                "TELEGRAM_CHANNEL_ID", "DISCORD_WEBHOOK_URLS", "BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD",
+                "IG_USER_ID", "IG_ACCESS_TOKEN", "THREADS_USER_ID", "THREADS_ACCESS_TOKEN",
+                "FB_PAGE_ID", "FB_ACCESS_TOKEN", "PINTEREST_ACCESS_TOKEN", "PINTEREST_BOARD_ID",
+                "X_BEARER_USER_TOKEN", "LINKEDIN_ACCESS_TOKEN", "LINKEDIN_AUTHOR_URN",
+                "WHATSAPP_WEBHOOK_URL", "WHATSAPP_WEBHOOK_TOKEN", "STATIC_QRIS_PAYLOAD",
+                "PAYMENT_PROVIDER", "TRIPAY_API_KEY", "TRIPAY_PRIVATE_KEY", "TRIPAY_MERCHANT_CODE",
+                "MAYAR_API_KEY", "MAYAR_WEBHOOK_SECRET", "PUBLIC_BASE_URL",
+            }
+            k = parts[1].strip().upper()
+            v = text.split(None, 2)[2].strip()
+            if k not in allowed:
+                self.send_message(chat_id, f"❌ Key <code>{html.escape(k)}</code> tidak ada di daftar remote-config.")
+            else:
+                self._persist_env_key(k, v)
+                os.environ[k] = v
+                self.send_message(chat_id, f"✅ <code>{k}</code> berhasil disimpan otomatis ke <code>.env</code> tanpa nano! (Restart otomatis atau langsung aktif.)")
+        elif cmd == "/refresh_designs" and self._is_admin(chat_id):
+            from core.design_evolver import evolve_monthly_designs_if_due
+            res = evolve_monthly_designs_if_due(self.db, self.social, force=True)
+            ed = res.get("edition", {})
+            self.send_message(
+                chat_id,
+                f"✨ <b>AUTO-EVOLVE DESAIN SELESAI!</b>\n"
+                f"🎨 Edisi: <b>{ed.get('drop_headline', '-')}</b> ({ed.get('edition_code', '-')})\n"
+                f"📦 Total paket diperbarui: <b>{res.get('packs_rebuilt', 0)} paket</b>",
+            )
         elif cmd == "/admin":
             self._send_admin_panel(chat_id)
         elif cmd == "/backup":
@@ -393,6 +446,29 @@ class KazePlayTelegramBot:
 
     def _is_admin(self, chat_id: str) -> bool:
         return bool(self.settings.telegram_admin_chat_id and str(chat_id) == str(self.settings.telegram_admin_chat_id))
+
+    @staticmethod
+    def _persist_env_key(key: str, value: str) -> None:
+        from core.config import BASE_DIR
+        env_p = os.path.join(BASE_DIR, ".env")
+        lines = []
+        found = False
+        if os.path.exists(env_p):
+            try:
+                lines = open(env_p, "r", encoding="utf-8").read().splitlines()
+            except Exception:
+                lines = []
+        out = []
+        for ln in lines:
+            if ln.strip().startswith(f"{key}="):
+                out.append(f"{key}={value}")
+                found = True
+            else:
+                out.append(ln)
+        if not found:
+            out.append(f"{key}={value}")
+        with open(env_p, "w", encoding="utf-8") as f:
+            f.write("\n".join(out) + "\n")
 
     def _handle_callback(self, chat_id: str, user: Dict[str, Any], data: str) -> None:
         full_name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() or "Customer"

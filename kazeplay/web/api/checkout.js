@@ -329,17 +329,19 @@ module.exports = async (req, res) => {
     } catch (_) {}
   }
 
-  // 2C: Dynamic EMVCo QRIS / Direct Bank Transfer (Unique 3-Digit Code) directly on website!
+  // 2C: Dynamic EMVCo QRIS (GoPay Merchant 0% Fee!) + Direct Bank Transfer BNI (Unique 3-Digit Code) directly on website!
   const uniqueCode = 101 + (parseInt(crypto.createHash('sha256').update(orderId).digest('hex').slice(0, 6), 16) % 880);
   const exactAmt = amountIdr + uniqueCode;
   const staticQris = (process.env.STATIC_QRIS_PAYLOAD || '').trim();
   const bankName = (process.env.BANK_SETTLEMENT_NAME || 'BNI').trim();
   const bankAcct = (process.env.BANK_SETTLEMENT_ACCOUNT || '').trim();
   const bankHolder = (process.env.BANK_SETTLEMENT_HOLDER || 'KazePlay Studio').trim();
+  const refCode = String(body.referrer || '').trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 32);
 
   let dynQris = '';
   let qrImgUrl = '';
-  if (staticQris && ['QRIS', 'GOPAY', 'DANA', 'OVO', 'SHOPEEPAY'].includes(methodKey)) {
+  // Dynamic GoPay Merchant QRIS works from EVERY Indonesian E-Wallet (GoPay/DANA/OVO/ShopeePay) AND EVERY m-Banking (BCA/BNI/BRI/Mandiri/BSI/SeaBank)!
+  if (staticQris && methodKey !== 'BANK_TRANSFER_BNI') {
     dynQris = makeDynamicQris(staticQris, exactAmt);
     if (dynQris) {
       qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data=${encodeURIComponent(dynQris)}`;
@@ -347,7 +349,7 @@ module.exports = async (req, res) => {
   }
 
   await pingTelegramAdmin(
-    `🧾 <b>[ORDER WEB BARU]</b>\n🆔 <code>${orderId}</code>${campaignId ? ` | Ads: <code>${campaignId}</code>` : ''}\n📦 ${escapeHtml(itemName)}\n💳 Metode: <b>${escapeHtml(methodMeta.label)}</b>\n💰 Nominal Tepat: <b>Rp ${exactAmt.toLocaleString('id-ID')}</b> (kode +${uniqueCode})\n👤 ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})`
+    `🧾 <b>[ORDER WEB BARU]</b>\n🆔 <code>${orderId}</code>${campaignId ? ` | Ads: <code>${campaignId}</code>` : ''}\n📦 ${escapeHtml(itemName)}\n💳 Metode: <b>${escapeHtml(methodMeta.label)}</b>\n💰 Nominal Tepat: <b>Rp ${exactAmt.toLocaleString('id-ID')}</b> (kode +${uniqueCode})\n👤 ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})${refCode ? `\n🤝 Reseller Ref: <b>${escapeHtml(refCode)}</b> (Komisi 30%: Rp ${Math.round(amountIdr * 0.3).toLocaleString('id-ID')})` : ''}`
   );
 
   return res.status(200).json({
@@ -358,6 +360,7 @@ module.exports = async (req, res) => {
     amount_idr: exactAmt,
     base_amount_idr: amountIdr,
     unique_code: uniqueCode,
+    referrer: refCode,
     promo_applied: appliedPromo,
     provider: dynQris ? 'STATIC_QRIS_DYNAMIC' : (bankAcct ? 'BANK_TRANSFER_BNI' : 'DIRECT_CHECKOUT'),
     payment_method: methodKey,

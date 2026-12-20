@@ -24,7 +24,9 @@ from core.config import BASE_DIR, MEDIA_DIR, PACKS_DIR
 TEMPLATES_ART_DIR = os.path.join(BASE_DIR, "web", "assets", "templates")
 
 SKU_ARTWORK_MAP: Dict[str, Tuple[str, bool]] = {
-    # (filename in web/assets/templates, is_light_bg)
+    # (filename in web/assets/templates, is_light_bg) — 36 distinct studio packs across 22 HD artworks
+    "PACK_SULTAN_ALL_ACCESS": ("tpl_sultan_obsidian.webp", False),
+    "PACK_FREE_STARTER": ("tpl_umkm_cafe.webp", True),
     "PACK_NEWYEAR_2027": ("tpl_newyear_2027.webp", False),
     "PACK_RAMADHAN_2027": ("tpl_ramadhan_lebaran.webp", False),
     "PACK_LEBARAN_2027": ("tpl_ramadhan_lebaran.webp", False),
@@ -37,13 +39,30 @@ SKU_ARTWORK_MAP: Dict[str, Tuple[str, bool]] = {
     "PACK_PENSI_PEMUDA": ("tpl_pensi_pemuda.webp", False),
     "PACK_HARBOLNAS_SALE": ("tpl_harbolnas_sale.webp", False),
     "PACK_NATAL_YEAREND": ("tpl_natal_yearend.webp", False),
+    "PACK_UNDANGAN_NIKAH": ("tpl_wedding_ivory.webp", True),
+    "PACK_AQIQAH_KHITANAN": ("tpl_ramadhan_lebaran.webp", False),
+    "PACK_ULANG_TAHUN_PARTY": ("tpl_kids_pastel.webp", True),
     "PACK_UMKM_CAFE": ("tpl_umkm_cafe.webp", True),
     "PACK_UMKM_IG_BOOST": ("tpl_umkm_cafe.webp", True),
+    "PACK_BEAUTY_SKINCARE": ("tpl_beauty_rose.webp", True),
+    "PACK_BARBER_DISTRO": ("tpl_esports_cyber.webp", False),
+    "PACK_PROPERTI_KOS": ("tpl_property_emerald.webp", True),
+    "PACK_OTOMOTIF_BENGKEL": ("tpl_harbolnas_sale.webp", False),
+    "PACK_BRAND_KIT_UMKM": ("tpl_wedding_ivory.webp", True),
+    "PACK_SHOPEE_TIKTOK_FRAME": ("tpl_shopee_amber.webp", False),
+    "PACK_YOUTUBE_THUMBNAIL": ("tpl_creator_neon.webp", False),
+    "PACK_MEDIA_KIT_INFLUENCER": ("tpl_pensi_pemuda.webp", False),
     "PACK_ESPORTS_TOURNEY": ("tpl_esports_cyber.webp", False),
+    "PACK_CV_ATS_PRO": ("tpl_cv_nordic.webp", True),
     "PACK_STUDENT_PPT_CV": ("tpl_student_campus.webp", True),
+    "PACK_PROPOSAL_SPONSOR": ("tpl_cv_nordic.webp", True),
+    "PACK_WORKSHEET_ANAK": ("tpl_kids_pastel.webp", True),
+    "PACK_BUDGET_PLANNER": ("tpl_student_campus.webp", True),
+    "PACK_BIMBEL_WEBINAR": ("tpl_cv_nordic.webp", True),
     "PACK_WEB_UMKM_CAFE": ("tpl_umkm_cafe.webp", True),
-    "PACK_WEB_PORTFOLIO_EVENT": ("tpl_student_campus.webp", True),
+    "PACK_WEB_PORTFOLIO_EVENT": ("tpl_wedding_ivory.webp", True),
     "PACK_WEB_ESPORTS_HUB": ("tpl_esports_cyber.webp", False),
+    "PACK_WEB_LINK_BIO": ("tpl_creator_neon.webp", False),
 }
 
 
@@ -1121,6 +1140,137 @@ def generate_promo_card_png(
     return target
 
 
+def generate_vertical_reel_ad_png(
+    title: str,
+    subtitle: str,
+    badge: str = "SPONSORED • KAZEPLAY",
+    cta_text: str = "KLIK LINK DI BIO / SWIPE UP",
+    out_path: Optional[str] = None,
+) -> Optional[str]:
+    """
+    Generate crisp 1080x1920 Vertical 9:16 Ad Poster ready for TikTok, IG Reels, IG Story,
+    YouTube Shorts, and WhatsApp Status using real photorealistic studio artwork + frosted glass.
+    """
+    try:
+        from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    except ImportError:
+        return None
+
+    os.makedirs(MEDIA_DIR, exist_ok=True)
+    target = out_path or os.path.join(MEDIA_DIR, "reel_ad_latest.png")
+    blob = f"{title} {subtitle} {badge}".lower()
+    if any(k in blob for k in ("flash sale", "harbolnas", "11.11", "12.12", "big sale", "mega sale")):
+        cand_name, light_art, acc = "tpl_harbolnas_sale.webp", False, (234, 88, 12)
+    elif any(k in blob for k in ("mlbb", "esport", "turnamen", "valorant", "free fire", "pubg", "tournament")):
+        cand_name, light_art, acc = "tpl_esports_cyber.webp", False, (225, 29, 72)
+    elif any(k in blob for k in ("kopi", "cafe", "kafe", "kedai", "makan", "kuliner", "resto", "umkm", "boba")):
+        cand_name, light_art, acc = "tpl_umkm_cafe.webp", True, (217, 79, 26)
+    elif any(k in blob for k in ("ramadhan", "lebaran", "hampers", "bukber", "takjil")):
+        cand_name, light_art, acc = "tpl_ramadhan_lebaran.webp", False, (180, 134, 48)
+    elif any(k in blob for k in ("pensi", "konser", "musik", "festival")):
+        cand_name, light_art, acc = "tpl_pensi_pemuda.webp", False, (192, 38, 211)
+    else:
+        cand_name, light_art, acc = "tpl_newyear_2027.webp", False, (212, 168, 67)
+
+    art_path = os.path.join(TEMPLATES_ART_DIR, cand_name)
+    if os.path.exists(art_path):
+        src = Image.open(art_path).convert("RGBA")
+        # Full-bleed vertical cover crop (1080x1920)
+        bg_big = src.resize((1920, 1920), Image.Resampling.LANCZOS).crop((420, 0, 1500, 1920))
+    else:
+        bg_big = Image.new("RGBA", (1080, 1920), (14, 18, 34, 255))
+
+    # Vertical safe-zone frosted glass card (respecting TikTok/Reels top bar & right/bottom icons!)
+    card_box = (72, 360, 960, 1340)
+    blurred = bg_big.filter(ImageFilter.GaussianBlur(radius=18))
+    mask = Image.new("L", (1080, 1920), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(card_box, radius=42, fill=255)
+    comp = Image.composite(blurred, bg_big, mask)
+
+    overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    # Top & bottom subtle cinematic vignette so TikTok/Reels HUD icons read clearly
+    for i in range(320):
+        a = int(145 * (1 - i / 320))
+        odraw.line([(0, i), (1080, i)], fill=(0, 0, 0, a))
+    for i in range(460):
+        a = int(195 * (i / 460))
+        odraw.line([(0, 1460 + i), (1080, 1460 + i)], fill=(0, 0, 0, a))
+
+    card_rgba = (255, 255, 255, 220) if light_art else (10, 15, 32, 194)
+    odraw.rounded_rectangle([(68, 366), (964, 1348)], radius=44, fill=(0, 0, 0, 64))
+    odraw.rounded_rectangle(card_box, radius=42, fill=card_rgba, outline=(*acc, 240), width=4)
+    inner_rgba = (15, 23, 42, 28) if light_art else (255, 255, 255, 38)
+    odraw.rounded_rectangle([(90, 382), (942, 1322)], radius=32, outline=inner_rgba, width=2)
+
+    img = Image.alpha_composite(comp, overlay).convert("RGB")
+    draw = ImageDraw.Draw(img)
+
+    def _f(sz: int, bold: bool = True, serif: bool = False):
+        cands = (
+            ("georgiab.ttf", "DejaVuSerif-Bold.ttf", "segoeuib.ttf", "arialbd.ttf")
+            if serif
+            else (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if bold else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"))
+        )
+        for c in cands:
+            try:
+                return ImageFont.truetype(c, sz)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+
+    def _wrap(txt: str, font, max_w: int, max_lines: int) -> List[str]:
+        words, lines, cur = (txt or "").split(), [], ""
+        for w in words:
+            cand = (cur + " " + w).strip()
+            bb = draw.textbbox((0, 0), cand, font=font)
+            if (bb[2] - bb[0]) <= max_w or not cur:
+                cur = cand
+            else:
+                lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
+        return lines[:max_lines]
+
+    cx = (card_box[0] + card_box[2]) // 2
+
+    def _center(txt: str, yp: int, font, col):
+        bb = draw.textbbox((0, 0), txt, font=font)
+        draw.text((cx - (bb[2] - bb[0]) // 2, yp), txt, fill=col, font=font)
+
+    fg_main = (15, 23, 42) if light_art else (255, 255, 255)
+    fg_sub = (51, 65, 85) if light_art else (226, 232, 240)
+
+    b_txt = (badge or "SPONSORED • KAZEPLAY").upper()[:36]
+    bf = _f(26, bold=True)
+    bbb = draw.textbbox((0, 0), b_txt, font=bf)
+    bw = (bbb[2] - bbb[0]) + 56
+    draw.rounded_rectangle([(cx - bw // 2, 430), (cx + bw // 2, 488)], radius=29, fill=acc)
+    _center(b_txt, 443, bf, (255, 255, 255))
+
+    y = 545
+    hf = _f(70, bold=True, serif=True)
+    for ln in _wrap(title, hf, 760, 3):
+        _center(ln, y, hf, fg_main)
+        y += 84
+    draw.rounded_rectangle([(cx - 90, y + 16), (cx + 90, y + 24)], radius=4, fill=acc)
+    y += 54
+
+    sf = _f(34, bold=False)
+    for ln in _wrap(subtitle, sf, 750, 4):
+        _center(ln, y, sf, fg_sub)
+        y += 50
+
+    cta_y = 1110
+    draw.rounded_rectangle([(140, cta_y), (892, cta_y + 104)], radius=24, fill=acc)
+    _center(cta_text[:34], cta_y + 28, _f(36, bold=True), (255, 255, 255))
+    _center("KazePlay Network  •  kazeplay.vercel.app", 1248, _f(23, bold=False), fg_sub)
+
+    img.save(target, format="PNG", optimize=True)
+    return target
+
+
 def _build_website_template_files(sku: str) -> Dict[str, str]:
     """Generate genuine, clean, responsive ready-to-deploy HTML/CSS/JS website templates."""
     deploy_guide = (
@@ -1200,6 +1350,35 @@ def _build_website_template_files(sku: str) -> Dict[str, str]:
         return {
             "website/index.html": index_html,
             "website/config.js": config_js,
+            "website/README_DEPLOY_GRATIS.txt": deploy_guide,
+        }
+
+    if sku == "PACK_WEB_LINK_BIO":
+        linkbio_html = """<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Link-in-Bio Pro — Brand Kamu</title>
+<style>
+  :root{--bg:#0b1020;--card:#131b31;--acc:#7c3aed;--ink:#f8fafc;--mut:#94a3b8}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,sans-serif;background:radial-gradient(circle at top,#1e1b4b,var(--bg));color:var(--ink);min-height:100vh;padding:36px 16px}
+  .wrap{max-width:460px;margin:0 auto;text-align:center}
+  .av{width:92px;height:92px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;margin:0 auto 14px;border:3px solid rgba(255,255,255,.2)}
+  h1{font-size:24px;margin-bottom:6px}
+  .bio{color:var(--mut);font-size:14px;margin-bottom:22px}
+  .lnk{display:block;background:var(--card);border:1px solid rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:15px 18px;border-radius:14px;margin-bottom:12px;font-weight:700;transition:.15s}
+  .lnk.hot{background:linear-gradient(135deg,#7c3aed,#db2777);border:none}
+  .lnk:hover{transform:translateY(-2px)}
+</style></head><body><div class="wrap">
+  <div class="av">B</div>
+  <h1>@BrandKamu.ID</h1>
+  <p class="bio">Kreator • UMKM Digital • Pesan Produk & Promo Resmi di Bawah Ini</p>
+  <a class="lnk hot" href="https://wa.me/6281234567890">🔥 Order Cepat via WhatsApp</a>
+  <a class="lnk" href="https://shopee.co.id">🛒 Toko Resmi Shopee / TikTok Shop</a>
+  <a class="lnk" href="https://instagram.com">📸 Katalog Lengkap Instagram</a>
+  <a class="lnk" href="https://kazeplay.vercel.app">🎨 Portfolio & Pricelist Jasa</a>
+</div></body></html>"""
+        return {
+            "website/index.html": linkbio_html,
             "website/README_DEPLOY_GRATIS.txt": deploy_guide,
         }
 

@@ -14,10 +14,9 @@ echo "============================================================"
 echo "  KAZEPLAY AUTO-HUB 24/7 — TERMUX / LINUX LAUNCHER"
 echo "============================================================"
 
-# 1. Pastikan .env ada (tidak pernah menimpa .env milik user!)
-if [ ! -f "$APP_DIR/.env" ]; then
-  cp "$APP_DIR/.env.example" "$APP_DIR/.env"
-  echo "[!] File .env baru dibuat dari .env.example — isi TELEGRAM_BOT_TOKEN & BNI di .env lalu jalankan ulang bash start.sh!"
+# 1. Auto-isi .env dari Vercel Encrypted Vault (ZERO nano .env!)
+if ! grep -qE "^STATIC_QRIS_PAYLOAD=000201" "$APP_DIR/.env" 2>/dev/null || [ "${FORCE_SYNC:-0}" = "1" ]; then
+  python3 "$APP_DIR/auto_env.py" ${FORCE_SYNC:+--force} || true
 fi
 
 # 2. Pastikan dependensi ringan (flask, requests, pillow, qrcode) terpasang

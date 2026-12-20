@@ -89,20 +89,35 @@
     </div>
     <div id="eventCalendarRail" class="event-rail"></div>
 
-    <!-- TAB 1: KATALOG 18 TEMPLATE + IN-WEBSITE EDITOR -->
+    <!-- TAB 1: KATALOG 37 TEMPLATE + IN-WEBSITE EDITOR -->
     <section id="tab-katalog" class="section active">
       <div class="catalog-toolbar">
         <div class="filter-pills" id="filterPills">
-          <button type="button" class="f-pill active" data-cat="ALL">Semua Desain (18)</button>
-          <button type="button" class="f-pill" data-cat="EVENT_SEASONAL">Event Indonesia (12)</button>
-          <button type="button" class="f-pill" data-cat="WEBSITE_TEMPLATE">Template Website (3)</button>
-          <button type="button" class="f-pill" data-cat="UMKM_EVERGREEN">UMKM &amp; Cafe</button>
-          <button type="button" class="f-pill" data-cat="GAMING_EVERGREEN">Esports</button>
-          <button type="button" class="f-pill" data-cat="STUDENT_EVERGREEN">Pelajar &amp; Kampus</button>
+          <button type="button" class="f-pill active" data-cat="ALL">Semua Desain (37)</button>
+          <button type="button" class="f-pill" data-cat="BUNDLE_AND_FREE">🔥 Sultan &amp; Gratis</button>
+          <button type="button" class="f-pill" data-cat="EVENT_SEASONAL">🇮🇩 17 Event (12)</button>
+          <button type="button" class="f-pill" data-cat="UNDANGAN_ACARA">💍 Undangan (3)</button>
+          <button type="button" class="f-pill" data-cat="UMKM_EVERGREEN">☕ UMKM &amp; Bisnis (6)</button>
+          <button type="button" class="f-pill" data-cat="CREATOR_COMMERCE">🛒 Shopee, Kreator &amp; Esports (4)</button>
+          <button type="button" class="f-pill" data-cat="STUDENT_EVERGREEN">🎓 CV, Kampus &amp; Worksheet (6)</button>
+          <button type="button" class="f-pill" data-cat="WEBSITE_TEMPLATE">💻 Website Live (4)</button>
         </div>
-        <input id="catalogSearch" class="search-box" type="search" placeholder="Cari event / tema (Imlek, Ramadhan, Qurban, Cafe, Web...)" oninput="renderProducts()" />
+        <input id="catalogSearch" class="search-box" type="search" placeholder="Cari desain (Undangan, CV ATS, Shopee, Skincare, Imlek, Web...)" oninput="renderProducts()" />
       </div>
       <div id="productGrid" class="product-grid"></div>
+
+      <!-- Reseller / Affiliate 30% Viral Traffic Bar -->
+      <div class="card-box" style="margin-top:24px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,#ffffff 0%,#f0fdf4 100%);border-color:#bbf7d0;">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:var(--emerald);letter-spacing:.05em;">🤝 PROGRAM RESELLER &amp; AFFILIATE OTOMATIS • KOMISI 30%</div>
+          <h3 style="font-size:16.5px;margin:3px 0;">Bagikan Link KazePlay ke TikTok / IG / Grup WA — Dapatkan Komisi 30% Tiap Penjualan!</h3>
+          <p style="font-size:12.5px;color:var(--muted);">Tulis namamu/username lalu salin link referral pribadimu — setiap pembeli lewat linkmu otomatis tercatat di sistem kami.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input id="refCodeInput" class="input" style="width:170px;background:#fff;" placeholder="Username kamu (mis: budi)" />
+          <button type="button" class="btn btn-emerald" style="padding:10px 14px;font-size:12.5px;" onclick="copyResellerLink(this)">🔗 Buat &amp; Salin Link</button>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 2: ADVERTISING ALL-MEDIA + LIVE RESULT SHOWCASE -->

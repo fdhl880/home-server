@@ -19,6 +19,7 @@ from flask import Flask, Response, jsonify, redirect, request, send_file, send_f
 from core.bot_telegram import KazePlayTelegramBot
 from core.config import BASE_DIR, MEDIA_DIR, PACKS_DIR, Settings, get_settings
 from core.db import DEFAULT_AD_PACKAGES, KazePlayDB, get_ad_package
+from core.design_evolver import evolve_monthly_designs_if_due, get_current_design_edition
 from core.digital_factory import SKU_ARTWORK_MAP, ensure_product_packs
 from core.events import get_active_event, get_upcoming_events
 from core.finance_report import (
@@ -259,6 +260,9 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         if action == "backup_db":
             bp = db.create_consistent_backup()
             return jsonify({"ok": True, "action": action, "file": os.path.basename(bp)})
+        if action == "evolve_designs":
+            res = evolve_monthly_designs_if_due(db, social, force=True)
+            return jsonify({"ok": True, "action": action, "result": res})
         if action == "acc_order":
             oid = str(body.get("order_id") or "").strip().upper()
             paid = db.mark_order_paid(oid)
@@ -392,6 +396,7 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         return jsonify(
             {
                 "brand": cfg.brand_name,
+                "design_edition": get_current_design_edition(),
                 "payment_provider": payments.active_provider,
                 "payment_methods": [
                     {"code": k, "label": v["label"], "group": v["group"]}
@@ -744,6 +749,10 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                     run_radar_cycle(cfg, db, social, max_posts_per_cycle=2)
                 except Exception as exc:
                     logger.debug("Radar cycle skipped: %s", exc)
+                try:
+                    evolve_monthly_designs_if_due(db, social, force=False)
+                except Exception as exc:
+                    logger.debug("Monthly design evolution tick skipped: %s", exc)
                 try:
                     if cfg.auto_post_enabled and (now - last_promo_ts) >= cfg.social_promo_interval_hours * 3600:
                         bot.broadcast_seasonal_promo()
