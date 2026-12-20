@@ -155,6 +155,7 @@ function renderAll() {
 function renderProducts() {
   const q = (document.getElementById('catalogSearch')?.value || '').trim().toLowerCase();
   const prods = (BOOTSTRAP?.products || []).filter((p) => {
+    if (p.category === 'PRO_SERVICE') return false;
     if (ACTIVE_CAT === 'BUNDLE_AND_FREE') {
       if (p.category !== 'BUNDLE_SULTAN' && p.category !== 'FREE_STARTER') return false;
     } else if (ACTIVE_CAT === 'CREATOR_COMMERCE') {
@@ -246,6 +247,8 @@ function openStudioEditor(sku) {
     : `💳 Beli ${rp(prod.price_idr)} & Hapus Watermark`;
 
   if (isWeb) {
+    const fmtSel = document.getElementById('edExportFmt');
+    if (fmtSel) fmtSel.style.display = 'none';
     if (sku === 'PACK_WEB_LINK_BIO') {
       document.getElementById('wbName').value = '@BrandKamu.ID — Link-in-Bio Pro';
       document.getElementById('wbTag').value = 'Pengganti Linktree & Lynk.id sendiri tanpa biaya bulanan! Klik tombol di bawah untuk order.';
@@ -288,21 +291,34 @@ function openStudioEditor(sku) {
       font: 'serif',
       accent: prod.accent_color || '#D4AF37',
     };
-    CURRENT_STUDIO_RATIO = def.defaultRatio || 'feed';
+    const arch = def.archetype || 'editorial_event';
+    const uiCfg = (window.KazeStudio.ARCHETYPE_UI && window.KazeStudio.ARCHETYPE_UI[arch]) || window.KazeStudio.ARCHETYPE_UI.editorial_event;
+    CURRENT_STUDIO_RATIO = def.defaultRatio || (uiCfg.ratios[0] && uiCfg.ratios[0].id) || 'feed';
+    // Update Left Form Labels & Ratio Pills dynamically to match exact product type!
+    document.getElementById('lblBadge').textContent = uiCfg.labels.badge;
+    document.getElementById('lblTitle').textContent = uiCfg.labels.title;
+    document.getElementById('lblSub').textContent = uiCfg.labels.sub;
+    document.getElementById('lblCta').textContent = uiCfg.labels.cta;
+    document.getElementById('lblBrand').textContent = uiCfg.labels.brand;
+    const fmtSel = document.getElementById('edExportFmt');
+    if (fmtSel) { fmtSel.style.display = 'inline-block'; fmtSel.value = uiCfg.defaultExport || 'png'; }
+    document.getElementById('edRatioPills').innerHTML = uiCfg.ratios.map(
+      (r) => `<button type="button" class="r-pill ${r.id === CURRENT_STUDIO_RATIO ? 'active' : ''}" data-ratio="${r.id}" onclick="setStudioRatio('${r.id}')">${esc(r.label)}</button>`
+    ).join('');
+
     document.getElementById('edBadge').value = def.badge;
     document.getElementById('edTitle').value = def.title;
     document.getElementById('edSub').value = def.sub;
     document.getElementById('edCta').value = def.cta;
     document.getElementById('edBrand').value = def.brand;
     document.getElementById('edFont').value = def.font || 'serif';
-    document.getElementById('edSize').value = def.archetype === 'cv_ats' || def.archetype === 'budget_planner' ? 58 : 72;
+    document.getElementById('edSize').value = arch === 'cv_ats' || arch === 'budget_planner' ? 58 : 72;
     document.getElementById('edGlass').value = 78;
     document.getElementById('edLogoFile').value = '';
     CURRENT_STUDIO_ACCENT = def.accent || prod.accent_color || '#D4AF37';
     document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
       (c) => `<span class="swatch" style="background:${c};" onclick="CURRENT_STUDIO_ACCENT='${c}'; rerenderStudioCanvas();"></span>`
     ).join('');
-    document.querySelectorAll('#edRatioPills .r-pill').forEach((b) => b.classList.toggle('active', b.dataset.ratio === CURRENT_STUDIO_RATIO));
     rerenderStudioCanvas();
   }
 
@@ -375,7 +391,8 @@ function setWebPreviewWidth(w) {
 function proceedFromEditorToPay() {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
   if (!prod) return;
-  if (UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU)) {
+  const isUnlocked = Number(prod.price_idr) === 0 || UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
+  if (isUnlocked) {
     if (prod.category === 'WEBSITE_TEMPLATE') {
       const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig());
       const a = document.createElement('a');
@@ -384,15 +401,44 @@ function proceedFromEditorToPay() {
       a.click();
     } else {
       const c = document.getElementById('studioCanvas');
+      const fmt = (document.getElementById('edExportFmt')?.value || 'png').toLowerCase();
+      const base = `KazePlay_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}`;
       const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = `KazePlay_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}.png`;
+      if (fmt === 'pdf') {
+        a.href = URL.createObjectURL(window.KazeStudio.canvasToPdfBlob(c));
+        a.download = `${base}.pdf`;
+      } else if (fmt === 'jpg') {
+        a.href = c.toDataURL('image/jpeg', 0.94);
+        a.download = `${base}.jpg`;
+      } else if (fmt === 'svg') {
+        a.href = URL.createObjectURL(window.KazeStudio.canvasToSvgBlob(c, prod.name));
+        a.download = `${base}.svg`;
+      } else if (fmt === 'html') {
+        a.href = URL.createObjectURL(window.KazeStudio.canvasToDocHtmlBlob(c, prod.name));
+        a.download = `${base}_print.html`;
+      } else {
+        a.href = c.toDataURL('image/png');
+        a.download = `${base}.png`;
+      }
       a.click();
     }
     return;
   }
   closeStudioEditor();
   openProductCheckout(CURRENT_STUDIO_SKU);
+}
+
+window.isServiceUnlocked = function (sku) {
+  return UNLOCKED_SKUS.has(sku) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
+};
+function switchProSub(id, btn) {
+  document.querySelectorAll('.pro-pane').forEach((el) => (el.style.display = el.id === 'pro-' + id ? 'block' : 'none'));
+  document.querySelectorAll('#proSvcTabs .f-pill').forEach((b) => b.classList.toggle('active', b === btn));
+  if (window.KazeProServices) {
+    if (id === 'cert') window.KazeProServices.previewCert();
+    if (id === 'invite') window.KazeProServices.previewWebInvite();
+    if (id === 'bulkframe') window.KazeProServices.previewBulkFrame();
+  }
 }
 
 function closeStudioEditor() { document.getElementById('studioModal').classList.remove('open'); }
@@ -657,6 +703,11 @@ async function checkOrderStatus(orderId, manualClick) {
         }
         localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
         renderProducts();
+        if (window.KazeProServices) {
+          window.KazeProServices.previewCert();
+          window.KazeProServices.previewWebInvite();
+          window.KazeProServices.previewBulkFrame();
+        }
       }
       document.getElementById('ckStep2').innerHTML = `
         <div style="background:var(--emerald-soft);border:1.5px solid #34d399;border-radius:16px;padding:22px;text-align:center;">
@@ -704,3 +755,4 @@ function calcDiamond() {
 
 generateNicks();
 loadBootstrap();
+setTimeout(() => { if (window.KazeProServices) { window.KazeProServices.previewCert(); window.KazeProServices.previewBulkFrame(); } }, 400);

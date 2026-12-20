@@ -653,6 +653,62 @@
       "accent_color": "#7C3AED",
       "format_label": "Web Link-Bio Responsif + Katalog Produk + Tombol WA/IG/TikTok + Deploy Rp 0",
       "description": "Punya halaman Link-in-Bio sendiri tanpa watermark & tanpa biaya bulanan! Edit tombol, foto profil & link jualan langsung di website."
+    },
+    {
+      "sku": "SVC_BULK_CERT",
+      "name": "Layanan Pro: Generator E-Sertifikat Massal Panitia (Hingga 300 PDF .ZIP)",
+      "category": "PRO_SERVICE",
+      "event_id": "HARDIKNAS_UTBK_2027",
+      "is_event_hero": false,
+      "price_idr": 25000,
+      "original_price_idr": 59000,
+      "artwork": "/assets/templates/tpl_newyear_2027.webp",
+      "light": false,
+      "accent_color": "#B45309",
+      "format_label": "Generate Otomatis 1–300 Sertifikat PDF A4 Landscape dalam 1 ZIP",
+      "description": "Paste daftar nama peserta acara/webinar/turnamen -> otomatis buat seluruh sertifikat PDF A4 tanpa watermark dalam hitungan detik!"
+    },
+    {
+      "sku": "SVC_WEB_INVITE",
+      "name": "Layanan Pro: Pembuat Undangan Web Interaktif Custom Link (/u) + RSVP WA",
+      "category": "PRO_SERVICE",
+      "event_id": "WISUDA_2027",
+      "is_event_hero": false,
+      "price_idr": 59000,
+      "original_price_idr": 129000,
+      "artwork": "/assets/templates/tpl_newyear_2027.webp",
+      "light": false,
+      "accent_color": "#059669",
+      "format_label": "Link Undangan Live + Countdown + Google Maps + Amplop Digital + RSVP WA",
+      "description": "Aktifkan link undangan digital mewah tanpa watermark langsung online di kazeplay.vercel.app/u — tinggal sebar ke seluruh tamu WhatsApp!"
+    },
+    {
+      "sku": "SVC_AI_CALENDAR",
+      "name": "Layanan Pro: AI Copywriter & Kalender Konten 30 Hari UMKM (CSV + TXT)",
+      "category": "PRO_SERVICE",
+      "event_id": "NEWYEAR_2027",
+      "is_event_hero": true,
+      "price_idr": 39000,
+      "original_price_idr": 99000,
+      "artwork": "/assets/templates/tpl_newyear_2027.webp",
+      "light": false,
+      "accent_color": "#2563EB",
+      "format_label": "Full 30 Hari Hook TikTok + Caption IG + Ide Visual + Hashtag + Export Excel CSV",
+      "description": "Strategi konten 30 hari penuh siap posting khusus UMKM Indonesia, lengkap dengan export Excel/CSV & TXT siap copy-paste!"
+    },
+    {
+      "sku": "SVC_BULK_FRAME",
+      "name": "Layanan Pro: Bingkai & Watermark Massal Foto Produk Shopee/TikTok (.ZIP)",
+      "category": "PRO_SERVICE",
+      "event_id": "HARBOLNAS_1111",
+      "is_event_hero": false,
+      "price_idr": 19000,
+      "original_price_idr": 49000,
+      "artwork": "/assets/templates/tpl_newyear_2027.webp",
+      "light": false,
+      "accent_color": "#EE4D2D",
+      "format_label": "Proses Hingga 25 Foto Produk 1080x1080 HD Sekaligus dalam 1 ZIP",
+      "description": "Upload banyak foto produk sekaligus -> otomatis tempel bingkai promo Official Mall, badge diskon & watermark nama toko kamu!"
     }
   ],
   "ad_packages": [
@@ -716,7 +772,7 @@
       "title": "Grand Opening Kopi Senja — Buy 1 Get 1!",
       "brand": "Kopi Senja Nusantara",
       "artwork": "/assets/templates/tpl_umkm_cafe.webp",
-      "channels": "IG Feed + TikTok/Reels 9:16 + Telegram Pin + Discord + FB + Threads + WA + Web Banner",
+      "channels": "Telegram @Kazeplayid + Discord + Bluesky + IG/TikTok Kit + Web Banner",
       "clicks": "482 klik terlacak",
       "pkg": "Pro All-Medsos"
     },
