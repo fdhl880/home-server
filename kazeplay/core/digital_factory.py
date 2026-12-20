@@ -1572,27 +1572,53 @@ def _build_website_template_files(sku: str) -> Dict[str, str]:
 
 
 def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]:
-    """Ensure every active SKU has a studio-grade ZIP pack + promo preview PNG on disk."""
+    """Ensure every active SKU has an Agency-Grade v7.0 ZIP pack (8-Slide PPTX w/ HD art, 3 Vector SVGs, Offline Studio Pro, Niche Bonus, & Ready PNGs)."""
+    import base64
+    from core.pack_catalog_pro import (
+        _art_jpeg_bytes,
+        build_agency_pptx_bytes,
+        build_agency_svg,
+        build_agency_website_files,
+        build_niche_bonus_files,
+        build_offline_studio_pro_html,
+        get_pro_theme,
+    )
+
     os.makedirs(PACKS_DIR, exist_ok=True)
     os.makedirs(MEDIA_DIR, exist_ok=True)
     paths: Dict[str, str] = {}
+    art_cache_uri: Dict[str, str] = {}
     for prod in db.list_products(active_only=False):
         sku = prod["sku"]
-        theme = _theme_for_sku(sku, prod)
+        theme = get_pro_theme(sku, prod)
         zip_path = os.path.join(PACKS_DIR, f"{sku}.zip")
         if force_rebuild or not os.path.exists(zip_path):
-            pptx_bytes = build_studio_pptx_bytes(theme)
-            ig_feed_svg = _build_editorial_svg(1080, 1080, theme, "IG FEED 1080x1080")
-            ig_story_svg = _build_editorial_svg(1080, 1920, theme, "IG STORY 1080x1920")
-            poster_a4_svg = _build_editorial_svg(1240, 1754, theme, "POSTER A4 VECTOR")
-            editor_html = _build_offline_html_studio(prod, theme)
             art_info = SKU_ARTWORK_MAP.get(sku)
             art_file = os.path.join(TEMPLATES_ART_DIR, art_info[0]) if art_info else None
+            is_light_art = bool(art_info[1]) if art_info else False
+            art_uri = ""
+            if art_file and os.path.exists(art_file):
+                if art_file not in art_cache_uri:
+                    jb = _art_jpeg_bytes(art_file, max_dim=1080, quality=80)
+                    art_cache_uri[art_file] = (
+                        "data:image/jpeg;base64," + base64.b64encode(jb).decode("ascii")
+                        if jb
+                        else ""
+                    )
+                art_uri = art_cache_uri[art_file]
+
+            pptx_bytes = build_agency_pptx_bytes(theme, art_path=art_file if (art_file and os.path.exists(art_file)) else None)
+            ig_feed_svg = build_agency_svg(1080, 1080, theme, "IG FEED 1080x1080", art_data_uri=art_uri, is_light_art=is_light_art, variant="bento")
+            ig_story_svg = build_agency_svg(1080, 1920, theme, "STORY / TIKTOK 1080x1920", art_data_uri=art_uri, is_light_art=is_light_art, variant="liquid")
+            poster_a4_svg = build_agency_svg(1240, 1754, theme, "POSTER A4 PRINT VECTOR", art_data_uri=art_uri, is_light_art=is_light_art, variant="bento")
+            editor_html = build_offline_studio_pro_html(prod, theme, art_data_uri=art_uri, is_light_art=is_light_art)
+            bonus_files = build_niche_bonus_files(sku, prod, theme)
+
             preview_png = generate_promo_card_png(
                 title=theme["sample_title"],
                 subtitle=theme["sample_sub"],
                 badge=theme["tag"],
-                price_text=f"CUMA Rp {int(prod['price_idr']):,}".replace(",", ".") + "  •  EDIT DI WEB",
+                price_text=theme["sample_cta"],
                 accent_hex=prod.get("accent_color") or theme["accent"],
                 out_path=os.path.join(MEDIA_DIR, f"preview_{sku}.png"),
                 bg_hex=theme["bg"],
@@ -1603,40 +1629,54 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 pill_fg_hex=theme["pill_fg"],
                 style=theme["style"],
                 bg_image_path=art_file if (art_file and os.path.exists(art_file)) else None,
-                is_light_artwork=bool(art_info[1]) if art_info else False,
+                is_light_artwork=is_light_art,
+            )
+            story_png = generate_vertical_reel_ad_png(
+                title=theme["sample_title"],
+                subtitle=theme["sample_sub"],
+                badge=theme["tag"],
+                cta_text=theme["sample_cta"],
+                out_path=os.path.join(MEDIA_DIR, f"story_{sku}.png"),
             )
             canva_note = (
                 f"\nLink Canva Bonus: {prod['canva_url']}\n"
                 if prod.get("canva_url")
-                else "\n(File SVG & PPTX bisa langsung di-import ke Canva Gratis, atau edit instan tanpa aplikasi lewat EDIT_LANGSUNG_DI_BROWSER.html!)\n"
+                else "\n(Semua file SVG & PPTX bisa langsung di-import ke Canva Gratis/Figma/PowerPoint, atau edit offline 8 gaya agensi lewat 00_BUKA_EDITOR_STUDIO_PRO.html!)\n"
             )
             readme = (
                 f"============================================================\n"
-                f"KAZEPLAY STUDIO — {prod['name']}\n"
+                f"KAZEPLAY STUDIO PRO v7.0 — {prod['name']}\n"
                 f"SKU: {sku} | Format: {prod['format_label']}\n"
                 f"============================================================\n"
                 f"{canva_note}\n"
-                f"ISI LENGKAP PAKET KAMU:\n"
-                f"1. EDIT_LANGSUNG_DI_BROWSER.html  -> Buka di Chrome/Safari HP/Laptop,\n"
-                f"   ganti teks & warna, langsung klik Download PNG HD (IG Feed / Story / Poster A4)!\n"
-                f"2. Template_Presentasi_5Slide.pptx -> Deck 5 slide 16:9 editable di PowerPoint / Google Slides / WPS.\n"
-                f"3. IG_Feed_1080x1080.svg          -> Vektor tajam (import ke Canva/Figma/Inkscape).\n"
-                f"4. IG_Story_1080x1920.svg         -> Vektor tajam untuk Reels/Story/TikTok.\n"
-                f"5. Poster_A4_SiapCetak.svg        -> Resolusi cetak tanpa pecah.\n\n"
-                f"Terima kasih sudah berbelanja di KazePlay!\n"
+                f"ISI LENGKAP PAKET AGENSI KAMU:\n"
+                f"1. 00_BUKA_EDITOR_STUDIO_PRO.html -> Editor offline 8 Gaya Agensi x 12 Palet\n"
+                f"   (Bento 2.0, Liquid Glass, Swiss Editorial, Magazine, Kinetic, Split, Arch, Minimal)\n"
+                f"   dengan artwork HD tertanam — klik export PNG HD / Print PDF A4 tanpa Canva Pro!\n"
+                f"2. 01_Deck_Presentasi_8Slide_Agency.pptx -> PowerPoint 8 slide 16:9 dengan 6 layout\n"
+                f"   berbeda & cover artwork HD tertanam (PowerPoint / Google Slides / WPS / Canva).\n"
+                f"3. 02_IG_Feed_Bento_1080x1080.svg -> Vektor multi-layer editable (Canva/Figma).\n"
+                f"4. 03_IG_Story_TikTok_1080x1920.svg & Poster_A4_SiapCetak.svg -> Siap cetak 300 DPI.\n"
+                f"5. Bonus Khusus Niche (CV ATS A4 / Buku Worksheet 4 Hal / Excel Budget CSV / Web RSVP / Caption)\n"
+                f"6. Siap Upload PNG HD (IG Feed 1080x1080 & Story/TikTok 1080x1920).\n\n"
+                f"Terima kasih sudah berbelanja di KazePlay Studio!\n"
             )
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
                 zf.writestr("README_CARA_EDIT.txt", readme)
-                zf.writestr("EDIT_LANGSUNG_DI_BROWSER.html", editor_html)
-                zf.writestr("Template_Presentasi_5Slide.pptx", pptx_bytes)
-                zf.writestr("IG_Feed_1080x1080.svg", ig_feed_svg)
-                zf.writestr("IG_Story_1080x1920.svg", ig_story_svg)
-                zf.writestr("Poster_A4_SiapCetak.svg", poster_a4_svg)
+                zf.writestr("00_BUKA_EDITOR_STUDIO_PRO.html", editor_html)
+                zf.writestr("01_Deck_Presentasi_8Slide_Agency.pptx", pptx_bytes)
+                zf.writestr("02_IG_Feed_Bento_1080x1080.svg", ig_feed_svg)
+                zf.writestr("03_IG_Story_TikTok_1080x1920.svg", ig_story_svg)
+                zf.writestr("03_Poster_A4_SiapCetak.svg", poster_a4_svg)
+                for b_name, b_content in bonus_files.items():
+                    zf.writestr(b_name, b_content)
                 if prod.get("category") == "WEBSITE_TEMPLATE":
-                    for rel_path, content in _build_website_template_files(sku).items():
+                    for rel_path, content in build_agency_website_files(sku).items():
                         zf.writestr(rel_path, content)
                 if preview_png and os.path.exists(preview_png):
-                    zf.write(preview_png, arcname="Preview_Desain.png")
+                    zf.write(preview_png, arcname="06_Siap_Upload_IG_Feed_1080x1080.png")
+                if story_png and os.path.exists(story_png):
+                    zf.write(story_png, arcname="07_Siap_Upload_Story_TikTok_1080x1920.png")
         db.set_product_pack_path(sku, zip_path)
         paths[sku] = zip_path
     return paths

@@ -27,6 +27,10 @@ if ! python3 -c "import flask, requests, qrcode" >/dev/null 2>&1; then
   echo "[*] Memasang paket Python murni (flask, requests, qrcode)..."
   pip install --quiet flask requests qrcode || pip install --quiet flask requests
 fi
+if ! command -v ffmpeg >/dev/null 2>&1 && command -v pkg >/dev/null 2>&1; then
+  echo "[*] Memasang ffmpeg untuk generator video promo 9:16 TikTok/Reels..."
+  pkg install -y ffmpeg || true
+fi
 
 # 2. Auto-isi .env dari Vercel Encrypted Vault (ZERO nano .env!)
 if ! grep -qE "^STATIC_QRIS_PAYLOAD=000201" "$APP_DIR/.env" 2>/dev/null || [ "${FORCE_SYNC:-0}" = "1" ]; then

@@ -119,6 +119,22 @@ class KazePlayTelegramBot:
                 timeout=30,
             )
 
+    def send_video(
+        self,
+        chat_id: str | int,
+        video_path: str,
+        caption: str = "",
+    ) -> Dict[str, Any]:
+        if not video_path or not os.path.exists(video_path):
+            return {"ok": False, "description": "Video not found"}
+        with open(video_path, "rb") as fh:
+            return self._call(
+                "sendVideo",
+                payload={"chat_id": str(chat_id), "caption": caption[:1000], "parse_mode": "HTML", "supports_streaming": "true"},
+                files={"video": (os.path.basename(video_path), fh, "video/mp4")},
+                timeout=60,
+            )
+
     def notify_admin(self, text: str) -> None:
         if self.settings.telegram_admin_chat_id:
             self.send_message(self.settings.telegram_admin_chat_id, text)
@@ -437,6 +453,16 @@ class KazePlayTelegramBot:
             if self._is_admin(chat_id):
                 res = self.broadcast_seasonal_promo()
                 self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+        elif cmd == "/video" and self._is_admin(chat_id):
+            from core.video_factory import generate_vertical_promo_video
+            sku_req = parts[1].upper() if len(parts) >= 2 else "PACK_SULTAN_ALL_ACCESS"
+            prod = self.db.get_product(sku_req) or {"sku": sku_req, "name": sku_req, "price_idr": 99000}
+            self.send_message(chat_id, f"🎬 Sedang merender video vertikal 9:16 HD (1080×1920 + musik) untuk <code>{sku_req}</code>...")
+            vres = generate_vertical_promo_video(sku=sku_req, prod=prod)
+            if vres.get("ok") and vres.get("video_path"):
+                self.send_video(chat_id, vres["video_path"], caption=f"🎬 <b>VIDEO TIKTOK / REELS / SHORTS SIAP UPLOAD</b>\n\n{html.escape(vres.get('caption', ''))}")
+            else:
+                self.send_message(chat_id, f"❌ Gagal render video: <code>{html.escape(str(vres.get('error', 'unknown')))}</code>")
         elif cmd == "/setcanva" and len(parts) >= 3 and self._is_admin(chat_id):
             ok = self.db.update_product_canva_url(parts[1].upper(), parts[2])
             self.send_message(chat_id, "✅ Link Canva diperbarui!" if ok else "❌ SKU tidak ditemukan.")
@@ -777,7 +803,8 @@ class KazePlayTelegramBot:
             f"• <code>/backup</code> — Backup DB SQLite langsung ke chat ini\n"
             f"• <code>/laporan [YYYY-MM]</code> — Laporan keuangan & kinerja bulanan\n"
             f"• <code>/broadcast_promo</code> — Kirim promo KazePlay + event ke semua medsos\n"
-            f"• <code>/acc ORDER_ID</code> — Konfirmasi order transfer BNI manual\n"
+            f"• <code>/video [SKU]</code> — Render & kirim video vertikal 9:16 HD TikTok/Reels\n"
+            f"• <code>/acc ORDER_ID</code> — Konfirmasi order manual\n"
             f"• <code>/setcanva SKU https://canva.com/...</code> — Pasang link Canva di produk",
         )
 
@@ -824,13 +851,24 @@ class KazePlayTelegramBot:
             image_url=public_img_url,
             cta_label="💳 Ambil Paket Sekarang",
         )
-        # Also send 1-Tap Ready visual package to Admin for TikTok / IG Reels / WA Story!
+        # Also send 1-Tap Ready visual + automated 9:16 MP4 Video package to Admin for TikTok / IG Reels / Shorts!
         if img_path and self.settings.telegram_admin_chat_id:
             self.send_photo(
                 self.settings.telegram_admin_chat_id,
                 img_path,
                 caption=f"📱 <b>[1-TAP READY TIKTOK / IG STORY]</b>\n\n{text}\n🔗 {self.settings.public_base_url}",
             )
+            try:
+                from core.video_factory import generate_vertical_promo_video
+                vres = generate_vertical_promo_video(sku=hero["sku"], prod=hero)
+                if vres.get("ok") and vres.get("video_path"):
+                    self.send_video(
+                        self.settings.telegram_admin_chat_id,
+                        vres["video_path"],
+                        caption=f"🎬 <b>[VIDEO 9:16 HD SIAP UPLOAD TIKTOK / REELS / SHORTS]</b>\n\n{html.escape(vres.get('caption', ''))}",
+                    )
+            except Exception:
+                pass
         return res
 
     # ---------- Resilient Long-Polling Loop ----------

@@ -380,6 +380,26 @@ Fajar Ramadhan</textarea></div>
         <!-- Graphic Canvas Editor Mode -->
         <div id="stGraphicWrap" class="studio-grid">
           <div class="studio-panel">
+            <button type="button" class="btn btn-block" style="background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;margin-bottom:10px;padding:10px;font-size:12.5px;" onclick="randomizeStudioLook()">🎲 Acak Variasi Fresh (7,5 Juta+ Kombinasi)</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field">
+                <label>Gaya Layout Agensi</label>
+                <select id="edLayoutMode" onchange="rerenderStudioCanvas()">
+                  <option value="auto">Auto (Sesuai Produk)</option>
+                  <option value="bento">Bento 2.0 Modular Grid</option>
+                  <option value="swiss">Neo-Swiss Editorial</option>
+                  <option value="magazine">Vogue Magazine Full</option>
+                  <option value="kinetic">Kinetic Street Poster</option>
+                  <option value="split">Split Studio Showcase</option>
+                  <option value="arch">Luxury Boutique Arch</option>
+                  <option value="minimal">Clean Print Minimal</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Artwork Latar (22 HD)</label>
+                <select id="edArtwork" onchange="rerenderStudioCanvas()"></select>
+              </div>
+            </div>
             <div class="field"><label id="lblBadge">Label / Badge Atas</label><input id="edBadge" class="input" oninput="rerenderStudioCanvas()" /></div>
             <div class="field"><label id="lblTitle">Judul Utama (bisa Enter untuk baris baru)</label><textarea id="edTitle" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
             <div class="field"><label id="lblSub">Sub-Judul / Detail Promo</label><textarea id="edSub" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>

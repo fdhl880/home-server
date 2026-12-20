@@ -22,6 +22,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from datetime import datetime, timezone
@@ -259,7 +260,7 @@ class SocialHub:
             except Exception:
                 pass
 
-        body = f"{title}\n{text}"
+        body = self._plain_text(f"{title}\n{text}")
         if target_url:
             body = f"{body[:235]}\n{target_url}"
         record: Dict[str, Any] = {
@@ -279,20 +280,51 @@ class SocialHub:
             return {"ok": True, "status": "SENT", "external_id": r["uri"]}
         return {"ok": False, "status": "FAILED", "error": str(r)}
 
+    @staticmethod
+    def _plain_text(txt: str) -> str:
+        s = re.sub(r"<[^>]+>", "", str(txt or ""))
+        return re.sub(r"\n{3,}", "\n\n", s).strip()
+
+    @staticmethod
+    def _resolve_public_jpeg_url(image_url: str, title: str = "", text: str = "") -> str:
+        """Instagram Graph API (Make.com) strictly requires a public HTTPS JPEG (rejects .webp & 404 local /media)."""
+        u = str(image_url or "").strip()
+        if u.startswith("https://") and "/media/" not in u and not u.lower().endswith(".webp"):
+            if u.lower().endswith((".jpg", ".jpeg", ".png")):
+                return u
+        blob = f"{u} {title} {text}".lower()
+        if any(k in blob for k in ("sultan", "all-access", "bundle", "fresh drop", "bulanan")):
+            slug = "promo_sultan.jpg"
+        elif any(k in blob for k in ("ramadhan", "lebaran", "hampers", "idul")):
+            slug = "promo_ramadhan.jpg"
+        elif any(k in blob for k in ("esport", "mlbb", "turnamen", "valorant", "free fire")):
+            slug = "promo_esports.jpg"
+        elif any(k in blob for k in ("umkm", "kopi", "cafe", "kuliner", "shopee", "flash sale")):
+            slug = "promo_umkm.jpg"
+        elif any(k in blob for k in ("tahun baru", "newyear", "2027")):
+            slug = "promo_newyear.jpg"
+        else:
+            slug = "promo_launch.jpg"
+        return f"https://kazeplay.vercel.app/assets/social/{slug}"
+
     def _post_via_make_webhook(self, platform: str, title: str, text: str, target_url: str, image_url: str) -> Dict[str, Any]:
         hook = self.settings.make_social_webhook_url
         if not hook:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
+        clean_title = self._plain_text(title)[:180]
+        clean_text = self._plain_text(text)[:1800]
+        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\n👉 {target_url}" if target_url else "")
+        pub_jpg = self._resolve_public_jpeg_url(image_url, clean_title, clean_text)
         r = requests.post(
             hook,
             json={
                 "source": "kazeplay",
                 "platform": platform,
-                "title": title[:180],
-                "text": text[:2000],
-                "caption": f"{title}\n\n{text}" + (f"\n\n{target_url}" if target_url else ""),
+                "title": clean_title,
+                "text": clean_text,
+                "caption": caption[:2100],
                 "target_url": target_url,
-                "image_url": image_url,
+                "image_url": pub_jpg,
             },
             timeout=15,
         )
@@ -464,7 +496,7 @@ class SocialHub:
         acc_sec = os.environ.get("X_ACCESS_TOKEN_SECRET", "").strip()
 
         endpoint = "https://api.x.com/2/tweets"
-        tweet = f"{title}\n{text}"
+        tweet = self._plain_text(f"{title}\n{text}")
         if target_url:
             tweet = f"{tweet[:235]}\n{target_url}"
         body = {"text": tweet[:278]}

@@ -1480,6 +1480,380 @@ window.KazeStudio = (function () {
     }
   }
 
+  // ==================== 2026 AGENCY LAYOUT OVERRIDES (BENTO 2.0 / SWISS / VOGUE / KINETIC / SPLIT / ARCH / MINIMAL) ====================
+  const ARTWORKS = [
+    { label: 'Auto (Bawaan Produk)', src: '', light: null },
+    { label: 'Art Deco Tahun Baru Gold', src: '/assets/templates/tpl_newyear_2027.webp', light: false },
+    { label: 'Emerald Ramadhan Lentera', src: '/assets/templates/tpl_ramadhan_lebaran.webp', light: false },
+    { label: 'Imperial Imlek Merah Emas', src: '/assets/templates/tpl_imlek_lunar.webp', light: false },
+    { label: 'Botanical Rose Valentine', src: '/assets/templates/tpl_valentine_rose.webp', light: true },
+    { label: 'Merdeka Heritage Pita', src: '/assets/templates/tpl_merdeka_82.webp', light: true },
+    { label: 'Terracotta Idul Adha', src: '/assets/templates/tpl_idul_adha_santri.webp', light: false },
+    { label: 'Batik Kawung Melati', src: '/assets/templates/tpl_kartini_ibu.webp', light: true },
+    { label: 'Royal Wisuda Navy Laurel', src: '/assets/templates/tpl_wisuda_grad.webp', light: true },
+    { label: 'Liquid Chrome Pensi Youth', src: '/assets/templates/tpl_pensi_pemuda.webp', light: false },
+    { label: '3D Electric Harbolnas', src: '/assets/templates/tpl_harbolnas_sale.webp', light: false },
+    { label: 'Evergreen Holiday Luxe', src: '/assets/templates/tpl_natal_yearend.webp', light: false },
+    { label: 'Ivory Luxury Wedding', src: '/assets/templates/tpl_wedding_ivory.webp', light: true },
+    { label: 'Artisan Coffee UMKM', src: '/assets/templates/tpl_umkm_cafe.webp', light: true },
+    { label: 'Rose Beauty Skincare', src: '/assets/templates/tpl_beauty_rose.webp', light: true },
+    { label: 'Emerald Properti Residence', src: '/assets/templates/tpl_property_emerald.webp', light: true },
+    { label: 'Shopee Commerce Amber', src: '/assets/templates/tpl_shopee_amber.webp', light: false },
+    { label: 'Creator Neon Studio', src: '/assets/templates/tpl_creator_neon.webp', light: false },
+    { label: 'Cyber Tactical Esports', src: '/assets/templates/tpl_esports_cyber.webp', light: false },
+    { label: 'Nordic Clean CV & Deck', src: '/assets/templates/tpl_cv_nordic.webp', light: true },
+    { label: 'Warm Campus Editorial', src: '/assets/templates/tpl_student_campus.webp', light: true },
+    { label: 'Kids Pastel Activity', src: '/assets/templates/tpl_kids_pastel.webp', light: true },
+    { label: 'Obsidian Sultan Gold', src: '/assets/templates/tpl_sultan_obsidian.webp', light: false },
+  ];
+
+  function drawAgencyVariant(ctx, W, H, cfg, s, logoImg) {
+    const mode = cfg.layoutMode;
+    const acc = cfg.accent || '#D4AF37';
+    const isLight = Boolean(cfg.light);
+    const pad = Math.round(W * 0.075);
+    const cx = W / 2;
+    const fg = isLight ? '#0f172a' : '#ffffff';
+    const subCol = isLight ? '#334155' : '#e2e8f0';
+    const op = cfg.glassOpacity != null ? cfg.glassOpacity : 0.84;
+
+    if (mode === 'magazine') {
+      // Full-Bleed Vogue Magazine Cover (artwork shines 100% sharp on upper half!)
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(9,13,26,0.28)');
+      g.addColorStop(0.42, 'rgba(9,13,26,0.12)');
+      g.addColorStop(0.68, 'rgba(9,13,26,0.82)');
+      g.addColorStop(1, 'rgba(9,13,26,0.96)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 2 * s;
+      ctx.strokeRect(pad * 0.55, pad * 0.55, W - pad * 1.1, H - pad * 1.1);
+
+      drawBadge(ctx, cfg.badge, cx, pad * 0.9, acc, s);
+      let y = Math.round(H * 0.55);
+      const hSz = Math.round((cfg.titleSize || 76) * s * 1.05);
+      ctx.font = fontSpec(cfg.font || 'serif', hSz, '900');
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      wrapLines(ctx, cfg.title, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.08);
+      });
+      rr(ctx, pad, y + 10 * s, 140 * s, 6 * s, 3);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      y += 34 * s;
+      ctx.font = `500 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#e2e8f0';
+      wrapLines(ctx, cfg.sub, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += 38 * s;
+      });
+      const ctaH = Math.round(76 * s);
+      rr(ctx, pad, H - pad - ctaH - 36 * s, W - pad * 2, ctaH, 18 * s);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      ctx.font = `800 ${Math.round(27 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 40), cx, H - pad - ctaH / 2 - 36 * s);
+      ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(cfg.brand, cx, H - pad - 10 * s);
+      return;
+    }
+
+    if (mode === 'swiss') {
+      // Neo-Swiss Asymmetric Editorial Grid (Creative Market 2026 top-seller look)
+      ctx.fillStyle = isLight ? `rgba(250,248,244,${Math.max(0.84, op)})` : `rgba(11,15,26,${Math.max(0.84, op)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = acc;
+      ctx.fillRect(0, 0, Math.round(28 * s), H);
+      ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.09)' : 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2 * s;
+      for (let gx = pad; gx < W; gx += Math.round(210 * s)) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      ctx.font = `900 ${Math.round(190 * s)}px "Playfair Display", Georgia, serif`;
+      ctx.fillStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('27', W - pad * 0.7, pad * 0.5);
+
+      const lx = pad + 26 * s;
+      ctx.font = `800 ${Math.round(21 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = acc;
+      ctx.textAlign = 'left';
+      ctx.fillText(`01 / ${(cfg.badge || 'EDITORIAL').toUpperCase().slice(0, 34)}`, lx, pad + 18 * s);
+      let y = pad + 92 * s;
+      const hSz = Math.round((cfg.titleSize || 76) * s);
+      ctx.font = fontSpec(cfg.font || 'serif', hSz, '900');
+      ctx.fillStyle = fg;
+      wrapLines(ctx, cfg.title, W - lx - pad).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, lx, y);
+        y += Math.round(hSz * 1.1);
+      });
+      ctx.fillStyle = acc;
+      ctx.fillRect(lx, y + 14 * s, 170 * s, 8 * s);
+      y += 50 * s;
+      ctx.font = `500 ${Math.round(29 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = subCol;
+      wrapLines(ctx, cfg.sub, W - lx - pad).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, lx, y);
+        y += 42 * s;
+      });
+      const ctaH = Math.round(78 * s);
+      rr(ctx, lx, H - pad - ctaH - 42 * s, W - lx - pad, ctaH, 12 * s);
+      ctx.fillStyle = isLight ? '#0f172a' : acc;
+      ctx.fill();
+      ctx.font = `800 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = isLight ? '#ffffff' : contrastOn(acc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 42), lx + (W - lx - pad) / 2, H - pad - ctaH / 2 - 42 * s);
+      ctx.textAlign = 'left';
+      ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = subCol;
+      ctx.fillText(cfg.brand, lx, H - pad - 12 * s);
+      return;
+    }
+
+    if (mode === 'bento') {
+      // Bento 2.0 Asymmetric Modular Grid!
+      ctx.fillStyle = isLight ? 'rgba(248,250,252,0.55)' : 'rgba(9,13,26,0.58)';
+      ctx.fillRect(0, 0, W, H);
+      const cw = W - pad * 2;
+      const topH = Math.round(H * 0.44);
+      const topY = pad;
+      rr(ctx, pad, topY, cw, topH, 30 * s);
+      ctx.fillStyle = isLight ? `rgba(255,255,255,${Math.max(0.86, op)})` : `rgba(13,19,35,${Math.max(0.84, op)})`;
+      ctx.fill();
+      ctx.lineWidth = 3 * s;
+      ctx.strokeStyle = acc;
+      ctx.stroke();
+
+      let y = topY + 38 * s;
+      y += drawBadge(ctx, cfg.badge, cx, y, acc, s) + 26 * s;
+      const hSz = Math.round((cfg.titleSize || 68) * s * 0.92);
+      ctx.font = fontSpec(cfg.font || 'bold', hSz, '900');
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      wrapLines(ctx, cfg.title, cw - 72 * s).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, cx, y);
+        y += Math.round(hSz * 1.1);
+      });
+
+      // Middle 3 Bento Feature Tiles split from subtitle bullets
+      const parts = String(cfg.sub || 'Desain HD • Siap Edit • Siap Cetak').split(/[•|]/).map((x) => x.trim()).filter(Boolean);
+      const tiles = [parts[0] || 'Kualitas Studio HD', parts[1] || 'Edit Cepat di Web', parts[2] || 'Siap Upload & Print'];
+      const rowY = topY + topH + 18 * s;
+      const rowH = Math.round(H * 0.21);
+      const gap = 16 * s;
+      const tw = (cw - gap * 2) / 3;
+      tiles.forEach((t, i) => {
+        const tx = pad + i * (tw + gap);
+        rr(ctx, tx, rowY, tw, rowH, 22 * s);
+        ctx.fillStyle = i === 1 ? acc : (isLight ? 'rgba(255,255,255,0.92)' : 'rgba(19,27,49,0.92)');
+        ctx.fill();
+        ctx.lineWidth = 2 * s;
+        ctx.strokeStyle = i === 1 ? acc : (isLight ? '#cbd5e1' : 'rgba(255,255,255,0.16)');
+        ctx.stroke();
+        const tfg = i === 1 ? contrastOn(acc) : fg;
+        ctx.font = `900 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = i === 1 ? contrastOn(acc) : acc;
+        ctx.textAlign = 'left';
+        ctx.fillText(`0${i + 1}`, tx + 22 * s, rowY + 24 * s);
+        ctx.font = `700 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = tfg;
+        wrapLines(ctx, t, tw - 40 * s).slice(0, 3).forEach((ln, li) => {
+          ctx.fillText(ln, tx + 22 * s, rowY + 62 * s + li * 28 * s);
+        });
+      });
+
+      // Bottom Full-Width Action Bento Tile
+      const botY = rowY + rowH + 18 * s;
+      const botH = H - botY - pad;
+      rr(ctx, pad, botY, cw, botH, 24 * s);
+      ctx.fillStyle = isLight ? '#0f172a' : 'rgba(13,19,35,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = acc;
+      ctx.lineWidth = 3 * s;
+      ctx.stroke();
+      ctx.font = `800 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 42), cx, botY + botH * 0.42);
+      ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = acc;
+      ctx.fillText(cfg.brand, cx, botY + botH * 0.76);
+      return;
+    }
+
+    if (mode === 'split') {
+      // Clean Split Showcase: Top 44% Pure Sharp Artwork + Bottom 56% Crisp Agency Card
+      const splitY = Math.round(H * 0.44);
+      ctx.fillStyle = isLight ? '#ffffff' : '#0b1120';
+      ctx.fillRect(0, splitY, W, H - splitY);
+      ctx.fillStyle = acc;
+      ctx.fillRect(0, splitY, W, 10 * s);
+      let y = splitY + 42 * s;
+      ctx.font = `800 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = acc;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'STUDIO SHOWCASE').toUpperCase(), pad, y);
+      y += 38 * s;
+      const hSz = Math.round((cfg.titleSize || 66) * s * 0.9);
+      ctx.font = fontSpec(cfg.font || 'serif', hSz, '900');
+      ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
+      wrapLines(ctx, cfg.title, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.1);
+      });
+      y += 12 * s;
+      ctx.font = `500 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = isLight ? '#475569' : '#cbd5e1';
+      wrapLines(ctx, cfg.sub, W - pad * 2).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += 36 * s;
+      });
+      const ctaH = Math.round(72 * s);
+      rr(ctx, pad, H - pad - ctaH - 26 * s, W - pad * 2, ctaH, 16 * s);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      ctx.font = `800 ${Math.round(26 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 40), cx, H - pad - ctaH / 2 - 26 * s);
+      ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = isLight ? '#64748b' : '#94a3b8';
+      ctx.fillText(cfg.brand, cx, H - pad * 0.55);
+      return;
+    }
+
+    if (mode === 'kinetic') {
+      // Kinetic Street / Gen-Z Poster (diagonal slashes + highlighted line)
+      ctx.fillStyle = 'rgba(9,11,22,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = acc;
+      ctx.beginPath(); ctx.moveTo(W * 0.72, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * 0.34); ctx.lineTo(W * 0.86, H * 0.34); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath(); ctx.moveTo(0, H * 0.78); ctx.lineTo(W * 0.24, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+      let y = pad + 26 * s;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      rr(ctx, pad, y, Math.min(W - pad * 2, 540 * s), 52 * s, 10 * s);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      ctx.font = `900 ${Math.round(22 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
+      ctx.fillText((cfg.badge || 'HOT DROP').toUpperCase().slice(0, 34), pad + 20 * s, y + 14 * s);
+      y += 96 * s;
+
+      const hSz = Math.round((cfg.titleSize || 80) * s * 1.04);
+      ctx.font = `900 ${hSz}px "Plus Jakarta Sans", Impact, sans-serif`;
+      const lines = wrapLines(ctx, cfg.title.toUpperCase(), W - pad * 2).slice(0, 3);
+      lines.forEach((ln, idx) => {
+        if (idx === lines.length - 1) {
+          const lw = Math.min(W - pad * 2, ctx.measureText(ln).width + 28 * s);
+          rr(ctx, pad - 8 * s, y - 6 * s, lw, hSz * 1.12, 12 * s);
+          ctx.fillStyle = acc;
+          ctx.fill();
+          ctx.fillStyle = contrastOn(acc);
+        } else {
+          ctx.fillStyle = '#ffffff';
+        }
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 1.16);
+      });
+      y += 22 * s;
+      ctx.font = `600 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#e2e8f0';
+      wrapLines(ctx, cfg.sub, W - pad * 2).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, pad, y);
+        y += 40 * s;
+      });
+      const ctaH = Math.round(80 * s);
+      rr(ctx, pad, H - pad - ctaH - 38 * s, W - pad * 2, ctaH, 16 * s);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.font = `900 ${Math.round(28 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#090b16';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 40), cx, H - pad - ctaH / 2 - 38 * s);
+      ctx.font = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(cfg.brand, cx, H - pad - 10 * s);
+      return;
+    }
+
+    if (mode === 'arch') {
+      // Luxury Boutique Arch Print Frame
+      const cardW = W - pad * 2, cardH = Math.round(H * 0.78), cardY = Math.round((H - cardH) / 2);
+      const archR = Math.round(cardW / 2.2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pad, cardY + archR);
+      ctx.arcTo(pad, cardY, pad + cardW / 2, cardY, archR);
+      ctx.arcTo(pad + cardW, cardY, pad + cardW, cardY + archR, archR);
+      ctx.lineTo(pad + cardW, cardY + cardH);
+      ctx.lineTo(pad, cardY + cardH);
+      ctx.closePath();
+      ctx.fillStyle = isLight ? `rgba(255,253,248,${Math.max(0.88, op)})` : `rgba(11,22,32,${Math.max(0.86, op)})`;
+      ctx.fill();
+      ctx.lineWidth = 4 * s;
+      ctx.strokeStyle = acc;
+      ctx.stroke();
+      ctx.restore();
+
+      let y = cardY + Math.round(cardH * 0.22);
+      y += drawBadge(ctx, cfg.badge, cx, y, acc, s) + 28 * s;
+      const hSz = Math.round((cfg.titleSize || 70) * s * 0.94);
+      ctx.font = fontSpec('serif', hSz, '800');
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      wrapLines(ctx, cfg.title, cardW - 110 * s).slice(0, 2).forEach((ln) => {
+        ctx.fillText(ln, cx, y);
+        y += Math.round(hSz * 1.12);
+      });
+      rr(ctx, cx - 60 * s, y + 10 * s, 120 * s, 5 * s, 3);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      y += 38 * s;
+      ctx.font = `500 ${Math.round(27 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = subCol;
+      wrapLines(ctx, cfg.sub, cardW - 120 * s).slice(0, 3).forEach((ln) => {
+        ctx.fillText(ln, cx, y);
+        y += 38 * s;
+      });
+      const ctaH = Math.round(70 * s);
+      rr(ctx, pad + 56 * s, cardY + cardH - ctaH - 54 * s, cardW - 112 * s, ctaH, 35 * s);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      ctx.font = `800 ${Math.round(25 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = contrastOn(acc);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 38), cx, cardY + cardH - ctaH / 2 - 54 * s);
+      ctx.font = `700 ${Math.round(19 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = subCol;
+      ctx.fillText(cfg.brand, cx, cardY + cardH - 22 * s);
+      return;
+    }
+
+    // fallback: minimal gallery print
+    drawEditorialEvent(ctx, W, H, { ...cfg, glassOpacity: Math.max(0.92, op) }, s, logoImg);
+  }
+
   async function renderToCanvas(canvas, cfg) {
     const ratioObj = RATIOS[cfg.ratio || 'feed'] || RATIOS.feed;
     canvas.width = ratioObj.w;
@@ -1495,7 +1869,9 @@ window.KazeStudio = (function () {
     const merged = { ...def, ...cfg };
     const arch = merged.archetype || 'editorial_event';
 
-    if (arch === 'worksheet') drawWorksheet(ctx, W, H, merged, s);
+    if (merged.layoutMode && merged.layoutMode !== 'auto') {
+      drawAgencyVariant(ctx, W, H, merged, s, logoImg);
+    } else if (arch === 'worksheet') drawWorksheet(ctx, W, H, merged, s);
     else if (arch === 'cv_ats') drawCvAts(ctx, W, H, merged, s);
     else if (arch === 'budget_planner') drawBudgetPlanner(ctx, W, H, merged, s);
     else if (arch === 'wedding_invite') drawWeddingInvite(ctx, W, H, merged, s);
@@ -1528,25 +1904,29 @@ window.KazeStudio = (function () {
     const wa = String(wcfg.whatsapp || '6281234567890').replace(/[^0-9]/g, '') || '6281234567890';
     const acc = esc(wcfg.accent || '#0F766E');
     const items = [
-      { n: esc(wcfg.item1 || 'Paket Best Seller A'), p: esc(wcfg.price1 || 'Rp 18.000') },
-      { n: esc(wcfg.item2 || 'Paket Favorit B'), p: esc(wcfg.price2 || 'Rp 24.000') },
-      { n: esc(wcfg.item3 || 'Paket Komplit Hemat'), p: esc(wcfg.price3 || 'Rp 35.000') },
+      { n: esc(wcfg.item1 || 'Paket Best Seller A'), p: esc(wcfg.price1 || 'Rp 18.000'), b: 'BEST SELLER' },
+      { n: esc(wcfg.item2 || 'Paket Favorit B'), p: esc(wcfg.price2 || 'Rp 24.000'), b: 'FAVORIT' },
+      { n: esc(wcfg.item3 || 'Paket Komplit Hemat'), p: esc(wcfg.price3 || 'Rp 35.000'), b: 'HEMAT' },
     ];
     if (sku === 'PACK_WEB_LINK_BIO') {
       return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name}</title>
-<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;background:linear-gradient(160deg,#0f172a,${acc});color:#fff;min-height:100vh;padding:34px 16px;text-align:center}.wrap{max-width:440px;margin:0 auto}.av{width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900;margin:0 auto 12px;border:2px solid rgba(255,255,255,.35)}h1{font-size:24px;margin-bottom:6px}p{font-size:14px;opacity:.9;margin-bottom:22px}.lnk{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.24);color:#fff;text-decoration:none;padding:15px 18px;border-radius:14px;margin-bottom:12px;font-weight:800}</style></head>
-<body><div class="wrap"><div class="av">${name.charAt(0).toUpperCase()}</div><h1>${name}</h1><p>${tag}</p>${items.map((it) => `<a class="lnk" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', info ' + it.n)}" target="_blank"><span>${it.n}</span><span style="opacity:.85;font-size:13px;">${it.p} ↗</span></a>`).join('')}</div></body></html>`;
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:radial-gradient(circle at 20% 0%,${acc},#090d16 62%);color:#fff;min-height:100vh;padding:40px 16px;text-align:center}.wrap{max-width:450px;margin:0 auto}.av{width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.16);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;margin:0 auto 14px;border:3px solid rgba(255,255,255,.32);box-shadow:0 16px 36px rgba(0,0,0,.35)}.vb{display:inline-block;background:rgba(255,255,255,.14);font-size:11px;font-weight:800;padding:4px 12px;border-radius:99px;margin-bottom:8px;letter-spacing:.06em}h1{font-size:25px;margin-bottom:6px;font-weight:800}p{font-size:14px;opacity:.88;margin-bottom:24px;line-height:1.5}.lnk{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.10);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);color:#fff;text-decoration:none;padding:16px 18px;border-radius:16px;margin-bottom:12px;font-weight:800;transition:.18s}.lnk:first-of-type{background:${acc};border-color:transparent;box-shadow:0 12px 26px rgba(0,0,0,.28)}.lnk:hover{transform:translateY(-2px)}</style></head>
+<body><div class="wrap"><div class="av">${name.charAt(0).toUpperCase()}</div><span class="vb">✓ OFFICIAL VERIFIED LINK</span><h1>${name}</h1><p>${tag}</p>${items.map((it) => `<a class="lnk" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', info ' + it.n)}" target="_blank"><span>${it.n}</span><span style="opacity:.92;font-size:13px;">${it.p} ↗</span></a>`).join('')}</div></body></html>`;
     }
     const dark = sku === 'PACK_WEB_ESPORTS_HUB';
-    const bg = dark ? '#09090b' : '#faf9f6';
-    const card = dark ? '#18181b' : '#ffffff';
-    const fg = dark ? '#ffffff' : '#0f172a';
-    const mut = dark ? '#a1a1aa' : '#475569';
-    const bdr = dark ? '#27272a' : '#e2e8f0';
+    const bg = dark ? '#090c14' : '#faf8f5';
+    const card = dark ? '#121827' : '#ffffff';
+    const fg = dark ? '#f8fafc' : '#0f172a';
+    const mut = dark ? '#94a3b8' : '#475569';
+    const bdr = dark ? 'rgba(255,255,255,.12)' : '#e2e8f0';
     return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name}</title>
-<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,sans-serif;background:${bg};color:${fg};line-height:1.55}.wrap{max-width:920px;margin:0 auto;padding:28px 18px 70px}.hero{background:${acc};color:#fff;border-radius:22px;padding:34px 26px;margin-bottom:22px}.hero h1{font-size:32px;line-height:1.15;margin-bottom:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.card{background:${card};border:1px solid ${bdr};border-radius:16px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.price{font-size:20px;font-weight:800;color:${acc}}.btn{display:inline-block;background:${acc};color:#fff;text-decoration:none;font-weight:800;padding:11px 16px;border-radius:10px;text-align:center}</style></head>
-<body><div class="wrap"><div class="hero"><div style="font-size:11px;font-weight:800;letter-spacing:1px;opacity:.9;margin-bottom:6px;">OFFICIAL WEBSITE • INSTANT WHATSAPP</div><h1>${name}</h1><p style="opacity:.92;margin-bottom:16px;">${tag}</p><a class="btn" style="background:#fff;color:${acc};" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya tertarik info & pemesanan!')}" target="_blank">Hubungi via WhatsApp ↗</a></div>
-<div class="grid">${items.map((it) => `<div class="card"><div><h3 style="margin-bottom:4px;">${it.n}</h3><p style="font-size:13px;color:${mut};">Siap pesan langsung tanpa antre.</p></div><div><div class="price" style="margin-bottom:10px;">${it.p}</div><a class="btn" style="display:block;" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya mau pesan ' + it.n)}" target="_blank">Pesan via WA</a></div></div>`).join('')}</div></div></body></html>`;
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:${bg};color:${fg};line-height:1.58}.nav{position:sticky;top:0;background:${dark ? 'rgba(9,12,20,.85)' : 'rgba(250,248,245,.88)'};backdrop-filter:blur(10px);border-bottom:1px solid ${bdr};padding:13px 20px;display:flex;justify-content:space-between;align-items:center}.wrap{max-width:960px;margin:0 auto;padding:26px 18px 72px}.hero{background:linear-gradient(135deg,${dark ? '#1e1028' : '#0f172a'},${acc});color:#fff;border-radius:26px;padding:38px 28px;margin-bottom:20px;box-shadow:0 20px 44px rgba(0,0,0,.16)}.hero h1{font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,5vw,42px);line-height:1.12;margin:10px 0}.bento{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}@media(max-width:600px){.bento{grid-template-columns:1fr}}.stat{background:${card};border:1px solid ${bdr};border-radius:16px;padding:15px}.stat b{display:block;font-size:19px;color:${acc}}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.card{background:${card};border:1px solid ${bdr};border-radius:20px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}.tag{display:inline-block;background:${acc}22;color:${acc};font-size:10.5px;font-weight:800;padding:4px 10px;border-radius:99px;margin-bottom:8px}.price{font-size:21px;font-weight:800;color:${acc}}.btn{display:inline-block;background:${acc};color:#fff;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px;text-align:center}</style></head>
+<body><div class="nav"><strong>${name}</strong><a style="color:${acc};font-weight:800;text-decoration:none;font-size:13px;" href="https://wa.me/${wa}" target="_blank">Chat WA ↗</a></div>
+<div class="wrap"><div class="hero"><div style="display:inline-block;background:rgba(255,255,255,.18);padding:4px 12px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.08em;">OFFICIAL WEBSITE • INSTANT WHATSAPP</div><h1>${name}</h1><p style="opacity:.92;margin-bottom:18px;max-width:600px;">${tag}</p><a class="btn" style="background:#fff;color:${acc};" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya tertarik info & pemesanan!')}" target="_blank">Hubungi via WhatsApp ↗</a></div>
+<div class="bento"><div class="stat"><b>4.9 / 5.0 ★</b><small style="color:${mut}">Dipercaya Pelanggan</small></div><div class="stat"><b>Fast Response</b><small style="color:${mut}">Order Otomatis ke WA</small></div><div class="stat"><b>100% Resmi</b><small style="color:${mut}">Siap Melayani Tiap Hari</small></div></div>
+<div class="grid">${items.map((it) => `<div class="card"><div><span class="tag">${it.b}</span><h3 style="margin-bottom:5px;">${it.n}</h3><p style="font-size:13.5px;color:${mut};">Kualitas terbaik, siap pesan langsung tanpa antre lewat WhatsApp.</p></div><div><div class="price" style="margin-bottom:10px;">${it.p}</div><a class="btn" style="display:block;" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya mau pesan ' + it.n)}" target="_blank">Pesan via WA ↗</a></div></div>`).join('')}</div></div></body></html>`;
   }
 
   const ARCHETYPE_UI = {
@@ -1716,5 +2096,5 @@ window.KazeStudio = (function () {
     return new Blob([html], { type: 'text/html;charset=utf-8' });
   }
 
-  return { DEFAULTS, RATIOS, ARCHETYPE_UI, renderToCanvas, buildEditableWebsiteHTML, canvasToPdfBlob, canvasToSvgBlob, canvasToDocHtmlBlob };
+  return { DEFAULTS, RATIOS, ARTWORKS, ARCHETYPE_UI, renderToCanvas, buildEditableWebsiteHTML, canvasToPdfBlob, canvasToSvgBlob, canvasToDocHtmlBlob };
 })();

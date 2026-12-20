@@ -315,6 +315,13 @@ function openStudioEditor(sku) {
     document.getElementById('edSize').value = arch === 'cv_ats' || arch === 'budget_planner' ? 58 : 72;
     document.getElementById('edGlass').value = 78;
     document.getElementById('edLogoFile').value = '';
+    const laySel = document.getElementById('edLayoutMode');
+    if (laySel) laySel.value = 'auto';
+    const artSel = document.getElementById('edArtwork');
+    if (artSel && window.KazeStudio.ARTWORKS) {
+      artSel.innerHTML = window.KazeStudio.ARTWORKS.map((a, idx) => `<option value="${idx}">${esc(a.label)}</option>`).join('');
+      artSel.value = '0';
+    }
     CURRENT_STUDIO_ACCENT = def.accent || prod.accent_color || '#D4AF37';
     document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
       (c) => `<span class="swatch" style="background:${c};" onclick="CURRENT_STUDIO_ACCENT='${c}'; rerenderStudioCanvas();"></span>`
@@ -339,17 +346,39 @@ function handleStudioLogo(input) {
   r.readAsDataURL(f);
 }
 
+function randomizeStudioLook() {
+  const laySel = document.getElementById('edLayoutMode');
+  const artSel = document.getElementById('edArtwork');
+  const fontSel = document.getElementById('edFont');
+  const layouts = ['auto', 'bento', 'swiss', 'magazine', 'kinetic', 'split', 'arch', 'minimal'];
+  if (laySel) laySel.value = layouts[Math.floor(Math.random() * layouts.length)];
+  if (artSel && window.KazeStudio.ARTWORKS) {
+    artSel.value = String(Math.floor(Math.random() * window.KazeStudio.ARTWORKS.length));
+  }
+  if (fontSel) {
+    const fonts = ['serif', 'bold', 'impact', 'clean'];
+    fontSel.value = fonts[Math.floor(Math.random() * fonts.length)];
+  }
+  CURRENT_STUDIO_ACCENT = ACCENT_SWATCHES[Math.floor(Math.random() * ACCENT_SWATCHES.length)];
+  rerenderStudioCanvas();
+}
+
 function rerenderStudioCanvas() {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
   if (!prod) return;
   const def = window.KazeStudio.DEFAULTS[CURRENT_STUDIO_SKU] || {};
   const isUnlocked = Number(prod.price_idr) === 0 || UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
+  const artIdx = Number(document.getElementById('edArtwork')?.value || 0);
+  const artPick = (window.KazeStudio.ARTWORKS && window.KazeStudio.ARTWORKS[artIdx]) || null;
+  const chosenArtwork = artPick && artPick.src ? artPick.src : prod.artwork;
+  const chosenLight = artPick && artPick.light !== null ? Boolean(artPick.light) : Boolean(prod.light);
   window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
     sku: CURRENT_STUDIO_SKU,
     archetype: def.archetype || 'editorial_event',
+    layoutMode: document.getElementById('edLayoutMode')?.value || 'auto',
     monogram: def.monogram || '',
-    artwork: prod.artwork,
-    light: Boolean(prod.light),
+    artwork: chosenArtwork,
+    light: chosenLight,
     ratio: CURRENT_STUDIO_RATIO,
     badge: document.getElementById('edBadge').value,
     title: document.getElementById('edTitle').value,
