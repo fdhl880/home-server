@@ -50,12 +50,18 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
     "maker_max_spread_bps_for_taker_fallback": 10.0,
     "min_prefilter_volume_usd": 20000000,
     "strict_quant_primary_only": False,
+    "enable_s4_zscore_primary": True,
     "enable_wyckoff_s1_primary": False,
     "enable_s3_momentum_primary": False,
-    "enable_s5_turtle48_primary": True,
-    "enable_s6_atr_snap_primary": True,
-    "enable_s7_ofi_ignition_primary": True,
-    "enable_s8_calm_btc_brk_primary": True,
+    "enable_s5_turtle48_primary": False,
+    "enable_s6_atr_snap_primary": False,
+    "enable_s7_ofi_ignition_primary": False,
+    "enable_s8_calm_btc_brk_primary": False,
+    "enable_h4_squeeze_primary": True,
+    "enable_h4_ofi_brk_primary": True,
+    "enable_h4_btc_cta30_primary": True,
+    "auto_shadow_on_low_balance": True,
+    "shadow_virtual_equity_usdt": 100.0,
     "committee_enabled": True,
     "ai_manages_execution": True,
     "ai_manages_leverage": False,
@@ -115,12 +121,17 @@ _ALLOWED_MARGIN_TYPES = {"ISOLATED", "CROSSED"}
 _ALLOWED_SIZING_MODES = {"ALL_IN", "RISK_FRACTIONAL", "FRACTIONAL", "FIXED"}
 _BOOL_FIELDS = (
     "strict_quant_primary_only",
+    "enable_s4_zscore_primary",
     "enable_wyckoff_s1_primary",
     "enable_s3_momentum_primary",
     "enable_s5_turtle48_primary",
     "enable_s6_atr_snap_primary",
     "enable_s7_ofi_ignition_primary",
     "enable_s8_calm_btc_brk_primary",
+    "enable_h4_squeeze_primary",
+    "enable_h4_ofi_brk_primary",
+    "enable_h4_btc_cta30_primary",
+    "auto_shadow_on_low_balance",
     "maker_gtx_preserve_queue",
     "committee_enabled",
     "ai_manages_execution",
@@ -262,10 +273,10 @@ def validate_trading_config(
         merged["probation_risk_pct"], "probation_risk_pct", min_val=0.0, max_val=25.0, min_inclusive=False
     )
     merged["min_sl_pct"] = _check_number(
-        merged["min_sl_pct"], "min_sl_pct", min_val=0.0, max_val=5.0, min_inclusive=False
+        merged["min_sl_pct"], "min_sl_pct", min_val=0.0, max_val=8.0, min_inclusive=False
     )
     merged["max_sl_pct"] = _check_number(
-        merged["max_sl_pct"], "max_sl_pct", min_val=0.0, max_val=5.0, min_inclusive=False
+        merged["max_sl_pct"], "max_sl_pct", min_val=0.0, max_val=8.0, min_inclusive=False
     )
     if merged["min_sl_pct"] > merged["max_sl_pct"]:
         raise ConfigValidationError(
@@ -306,6 +317,10 @@ def validate_trading_config(
     if "maker_gtx_cycles" in merged and merged["maker_gtx_cycles"] is not None:
         merged["maker_gtx_cycles"] = _check_number(
             merged["maker_gtx_cycles"], "maker_gtx_cycles", min_val=1, max_val=5, integer_only=True
+        )
+    if "shadow_virtual_equity_usdt" in merged and merged["shadow_virtual_equity_usdt"] is not None:
+        merged["shadow_virtual_equity_usdt"] = _check_number(
+            merged["shadow_virtual_equity_usdt"], "shadow_virtual_equity_usdt", min_val=5.0, max_val=1_000_000.0
         )
     if "maker_gtx_poll_sec" in merged and merged["maker_gtx_poll_sec"] is not None:
         merged["maker_gtx_poll_sec"] = _check_number(

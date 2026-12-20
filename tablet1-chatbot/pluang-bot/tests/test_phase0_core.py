@@ -159,9 +159,9 @@ class TestPhase0Core(unittest.TestCase):
         cfg_path = os.path.join(BASE_DIR, "trading_config.json")
         with open(cfg_path, "r", encoding="utf-8") as f:
             cfg = json.load(f)
-        self.assertEqual(cfg["fixed_leverage"], 12)  # Turbo Kelly Exact Peak (12x -> 10x -> 8x -> G2)
+        self.assertEqual(cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
         self.assertEqual(cfg["margin_type"], "ISOLATED")
-        self.assertEqual(cfg["sizing_mode"], "ALL_IN")
+        self.assertEqual(cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
         self.assertTrue(cfg["sniper_75_mode"]["enabled"])
         self.assertIn(round(cfg["sniper_75_mode"]["min_calibrated_p_tp1"], 2), [0.60, 0.65, 0.70, 0.76])

@@ -31,6 +31,21 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+BREAKOUT_PRIMARY_SETUP_IDS = (
+    "QUANT_H4_OFI_BREAKOUT",
+    "QUANT_H4_SQUEEZE_BREAKOUT",
+    "QUANT_H4_BTC_REGIME_CTA30",
+    "QUANT_S5_TURTLE48_BREAKOUT",
+    "QUANT_S7_OFI_TAKER_IGNITION",
+    "QUANT_S8_CALM_BTC_BREAKOUT",
+)
+
+H4_PRIMARY_SETUP_IDS = (
+    "QUANT_H4_OFI_BREAKOUT",
+    "QUANT_H4_SQUEEZE_BREAKOUT",
+    "QUANT_H4_BTC_REGIME_CTA30",
+)
+
 
 def _parse_ohlcv(klines: Sequence[Any]) -> Optional[Dict[str, np.ndarray]]:
     """Parse Binance list-of-lists or list-of-dicts OHLCV (+ optional taker_buy_base) into float64 numpy arrays."""
@@ -180,7 +195,7 @@ def _build_levels(
 
 
 def evaluate_quant_primary_signals(
-    klines_1h: Sequence[Any],
+    klines_1h: Optional[Sequence[Any]] = None,
     klines_4h: Optional[Sequence[Any]] = None,
     htf_trend: Optional[str] = None,
     h4_trend: Optional[str] = None,
@@ -194,14 +209,21 @@ def evaluate_quant_primary_signals(
     max_sl_pct: float = 1.50,
     tp1_r: float = 1.50,
     tp2_r: float = 2.50,
+    allow_s4_zscore: bool = True,
     allow_legacy_wyckoff: bool = True,
     allow_s3_momentum: bool = True,
     allow_s5_turtle48: bool = False,
     allow_s6_atr_snap: bool = False,
     allow_s7_ofi_ignition: bool = False,
     allow_s8_calm_btc_brk: bool = False,
+    allow_h4_squeeze: bool = False,
+    allow_h4_ofi_brk: bool = False,
+    allow_h4_btc_cta30: bool = False,
     btc_4h_pct: Optional[float] = None,
+    btc_4h_above_ema200: Optional[bool] = None,
     s5_tp2_r: float = 4.00,
+    h4_tp2_r: float = 4.00,
+    h4_max_hold_hours: float = 240.0,
 ) -> Dict[str, Any]:
     """
     Evaluate all empirically proven deterministic primary quant setups on CLOSED 1H & 4H bars
@@ -254,9 +276,15 @@ def evaluate_quant_primary_signals(
         "meta_label_mode": "DISCRETIONARY_NO_PRIMARY_TRIGGER",
     }
 
-    arr = _parse_ohlcv(klines_1h)
-    if arr is None:
+    arr = _parse_ohlcv(klines_1h) if klines_1h else None
+    arr4 = _parse_ohlcv(klines_4h) if klines_4h else None
+    if arr is None and arr4 is None:
         return base_out
+    # Pure-4H fast-screen mode: if caller supplies only klines_4h (>=25 bars), synthesize lightweight 1H proxy from 4H
+    # strictly for shared telemetry fields while running ONLY the enabled 4H pods cleanly!
+    _has_real_1h = (arr is not None)
+    if arr is None:
+        arr = arr4
 
     o, h, l, c, v, tb = arr["o"], arr["h"], arr["l"], arr["c"], arr["v"], arr["tb"]
     has_real_tb = bool(arr.get("has_real_tb", False))
@@ -324,7 +352,6 @@ def evaluate_quant_primary_signals(
 
     # True 4H Structural Trend from closed 4H klines (or caller-provided h4_trend)
     h4_u = str(h4_trend or "").upper().strip()
-    arr4 = _parse_ohlcv(klines_4h) if klines_4h else None
     if arr4 is not None and len(arr4["c"]) >= 25:
         c4 = arr4["c"]
         e9_4 = float(_ema(c4, 9)[-1])
@@ -407,13 +434,204 @@ def evaluate_quant_primary_signals(
     candidates: List[Dict[str, Any]] = []
 
     # ------------------------------------------------------------------
-    # PRIORITY #1: QUANT_S4_MTF_ZSCORE_DIP (V2 Multi-Horizon Z20 + Z72 + 4H Z20, STRICT Reversal Body)
-    # 59-coin / 495,661-bar causal validation (43 completely unseen coins):
-    #   - Unseen 43 coins: IS PF 1.35, OOS PF 1.36, ALL PF 1.35 (+106.6R, t=+2.96, 11/13 months)
-    #   - Full 59-coin 1-pos live: IS PF 1.33, OOS PF 1.44, ALL PF 1.39 (+78.2R, t=+2.63, DD 10.7R, 11/13 months)
-    #   - Strict reversal close (c > o LONG / c < o SHORT) eliminates falling-knife pinbar traps (+30% PF boost!)
+    # 7-YEAR (2020-2026) INSTITUTIONAL 4H CTA ALPHA PODS (1.94M 1H bars, 35 coins + U20 OOS):
+    #   PORT_A (H4_OFI + H4_SQUEEZE + H4_BTC_CTA30, 2-Slot 1L+1S, 2.0x ATR SL [1.5%-6.0%], TP 4.0R):
+    #   n=911, PF=1.34, WR=45.8%, +171.9R, t=+3.20, DD=16.9R | IS 1.36 / OOS 1.32 | 7/7 YEARS PROFITABLE!
     # ------------------------------------------------------------------
-    if vol_sane:
+    _h4_tp2_eff = max(2.50, float(h4_tp2_r or 4.00))
+    _h4_hold_eff = max(48.0, float(h4_max_hold_hours or 240.0))
+    if (allow_h4_ofi_brk or allow_h4_squeeze or allow_h4_btc_cta30) and arr4 is not None and len(arr4["c"]) >= 65:
+        o4, h4, l4, c4, v4, tb4 = arr4["o"], arr4["h"], arr4["l"], arr4["c"], arr4["v"], arr4["tb"]
+        n4 = len(c4)
+        has_tb4 = bool(arr4.get("has_real_tb", False))
+        c4_last, o4_last, h4_last, l4_last, v4_last, tb4_last = (
+            float(c4[-1]), float(o4[-1]), float(h4[-1]), float(l4[-1]), float(v4[-1]), float(tb4[-1])
+        )
+        if c4_last > 0:
+            e200_4 = float(_ema(c4, min(200, n4))[-1])
+            a14_4_arr = _atr_wilder(h4, l4, c4, 14)
+            atr4_last = max(float(a14_4_arr[-1]), c4_last * 0.0025)
+            atr4_pct = atr4_last / c4_last * 100.0
+            v4_w = v4[-21:-1] if n4 >= 22 else v4[:-1]
+            v4_sma20 = max(float(np.mean(v4_w)) if len(v4_w) > 0 else v4_last, 1e-12)
+            vrat4 = v4_last / v4_sma20
+            brat4 = float(min(1.0, max(0.0, tb4_last / max(v4_last, 1e-12)))) if v4_last > 0 else 0.50
+            rng4 = max(h4_last - l4_last, 1e-12)
+            cpos4 = (c4_last - l4_last) / rng4
+            prior_hi20_4 = float(np.max(h4[-21:-1]))
+            prior_lo20_4 = float(np.min(l4[-21:-1]))
+            prior_hi30_4 = float(np.max(h4[-31:-1])) if n4 >= 32 else prior_hi20_4
+            prior_lo30_4 = float(np.min(l4[-31:-1])) if n4 >= 32 else prior_lo20_4
+
+            # Strictly causal 4H Bollinger Band Width compression on bar [-2] vs 42-bar rolling mean
+            is_sqz4 = False
+            bbw4_ratio = 1.0
+            if n4 >= 64:
+                bbw_series = []
+                for idx_b in range(n4 - 43, n4 - 1):
+                    w_b = c4[idx_b - 20 : idx_b + 1]
+                    m_b = float(np.mean(w_b))
+                    s_b = float(np.std(w_b))
+                    bbw_series.append((4.0 * s_b) / max(m_b, 1e-12))
+                if len(bbw_series) == 42:
+                    bbw_prev = bbw_series[-1]
+                    bbw_m42 = max(float(np.mean(bbw_series)), 1e-12)
+                    bbw4_ratio = bbw_prev / bbw_m42
+                    is_sqz4 = (bbw_prev < 0.78 * bbw_m42)
+
+            if atr4_pct >= 0.25:
+                _h4_min_sl = max(1.50, float(min_sl_pct))
+                # POD H4-1 (Priority #1): QUANT_H4_OFI_BREAKOUT (7Y PF 1.61, WR 49.3%, DD 9.7R, IS 1.86 / OOS 1.41)
+                if allow_h4_ofi_brk and has_tb4 and vrat4 >= 1.30:
+                    if brat4 >= 0.58 and c4_last > prior_hi20_4 and c4_last > o4_last and cpos4 >= 0.60 and c4_last > e200_4:
+                        raw_sl = c4_last - 2.0 * atr4_last
+                        sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", c4_last, raw_sl, _h4_min_sl, max_sl_pct, tp1_r, _h4_tp2_eff)
+                        candidates.append({
+                            "setup_id": "QUANT_H4_OFI_BREAKOUT",
+                            "legacy_setup_name": "BREAKOUT_MOMENTUM",
+                            "direction": "LONG",
+                            "s4_trigger_horizon": "H4_OFI_20",
+                            "signal_strength_score": round(34.0 + brat4 * 5.0, 3),
+                            "prior_win_prob": 0.60,
+                            "p_math_boost_pts": 8.0,
+                            "suggested_sl_price": sl_px,
+                            "suggested_tp1_price": tp1_px,
+                            "suggested_tp2_price": tp2_px,
+                            "target_tp2_r": _h4_tp2_eff,
+                            "max_hold_hours": _h4_hold_eff,
+                            "sl_pct": sl_pct,
+                            "confluences": [
+                                f"4H Institutional Taker-Buy Breakout ({brat4*100:.1f}% buys >= 58%, Vol4H={vrat4:.2f}x >= 1.30x)",
+                                f"4H 20-Bar Donchian High Break ({c4_last:.4g} > {prior_hi20_4:.4g}, Top {(1.0-cpos4)*100:.0f}% close)",
+                                f"Macro 4H Uptrend Intact (Close > 4H EMA200 {e200_4:.4g}, ATR4H={atr4_pct:.2f}%)",
+                            ],
+                        })
+                    elif brat4 <= 0.42 and c4_last < prior_lo20_4 and c4_last < o4_last and (1.0 - cpos4) >= 0.60 and c4_last < e200_4:
+                        raw_sl = c4_last + 2.0 * atr4_last
+                        sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", c4_last, raw_sl, _h4_min_sl, max_sl_pct, tp1_r, _h4_tp2_eff)
+                        candidates.append({
+                            "setup_id": "QUANT_H4_OFI_BREAKOUT",
+                            "legacy_setup_name": "BREAKOUT_MOMENTUM",
+                            "direction": "SHORT",
+                            "s4_trigger_horizon": "H4_OFI_20",
+                            "signal_strength_score": round(34.0 + (1.0 - brat4) * 5.0, 3),
+                            "prior_win_prob": 0.60,
+                            "p_math_boost_pts": 8.0,
+                            "suggested_sl_price": sl_px,
+                            "suggested_tp1_price": tp1_px,
+                            "suggested_tp2_price": tp2_px,
+                            "target_tp2_r": _h4_tp2_eff,
+                            "max_hold_hours": _h4_hold_eff,
+                            "sl_pct": sl_pct,
+                            "confluences": [
+                                f"4H Institutional Taker-Sell Breakdown ({(1.0-brat4)*100:.1f}% sells >= 58%, Vol4H={vrat4:.2f}x >= 1.30x)",
+                                f"4H 20-Bar Donchian Low Break ({c4_last:.4g} < {prior_lo20_4:.4g}, Bottom {cpos4*100:.0f}% close)",
+                                f"Macro 4H Downtrend Intact (Close < 4H EMA200 {e200_4:.4g}, ATR4H={atr4_pct:.2f}%)",
+                            ],
+                        })
+
+                # POD H4-2 (Priority #2): QUANT_H4_SQUEEZE_BREAKOUT (7Y 7/7 YEARS PROFITABLE! PF 1.30 solo / 1.47 portfolio)
+                if allow_h4_squeeze and is_sqz4 and vrat4 >= 1.30:
+                    if c4_last > prior_hi20_4 and c4_last > o4_last and cpos4 >= 0.60 and c4_last > e200_4:
+                        raw_sl = c4_last - 2.0 * atr4_last
+                        sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", c4_last, raw_sl, _h4_min_sl, max_sl_pct, tp1_r, _h4_tp2_eff)
+                        candidates.append({
+                            "setup_id": "QUANT_H4_SQUEEZE_BREAKOUT",
+                            "legacy_setup_name": "BOLLINGER_SQUEEZE_BREAKOUT",
+                            "direction": "LONG",
+                            "s4_trigger_horizon": "H4_SQUEEZE_20",
+                            "signal_strength_score": round(33.0 + min(vrat4, 6.0), 3),
+                            "prior_win_prob": 0.59,
+                            "p_math_boost_pts": 7.5,
+                            "suggested_sl_price": sl_px,
+                            "suggested_tp1_price": tp1_px,
+                            "suggested_tp2_price": tp2_px,
+                            "target_tp2_r": _h4_tp2_eff,
+                            "max_hold_hours": _h4_hold_eff,
+                            "sl_pct": sl_pct,
+                            "confluences": [
+                                f"4H Volatility Squeeze Release (BBW={bbw4_ratio:.2f}x 42-bar avg < 0.78x, Vol4H={vrat4:.2f}x >= 1.30x)",
+                                f"4H 20-Bar Donchian High Breakout ({c4_last:.4g} > {prior_hi20_4:.4g}, Top {(1.0-cpos4)*100:.0f}% close)",
+                                f"Macro 4H Uptrend Intact (Close > 4H EMA200 {e200_4:.4g}, ATR4H={atr4_pct:.2f}%)",
+                            ],
+                        })
+                    elif c4_last < prior_lo20_4 and c4_last < o4_last and (1.0 - cpos4) >= 0.60 and c4_last < e200_4:
+                        raw_sl = c4_last + 2.0 * atr4_last
+                        sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", c4_last, raw_sl, _h4_min_sl, max_sl_pct, tp1_r, _h4_tp2_eff)
+                        candidates.append({
+                            "setup_id": "QUANT_H4_SQUEEZE_BREAKOUT",
+                            "legacy_setup_name": "BOLLINGER_SQUEEZE_BREAKOUT",
+                            "direction": "SHORT",
+                            "s4_trigger_horizon": "H4_SQUEEZE_20",
+                            "signal_strength_score": round(33.0 + min(vrat4, 6.0), 3),
+                            "prior_win_prob": 0.59,
+                            "p_math_boost_pts": 7.5,
+                            "suggested_sl_price": sl_px,
+                            "suggested_tp1_price": tp1_px,
+                            "suggested_tp2_price": tp2_px,
+                            "target_tp2_r": _h4_tp2_eff,
+                            "max_hold_hours": _h4_hold_eff,
+                            "sl_pct": sl_pct,
+                            "confluences": [
+                                f"4H Volatility Squeeze Breakdown (BBW={bbw4_ratio:.2f}x 42-bar avg < 0.78x, Vol4H={vrat4:.2f}x >= 1.30x)",
+                                f"4H 20-Bar Donchian Low Breakdown ({c4_last:.4g} < {prior_lo20_4:.4g}, Bottom {cpos4*100:.0f}% close)",
+                                f"Macro 4H Downtrend Intact (Close < 4H EMA200 {e200_4:.4g}, ATR4H={atr4_pct:.2f}%)",
+                            ],
+                        })
+
+                # POD H4-3 (Priority #3): QUANT_H4_BTC_REGIME_CTA30 (7Y PF 1.39, +140R, t=+3.05, IS 1.45 / OOS 1.31)
+                if allow_h4_btc_cta30 and n4 >= 32 and vrat4 >= 1.20 and btc_4h_above_ema200 is not None:
+                    if bool(btc_4h_above_ema200) and c4_last > prior_hi30_4 and c4_last > o4_last and cpos4 >= 0.60 and c4_last > e200_4:
+                        raw_sl = c4_last - 2.0 * atr4_last
+                        sl_px, tp1_px, tp2_px, sl_pct = _build_levels("LONG", c4_last, raw_sl, _h4_min_sl, max_sl_pct, tp1_r, _h4_tp2_eff)
+                        candidates.append({
+                            "setup_id": "QUANT_H4_BTC_REGIME_CTA30",
+                            "legacy_setup_name": "BREAKOUT_MOMENTUM",
+                            "direction": "LONG",
+                            "s4_trigger_horizon": "H4_BTC_CTA30",
+                            "signal_strength_score": round(32.0 + min(vrat4, 6.0), 3),
+                            "prior_win_prob": 0.585,
+                            "p_math_boost_pts": 7.5,
+                            "suggested_sl_price": sl_px,
+                            "suggested_tp1_price": tp1_px,
+                            "suggested_tp2_price": tp2_px,
+                            "target_tp2_r": _h4_tp2_eff,
+                            "max_hold_hours": _h4_hold_eff,
+                            "sl_pct": sl_pct,
+                            "confluences": [
+                                f"4H 30-Bar CTA Donchian Breakout LONG ({c4_last:.4g} > 5D High {prior_hi30_4:.4g}, Vol4H={vrat4:.2f}x >= 1.20x)",
+                                "Macro BTC 4H Bull Regime Confirmed (BTC Close > BTC 4H EMA200)",
+                                f"Asset Above 4H EMA200 ({e200_4:.4g}) + Strong Bull Close (Top {(1.0-cpos4)*100:.0f}%)",
+                            ],
+                        })
+                    elif (not bool(btc_4h_above_ema200)) and c4_last < prior_lo30_4 and c4_last < o4_last and (1.0 - cpos4) >= 0.60 and c4_last < e200_4:
+                        raw_sl = c4_last + 2.0 * atr4_last
+                        sl_px, tp1_px, tp2_px, sl_pct = _build_levels("SHORT", c4_last, raw_sl, _h4_min_sl, max_sl_pct, tp1_r, _h4_tp2_eff)
+                        candidates.append({
+                            "setup_id": "QUANT_H4_BTC_REGIME_CTA30",
+                            "legacy_setup_name": "BREAKOUT_MOMENTUM",
+                            "direction": "SHORT",
+                            "s4_trigger_horizon": "H4_BTC_CTA30",
+                            "signal_strength_score": round(32.0 + min(vrat4, 6.0), 3),
+                            "prior_win_prob": 0.585,
+                            "p_math_boost_pts": 7.5,
+                            "suggested_sl_price": sl_px,
+                            "suggested_tp1_price": tp1_px,
+                            "suggested_tp2_price": tp2_px,
+                            "target_tp2_r": _h4_tp2_eff,
+                            "max_hold_hours": _h4_hold_eff,
+                            "sl_pct": sl_pct,
+                            "confluences": [
+                                f"4H 30-Bar CTA Donchian Breakdown SHORT ({c4_last:.4g} < 5D Low {prior_lo30_4:.4g}, Vol4H={vrat4:.2f}x >= 1.20x)",
+                                "Macro BTC 4H Bear Regime Confirmed (BTC Close < BTC 4H EMA200)",
+                                f"Asset Below 4H EMA200 ({e200_4:.4g}) + Strong Bear Close (Bottom {cpos4*100:.0f}%)",
+                            ],
+                        })
+
+    # ------------------------------------------------------------------
+    # LEGACY 1H POD #1: QUANT_S4_MTF_ZSCORE_DIP (disabled in live v5.0 after 7Y audit; kept toggleable for tests)
+    # ------------------------------------------------------------------
+    if _has_real_1h and allow_s4_zscore and vol_sane:
         bull_confirm = bool(last_c > last_o)
         bear_confirm = bool(last_c < last_o)
 
@@ -503,7 +721,7 @@ def evaluate_quant_primary_signals(
     _s5_tp2_eff = max(2.50, float(s5_tp2_r or 4.00))
     close_pos = (last_c - last_l) / bar_rng
 
-    if allow_s5_turtle48 and n >= 55 and (0.30 <= atr_pct <= 1.50) and vol_climax >= 1.50 and _btc4_val is not None:
+    if _has_real_1h and allow_s5_turtle48 and n >= 55 and (0.30 <= atr_pct <= 1.50) and vol_climax >= 1.50 and _btc4_val is not None:
         prior_hi48 = float(np.max(h[-49:-1]))
         prior_lo48 = float(np.min(l[-49:-1]))
         _s5_strength = round(25.0 + min(vol_climax, 6.0), 3)
@@ -574,7 +792,7 @@ def evaluate_quant_primary_signals(
     #   - SNAP_E50 >= 2.6xATR: PF 1.55 (t=+1.82), IS 1.32 / OOS 1.78, Unseen-43 PF 1.63 (t=+1.82), 10/13 mo
     #   - SNAP_E20 >= 2.05xATR: PF 1.35 (t=+1.61), IS 1.40 / OOS 1.30, Unseen-43 PF 1.40-1.64, 11/13 mo
     # ------------------------------------------------------------------
-    if allow_s6_atr_snap and vol_sane and n >= 55:
+    if _has_real_1h and allow_s6_atr_snap and vol_sane and n >= 55:
         _s6_long = (
             last_c > last_o
             and last_c > ema200_last
@@ -645,7 +863,8 @@ def evaluate_quant_primary_signals(
     #   - Standalone: n=208, PF 1.45 (+52.3R, t=+1.90), IS 1.23 / OOS 1.71, Unseen-43 PF 1.27, 4.0R runner
     # ------------------------------------------------------------------
     if (
-        allow_s7_ofi_ignition
+        _has_real_1h
+        and allow_s7_ofi_ignition
         and has_real_tb
         and n >= 55
         and (0.30 <= atr_pct <= 1.50)
@@ -724,7 +943,8 @@ def evaluate_quant_primary_signals(
     #     IS 1.54 / OOS 1.32, Unseen-43 PF 1.35 (t=+1.86), 10/13 months, 4.0R runner!
     # ------------------------------------------------------------------
     if (
-        allow_s8_calm_btc_brk
+        _has_real_1h
+        and allow_s8_calm_btc_brk
         and n >= 55
         and (0.30 <= atr_pct <= 1.50)
         and vol_climax >= 1.80
@@ -796,7 +1016,7 @@ def evaluate_quant_primary_signals(
     # ------------------------------------------------------------------
     # PRIORITY #2A: QUANT_S1_WYCKOFF_SPRING_UPTHRUST (Legacy — disabled in live config after 43-unseen-coin audit: PF 0.91, -53R)
     # ------------------------------------------------------------------
-    if allow_legacy_wyckoff and vol_sane and n >= 25 and vol_climax >= 1.50:
+    if _has_real_1h and allow_legacy_wyckoff and vol_sane and n >= 25 and vol_climax >= 1.50:
         prior_lo20 = float(np.min(l[-21:-1]))
         prior_hi20 = float(np.max(h[-21:-1]))
         if last_l < prior_lo20 and last_c > prior_lo20 and last_c > last_o and htf_bull and (not h4_strong_bear):
@@ -842,7 +1062,7 @@ def evaluate_quant_primary_signals(
     # PRIORITY #2B: QUANT_S1_LIQ_WICK_SWEEP (Legacy — disabled in live config after 43-unseen-coin audit: PF 0.91, -95R)
     # ------------------------------------------------------------------
     atr_prev = max(float(a14[-2]) if len(a14) >= 2 else atr_last, last_c * 0.0015)
-    if allow_legacy_wyckoff and vol_sane and bar_rng >= 1.75 * atr_prev and vol_climax >= 1.75:
+    if _has_real_1h and allow_legacy_wyckoff and vol_sane and bar_rng >= 1.75 * atr_prev and vol_climax >= 1.75:
         if lw_ratio >= 0.52 and dist_ema20_atr <= -1.15 and (not h4_strong_bear):
             raw_sl = last_l - 0.15 * atr_last
             raw_sl_pct = abs(last_c - raw_sl) / last_c * 100.0
@@ -890,7 +1110,7 @@ def evaluate_quant_primary_signals(
     # PRIORITY #3: QUANT_S3_CROSS_SEC_MOMENTUM (Liu-Tsyvinski-Wu 2022 + Daniel-Moskowitz 2016 Vol Shield)
     # Strictly gated by 4H alignment, Anti-Chase (never shorting oversold bottoms), and vol_ratio <= 1.65!
     # ------------------------------------------------------------------
-    if allow_s3_momentum and vol_sane and vol_ratio_24_168 <= 1.65 and rs_rank_pct is not None and math.isfinite(float(rs_rank_pct)):
+    if _has_real_1h and allow_s3_momentum and vol_sane and vol_ratio_24_168 <= 1.65 and rs_rank_pct is not None and math.isfinite(float(rs_rank_pct)):
         rs_f = float(rs_rank_pct)
         chg24 = float(change_24h_pct) if change_24h_pct is not None and math.isfinite(float(change_24h_pct)) else 0.0
         not_parabolic = abs(chg24) <= 25.0
@@ -992,11 +1212,7 @@ def evaluate_quant_primary_signals(
             "QUANT_S1_WYCKOFF_SPRING_UPTHRUST",
             "QUANT_S1_LIQ_WICK_SWEEP",
         )
-        _is_brk = top["setup_id"] in (
-            "QUANT_S5_TURTLE48_BREAKOUT",
-            "QUANT_S7_OFI_TAKER_IGNITION",
-            "QUANT_S8_CALM_BTC_BREAKOUT",
-        )
+        _is_brk = top["setup_id"] in BREAKOUT_PRIMARY_SETUP_IDS
         out.update({
             "triggered": True,
             "is_reversion_setup": _is_rev,

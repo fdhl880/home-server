@@ -1948,7 +1948,9 @@ def get_multi_timeframe(symbol="BTC-USD"):
                 h4 = klines_4h.get("highs") or c4
                 l4 = klines_4h.get("lows") or c4
                 v4 = klines_4h.get("volumes") or [1.0] * len(c4)
-                _n4_keep = min(len(c4), 100)
+                tb4 = klines_4h.get("taker_buy_base") or []
+                has_tb4 = (len(tb4) == len(c4))
+                _n4_keep = min(len(c4), 260)
                 _klines_4h_closed = [
                     {
                         "open": float(o4[-_n4_keep + i]),
@@ -1956,6 +1958,7 @@ def get_multi_timeframe(symbol="BTC-USD"):
                         "low": float(l4[-_n4_keep + i]),
                         "close": float(c4[-_n4_keep + i]),
                         "volume": float(v4[-_n4_keep + i]),
+                        **({"taker_buy_base": float(tb4[-_n4_keep + i])} if has_tb4 else {}),
                     }
                     for i in range(_n4_keep)
                 ]

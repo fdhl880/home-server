@@ -1353,15 +1353,15 @@ class TestInstitutionalUpgradesV4(unittest.TestCase):
         # 1) Live trading_config.json preserves Gear 1 20x ALL_IN + upgraded positive-skew Sniper payoff
         cfg_path = os.path.join(BOT_DIR, "trading_config.json")
         live_cfg = config_schema.load_trading_config(cfg_path)
-        self.assertEqual(live_cfg["fixed_leverage"], 12)  # Dec-8 Turbo Kelly Exact Peak (12x -> 10x -> 8x -> G2)
-        self.assertEqual(live_cfg["sizing_mode"], "ALL_IN")
+        self.assertEqual(live_cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated, 3.5%/trade)
+        self.assertEqual(live_cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertEqual(live_cfg["maker_gtx_cycles"], 3)
         sn = live_cfg["sniper_75_mode"]
         self.assertAlmostEqual(sn["stage0_be_trigger_r"], 1.50)
         self.assertAlmostEqual(sn["tp1_lock_trigger_r"], 1.50)
         self.assertAlmostEqual(sn["tp1_partial_close_pct"], 0.0)
         self.assertAlmostEqual(sn["sl_lock_after_tp1_r"], 0.15)
-        self.assertAlmostEqual(sn["tp2_runner_target_r"], 2.50)
+        self.assertAlmostEqual(sn["tp2_runner_target_r"], 4.00)
         self.assertFalse(sn["r_trailing_enabled"])
 
         # 2) Macro Event Blackout (FOMC Dec 9 2026 19:00 UTC)

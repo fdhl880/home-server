@@ -1445,9 +1445,13 @@ def register_auto_shadow_trade(signal: dict, reason: str = "", cfg: "dict | None
         if len(rows) >= max_total or sum(1 for r in rows if str(r["direction"]).upper() == direction) >= max_same:
             return None
         sn = cfg.get("sniper_75_mode") if isinstance(cfg.get("sniper_75_mode"), dict) else {}
-        hold_h = float(signal.get("max_hold_hours") or sn.get("stagnant_cut_hours") or 48.0)
-        lev = int(float(cfg.get("fixed_leverage", 10) or 10))
-        setup = str(signal.get("setup_name") or signal.get("setup") or signal.get("strategy_id") or "QUANT_AUTO")
+        hold_h = float(signal.get("max_hold_hours") or sn.get("stagnant_cut_hours") or 240.0)
+        lev = int(float(cfg.get("fixed_leverage", 6) or 6))
+        virt_eq = float(cfg.get("shadow_virtual_equity_usdt", 100.0) or 100.0)
+        virt_risk_pct = float(cfg.get("risk_pct", 3.5) or 3.5)
+        setup = str(signal.get("quant_primary_id") or signal.get("setup_name") or signal.get("setup") or signal.get("strategy_id") or "QUANT_AUTO")
+        if setup == "NONE":
+            setup = str(signal.get("setup_name") or "QUANT_AUTO")
         sid = ShadowEngine(leverage=lev).register_candidate(
             candidate={
                 "symbol": signal.get("symbol") or pair,
@@ -1464,12 +1468,22 @@ def register_auto_shadow_trade(signal: dict, reason: str = "", cfg: "dict | None
             },
             ai_decision="SHADOW_AUTO",
             p_cal=float(signal.get("calibrated_prob") or (float(signal.get("confidence_score") or 50) / 100.0)),
+            features={
+                "virtual_equity_usdt": virt_eq,
+                "virtual_risk_pct": virt_risk_pct,
+                "reason": str(reason or "low_balance"),
+            },
         )
+        signal["_auto_shadow_id"] = sid
+        signal["_shadow_registered"] = True
         try:
+            _sl_pct_s = abs(entry - sl) / max(entry, 1e-12) * 100.0
+            _vr_usd = virt_eq * (virt_risk_pct / 100.0)
             send_telegram(
                 "👻 <b>[SHADOW / PAPER MODE]</b> Saldo Binance kurang/kosong — setup disimulasikan tanpa uang asli.\n"
-                f"<code>{pair}</code> {direction} | Pod: <code>{setup}</code>\n"
-                f"Entry {entry} | SL {sl} | TP1 {tp1} | TP2 {tp2}\n"
+                f"💎 <code>{pair}</code> <b>{direction}</b> | Pod: <code>{setup}</code>\n"
+                f"📍 Entry: ${entry:,.4f} | SL: ${sl:,.4f} ({_sl_pct_s:.2f}%) | TP1: ${tp1:,.4f} | TP2: ${tp2:,.4f}\n"
+                f"💼 Virtual Paper: ${virt_eq:.0f} (Risk {virt_risk_pct:.1f}% = ${_vr_usd:.2f}/1R | Slot {len(rows)+1}/{max_total})\n"
                 f"<i>{reason}</i>"
             )
         except Exception:
@@ -1519,11 +1533,16 @@ def record_position(signal: dict):
         print(f"[RISK BREAKER] 🛑 Daily trade limit reached ({risk_eng._daily_trades_count}/{max_daily_trades}). Entry blocked.", flush=True)
         return None
 
-    # 2. LIVE WALLET CHECK (NO hardcoded fake $100/$10 balance fallback!)
+    # 2. LIVE WALLET CHECK (NO hardcoded fake $100/$10 balance fallback! Falls back cleanly to Auto-Shadow on $0/low balance)
     _bn = get_binance_client()
     if not _bn:
         _LAST_RECORD_POSITION_REASON = "Klien Binance Futures tidak aktif"
-        print("[SIZING] ❌ Binance client not configured — refusing fake balance sizing.", flush=True)
+        _sid_nb = register_auto_shadow_trade(signal, _LAST_RECORD_POSITION_REASON, cfg)
+        if _sid_nb:
+            _LAST_RECORD_POSITION_REASON += f" → SHADOW trade {_sid_nb}"
+            print(f"[SHADOW] 👻 Klien Binance tidak aktif: setup dicatat sebagai shadow {_sid_nb}.", flush=True)
+        else:
+            print("[SIZING] ❌ Binance client not configured — refusing fake balance sizing.", flush=True)
         return None
     avail_usdt = 0.0
     total_wallet_usdt = 0.0
@@ -1637,11 +1656,16 @@ def record_position(signal: dict):
     working_usdt = max(0.0, avail_usdt - effective_locked_vault)
     if working_usdt < 0.30:
         _LAST_RECORD_POSITION_REASON = f"Modal dilindungi Vault (${effective_locked_vault:.2f} terkunci, working balance ${working_usdt:.2f} < $0.30)"
-        print(
-            f"[SIZING] 🛡️ REJECTED_VAULT_PROTECTED: Available=${avail_usdt:.2f}, "
-            f"LockedVault=${effective_locked_vault:.2f}, Working=${working_usdt:.2f} < $0.30. Entry blocked.",
-            flush=True,
-        )
+        _sid_vp = register_auto_shadow_trade(signal, _LAST_RECORD_POSITION_REASON, cfg)
+        if _sid_vp:
+            _LAST_RECORD_POSITION_REASON += f" → SHADOW trade {_sid_vp}"
+            print(f"[SHADOW] 👻 Working balance ${working_usdt:.2f} < $0.30 (Vault): setup dicatat sebagai shadow {_sid_vp}.", flush=True)
+        else:
+            print(
+                f"[SIZING] 🛡️ REJECTED_VAULT_PROTECTED: Available=${avail_usdt:.2f}, "
+                f"LockedVault=${effective_locked_vault:.2f}, Working=${working_usdt:.2f} < $0.30. Entry blocked.",
+                flush=True,
+            )
         return None
 
     # 4. LIVE CONCURRENT & DIRECTIONAL POSITION CAP (C-12)
@@ -1782,6 +1806,9 @@ def record_position(signal: dict):
     _sig_qp_id = str(signal.get("quant_primary_id") or "").upper()
     _sn_rec = cfg.get("sniper_75_mode") or {}
     _is_brk_rec = _sig_qp_id in (
+        "QUANT_H4_OFI_BREAKOUT",
+        "QUANT_H4_SQUEEZE_BREAKOUT",
+        "QUANT_H4_BTC_REGIME_CTA30",
         "QUANT_S5_TURTLE48_BREAKOUT",
         "QUANT_S7_OFI_TAKER_IGNITION",
         "QUANT_S8_CALM_BTC_BREAKOUT",
@@ -1858,10 +1885,17 @@ def record_position(signal: dict):
         market_state=market_state_payload,
     )
     if not risk_val.get("allowed"):
-        _LAST_RECORD_POSITION_REASON = f"HardRiskEngine: {risk_val.get('reject_reason')}"
+        _rr_code = str(risk_val.get("reject_reason") or "")
+        _LAST_RECORD_POSITION_REASON = f"HardRiskEngine: {_rr_code}"
+        if _rr_code in ("SKIP_MIN_NOTIONAL", "REJECTED_LOW_BALANCE", "REJECTED_VAULT_PROTECTED"):
+            _sid_mn = register_auto_shadow_trade(signal, f"Saldo tidak cukup untuk minNotional ({_rr_code}, avail=${avail_usdt:.2f})", cfg)
+            if _sid_mn:
+                _LAST_RECORD_POSITION_REASON += f" → SHADOW trade {_sid_mn}"
+                print(f"[SHADOW] 👻 {pair_init} gagal {_rr_code} (saldo ${avail_usdt:.2f}): dicatat sebagai shadow {_sid_mn}.", flush=True)
+                return None
         print(
             f"[HARD RISK] 🛑 Entry rejected by HardRiskEngine for {pair_init}: "
-            f"{risk_val.get('reject_reason')} ({risk_val})",
+            f"{_rr_code} ({risk_val})",
             flush=True,
         )
         return None
@@ -1901,11 +1935,16 @@ def record_position(signal: dict):
         calc_margin_usd = max(calc_margin_usd, min_margin_for_notional)
         if calc_margin_usd > (working_usdt * 0.98) + 1e-6:
             _LAST_RECORD_POSITION_REASON = f"Kebutuhan margin ${calc_margin_usd:.2f} > kapasitas ${working_usdt * 0.98:.2f}"
-            print(
-                f"[SIZING] 🛡️ REJECTED_NOTIONAL_CAPACITY: required margin ${calc_margin_usd:.2f} "
-                f"> working cap ${working_usdt * 0.98:.2f} (Vault=${locked_vault_usdt:.2f}).",
-                flush=True,
-            )
+            _sid_cap = register_auto_shadow_trade(signal, _LAST_RECORD_POSITION_REASON, cfg)
+            if _sid_cap:
+                _LAST_RECORD_POSITION_REASON += f" → SHADOW trade {_sid_cap}"
+                print(f"[SHADOW] 👻 Kapasitas margin kurang (${working_usdt:.2f}): setup dicatat sebagai shadow {_sid_cap}.", flush=True)
+            else:
+                print(
+                    f"[SIZING] 🛡️ REJECTED_NOTIONAL_CAPACITY: required margin ${calc_margin_usd:.2f} "
+                    f"> working cap ${working_usdt * 0.98:.2f} (Vault=${locked_vault_usdt:.2f}).",
+                    flush=True,
+                )
             return None
         if max_budget > 0:
             max_budget_usd = max_budget / _fx.get("usd_idr", 16500)
@@ -2160,7 +2199,14 @@ def record_position(signal: dict):
                           f"${pos['position_size_usd']} {pos['leverage']}x {pos['margin_type']} {pos['routing_used']}{limit_str} TP: ${pos['take_profit']} SL: ${pos['stop_loss']} (Order #{pos['order_id']})", flush=True)
                 else:
                     pos["binance_synced"] = False
-                    _LAST_RECORD_POSITION_REASON = f"Bursa menolak order ({exec_status or 'REJECTED'}): {execution_result.get('error')}"
+                    _err_ex = str(execution_result.get("error") or "")
+                    _LAST_RECORD_POSITION_REASON = f"Bursa menolak order ({exec_status or 'REJECTED'}): {_err_ex}"
+                    if ("-2019" in _err_ex) or ("margin is insufficient" in _err_ex.lower()) or ("-4164" in _err_ex) or ("notional" in _err_ex.lower()):
+                        _sid_ex = register_auto_shadow_trade(signal, f"Binance margin/notional tidak cukup ({_err_ex[:80]})", cfg)
+                        if _sid_ex:
+                            _LAST_RECORD_POSITION_REASON += f" → SHADOW trade {_sid_ex}"
+                            print(f"[SHADOW] 👻 Binance margin/notional tidak cukup: setup dicatat sebagai shadow {_sid_ex}.", flush=True)
+                            return None
                     if exec_status in ("ABORTED_UNPROTECTED_SL", "ABORTED_MODE_MISMATCH", "FAILED_UNKNOWN_POSITION_STATE") or execution_result.get("critical_alert"):
                         send_telegram(
                             f"⚠️ <b>[EXECUTION ABORTED] {pos['binance_pair']} ({exec_status or 'ABORTED'})</b>\n"
@@ -3342,9 +3388,14 @@ def _sync_open_shadow_trades(ticker_map: dict):
                     try:
                         r_net = float(rs.get("r_multiple_net") or 0.0)
                         icon = "✅" if r_net > 0 else "❌"
+                        _cfg_sh = _get_config()
+                        _veq_sh = float(_cfg_sh.get("shadow_virtual_equity_usdt", 100.0) or 100.0)
+                        _vrp_sh = float(_cfg_sh.get("risk_pct", 3.5) or 3.5)
+                        _vpnl_sh = r_net * _veq_sh * (_vrp_sh / 100.0)
                         send_telegram(
-                            f"👻 <b>[SHADOW CLOSED]</b> {icon} <code>{pair}</code> {rs.get('outcome')} "
-                            f"<b>{r_net:+.2f}R</b> | Pod <code>{rs.get('strategy_id')}</code> (paper, bukan uang asli)"
+                            f"👻 <b>[SHADOW CLOSED]</b> {icon} <code>{pair}</code> {rs.get('outcome')}\n"
+                            f"📊 Result: <b>{r_net:+.2f}R</b> (Virtual ${_vpnl_sh:+.2f} on ${_veq_sh:.0f} @ {_vrp_sh:.1f}% risk)\n"
+                            f"🧩 Pod: <code>{rs.get('strategy_id')}</code> <i>(paper mode — bukan uang asli)</i>"
                         )
                     except Exception:
                         pass
@@ -5955,6 +6006,20 @@ def _check_wallet_and_position_guard_impl():
                     print(f"[AI MEMORY] 🧠 Backfilled & trained Brain 1/2/3 on {_ingested_cnt} closed Binance trades.", flush=True)
         except Exception as _ms_exc:
             logger.debug("Guard AI memory Binance history sync skipped: %s", _ms_exc)
+    _eff_lev_g = int(
+        float(
+            ((active_gear_g.get("leverage") if isinstance(active_gear_g, dict) and active_gear_g.get("enabled") else None)
+             or cfg_g.get("fixed_leverage", 6)
+             or 6)
+        )
+    )
+    _bal_frac_g = float(cfg_g.get("all_in_balance_fraction", 0.93) or 0.93)
+    shadow_only_mode = bool(
+        _auto_shadow_enabled(cfg_g)
+        and len(open_pos) == 0
+        and ((not bn_client) or (working_usdt_g * _bal_frac_g * _eff_lev_g < 5.0))
+    )
+
     if not should_pause:
         try:
             today_g = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -5964,7 +6029,8 @@ def _check_wallet_and_position_guard_impl():
                 or existing_brk_disk.get("daily_date") != today_g
                 or float(existing_brk_disk.get("daily_start_equity", 0.0) or 0.0) <= 0.0
             )
-            eq_arg = live_equity_usdt if (bal_fresh_ok and (live_equity_usdt > 0 or total_usdt > 0)) else None
+            # In Auto-Shadow mode on $0/dust wallet (< $1.00), do NOT trip a fake 100% live DD breaker when user withdrew funds!
+            eq_arg = live_equity_usdt if (bal_fresh_ok and (live_equity_usdt >= 1.00 or (not shadow_only_mode and (live_equity_usdt > 0 or total_usdt > 0)))) else None
             r_eng = load_hard_risk_engine(cfg_g, current_equity=eq_arg)
             was_tripped = bool(r_eng.breaker_until_ts > 0 or r_eng.breaker_reason)
             max_dt = int(cfg_g.get("max_daily_trades", 10) or 10)
@@ -6033,10 +6099,26 @@ def _check_wallet_and_position_guard_impl():
             f"Sisa saldo: ${avail_usdt:.2f} USDT (Total: ${total_usdt:.2f} USDT). "
             f"Scanner koin baru DIHENTIKAN TOTAL agar AI 100% fokus mengawal posisi terbuka hingga TP/SL!"
         )
+    elif not should_pause and shadow_only_mode:
+        try:
+            import journal as _j_sh_g
+            with _j_sh_g.get_db() as _c_sh_g:
+                _sh_open_rows = _c_sh_g.execute(
+                    "SELECT symbol, direction FROM shadow_trades WHERE status = 'OPEN' AND ai_decision = 'SHADOW_AUTO'"
+                ).fetchall()
+            if len(_sh_open_rows) >= max_conc_g:
+                should_pause = True
+                _sh_syms = ", ".join(f"{r['symbol']}({r['direction']})" for r in _sh_open_rows)
+                reason = (
+                    f"SHADOW MODE FOKUS: {len(_sh_open_rows)}/{max_conc_g} posisi shadow aktif ({_sh_syms}). "
+                    f"Menunggu salah satu shadow trade close di TP/SL sebelum membuka slot baru."
+                )
+        except Exception:
+            pass
 
     return {
         "pause_scanning": should_pause,
-        "mode": "ALL_IN_MONITOR" if should_pause else "UNIVERSE_SCANNER",
+        "mode": "ALL_IN_MONITOR" if should_pause else ("SHADOW_PAPER_SCANNER" if shadow_only_mode else "UNIVERSE_SCANNER"),
         "reason": reason,
         "open_positions": open_pos,
         "available_usdt": avail_usdt,
@@ -6044,6 +6126,7 @@ def _check_wallet_and_position_guard_impl():
         "total_usdt": total_usdt,
         "live_equity": round(live_equity_usdt, 4),
         "active_gear": active_gear_g,
+        "shadow_only_mode": shadow_only_mode,
     }
 
 
@@ -6733,20 +6816,27 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
     from strategies.quant_primary_engine import evaluate_quant_primary_signals
 
     sn_cfg = (cfg or {}).get("sniper_75_mode") or {}
-    min_sl = float((cfg or {}).get("min_sl_pct", 0.90) or 0.90)
-    max_sl = float((cfg or {}).get("max_sl_pct", 1.50) or 1.50)
+    min_sl = float((cfg or {}).get("min_sl_pct", 1.50) or 1.50)
+    max_sl = float((cfg or {}).get("max_sl_pct", 6.00) or 6.00)
     tp1_r = float(sn_cfg.get("tp1_lock_trigger_r", 1.50) or 1.50)
-    tp2_r = float(sn_cfg.get("tp2_runner_target_r", 2.50) or 2.50)
+    tp2_r = float(sn_cfg.get("tp2_runner_target_r", 4.00) or 4.00)
     s5_tp2_r = float(sn_cfg.get("s5_tp2_runner_target_r", 4.00) or 4.00)
+    h4_hold_h = float(sn_cfg.get("stagnant_cut_hours", 240.0) or 240.0)
+    allow_s4 = bool((cfg or {}).get("enable_s4_zscore_primary", True))
     allow_wy = bool((cfg or {}).get("enable_wyckoff_s1_primary", False))
     allow_s3 = bool((cfg or {}).get("enable_s3_momentum_primary", False))
     allow_s5 = bool((cfg or {}).get("enable_s5_turtle48_primary", False))
     allow_s6 = bool((cfg or {}).get("enable_s6_atr_snap_primary", False))
     allow_s7 = bool((cfg or {}).get("enable_s7_ofi_ignition_primary", False))
     allow_s8 = bool((cfg or {}).get("enable_s8_calm_btc_brk_primary", False))
+    allow_h4_sqz = bool((cfg or {}).get("enable_h4_squeeze_primary", False))
+    allow_h4_ofi = bool((cfg or {}).get("enable_h4_ofi_brk_primary", False))
+    allow_h4_btc = bool((cfg or {}).get("enable_h4_btc_cta30_primary", False))
+    need_1h_fetch = any((allow_s4, allow_wy, allow_s3, allow_s5, allow_s6, allow_s7, allow_s8))
+    need_4h_fetch = any((allow_h4_sqz, allow_h4_ofi, allow_h4_btc))
     rs_map = universe_rs_ranks if isinstance(universe_rs_ranks, dict) else {}
 
-    # Fetch live closed BTC 4H change ONCE before the 60-coin thread pool for S5/S7/S8 regime parity
+    # Fetch live closed BTC 1H/4H anchors ONCE before the 60-coin thread pool for exact Layer-1 parity
     btc_4h_pct_fs = None
     if allow_s5 or allow_s7 or allow_s8:
         try:
@@ -6757,48 +6847,77 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
         except Exception:
             btc_4h_pct_fs = None
 
+    btc_4h_above_e200_fs = None
+    if allow_h4_btc:
+        try:
+            _bkl4_fs = get_binance_klines("BTCUSDT", interval="4h", limit=240, closed_only=True, check_freshness=True)
+            _bc4_fs = (_bkl4_fs or {}).get("closes") or []
+            if len(_bc4_fs) >= 50:
+                from market_data import calculate_ema as _calc_ema_fs
+                _be200_4 = float(_calc_ema_fs(_bc4_fs, min(200, len(_bc4_fs))))
+                btc_4h_above_e200_fs = bool(float(_bc4_fs[-1]) > _be200_4)
+        except Exception:
+            btc_4h_above_e200_fs = None
+
+    def _kl_to_rows(kl_obj):
+        if not isinstance(kl_obj, dict) or len(kl_obj.get("closes") or []) < 25:
+            return None
+        opens, highs, lows, closes, vols = (
+            kl_obj["opens"], kl_obj["highs"], kl_obj["lows"], kl_obj["closes"], kl_obj["volumes"]
+        )
+        tbs = kl_obj.get("taker_buy_base") or []
+        has_tb_kl = (len(tbs) == len(closes))
+        return [
+            {
+                "o": opens[idx], "h": highs[idx], "l": lows[idx],
+                "c": closes[idx], "v": vols[idx],
+                **({"taker_buy_base": tbs[idx]} if has_tb_kl else {}),
+            }
+            for idx in range(len(closes))
+        ]
+
     def _eval_one(item):
         pair = str(item.get("pair") or item.get("symbol", "").replace("-USD", "USDT")).upper()
         if not pair:
             return ("KEEP", 0.0, item, None)
         try:
-            kl = get_binance_klines(pair, interval="1h", limit=240, closed_only=True, check_freshness=True)
-            if not isinstance(kl, dict) or len(kl.get("closes") or []) < 25:
-                return ("FAILOPEN", 0.0, item, None)
-            opens, highs, lows, closes, vols = (
-                kl["opens"], kl["highs"], kl["lows"], kl["closes"], kl["volumes"]
-            )
-            tbs = kl.get("taker_buy_base") or []
-            has_tb_kl = (len(tbs) == len(closes))
-            rows = [
-                {
-                    "o": opens[idx], "h": highs[idx], "l": lows[idx],
-                    "c": closes[idx], "v": vols[idx],
-                    **({"taker_buy_base": tbs[idx]} if has_tb_kl else {}),
-                }
-                for idx in range(len(closes))
-            ]
+            rows_1h = None
+            rows_4h = None
+            if need_1h_fetch:
+                kl = get_binance_klines(pair, interval="1h", limit=240, closed_only=True, check_freshness=True)
+                rows_1h = _kl_to_rows(kl)
+                if rows_1h is None and not need_4h_fetch:
+                    return ("FAILOPEN", 0.0, item, None)
+            if need_4h_fetch:
+                kl4 = get_binance_klines(pair, interval="4h", limit=240, closed_only=True, check_freshness=True)
+                rows_4h = _kl_to_rows(kl4)
+                if rows_4h is None and rows_1h is None:
+                    return ("FAILOPEN", 0.0, item, None)
             rs_pct = rs_map.get(pair)
             chg24 = item.get("price_change_24h_pct")
             # Evaluate BOTH generous HTF bounds (BULLISH & BEARISH) so fast pre-screen has ZERO false negatives
             # relative to full Layer-1 daily/4H evaluation!
             qp_b = evaluate_quant_primary_signals(
-                klines_1h=rows, htf_trend="BULLISH", btc_macro_trend="BULLISH",
+                klines_1h=rows_1h, klines_4h=rows_4h, htf_trend="BULLISH", btc_macro_trend="BULLISH",
                 orthogonal_score=56.0, obi=0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
-                allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
+                allow_s4_zscore=allow_s4, allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
                 allow_s5_turtle48=allow_s5, allow_s6_atr_snap=allow_s6,
                 allow_s7_ofi_ignition=allow_s7, allow_s8_calm_btc_brk=allow_s8,
-                btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
+                allow_h4_squeeze=allow_h4_sqz, allow_h4_ofi_brk=allow_h4_ofi, allow_h4_btc_cta30=allow_h4_btc,
+                btc_4h_pct=btc_4h_pct_fs, btc_4h_above_ema200=btc_4h_above_e200_fs,
+                s5_tp2_r=s5_tp2_r, h4_tp2_r=tp2_r, h4_max_hold_hours=h4_hold_h,
             )
             qp_s = evaluate_quant_primary_signals(
-                klines_1h=rows, htf_trend="BEARISH", btc_macro_trend="BEARISH",
+                klines_1h=rows_1h, klines_4h=rows_4h, htf_trend="BEARISH", btc_macro_trend="BEARISH",
                 orthogonal_score=44.0, obi=-0.15, rs_rank_pct=rs_pct, change_24h_pct=chg24,
                 min_sl_pct=min_sl, max_sl_pct=max_sl, tp1_r=tp1_r, tp2_r=tp2_r,
-                allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
+                allow_s4_zscore=allow_s4, allow_legacy_wyckoff=allow_wy, allow_s3_momentum=allow_s3,
                 allow_s5_turtle48=allow_s5, allow_s6_atr_snap=allow_s6,
                 allow_s7_ofi_ignition=allow_s7, allow_s8_calm_btc_brk=allow_s8,
-                btc_4h_pct=btc_4h_pct_fs, s5_tp2_r=s5_tp2_r,
+                allow_h4_squeeze=allow_h4_sqz, allow_h4_ofi_brk=allow_h4_ofi, allow_h4_btc_cta30=allow_h4_btc,
+                btc_4h_pct=btc_4h_pct_fs, btc_4h_above_ema200=btc_4h_above_e200_fs,
+                s5_tp2_r=s5_tp2_r, h4_tp2_r=tp2_r, h4_max_hold_hours=h4_hold_h,
             )
             hit = None
             if qp_b.get("triggered") and qp_s.get("triggered"):
@@ -6845,9 +6964,10 @@ def _fast_screen_strict_quant_1h(scan_list, cfg, universe_rs_ranks=None):
         f"{it.get('pair')}({it.get('_quant_direction')}/{it.get('_quant_horizon')}, sc={it.get('_quant_signal_score'):.1f})"
         for _, it in triggered[:5]
     )
+    _pod_lbl = "3-POD 4H CTA (OFI/SQZ/BTC30)" if (need_4h_fetch and not need_1h_fetch) else "MULTI-POD QUANT"
     print(
-        f"[FAST 1H QUANT SCREEN] ⚡ {len(scan_list)} koin likuid disaring dalam {dt_sq:.1f}s "
-        f"→ {len(triggered)} TRIGGER 5-POD(S4/S5/S6/S7/S8), {skipped_cnt} idle (dedup 1H), {len(failopen)} fail-open"
+        f"[FAST QUANT SCREEN] ⚡ {len(scan_list)} koin likuid disaring dalam {dt_sq:.1f}s "
+        f"→ {len(triggered)} TRIGGER {_pod_lbl}, {skipped_cnt} idle (dedup), {len(failopen)} fail-open"
         f"{f' | Top: {top_preview}' if top_preview else ''}",
         flush=True,
     )
@@ -6929,9 +7049,23 @@ def run_full_scan_cycle():
 
     # Gate teknikal + T0.7 minNotional filter -> max N koin untuk AI
     avail_for_scan = guard.get("working_usdt", guard.get("available_usdt"))
-    if _auto_shadow_enabled(cfg) and avail_for_scan is not None and float(avail_for_scan or 0.0) < 0.30:
-        # Zero/insufficient balance: keep scanning the full liquid universe (no minNotional filter) for shadow trades.
-        print(f"[SHADOW] 👻 Saldo ${float(avail_for_scan or 0):.2f} < $0.30 → scan tetap jalan, setup akan jadi shadow trade.", flush=True)
+    _ag_sc = state.get("active_gear") if isinstance(state.get("active_gear"), dict) else {}
+    _lev_sc = float((_ag_sc.get("leverage") if _ag_sc.get("enabled") else None) or cfg.get("fixed_leverage", 6) or 6)
+    _frac_sc = float((_ag_sc.get("all_in_balance_fraction") if _ag_sc.get("enabled") else None) or cfg.get("all_in_balance_fraction", 0.93) or 0.93)
+    _is_shadow_scan = bool(
+        guard.get("shadow_only_mode")
+        or (
+            _auto_shadow_enabled(cfg)
+            and (avail_for_scan is None or (float(avail_for_scan or 0.0) * _frac_sc * _lev_sc < 5.10))
+        )
+    )
+    if _is_shadow_scan:
+        # Zero/insufficient balance (< $5 minNotional): keep scanning full liquid universe for Auto-Shadow Trading!
+        print(
+            f"[SHADOW MODE] 👻 Saldo ${float(avail_for_scan or 0):.2f} belum cukup untuk minNotional $5 ({int(_lev_sc)}x) "
+            f"→ scan tetap berjalan di full universe, setup disetujui otomatis masuk Shadow / Paper Trading.",
+            flush=True,
+        )
         avail_for_scan = None
     scan_list = _technical_pre_filter(
         all_candidates,
@@ -7568,6 +7702,28 @@ def run_full_scan_cycle():
                 if len(eff_post_exec) >= max_concurrent_scan:
                     print(f"[AUTO-TRADER] 🛡️ Max concurrent positions ({len(eff_post_exec)}/{max_concurrent_scan}) filled after {pair}! Stopping remaining scans.", flush=True)
                     break
+            elif exec_plan.get("_auto_shadow_id"):
+                _sh_sid = exec_plan["_auto_shadow_id"]
+                _pair_sh_u = str(pair or "").upper()
+                _RECENT_REJECT_TS.pop(_pair_sh_u, None)
+                _RECENT_REJECT_STREAK.pop(_pair_sh_u, None)
+                approved_signals.append({"symbol": sym, "pos": {"shadow_id": _sh_sid, "shadow_only": True}, "fc": exec_plan, "name": name})
+                print(
+                    f"[SHADOW EXECUTED] 👻 {pair} ({final_dir}) tercatat sebagai Shadow Trade #{_sh_sid} "
+                    f"(saldo tidak cukup untuk live Binance — 0 order uang asli dikirim).",
+                    flush=True,
+                )
+                try:
+                    import journal as _j_sh_post
+                    with _j_sh_post.get_db() as _c_sh_post:
+                        _cnt_sh_post = _c_sh_post.execute(
+                            "SELECT COUNT(*) FROM shadow_trades WHERE status = 'OPEN' AND ai_decision = 'SHADOW_AUTO'"
+                        ).fetchone()[0]
+                    if int(_cnt_sh_post or 0) >= max_concurrent_scan:
+                        print(f"[SHADOW CAP] 🛡️ Max concurrent shadow positions ({_cnt_sh_post}/{max_concurrent_scan}) filled. Stopping remaining scans.", flush=True)
+                        break
+                except Exception:
+                    pass
             else:
                 # Setup passed 5 layers and committee, but could not be filled on Binance (e.g. margin/notional cap)
                 _mark_symbol_recent_reject(pair)

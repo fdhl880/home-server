@@ -215,6 +215,9 @@ def run_technical_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     qp_is_brk = bool(
         qp.get("is_breakout_setup", False)
         or qp_setup_id.upper() in (
+            "QUANT_H4_OFI_BREAKOUT",
+            "QUANT_H4_SQUEEZE_BREAKOUT",
+            "QUANT_H4_BTC_REGIME_CTA30",
             "QUANT_S5_TURTLE48_BREAKOUT",
             "QUANT_S7_OFI_TAKER_IGNITION",
             "QUANT_S8_CALM_BTC_BREAKOUT",
@@ -335,8 +338,13 @@ def run_sentiment_analyst(symbol: str, market_data: dict, use_llm: bool = True):
     fg_src = "proxy 24h"
     try:
         real_fg = market_data.get("fear_greed_index")
+        if real_fg is None:
+            real_fg = market_data.get("fear_greed")
         if isinstance(real_fg, dict):
-            real_fg = real_fg.get("value")
+            if str(real_fg.get("signal", "")).upper() == "UNAVAILABLE":
+                real_fg = None
+            else:
+                real_fg = real_fg.get("value")
         if real_fg is not None:
             real_fg = float(real_fg)
             if 0.0 <= real_fg <= 100.0:
@@ -596,6 +604,9 @@ def run_bear_researcher(
             (
                 r.get("quant_primary_is_breakout", False)
                 or str(r.get("quant_primary_setup_id") or "").upper() in (
+                    "QUANT_H4_OFI_BREAKOUT",
+                    "QUANT_H4_SQUEEZE_BREAKOUT",
+                    "QUANT_H4_BTC_REGIME_CTA30",
                     "QUANT_S5_TURTLE48_BREAKOUT",
                     "QUANT_S7_OFI_TAKER_IGNITION",
                     "QUANT_S8_CALM_BTC_BREAKOUT",

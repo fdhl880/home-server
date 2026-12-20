@@ -686,6 +686,17 @@ class HardRiskEngine:
         min_qty = float(m_state.get("min_qty", 0.001))
         qty_prec = int(m_state.get("quantity_precision", 3))
 
+        # Micro-wallet bridge in RISK_FRACTIONAL mode: if wallet can safely clear Binance min_notional
+        # with bounded risk (<= 12% equity per SL) and within 93% working margin, bump notional to min_notional*1.02.
+        # Wallets too small (< ~$1.50) remain rejected with SKIP_MIN_NOTIONAL -> Auto-Shadow Trading takes over!
+        if self.sizing_mode != "ALL_IN" and notional_usdt < min_notional and min_notional > 0:
+            _floor_notional = min_notional * 1.02
+            _floor_margin = _floor_notional / max(1, int(self.fixed_leverage))
+            _floor_risk_frac = (_floor_notional * d_sl_frac) / max(1e-9, working_balance)
+            if _floor_margin <= (working_balance * 0.93) and _floor_risk_frac <= 0.12:
+                margin_usdt = _floor_margin
+                notional_usdt = _floor_notional
+
         if notional_usdt < min_notional:
             return {
                 "allowed": False,

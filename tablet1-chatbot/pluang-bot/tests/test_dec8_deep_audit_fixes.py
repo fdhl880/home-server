@@ -548,33 +548,32 @@ class TestDec8DeepAuditFixes(unittest.TestCase):
         cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
         import pipeline as pl
         pl_cfg = pl.get_trading_config()
-        self.assertEqual(pl_cfg["fixed_leverage"], 12, "pipeline.get_trading_config() must respect trading_config.json 12x (no 20x hardcoded override!)")
-        self.assertEqual(pl_cfg["max_leverage"], 12)
-        self.assertEqual(cfg["fixed_leverage"], 12)
-        self.assertAlmostEqual(cfg["max_sl_pct"], 1.50, places=2)
+        self.assertEqual(pl_cfg["fixed_leverage"], 6, "pipeline.get_trading_config() must respect trading_config.json 6x (no 20x hardcoded override!)")
+        self.assertEqual(pl_cfg["max_leverage"], 6)
+        self.assertEqual(cfg["fixed_leverage"], 6)
+        self.assertAlmostEqual(cfg["max_sl_pct"], 6.00, places=2)
         self.assertIn("ADAUSDT", cfg["micro_symbol_blacklist"])
         for unlocked_major in ("ETHUSDT", "XRPUSDT", "DOGEUSDT"):
             self.assertNotIn(unlocked_major, cfg["micro_symbol_blacklist"])
 
         eng = AutoGearShiftEngine(gears=cfg["auto_gear_system"]["gears"], persist=False)
-        # Verify $1.30 micro equity sits cleanly in GEAR_1A_TURBO_KELLY (12x ALL_IN 93% -> $14.51 notional >= $5 minNotional!)
-        c_micro, s_micro = eng.apply_to_config(cfg, 1.30)
-        self.assertEqual(s_micro["code"], "GEAR_1A_TURBO_KELLY")
-        self.assertEqual(c_micro["fixed_leverage"], 12)
+        # Verify $3.74 micro equity sits cleanly in GEAR_1A_4H_CTA_MICRO (6x RISK_FRACTIONAL 3.5%, 0% vault)
+        c_micro, s_micro = eng.apply_to_config(cfg, 3.74)
+        self.assertEqual(s_micro["code"], "GEAR_1A_4H_CTA_MICRO")
+        self.assertEqual(c_micro["fixed_leverage"], 6)
+        self.assertEqual(c_micro["sizing_mode"], "RISK_FRACTIONAL")
         self.assertAlmostEqual(c_micro["all_in_balance_fraction"], 0.93)
-        self.assertGreaterEqual(1.30 * c_micro["all_in_balance_fraction"] * c_micro["fixed_leverage"], 14.0)
+        self.assertGreaterEqual(3.74 * c_micro["all_in_balance_fraction"] * c_micro["fixed_leverage"], 20.0)
 
-        # Verify full 6-stage Beta-Hedged 5-Pod Kelly progression:
-        # $0-$5: 12x -> $5-$25: 10x -> $25-$100: 9x -> $100-$600: 8x (all 0% vault, 2-slot 1L+1S 46.5%/slot)
-        # -> G2 ($600+): 12x 5% (35% vault ON) -> G3 ($6000+): 8x 2.5% (40% vault ON)
+        # Verify full 6-stage 7-Year 4H CTA Volatility-Targeted Kelly progression:
         self.assertEqual(cfg["profit_vault"]["min_remaining_futures_usdt"], 600.0)
         self.assertAlmostEqual(s_micro["vault_lock_fraction"], 0.0)
         expected = [
-            (7.30, "GEAR_1B_KELLY_PEAK", 10, "ALL_IN", 0.0),
-            (30.0, "GEAR_1C_KELLY_SCALE", 9, "ALL_IN", 0.0),
-            (120.0, "GEAR_1D_KELLY_BRIDGE", 8, "ALL_IN", 0.0),
-            (650.0, "GEAR_2_CRUISE", 12, "RISK_FRACTIONAL", 0.35),
-            (6500.0, "GEAR_3_FORTRESS", 8, "RISK_FRACTIONAL", 0.40),
+            (25.0, "GEAR_1B_4H_CTA_KELLY", 6, "RISK_FRACTIONAL", 0.0),
+            (150.0, "GEAR_1C_4H_CTA_SCALE", 6, "RISK_FRACTIONAL", 0.0),
+            (650.0, "GEAR_2_CRUISE", 6, "RISK_FRACTIONAL", 0.35),
+            (6500.0, "GEAR_3_FORTRESS", 5, "RISK_FRACTIONAL", 0.40),
+            (60000.0, "GEAR_4_CITADEL", 4, "RISK_FRACTIONAL", 0.45),
         ]
         for eq, code, lev, mode, vlock in expected:
             c_step, s_step = eng.apply_to_config(cfg, eq)

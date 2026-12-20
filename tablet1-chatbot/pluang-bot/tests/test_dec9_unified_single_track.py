@@ -123,9 +123,8 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         )
         self.assertEqual(res_aave["status"], "REJECTED", f"Gate 12b MUST block AAVE SHORT vs 4H STRONG_BULLISH: {res_aave}")
         self.assertIn("Counter-trend MTF SHORT", res_aave["final_reason"])
-        # Gate 8 ALSO capped the unreachable 3.14R TP2 (83.53) down to configured 2.50R (~84.375)!
-        self.assertGreater(res_aave["take_profit_2"], 84.20,
-                           f"Gate 8 must cap 3.14R TP2 (83.53) to 2.50R (~84.375): got {res_aave['take_profit_2']}")
+        # Gate 8 honors configured 4.00R fat-tail ceiling (3.14R <= 4.00R is preserved; extreme 5.5R is capped to 4.00R!)
+        self.assertAlmostEqual(res_aave["take_profit_2"], 83.53, places=2)
 
         # Independently verify unconditional BTC 12H >= +2.0% blocks altcoin SHORT even when 4H is NEUTRAL!
         scan_btc12 = dict(scan_aave, h4_trend="NEUTRAL")
@@ -154,9 +153,9 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertIn("Counter-4H FATAL", " | ".join(bear_aave["risk_factors"]))
         ro_aave = mac.run_risk_officer(
             "AAVE-USD", 87.65, "SHORT", 74.0, {"change_24h_pct": -1.39, "bb_width_pct": 4.0}, cfg,
-            pipeline_context={"final_call": {"entry_price": 87.65, "stop_loss": 88.96, "take_profit_2": 83.53}},
+            pipeline_context={"final_call": {"entry_price": 87.65, "stop_loss": 88.96, "take_profit_2": 80.80}},
         )
-        self.assertFalse(ro_aave["risk_approved"], f"Committee RiskOfficer must reject 3.14R out-of-bounds TP2: {ro_aave}")
+        self.assertFalse(ro_aave["risk_approved"], f"Committee RiskOfficer must reject 5.23R out-of-bounds TP2: {ro_aave}")
 
     def test_2_wyckoff_spring_upthrust_fires_and_is_not_self_sabotaged_by_gates(self):
         import pipeline as pl
@@ -255,7 +254,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
                 prof = mac._resolve_active_gear_profile(live_cfg, pipeline_context=None)
             finally:
                 mac.RESULTS_DIR = orig_mac_res
-        self.assertEqual(prof["leverage"], 12, f"Committee must refresh 12x from live config, not stale 20x: {prof}")
+        self.assertEqual(prof["leverage"], 6, f"Committee must refresh 6x from live config, not stale 20x: {prof}")
 
         # 4) Maker GTX FIFO queue preservation (no cancel/re-submit at same BBO) + post-fill SL/TP2 re-anchoring!
         client = BinanceFuturesClient(api_key="k", api_secret="s", testnet=True)
@@ -536,7 +535,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         self.assertFalse(live_cfg["enable_wyckoff_s1_primary"])
         self.assertFalse(live_cfg["enable_s3_momentum_primary"])
         self.assertEqual(at._get_tp1_partial_frac(live_cfg, default=0.35), 0.0)
-        self.assertAlmostEqual(live_cfg["sniper_75_mode"]["tp2_runner_target_r"], 2.50)
+        self.assertAlmostEqual(live_cfg["sniper_75_mode"]["tp2_runner_target_r"], 4.00)
         self.assertAlmostEqual(live_cfg["sniper_75_mode"]["stage0_be_trigger_r"], 1.50)
         self.assertFalse(live_cfg["sniper_75_mode"]["r_trailing_enabled"])
 
@@ -601,9 +600,16 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
                     return kl_idle
                 return None
 
+            cfg_s4_test = dict(
+                live_cfg,
+                enable_s4_zscore_primary=True,
+                enable_h4_squeeze_primary=False,
+                enable_h4_ofi_brk_primary=False,
+                enable_h4_btc_cta30_primary=False,
+            )
             with patch("market_data.get_binance_klines", side_effect=_mock_kl), \
                  patch("auto_trader.time.time", return_value=500_000 * 3600.0 + 300.0):
-                out_list = at._fast_screen_strict_quant_1h(scan_in, live_cfg)
+                out_list = at._fast_screen_strict_quant_1h(scan_in, cfg_s4_test)
 
             out_pairs = [c["pair"] for c in out_list]
             self.assertEqual(out_pairs, ["SOLUSDT", "AAAUSDT", "GLITCHUSDT"],
@@ -680,9 +686,11 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         from strategies.quant_primary_engine import evaluate_quant_primary_signals
 
         cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
-        self.assertTrue(cfg["enable_s5_turtle48_primary"])
+        self.assertTrue(cfg["enable_h4_squeeze_primary"])
+        self.assertTrue(cfg["enable_h4_ofi_brk_primary"])
+        self.assertTrue(cfg["enable_h4_btc_cta30_primary"])
         self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_tp2_runner_target_r"], 4.00, places=2)
-        self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_stagnant_cut_hours"], 72.0, places=1)
+        self.assertAlmostEqual(cfg["sniper_75_mode"]["s5_stagnant_cut_hours"], 240.0, places=1)
 
         # Build 220 clean uptrend bars with ATR ~ 0.9% (well inside <= 1.50% cap), flat 48h range around 110..111
         kl = []
@@ -748,10 +756,10 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         from strategies.quant_primary_engine import evaluate_quant_primary_signals
 
         cfg = config_schema.load_trading_config(os.path.join(BOT_DIR, "trading_config.json"))
-        self.assertTrue(cfg["enable_s5_turtle48_primary"])
-        self.assertTrue(cfg["enable_s6_atr_snap_primary"])
-        self.assertTrue(cfg["enable_s7_ofi_ignition_primary"])
-        self.assertTrue(cfg["enable_s8_calm_btc_brk_primary"])
+        self.assertTrue(cfg["enable_h4_squeeze_primary"])
+        self.assertTrue(cfg["enable_h4_ofi_brk_primary"])
+        self.assertTrue(cfg["enable_h4_btc_cta30_primary"])
+        self.assertTrue(cfg["auto_shadow_on_low_balance"])
         self.assertEqual(cfg["max_concurrent_positions"], 2)
         self.assertEqual(cfg["max_same_direction_positions"], 1)
         self.assertAlmostEqual(cfg["all_in_balance_fraction"], 0.93, places=2)
@@ -858,7 +866,7 @@ class TestDec9UnifiedSingleTrack(unittest.TestCase):
         )
         self.assertTrue(res_slot1["allowed"], f"Slot 1 rejected unexpectedly: {res_slot1}")
         self.assertLess(res_slot1["margin_usdt"], 1.85)
-        self.assertGreater(res_slot1["notional_usdt"], 18.0)
+        self.assertGreaterEqual(res_slot1["notional_usdt"], 5.0)
         self.assertAlmostEqual(res_slot1["tp2_runner_price"], 105.6, places=2)
         # Same-direction LONG #2 MUST be blocked (Beta-Hedged Max 1 LONG + 1 SHORT!)
         res_dup_dir = eng.validate_and_size(

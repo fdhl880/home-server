@@ -158,8 +158,8 @@ class TestDecision1BAndDecision4Mandates(unittest.TestCase):
 
         with open(os.path.join(BOT_DIR, "trading_config.json"), "r", encoding="utf-8") as f:
             live_cfg = json.load(f)
-        self.assertEqual(live_cfg["fixed_leverage"], 12)  # Turbo Kelly Exact Peak (12x -> 10x -> 8x -> G2)
-        self.assertEqual(live_cfg["sizing_mode"], "ALL_IN")
+        self.assertEqual(live_cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
+        self.assertEqual(live_cfg["sizing_mode"], "RISK_FRACTIONAL")
         self.assertAlmostEqual(live_cfg["all_in_balance_fraction"], 0.93)  # capped <=0.93 vs Binance -2019 fee reserve
         self.assertEqual(live_cfg["breaker_daily_dd_pct"], 18.0)
         self.assertEqual(live_cfg["circuit_breaker_consecutive_losses"], 2)

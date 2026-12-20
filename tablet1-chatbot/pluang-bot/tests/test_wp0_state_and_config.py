@@ -157,7 +157,7 @@ class TestConfigSchemaAndPipelineAlignment(unittest.TestCase):
         with self.assertLogs("config_schema", level="INFO") as cm:
             cfg = config_schema.load_trading_config(cfg_path)
         self.assertTrue(any("sha256=" in m.lower() for m in cm.output))
-        self.assertEqual(cfg["fixed_leverage"], 12)  # Turbo Kelly Exact Peak (12x -> 10x -> 8x -> G2)
+        self.assertEqual(cfg["fixed_leverage"], 6)  # 7-Year 4H CTA Volatility-Targeted Kelly (6x Isolated)
         self.assertEqual(cfg["max_drawdown_pct"], 25.0)
         self.assertEqual(cfg["circuit_breaker_consecutive_losses"], 2)
         self.assertEqual(cfg["breaker_consecutive_losses"], 2)
@@ -188,7 +188,7 @@ class TestConfigSchemaAndPipelineAlignment(unittest.TestCase):
             {"all_in_balance_fraction": 0.99},
             {"all_in_balance_fraction": -0.1},
             {"max_sl_pct": 0.0},
-            {"max_sl_pct": 5.5},
+            {"max_sl_pct": 8.5},
             {"min_sl_pct": 3.0, "max_sl_pct": 2.0},
             {"breaker_daily_dd_pct": 0.0},
             {"breaker_daily_dd_pct": 55.0},
