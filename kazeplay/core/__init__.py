@@ -1,1 +1,0 @@
-"""KazePlay core package."""
