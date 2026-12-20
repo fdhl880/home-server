@@ -76,6 +76,9 @@ class Settings:
     qiospay_api_key: str = ""
     qiospay_private_key: str = ""
     make_social_webhook_url: str = ""
+    buffer_api_key: str = ""
+    buffer_org_id: str = ""
+    buffer_tiktok_channel_id: str = ""
 
     discord_webhook_urls: List[str] = field(default_factory=list)
     bluesky_handle: str = ""
@@ -128,6 +131,9 @@ def get_settings(env_path: str | None = None) -> Settings:
         qiospay_api_key=os.environ.get("QIOSPAY_API_KEY", "").strip(),
         qiospay_private_key=os.environ.get("QIOSPAY_PRIVATE_KEY", "").strip(),
         make_social_webhook_url=os.environ.get("MAKE_SOCIAL_WEBHOOK_URL", "").strip(),
+        buffer_api_key=os.environ.get("BUFFER_API_KEY", "").strip(),
+        buffer_org_id=os.environ.get("BUFFER_ORG_ID", "").strip(),
+        buffer_tiktok_channel_id=os.environ.get("BUFFER_TIKTOK_CHANNEL_ID", "").strip(),
         discord_webhook_urls=_as_csv(os.environ.get("DISCORD_WEBHOOK_URLS")),
         bluesky_handle=os.environ.get("BLUESKY_HANDLE", "").strip(),
         bluesky_app_password=os.environ.get("BLUESKY_APP_PASSWORD", "").strip(),

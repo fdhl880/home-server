@@ -39,6 +39,7 @@ logger = logging.getLogger("kazeplay.social")
 ALL_SUPPORTED_CHANNELS = [
     "telegram",
     "discord",
+    "tiktok",
     "instagram",
     "threads",
     "facebook",
@@ -73,6 +74,8 @@ class SocialHub:
             active.append("facebook")
         elif self.settings.make_social_webhook_url:
             active.append("facebook")
+        if self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_tiktok_channel_id:
+            active.append("tiktok")
         if self.settings.pinterest_access_token and self.settings.pinterest_board_id:
             active.append("pinterest")
         has_x_oauth1 = all(
@@ -101,6 +104,7 @@ class SocialHub:
         target_url: str = "",
         image_path: Optional[str] = None,
         image_url: str = "",
+        video_path: Optional[str] = None,
         platforms: Optional[List[str]] = None,
         pin_telegram: bool = False,
         cta_label: str = "⚡ Buka KazePlay",
@@ -116,6 +120,8 @@ class SocialHub:
                     res = self._post_telegram(title, text, target_url, image_path, image_url, pin_telegram, cta_label)
                 elif p == "discord":
                     res = self._post_discord(title, text, target_url, image_url)
+                elif p == "tiktok":
+                    res = self._post_tiktok(title, text, target_url, image_path, image_url, video_path)
                 elif p == "bluesky":
                     res = self._post_bluesky(title, text, target_url, image_path)
                 elif p == "instagram":
@@ -331,6 +337,134 @@ class SocialHub:
         if 200 <= r.status_code < 300:
             return {"ok": True, "status": "SENT", "external_id": f"make:{platform}:{r.status_code}"}
         return {"ok": False, "status": "FAILED", "error": f"Make HTTP {r.status_code}: {r.text[:140]}"}
+
+    def _buffer_upload_asset(self, file_path: str, mime_type: str) -> Optional[str]:
+        """Upload local MP4/JPEG/PNG to Buffer via official tus 1.0.0 protocol and return AssetId."""
+        key = self.settings.buffer_api_key
+        org = self.settings.buffer_org_id
+        if not key or not org or not file_path or not os.path.exists(file_path):
+            return None
+        with open(file_path, "rb") as fh:
+            raw = fh.read()
+        org_b64 = base64.b64encode(org.encode("utf-8")).decode("ascii")
+        fn_b64 = base64.b64encode(os.path.basename(file_path).encode("utf-8")).decode("ascii")
+        ft_b64 = base64.b64encode(mime_type.encode("utf-8")).decode("ascii")
+        meta = f"organizationId {org_b64},filename {fn_b64},filetype {ft_b64}"
+        r1 = requests.post(
+            "https://uploads.buffer.com/uploads",
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Tus-Resumable": "1.0.0",
+                "Upload-Length": str(len(raw)),
+                "Upload-Metadata": meta,
+            },
+            timeout=30,
+        )
+        loc = r1.headers.get("Location")
+        if r1.status_code not in (200, 201) or not loc:
+            logger.warning("Buffer tus init failed HTTP %s: %s", r1.status_code, r1.text[:180])
+            return None
+        if loc.startswith("/"):
+            loc = "https://uploads.buffer.com" + loc
+        r2 = requests.patch(
+            loc,
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Tus-Resumable": "1.0.0",
+                "Upload-Offset": "0",
+                "Content-Type": "application/offset+octet-stream",
+            },
+            data=raw,
+            timeout=90,
+        )
+        if r2.status_code not in (200, 201, 204):
+            logger.warning("Buffer tus upload failed HTTP %s: %s", r2.status_code, r2.text[:180])
+            return None
+        try:
+            j = r2.json()
+            return str(j.get("id") or (j.get("data") or {}).get("id") or "")
+        except Exception:
+            return r2.headers.get("Buffer-Asset-Id") or loc.rstrip("/").split("/")[-1]
+
+    def _post_tiktok(
+        self,
+        title: str,
+        text: str,
+        target_url: str,
+        image_path: Optional[str] = None,
+        image_url: str = "",
+        video_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Auto-render 9:16 HD MP4 video (with synth music) and publish directly to TikTok via Buffer 2026 GraphQL API!"""
+        key = self.settings.buffer_api_key
+        org = self.settings.buffer_org_id
+        ch = self.settings.buffer_tiktok_channel_id
+        if not key or not org or not ch:
+            return {"ok": False, "status": "NOT_CONFIGURED", "error": "BUFFER_API_KEY / BUFFER_ORG_ID / BUFFER_TIKTOK_CHANNEL_ID belum diisi"}
+
+        vid_file = video_path if (video_path and os.path.exists(video_path)) else None
+        if not vid_file:
+            try:
+                from core.video_factory import generate_vertical_promo_video
+
+                vres = generate_vertical_promo_video(
+                    sku="PACK_SULTAN_ALL_ACCESS",
+                    prod={"sku": "PACK_SULTAN_ALL_ACCESS", "name": self._plain_text(title)[:60], "price_idr": 19000, "accent_color": "#F59E0B"},
+                    custom_hook=self._plain_text(title)[:32] or "KAZEPLAY STUDIO PRO!",
+                )
+                if vres.get("ok") and vres.get("video_path"):
+                    vid_file = vres["video_path"]
+            except Exception as exc:
+                logger.warning("TikTok auto-video render fallback: %s", exc)
+
+        assets_payload: List[Dict[str, Any]] = []
+        if vid_file:
+            aid = self._buffer_upload_asset(vid_file, "video/mp4")
+            if aid:
+                assets_payload.append({"video": {"id": aid, "metadata": {"thumbnailOffset": 1500}}})
+        if not assets_payload and image_path and os.path.exists(image_path):
+            mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
+            aid = self._buffer_upload_asset(image_path, mime)
+            if aid:
+                assets_payload.append({"image": {"id": aid}})
+        if not assets_payload:
+            return {"ok": False, "status": "FAILED", "error": "Gagal upload video/foto ke Buffer (pastikan ffmpeg terpasang)"}
+
+        clean_title = self._plain_text(title)[:120]
+        clean_text = self._plain_text(text)[:1400]
+        caption = f"🔥 {clean_title}\n\n{clean_text}" + (f"\n\n👉 {target_url}" if target_url else "") + "\n#kazeplay #templatecanva #umkmindonesia #fyp"
+        mutation = (
+            "mutation CreateTikTok($input: CreatePostInput!) {"
+            "  createPost(input: $input) {"
+            "    ... on PostActionSuccess { post { id status } }"
+            "    ... on MutationError { message }"
+            "  }"
+            "}"
+        )
+        r = requests.post(
+            "https://api.buffer.com",
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            json={
+                "query": mutation,
+                "variables": {
+                    "input": {
+                        "channelId": ch,
+                        "text": caption[:2100],
+                        "schedulingType": "automatic",
+                        "mode": "shareNow",
+                        "needsApproval": False,
+                        "assets": assets_payload,
+                        "metadata": {"tiktok": {"isBrandedContent": False}},
+                    }
+                },
+            },
+            timeout=30,
+        ).json()
+        cp = (r.get("data") or {}).get("createPost") or {}
+        post_obj = cp.get("post") if isinstance(cp, dict) else None
+        if post_obj and post_obj.get("id"):
+            return {"ok": True, "status": "SENT", "external_id": f"buffer:tiktok:{post_obj['id']}"}
+        return {"ok": False, "status": "FAILED", "error": str(cp.get("message") or r)[:220]}
 
     def _post_instagram(self, title: str, text: str, image_url: str) -> Dict[str, Any]:
         uid, tok = self.settings.ig_user_id, self.settings.ig_access_token

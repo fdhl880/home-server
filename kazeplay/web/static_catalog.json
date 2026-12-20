@@ -728,12 +728,13 @@
     },
     {
       "code": "AD_PRO_SOCIAL",
-      "name": "Pro All-Medsos (Telegram Pin 24j + IG + Threads + FB + X + Discord + Bluesky)",
+      "name": "Pro All-Medsos (Telegram Pin 24j + TikTok Video + IG + FB + X + Discord + Bluesky)",
       "price_idr": 50000,
       "duration_hours": 24,
       "channels": [
         "telegram",
         "discord",
+        "tiktok",
         "instagram",
         "threads",
         "facebook",
@@ -743,16 +744,17 @@
       ],
       "pin_post": true,
       "web_banner": false,
-      "description": "Broadcast serentak ke seluruh jaringan media sosial KazePlay + PIN 24 jam Telegram + laporan klik real-time."
+      "description": "Broadcast serentak ke seluruh jaringan media sosial KazePlay (termasuk Video 9:16 TikTok!) + PIN 24 jam Telegram + laporan klik real-time."
     },
     {
       "code": "AD_SULTAN_7D",
-      "name": "Sultan Full-Media (10 Platform + LinkedIn + Pinterest + Banner Web 7 Hari)",
+      "name": "Sultan Full-Media (Semua Platform + TikTok Video 9:16 + Banner Web 7 Hari)",
       "price_idr": 115000,
       "duration_hours": 168,
       "channels": [
         "telegram",
         "discord",
+        "tiktok",
         "instagram",
         "threads",
         "facebook",
@@ -764,7 +766,7 @@
       ],
       "pin_post": true,
       "web_banner": true,
-      "description": "Eksposur maksimal seluruh 10 platform media + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website KazePlay."
+      "description": "Eksposur maksimal seluruh platform media (termasuk auto-render video 9:16 TikTok!) + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website KazePlay."
     }
   ],
   "ad_showcase": [
