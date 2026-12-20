@@ -24,6 +24,7 @@ let UPLOADED_BANNER_URL = '';
 let UPLOADED_BANNER_LOCAL = '';
 let ACTIVE_POLL_TIMER = null;
 let COUNTDOWN_TIMER = null;
+let UPLOADED_PROOF_B64 = '';
 
 const ACCENT_SWATCHES = ['#D4AF37', '#2563EB', '#059669', '#DC2626', '#E11D48', '#7C3AED', '#F97316', '#0F766E', '#A3E635', '#0F172A'];
 
@@ -616,6 +617,7 @@ async function submitWebsiteCheckout() {
 }
 
 function renderBrokerInvoice(inv, buyerContact) {
+  UPLOADED_PROOF_B64 = '';
   setBrokerStep(2);
   document.getElementById('ckStep1').style.display = 'none';
   const step2 = document.getElementById('ckStep2'); step2.style.display = 'block';
@@ -652,7 +654,25 @@ function renderBrokerInvoice(inv, buyerContact) {
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:13px;">
       ${hasGateway ? `<a class="btn btn-brand btn-block" href="${esc(inv.payment_url)}" target="_blank" rel="noopener">💳 Buka Halaman Bayar ${esc(inv.provider)} ↗</a>` : ''}
       ${inv.sandbox ? `<button type="button" class="btn btn-emerald btn-block" onclick="triggerMockPay('${esc(inv.order_id)}')">✅ [TEST MODE] Simulasi Auto-Lunas Sekarang</button>` : ''}
-      ${!inv.sandbox && !hasGateway ? `<div style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px;"><input id="ckTransferNote" class="input" style="background:#fff;margin-bottom:7px;" placeholder="Opsional: nama pengirim / e-wallet (misal: DANA Budi)" /><button type="button" id="ckConfirmBtn" class="btn btn-emerald btn-block" onclick="sendTransferConfirm('${esc(inv.order_id)}','${esc(inv.item_name)}',${Number(inv.amount_idr || 0)},'${esc(buyerContact)}')">✅ Saya Sudah Bayar — Cek Mutasi Sekarang</button><div id="ckConfirmMsg" style="font-size:12px;color:var(--emerald);font-weight:700;margin-top:6px;"></div></div>` : ''}
+      ${!inv.sandbox && !hasGateway ? `
+        <div style="background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:13px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--ink);margin-bottom:6px;">📸 Upload Bukti Transfer / Screenshot Struk QRIS</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <img id="ckProofThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;display:none;border:1.5px solid var(--emerald);" alt="Bukti TF" />
+            <div style="flex:1;">
+              <input id="ckProofFile" type="file" accept="image/*" class="input" style="background:#fff;padding:7px;font-size:12px;" onchange="handleProofUpload(this)" />
+              <div id="ckProofStatus" style="font-size:11px;color:var(--muted);margin-top:3px;">Foto struk langsung masuk ke Telegram verifikasi KazePlay (PNG/JPG).</div>
+            </div>
+          </div>
+          <input id="ckTransferNote" class="input" style="background:#fff;margin-bottom:8px;" placeholder="Nama pengirim / E-Wallet (misal: GoPay Budi / BNI Siti)" />
+          <button type="button" id="ckConfirmBtn" class="btn btn-emerald btn-block" onclick="sendTransferConfirm('${esc(inv.order_id)}','${esc(inv.item_name)}',${Number(inv.amount_idr || 0)},'${esc(buyerContact)}')">📤 Kirim Bukti Transfer &amp; Verifikasi Sekarang</button>
+          <div id="ckConfirmMsg" style="font-size:12px;color:var(--emerald);font-weight:700;margin-top:7px;"></div>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:flex;gap:6px;align-items:center;">
+            <input id="ckUnlockCode" class="input" style="background:#fff;flex:1;font-size:12px;text-transform:uppercase;" placeholder="Punya Kode Aktivasi Admin (KZP-...)?" />
+            <button type="button" class="btn btn-primary" style="padding:8px 12px;font-size:12px;white-space:nowrap;" onclick="verifyManualUnlockCode('${esc(inv.order_id)}')">🔑 Aktifkan</button>
+          </div>
+          <div id="ckCodeMsg" style="font-size:11.5px;color:#dc2626;font-weight:700;margin-top:5px;"></div>
+        </div>` : ''}
       <button type="button" class="btn btn-ghost btn-block" onclick="checkOrderStatus('${esc(inv.order_id)}', true)">🔄 Refresh Status Manual</button>
     </div>`;
 
@@ -668,23 +688,105 @@ function renderBrokerInvoice(inv, buyerContact) {
   ACTIVE_POLL_TIMER = setInterval(() => checkOrderStatus(inv.order_id, false), 3000);
 }
 
+function handleProofUpload(input) {
+  const f = input.files && input.files[0];
+  const st = document.getElementById('ckProofStatus');
+  const th = document.getElementById('ckProofThumb');
+  if (!f) { UPLOADED_PROOF_B64 = ''; if (th) th.style.display = 'none'; return; }
+  if (st) st.textContent = 'Mengompres bukti transfer...';
+  const r = new FileReader();
+  r.onload = (e) => {
+    const im = new Image();
+    im.onload = () => {
+      const maxDim = 1080;
+      const scale = Math.min(1, maxDim / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * scale));
+      c.height = Math.max(1, Math.round(im.height * scale));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      UPLOADED_PROOF_B64 = c.toDataURL('image/jpeg', 0.84);
+      if (th) { th.src = UPLOADED_PROOF_B64; th.style.display = 'block'; }
+      if (st) st.textContent = `✅ Bukti siap dikirim (${Math.round((UPLOADED_PROOF_B64.length * 0.75) / 1024)} KB) — klik tombol hijau di bawah!`;
+    };
+    im.src = e.target.result;
+  };
+  r.readAsDataURL(f);
+}
+
 async function sendTransferConfirm(orderId, itemName, amountIdr, buyerContact) {
   setBrokerStep(3);
   const btn = document.getElementById('ckConfirmBtn'), msg = document.getElementById('ckConfirmMsg');
   const note = (document.getElementById('ckTransferNote')?.value || 'Sudah bayar dari website').trim();
-  btn.disabled = true; btn.textContent = 'Mencocokkan mutasi...';
+  if (!UPLOADED_PROOF_B64) {
+    msg.style.color = '#d97706';
+    msg.textContent = '⚠️ Disarankan lampirkan foto/screenshot bukti transfer di atas agar verifikasi lebih cepat (tetap mengirim konfirmasi...).';
+  } else {
+    msg.style.color = 'var(--emerald)';
+  }
+  btn.disabled = true; btn.textContent = UPLOADED_PROOF_B64 ? 'Mengunggah foto bukti transfer...' : 'Mencocokkan mutasi...';
   try {
-    let r = await fetch(`/api/orders/${encodeURIComponent(orderId)}/confirm-transfer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
-    if (r.status === 404 || r.status === 405) r = await fetch('/api/checkout?action=confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_id: orderId, note, item_name: itemName, amount_idr: amountIdr, buyer_contact: buyerContact }) });
+    const payload = { order_id: orderId, note, item_name: itemName, amount_idr: amountIdr, buyer_contact: buyerContact, proof_image_b64: UPLOADED_PROOF_B64 };
+    let r = await fetch(`/api/orders/${encodeURIComponent(orderId)}/confirm-transfer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (r.status === 404 || r.status === 405) r = await fetch('/api/checkout?action=confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const d = await r.json();
-    msg.textContent = d.message || 'Notifikasi dikirim! Layar ini otomatis terbuka begitu mutasi terverifikasi.';
+    msg.style.color = 'var(--emerald)';
+    msg.textContent = d.message || 'Bukti transfer terkirim! Layar ini otomatis terbuka begitu mutasi terverifikasi.';
   } catch (_) { msg.textContent = 'Terkirim — sistem terus memantau mutasi otomatis.'; }
-  finally { btn.disabled = false; btn.textContent = '✅ Kirim Ulang Konfirmasi'; }
+  finally { btn.disabled = false; btn.textContent = '📤 Kirim Ulang Bukti Transfer'; }
+}
+
+async function verifyManualUnlockCode(orderId) {
+  const code = (document.getElementById('ckUnlockCode')?.value || '').trim().toUpperCase();
+  const out = document.getElementById('ckCodeMsg');
+  if (!code) { out.textContent = 'Masukkan Kode Aktivasi (contoh: KZP-A1B2C3D4).'; return; }
+  out.textContent = 'Memeriksa kode...';
+  try {
+    const r = await fetch('/api/checkout?action=verify-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_id: orderId, code }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { out.textContent = d.error || 'Kode tidak valid.'; return; }
+    markCheckoutDeliveredUI(d);
+  } catch (_) { out.textContent = 'Gagal memverifikasi kode. Coba lagi.'; }
 }
 
 async function triggerMockPay(orderId) {
   const r = await fetch(`/api/payments/mock-pay/${encodeURIComponent(orderId)}`, { method: 'POST' });
   if (r.ok) { await checkOrderStatus(orderId, true); loadBootstrap(); }
+}
+
+function markCheckoutDeliveredUI(d) {
+  if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
+  if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
+  setBrokerStep(4);
+  if (CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku) {
+    UNLOCKED_SKUS.add(CHECKOUT_CTX.sku);
+    if (CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS') {
+      (BOOTSTRAP?.products || []).forEach((p) => UNLOCKED_SKUS.add(p.sku));
+    }
+    localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
+    renderProducts();
+    if (window.KazeProServices) {
+      window.KazeProServices.previewCert();
+      window.KazeProServices.previewWebInvite();
+      window.KazeProServices.previewBulkFrame();
+    }
+  }
+  const isProSvc = CHECKOUT_CTX.sku && CHECKOUT_CTX.sku.startsWith('SVC_');
+  document.getElementById('ckStep2').innerHTML = `
+    <div style="background:var(--emerald-soft);border:1.5px solid #34d399;border-radius:16px;padding:22px;text-align:center;">
+      <div style="font-size:38px;margin-bottom:6px;">✅</div>
+      <h3 style="color:#065f46;margin-bottom:4px;">KASIR AUTO-LUNAS!</h3>
+      <p style="font-size:13px;color:#047857;margin-bottom:16px;">Order <code>${esc(d.order_id)}</code> terverifikasi — seluruh akses tanpa watermark telah terbuka!</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku && !isProSvc ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); openStudioEditor('${esc(CHECKOUT_CTX.sku)}');">✏️ Buka Editor HD Tanpa Watermark &amp; Export PDF/PNG/SVG</button>` : ''}
+        ${isProSvc ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); switchTab('layanan');">⚡ Kembali ke Layanan Pro &amp; Download Hasil</button>` : ''}
+        ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">⬇️ Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:800;color:#065f46;font-size:13.5px;">📢 Iklan kamu langsung di-broadcast ke seluruh jaringan media KazePlay!</div>' : '')}
+        <button type="button" class="btn btn-ghost btn-block" onclick="closeCheckout()">Tutup</button>
+      </div>
+    </div>`;
 }
 
 async function checkOrderStatus(orderId, manualClick) {
@@ -693,33 +795,7 @@ async function checkOrderStatus(orderId, manualClick) {
     if (r.status === 404) r = await fetch(`/api/checkout?order_id=${encodeURIComponent(orderId)}`);
     const d = await r.json();
     if (d.status === 'PAID' || d.status === 'DELIVERED') {
-      if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
-      if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
-      setBrokerStep(4);
-      if (CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku) {
-        UNLOCKED_SKUS.add(CHECKOUT_CTX.sku);
-        if (CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS') {
-          (BOOTSTRAP?.products || []).forEach((p) => UNLOCKED_SKUS.add(p.sku));
-        }
-        localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
-        renderProducts();
-        if (window.KazeProServices) {
-          window.KazeProServices.previewCert();
-          window.KazeProServices.previewWebInvite();
-          window.KazeProServices.previewBulkFrame();
-        }
-      }
-      document.getElementById('ckStep2').innerHTML = `
-        <div style="background:var(--emerald-soft);border:1.5px solid #34d399;border-radius:16px;padding:22px;text-align:center;">
-          <div style="font-size:38px;margin-bottom:6px;">✅</div>
-          <h3 style="color:#065f46;margin-bottom:4px;">KASIR AUTO-LUNAS!</h3>
-          <p style="font-size:13px;color:#047857;margin-bottom:16px;">Order <code>${esc(d.order_id)}</code> terverifikasi otomatis.</p>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); openStudioEditor('${esc(CHECKOUT_CTX.sku)}');">✏️ Buka Editor HD Tanpa Watermark &amp; Export</button>` : ''}
-            ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">⬇️ Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:800;color:#065f46;font-size:13.5px;">📢 Iklan kamu langsung di-broadcast ke seluruh jaringan media KazePlay!</div>' : '')}
-            <button type="button" class="btn btn-ghost btn-block" onclick="closeCheckout()">Tutup</button>
-          </div>
-        </div>`;
+      markCheckoutDeliveredUI(d);
     } else if (manualClick) {
       alert(`Status ${orderId}: ${d.status || 'PENDING'}. Pastikan transfer nominal tepat hingga 3 digit terakhir ya.`);
     }

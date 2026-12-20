@@ -99,13 +99,22 @@ class KazePlayTelegramBot:
                 timeout=45,
             )
 
-    def send_photo(self, chat_id: str | int, image_path: str, caption: str = "") -> Dict[str, Any]:
+    def send_photo(
+        self,
+        chat_id: str | int,
+        image_path: str,
+        caption: str = "",
+        reply_markup: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         if not image_path or not os.path.exists(image_path):
             return {"ok": False, "description": "Photo not found"}
+        payload: Dict[str, Any] = {"chat_id": str(chat_id), "caption": caption[:1000], "parse_mode": "HTML"}
+        if reply_markup:
+            payload["reply_markup"] = json.dumps(reply_markup)
         with open(image_path, "rb") as fh:
             return self._call(
                 "sendPhoto",
-                payload={"chat_id": str(chat_id), "caption": caption[:1000], "parse_mode": "HTML"},
+                payload=payload,
                 files={"photo": (os.path.basename(image_path), fh)},
                 timeout=30,
             )
@@ -254,28 +263,36 @@ class KazePlayTelegramBot:
 
         return {"ok": False, "error": f"Unknown order_type {otype}"}
 
-    def notify_manual_transfer_confirmation(self, order: Dict[str, Any], note: str = "") -> None:
-        """Send 1-tap Telegram Admin alert when a web buyer submits manual bank/QRIS transfer confirmation."""
+    def notify_manual_transfer_confirmation(
+        self,
+        order: Dict[str, Any],
+        note: str = "",
+        proof_path: str = "",
+    ) -> None:
+        """Send 1-tap Telegram Admin alert (with actual transfer receipt photo if uploaded!)."""
         if not self.settings.telegram_admin_chat_id:
             return
         safe_item = html.escape(str(order.get("item_name") or ""))
         safe_buyer = html.escape(str(order.get("buyer_name") or "Customer"))
         safe_note = html.escape(str(note or "-")[:200])
-        self.send_message(
-            self.settings.telegram_admin_chat_id,
-            f"🔔 <b>[KONFIRMASI TRANSFER WEB]</b>\n"
+        caption = (
+            f"🧾 <b>[BUKTI TRANSFER WEB MASUK]</b>\n"
             f"🆔 Order: <code>{order['order_id']}</code>\n"
             f"💰 Nominal: <b>{_rp(order['amount_idr'])}</b>\n"
             f"📦 Item: {safe_item}\n"
             f"👤 Pembeli: {safe_buyer}\n"
             f"📝 Catatan: {safe_note}\n\n"
-            f"<i>Cek mutasi BNI / QRIS lalu tap tombol di bawah agar file/iklan langsung terkirim ke website pembeli!</i>",
-            reply_markup={
-                "inline_keyboard": [
-                    [{"text": f"✅ ACC & Kirim Otomatis ({order['order_id']})", "callback_data": f"ADMINACC:{order['order_id']}"}]
-                ]
-            },
+            f"<i>Cek kecocokan struk dengan mutasi GoPay Merchant / BNI lalu tap tombol di bawah agar file/iklan langsung terkirim!</i>"
         )
+        markup = {
+            "inline_keyboard": [
+                [{"text": f"✅ ACC & Kirim Otomatis ({order['order_id']})", "callback_data": f"ADMINACC:{order['order_id']}"}]
+            ]
+        }
+        if proof_path and os.path.exists(proof_path):
+            self.send_photo(self.settings.telegram_admin_chat_id, proof_path, caption=caption, reply_markup=markup)
+        else:
+            self.send_message(self.settings.telegram_admin_chat_id, caption, reply_markup=markup)
 
     def send_ad_expiry_report(self, camp: Dict[str, Any]) -> None:
         """Auto-send verified performance report + repeat booking pitch when an ad finishes."""

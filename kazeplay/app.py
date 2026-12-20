@@ -556,7 +556,7 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
 
     @app.route("/api/orders/<order_id>/confirm-transfer", methods=["POST"])
     def api_confirm_transfer(order_id: str):
-        """Allow web buyers using Direct Bank/QRIS to ping founder with 1-tap Telegram ACC button."""
+        """Allow web buyers to upload Transfer Proof Screenshot (Bukti TF) -> instant Telegram photo + 1-tap ACC!"""
         if not limiter.allow(f"confirm:{_client_ip()}", limit=10, window_sec=60):
             return jsonify({"ok": False, "error": "Tunggu sebentar sebelum mengirim konfirmasi lagi."}), 429
         oid = order_id.strip().upper()
@@ -565,8 +565,25 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             return jsonify({"ok": False, "error": "Order tidak ditemukan."}), 404
         body = request.get_json(silent=True) or {}
         note = str(body.get("note") or "Sudah transfer dari website").strip()[:200]
-        bot.notify_manual_transfer_confirmation(order, note=note)
-        return jsonify({"ok": True, "order_id": oid, "message": "Konfirmasi terkirim! Sistem akan otomatis membuka akses file/iklan begitu dana terverifikasi."})
+        proof_path = ""
+        proof_b64 = str(body.get("proof_image_b64") or "").strip()
+        if proof_b64 and "base64," in proof_b64:
+            import base64
+            try:
+                raw_img = base64.b64decode(proof_b64.split("base64,", 1)[1], validate=True)
+                if len(raw_img) <= 2 * 1024 * 1024:
+                    san = validate_and_sanitize_ad_image(raw_img, MEDIA_DIR)
+                    if san.get("ok") and san.get("filename"):
+                        proof_path = os.path.join(MEDIA_DIR, san["filename"])
+            except Exception:
+                proof_path = ""
+        bot.notify_manual_transfer_confirmation(order, note=note, proof_path=proof_path)
+        return jsonify({
+            "ok": True,
+            "order_id": oid,
+            "proof_received": bool(proof_path),
+            "message": "Bukti transfer berhasil diterima! Admin & sistem mutasi KazePlay sedang memverifikasi — akses file/iklan otomatis terbuka begitu terkonfirmasi.",
+        })
 
     # ---------- Order Status Check & Secure Digital Download ----------
     @app.route("/api/orders/<order_id>")
