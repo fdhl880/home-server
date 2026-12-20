@@ -64,9 +64,13 @@ class SocialHub:
             active.append("bluesky")
         if self.settings.ig_user_id and self.settings.ig_access_token:
             active.append("instagram")
+        elif self.settings.make_social_webhook_url:
+            active.append("instagram")
         if self.settings.threads_user_id and self.settings.threads_access_token:
             active.append("threads")
         if self.settings.fb_page_id and self.settings.fb_access_token:
+            active.append("facebook")
+        elif self.settings.make_social_webhook_url:
             active.append("facebook")
         if self.settings.pinterest_access_token and self.settings.pinterest_board_id:
             active.append("pinterest")
@@ -275,10 +279,33 @@ class SocialHub:
             return {"ok": True, "status": "SENT", "external_id": r["uri"]}
         return {"ok": False, "status": "FAILED", "error": str(r)}
 
+    def _post_via_make_webhook(self, platform: str, title: str, text: str, target_url: str, image_url: str) -> Dict[str, Any]:
+        hook = self.settings.make_social_webhook_url
+        if not hook:
+            return {"ok": False, "status": "NOT_CONFIGURED", "error": "MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
+        r = requests.post(
+            hook,
+            json={
+                "source": "kazeplay",
+                "platform": platform,
+                "title": title[:180],
+                "text": text[:2000],
+                "caption": f"{title}\n\n{text}" + (f"\n\n{target_url}" if target_url else ""),
+                "target_url": target_url,
+                "image_url": image_url,
+            },
+            timeout=15,
+        )
+        if 200 <= r.status_code < 300:
+            return {"ok": True, "status": "SENT", "external_id": f"make:{platform}:{r.status_code}"}
+        return {"ok": False, "status": "FAILED", "error": f"Make HTTP {r.status_code}: {r.text[:140]}"}
+
     def _post_instagram(self, title: str, text: str, image_url: str) -> Dict[str, Any]:
         uid, tok = self.settings.ig_user_id, self.settings.ig_access_token
+        if (not uid or not tok) and self.settings.make_social_webhook_url:
+            return self._post_via_make_webhook("instagram", title, text, self.settings.public_base_url, image_url)
         if not uid or not tok:
-            return {"ok": False, "status": "NOT_CONFIGURED", "error": "IG_USER_ID/IG_ACCESS_TOKEN belum diisi"}
+            return {"ok": False, "status": "NOT_CONFIGURED", "error": "IG_USER_ID/IG_ACCESS_TOKEN atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
         if not image_url or not image_url.startswith("https://"):
             return {"ok": False, "status": "NEEDS_PUBLIC_HTTPS_IMAGE", "error": "IG Graph API memerlukan image_url HTTPS publik"}
         c_res = requests.post(
@@ -318,8 +345,10 @@ class SocialHub:
 
     def _post_facebook(self, title: str, text: str, target_url: str, image_url: str = "") -> Dict[str, Any]:
         pid, tok = self.settings.fb_page_id, self.settings.fb_access_token
+        if (not pid or not tok) and self.settings.make_social_webhook_url:
+            return self._post_via_make_webhook("facebook", title, text, target_url, image_url)
         if not pid or not tok:
-            return {"ok": False, "status": "NOT_CONFIGURED", "error": "FB_PAGE_ID/FB_ACCESS_TOKEN belum diisi"}
+            return {"ok": False, "status": "NOT_CONFIGURED", "error": "FB_PAGE_ID/FB_ACCESS_TOKEN atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
         if image_url and image_url.startswith("https://"):
             r = requests.post(
                 f"https://graph.facebook.com/v21.0/{pid}/photos",

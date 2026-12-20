@@ -35,6 +35,7 @@ from core.payments import (
     PaymentManager,
     normalize_payment_method,
     verify_mayar_webhook,
+    verify_qiospay_webhook,
     verify_tripay_callback_signature,
 )
 from core.radar import run_radar_cycle
@@ -567,6 +568,12 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         order = db.get_order(order_id.strip().upper())
         if not order:
             return jsonify({"ok": False, "error": "Order tidak ditemukan"}), 404
+        if order["status"] == "PENDING" and str(order.get("provider") or "").upper() == "QIOSPAY":
+            if payments.check_remote_payment_status(order) == "PAID":
+                paid = db.mark_order_paid(order["order_id"])
+                if paid:
+                    bot.deliver_paid_order(paid)
+                    order = db.get_order(order["order_id"]) or paid
         res: Dict[str, Any] = {
             "ok": True,
             "order_id": order["order_id"],
@@ -615,6 +622,41 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             return jsonify({"ok": False, "error": "Order tidak ditemukan"}), 404
         fulfillment = bot.deliver_paid_order(paid)
         return jsonify({"ok": True, "order_id": oid, "status": "DELIVERED", "fulfillment": fulfillment})
+
+    # ---------- Real Production Webhook: QiosPay v1 (HMAC-SHA256 + Anti-Replay) ----------
+    @app.route("/api/webhooks/qiospay", methods=["POST"])
+    def webhook_qiospay():
+        raw_body = request.get_data() or b""
+        if str(request.headers.get("X-QiosPay-Mode") or "").strip().lower() == "test":
+            return jsonify({"ok": False, "error": "Sandbox test webhook rejected in live mode"}), 400
+        sig_header = request.headers.get("X-QiosPay-Signature", "")
+        if not verify_qiospay_webhook(raw_body, sig_header, cfg.qiospay_private_key):
+            return jsonify({"ok": False, "error": "Invalid X-QiosPay-Signature"}), 401
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except Exception:
+            return jsonify({"ok": False, "error": "Invalid JSON"}), 400
+        if str(payload.get("mode") or "").lower() == "test":
+            return jsonify({"ok": False, "error": "Sandbox test payload rejected in live mode"}), 400
+        event = str(payload.get("event") or request.headers.get("X-QiosPay-Event") or "").lower()
+        if event == "ping":
+            return jsonify({"ok": True, "pong": True}), 200
+        if event == "invoice.paid":
+            d = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+            oid = str(d.get("ref_id") or "").strip().upper()
+            order = db.get_order(oid) if oid else db.get_order_by_provider_ref(str(d.get("id") or ""))
+            if not order:
+                logger.info("QiosPay webhook paid for unknown order ref_id=%s", oid)
+                return jsonify({"ok": True, "matched": False}), 200
+            paid_amt = max(int(d.get("amount") or 0), int(d.get("total_amount") or 0))
+            if paid_amt < int(order["amount_idr"]):
+                logger.warning("QiosPay underpayment %s: %d < %d", order["order_id"], paid_amt, order["amount_idr"])
+                return jsonify({"ok": False, "error": "Underpayment"}), 200
+            paid = db.mark_order_paid(order["order_id"])
+            fulfillment = bot.deliver_paid_order(paid) if paid else {"already_processed": True}
+            logger.info("QIOSPAY WEBHOOK LUNAS! Order %s (Rp %d by %s)", order["order_id"], paid_amt, d.get("paid_by", "-"))
+            return jsonify({"ok": True, "matched": True, "order_id": order["order_id"], "status": "DELIVERED", "fulfillment": fulfillment}), 200
+        return jsonify({"ok": True, "event": event}), 200
 
     # ---------- Real Production Webhook: Tripay (HMAC-SHA256 Verified) ----------
     @app.route("/api/webhooks/tripay", methods=["POST"])

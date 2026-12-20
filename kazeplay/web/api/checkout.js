@@ -123,15 +123,68 @@ async function pingTelegramAdmin(text) {
   }
 }
 
+async function createQiosPayInvoice({ orderId, amountIdr, itemName, buyerName, buyerEmail, skuOrPkg, methodKey, host }) {
+  const apiKey = (process.env.QIOSPAY_API_KEY || '').trim();
+  if (!apiKey) return { ok: false, error: 'QIOSPAY_API_KEY belum diisi' };
+  try {
+    const r = await fetch('https://my.qiospay.com/v1/invoices', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        order_id: orderId,
+        amount: Math.max(1000, Math.round(Number(amountIdr) || 1000)),
+        keterangan: `${String(itemName || 'KazePlay Order').slice(0, 95)} (${orderId})`,
+        customer: {
+          name: buyerName || 'Pelanggan KazePlay',
+          email: buyerEmail || 'customer@kazeplay.id',
+        },
+        callback_url: `${host}/api/webhooks/qiospay`,
+        redirect_url: `${host}/?order=${encodeURIComponent(orderId)}`,
+        expired_menit: 15,
+        metadata: { order_id: orderId, sku: skuOrPkg || '', method: methodKey || 'QRIS' },
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const j = await r.json().catch(() => ({}));
+    const d = j && typeof j.data === 'object' ? j.data : null;
+    if ((r.status === 200 || r.status === 201) && d && d.id) {
+      let qrImg = String(d.qr_image_url || '');
+      if (qrImg && !qrImg.includes('?')) qrImg = `${qrImg}?size=480`;
+      if (!qrImg && d.qris_content) {
+        qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(d.qris_content)}`;
+      }
+      const totalAmt = Number(d.total_amount || amountIdr);
+      const uniqueCode = Number(d.unique_code || Math.max(0, totalAmt - Number(amountIdr || 0)));
+      return {
+        ok: true,
+        provider_ref: String(d.id),
+        amount_idr: totalAmt,
+        base_amount_idr: Number(d.amount || amountIdr),
+        unique_code: uniqueCode,
+        qr_string: String(d.qris_content || ''),
+        qr_image_url: qrImg,
+        payment_url: String(d.pay_url || ''),
+        expires_at: String(d.expires_at || ''),
+      };
+    }
+    const errMsg = (j && j.error && j.error.message) || `QiosPay HTTP ${r.status}`;
+    return { ok: false, error: errMsg, code: (j && j.error && j.error.code) || '' };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const action = String((req.query && req.query.action) || '').toLowerCase();
+  const host = `https://${req.headers.host || 'kazeplay.vercel.app'}`;
 
-  // --- GET: Order Status Check ---
+  // --- GET: Order Status Check (Termux + Live QiosPay API Verification!) ---
   if (req.method === 'GET') {
     const oid = String((req.query && req.query.order_id) || '').trim().toUpperCase();
     if (!oid) return res.status(400).json({ ok: false, error: 'order_id wajib diisi' });
+    let termuxData = null;
     if (backend) {
       try {
         const r = await fetch(`${backend}/api/orders/${encodeURIComponent(oid)}`, { signal: AbortSignal.timeout(6000) });
@@ -139,14 +192,54 @@ module.exports = async (req, res) => {
         if (d && d.download_url && d.download_url.startsWith('/')) {
           d.download_url = `${backend}${d.download_url}`;
         }
-        return res.status(r.status).json(d);
+        if (r.ok && d && (d.status === 'PAID' || d.status === 'DELIVERED')) {
+          return res.status(200).json(d);
+        }
+        if (r.ok) termuxData = d;
       } catch (_) {}
     }
+    const qiosKey = (process.env.QIOSPAY_API_KEY || '').trim();
+    if (qiosKey) {
+      try {
+        const qr = await fetch(`https://my.qiospay.com/v1/invoices/${encodeURIComponent(oid)}`, {
+          headers: { 'x-api-key': qiosKey },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (qr.ok) {
+          const qj = await qr.json();
+          const qd = qj && qj.data ? qj.data : null;
+          if (qd) {
+            const st = String(qd.status || '').toLowerCase();
+            if (st === 'paid') {
+              return res.status(200).json({
+                ...(termuxData || {}),
+                ok: true,
+                order_id: oid,
+                status: 'PAID',
+                provider: 'QIOSPAY',
+                paid_by: qd.paid_by || '',
+                amount_idr: Number(qd.total_amount || qd.amount || (termuxData && termuxData.amount_idr) || 0),
+              });
+            }
+            if (st === 'expired' || st === 'cancelled') {
+              return res.status(200).json({
+                ...(termuxData || {}),
+                ok: true,
+                order_id: oid,
+                status: st.toUpperCase(),
+                provider: 'QIOSPAY',
+              });
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (termuxData) return res.status(200).json(termuxData);
     return res.status(200).json({
       ok: true,
       order_id: oid,
       status: 'PENDING',
-      message: 'Menunggu verifikasi pembayaran. Jika sudah transfer, klik tombol Konfirmasi Sudah Bayar di bawah.',
+      message: 'Menunggu pembayaran QRIS terdeteksi otomatis...',
     });
   }
 
@@ -169,8 +262,10 @@ module.exports = async (req, res) => {
   const methodMeta = PAYMENT_METHODS[methodKey];
 
   // Priority 1: Proxy to live Termux backend so order is saved in SQLite for automatic Webhook fulfillment!
+  const activeProv = String(process.env.PAYMENT_PROVIDER || '').toUpperCase();
+  const forceQiosPay = activeProv === 'QIOSPAY' && Boolean((process.env.QIOSPAY_API_KEY || '').trim());
   const forceSaweriaUser =
-    String(process.env.PAYMENT_PROVIDER || '').toUpperCase() === 'SAWERIA'
+    activeProv === 'SAWERIA'
       ? (process.env.SAWERIA_USERNAME || '').trim().replace(/^@/, '')
       : '';
   if (backend) {
@@ -180,11 +275,55 @@ module.exports = async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, payment_method: methodKey }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(10000),
       });
       const data = await r.json();
       if (r.ok || r.status === 400 || r.status === 404 || r.status === 429) {
-        // Strictly enforce Saweria-only response (NEVER leak personal BNI bank or broken local /media/qris PNGs!)
+        if (r.ok && data && data.ok && forceQiosPay) {
+          if (data.provider === 'QIOSPAY' && data.qr_image_url) {
+            data.bank_name = '';
+            data.bank_account = '';
+            data.bank_holder = '';
+            data.va_number = '';
+            data.saweria_url = '';
+            return res.status(200).json(data);
+          }
+          // Termux has not yet synced to QIOSPAY — create live QiosPay Dynamic QRIS on Vercel using the same order_id!
+          const baseAmt = data.unique_code
+            ? Math.max(1000, Number(data.amount_idr || 0) - Number(data.unique_code || 0))
+            : Number(data.amount_idr || 0);
+          const qp = await createQiosPayInvoice({
+            orderId: data.order_id,
+            amountIdr: baseAmt,
+            itemName: data.item_name || body.sku || body.package_code || 'KazePlay',
+            buyerName: String(body.buyer_name || body.advertiser_name || 'Pelanggan Web'),
+            buyerEmail: String(body.buyer_email || ''),
+            skuOrPkg: String(body.sku || body.package_code || ''),
+            methodKey,
+            host,
+          });
+          if (qp.ok) {
+            data.provider = 'QIOSPAY';
+            data.provider_ref = qp.provider_ref;
+            data.amount_idr = qp.amount_idr;
+            data.base_amount_idr = qp.base_amount_idr;
+            data.unique_code = qp.unique_code;
+            data.qr_string = qp.qr_string;
+            data.qr_image_url = qp.qr_image_url;
+            data.payment_url = qp.payment_url;
+            data.expires_at = qp.expires_at;
+            data.payment_method = methodKey;
+            data.payment_method_label = methodMeta.label;
+            data.saweria_url = '';
+            data.bank_name = '';
+            data.bank_account = '';
+            data.bank_holder = '';
+            data.va_number = '';
+            return res.status(200).json(data);
+          }
+          return res.status(502).json({ ok: false, error: `QiosPay gagal membuat QRIS: ${qp.error}` });
+        }
+        // Strictly enforce Saweria-only response when PAYMENT_PROVIDER=SAWERIA
         if (r.ok && data && data.ok && forceSaweriaUser) {
           const sUrl = `https://saweria.co/${encodeURIComponent(forceSaweriaUser)}`;
           data.provider = 'SAWERIA';
@@ -242,7 +381,49 @@ module.exports = async (req, res) => {
   const orderId = `KP${new Date().toISOString().slice(2, 10).replace(/-/g, '')}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const buyerName = String(body.buyer_name || body.advertiser_name || 'Pelanggan Web').trim().slice(0, 80);
   const buyerEmail = String(body.buyer_email || '').trim().slice(0, 120);
-  const host = `https://${req.headers.host || 'kazeplay.vercel.app'}`;
+
+  // 2A-0: Live QiosPay Dynamic QRIS (My PG — Instant Auto-Nominal QRIS + Webhook + Polling!)
+  if (forceQiosPay) {
+    const qp = await createQiosPayInvoice({
+      orderId,
+      amountIdr,
+      itemName,
+      buyerName,
+      buyerEmail,
+      skuOrPkg,
+      methodKey,
+      host,
+    });
+    if (!qp.ok) {
+      return res.status(502).json({ ok: false, error: `QiosPay gagal membuat QRIS: ${qp.error}` });
+    }
+    await pingTelegramAdmin(
+      `🧾 <b>[ORDER QIOSPAY QRIS]</b>\n🆔 <code>${orderId}</code>\n📦 ${escapeHtml(itemName)}\n💰 Total QRIS: <b>Rp ${qp.amount_idr.toLocaleString('id-ID')}</b> (kode +${qp.unique_code})\n👤 ${escapeHtml(buyerName)}`
+    );
+    return res.status(200).json({
+      ok: true,
+      order_id: orderId,
+      campaign_id: campaignId,
+      item_name: itemName,
+      amount_idr: qp.amount_idr,
+      base_amount_idr: qp.base_amount_idr,
+      unique_code: qp.unique_code,
+      promo_applied: appliedPromo,
+      provider: 'QIOSPAY',
+      provider_ref: qp.provider_ref,
+      payment_method: methodKey,
+      payment_method_label: methodMeta.label,
+      payment_url: qp.payment_url,
+      qr_string: qp.qr_string,
+      qr_image_url: qp.qr_image_url,
+      expires_at: qp.expires_at,
+      bank_name: '',
+      bank_account: '',
+      bank_holder: '',
+      va_number: '',
+      sandbox: false,
+    });
+  }
 
   // 2A: Live Tripay Gateway (supports QRIS, VA BNI/BCA/BRI/Mandiri/BSI, OVO, DANA, ShopeePay, Alfamart, Indomaret!)
   if (process.env.TRIPAY_API_KEY && process.env.TRIPAY_PRIVATE_KEY && process.env.TRIPAY_MERCHANT_CODE && methodKey !== 'BANK_TRANSFER_BNI') {

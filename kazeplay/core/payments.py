@@ -107,6 +107,40 @@ def verify_mayar_webhook(raw_body: bytes, incoming_sig: str, webhook_secret: str
     )
 
 
+def verify_qiospay_webhook(
+    raw_body: bytes,
+    sig_header: str,
+    private_key: str,
+    max_age_sec: int = 600,
+) -> bool:
+    """
+    Verify QiosPay v1 webhook callback per official docs:
+      Header: X-QiosPay-Signature: t=<unix_ts>,v1=<64-char-hex>
+      Signed string: f"{t}.{raw_body_utf8}" with HMAC-SHA256(private_key)
+      Anti-replay window: 600s (10 minutes).
+    """
+    if not private_key or not sig_header:
+        return False
+    parts: Dict[str, str] = {}
+    for seg in str(sig_header).split(","):
+        if "=" in seg:
+            k, v = seg.split("=", 1)
+            parts[k.strip()] = v.strip()
+    t_str = parts.get("t", "")
+    v1 = parts.get("v1", "").lower()
+    if not t_str or not v1 or len(v1) != 64:
+        return False
+    try:
+        ts_val = int(t_str)
+    except ValueError:
+        return False
+    if max_age_sec > 0 and abs(int(time.time()) - ts_val) > max_age_sec:
+        return False
+    signed = f"{t_str}.{raw_body.decode('utf-8', errors='replace')}".encode("utf-8")
+    expected = hmac.new(private_key.encode("utf-8"), signed, hashlib.sha256).hexdigest().lower()
+    return hmac.compare_digest(v1, expected)
+
+
 # All Indonesian buyer-selectable payment channels (free choice!)
 SUPPORTED_PAYMENT_METHODS: Dict[str, Dict[str, str]] = {
     "QRIS": {"label": "QRIS (GoPay / DANA / OVO / ShopeePay / Semua Bank)", "group": "QRIS", "tripay_code": "QRIS"},
@@ -139,6 +173,8 @@ class PaymentManager:
     @property
     def active_provider(self) -> str:
         prov = (self.settings.payment_provider or "MOCK_QRIS").upper()
+        if prov == "QIOSPAY" and self.settings.qiospay_api_key:
+            return "QIOSPAY"
         if prov == "SAWERIA" and os.environ.get("SAWERIA_USERNAME", "").strip():
             return "SAWERIA"
         if prov == "TRIPAY" and self.settings.tripay_api_key and self.settings.tripay_private_key and self.settings.tripay_merchant_code:
@@ -155,6 +191,8 @@ class PaymentManager:
         """Create an invoice using the buyer's chosen Indonesian payment method (QRIS, VA, E-Wallet, Retail, or BNI)."""
         method = normalize_payment_method(payment_method)
         prov = self.active_provider
+        if prov == "QIOSPAY":
+            return self._create_qiospay_invoice(order, method)
         if prov == "SAWERIA":
             return self._create_saweria_invoice(order, method)
         # If buyer explicitly chooses Direct Bank Transfer and BNI is configured, honor it immediately!
@@ -173,6 +211,69 @@ class PaymentManager:
         if prov == "BANK_TRANSFER_BNI":
             return self._create_bank_transfer_invoice(order, method)
         return self._create_mock_qris(order, method)
+
+    def _create_qiospay_invoice(self, order: Dict[str, Any], method: str = "QRIS") -> Dict[str, Any]:
+        """Official QiosPay API v1 Dynamic QRIS (POST https://my.qiospay.com/v1/invoices)."""
+        oid = order["order_id"]
+        amt = max(1000, int(order["amount_idr"]))
+        public_base = (self.settings.public_base_url or "https://kazeplay.vercel.app").rstrip("/")
+        payload = {
+            "order_id": oid,
+            "amount": amt,
+            "keterangan": f"{order['item_name'][:95]} ({oid})",
+            "customer": {
+                "name": order.get("buyer_name") or "Pelanggan KazePlay",
+                "email": order.get("buyer_email") or "customer@kazeplay.id",
+            },
+            "callback_url": f"{public_base}/api/webhooks/qiospay",
+            "redirect_url": f"{public_base}/?order={oid}",
+            "expired_menit": 15,
+            "metadata": {"order_id": oid, "sku": order["sku_or_pkg"], "method": method},
+        }
+        try:
+            resp = requests.post(
+                "https://my.qiospay.com/v1/invoices",
+                headers={
+                    "x-api-key": self.settings.qiospay_api_key,
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=15,
+            )
+            data = resp.json() if resp.content else {}
+            d = data.get("data") if isinstance(data.get("data"), dict) else {}
+            if resp.status_code in (200, 201) and d.get("id"):
+                ref = str(d.get("id") or "")
+                pay_url = str(d.get("pay_url") or "")
+                qr_str = str(d.get("qris_content") or "")
+                qr_img = str(d.get("qr_image_url") or "")
+                if qr_img and "?" not in qr_img:
+                    qr_img = f"{qr_img}?size=480"
+                elif not qr_img and qr_str:
+                    qr_img = qr_image_url_for_string(qr_str)
+                total_amt = int(d.get("total_amount") or amt)
+                unique_code = int(d.get("unique_code") or max(0, total_amt - amt))
+                self.db.attach_payment_details(oid, ref, pay_url, qr_str, exact_amount_idr=total_amt)
+                return {
+                    "ok": True,
+                    "provider": "QIOSPAY",
+                    "payment_method": method,
+                    "payment_method_label": SUPPORTED_PAYMENT_METHODS[method]["label"],
+                    "provider_ref": ref,
+                    "payment_url": pay_url,
+                    "qr_string": qr_str,
+                    "qr_image_url": qr_img,
+                    "unique_code": unique_code,
+                    "exact_amount_idr": total_amt,
+                    "base_amount_idr": amt,
+                    "expires_at": str(d.get("expires_at") or ""),
+                    "sandbox": False,
+                }
+            err_msg = (data.get("error") or {}).get("message") if isinstance(data.get("error"), dict) else str(data)
+            return {"ok": False, "provider": "QIOSPAY", "error": err_msg or f"QiosPay HTTP {resp.status_code}"}
+        except Exception as exc:
+            logger.warning("QiosPay create_invoice error: %s", exc)
+            return {"ok": False, "provider": "QIOSPAY", "error": str(exc)}
 
     def _create_saweria_invoice(self, order: Dict[str, Any], method: str = "QRIS") -> Dict[str, Any]:
         """Broker-style Saweria Gateway Checkout (QRIS / GoPay / DANA / OVO / LinkAja) with HMAC-SHA256 Webhook."""
@@ -388,7 +489,17 @@ class PaymentManager:
         if not ref or prov == "MOCK_QRIS":
             return None
         try:
-            if prov == "TRIPAY" and self.settings.tripay_api_key:
+            if prov == "QIOSPAY" and self.settings.qiospay_api_key:
+                lookup_id = str(order.get("order_id") or ref).strip()
+                resp = requests.get(
+                    f"https://my.qiospay.com/v1/invoices/{urllib.parse.quote(lookup_id, safe='')}",
+                    headers={"x-api-key": self.settings.qiospay_api_key},
+                    timeout=12,
+                )
+                d = (resp.json() or {}).get("data") or {}
+                if str(d.get("status") or "").lower() == "paid":
+                    return "PAID"
+            elif prov == "TRIPAY" and self.settings.tripay_api_key:
                 base = "https://tripay.co.id/api-sandbox" if self.settings.tripay_sandbox else "https://tripay.co.id/api"
                 resp = requests.get(
                     f"{base}/v2/transaction/detail",

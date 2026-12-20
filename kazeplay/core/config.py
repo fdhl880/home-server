@@ -72,6 +72,10 @@ class Settings:
     mayar_api_key: str = ""
     mayar_webhook_secret: str = ""
     mayar_fallback_store_url: str = ""
+    qiospay_merchant_code: str = ""
+    qiospay_api_key: str = ""
+    qiospay_private_key: str = ""
+    make_social_webhook_url: str = ""
 
     discord_webhook_urls: List[str] = field(default_factory=list)
     bluesky_handle: str = ""
@@ -120,6 +124,10 @@ def get_settings(env_path: str | None = None) -> Settings:
         mayar_api_key=os.environ.get("MAYAR_API_KEY", "").strip(),
         mayar_webhook_secret=os.environ.get("MAYAR_WEBHOOK_SECRET", "").strip(),
         mayar_fallback_store_url=os.environ.get("MAYAR_FALLBACK_STORE_URL", "").strip(),
+        qiospay_merchant_code=os.environ.get("QIOSPAY_MERCHANT_CODE", "").strip(),
+        qiospay_api_key=os.environ.get("QIOSPAY_API_KEY", "").strip(),
+        qiospay_private_key=os.environ.get("QIOSPAY_PRIVATE_KEY", "").strip(),
+        make_social_webhook_url=os.environ.get("MAKE_SOCIAL_WEBHOOK_URL", "").strip(),
         discord_webhook_urls=_as_csv(os.environ.get("DISCORD_WEBHOOK_URLS")),
         bluesky_handle=os.environ.get("BLUESKY_HANDLE", "").strip(),
         bluesky_app_password=os.environ.get("BLUESKY_APP_PASSWORD", "").strip(),

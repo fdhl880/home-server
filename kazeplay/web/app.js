@@ -593,10 +593,29 @@ const SAWERIA_PAYMENT_GROUPS = [
   },
 ];
 
+const QIOSPAY_PAYMENT_GROUPS = [
+  {
+    title: '⚡ QRIS Dinamis Otomatis (Nominal Langsung Terisi Saat Scan!)',
+    items: [{ code: 'QRIS', name: 'QRIS Dinamis', sub: 'BCA • BNI • BRI • Mandiri • SeaBank • Jago • E-Wallet' }],
+  },
+  {
+    title: '📱 Scan Langsung dari E-Wallet Favorit',
+    items: [
+      { code: 'GOPAY', name: 'GoPay', sub: 'Auto-Nominal QRIS' },
+      { code: 'DANA', name: 'DANA', sub: 'Auto-Nominal QRIS' },
+      { code: 'OVO', name: 'OVO', sub: 'Auto-Nominal QRIS' },
+      { code: 'SHOPEEPAY', name: 'ShopeePay', sub: 'Auto-Nominal QRIS' },
+    ],
+  },
+];
+
 function renderPaymentMethods() {
-  const prov = String(BOOTSTRAP?.payment_provider || 'SAWERIA').toUpperCase();
-  const useFullGateway = prov === 'TRIPAY' || prov === 'MAYAR';
-  const groups = useFullGateway ? PAYMENT_GROUPS : SAWERIA_PAYMENT_GROUPS;
+  const prov = String(BOOTSTRAP?.payment_provider || 'QIOSPAY').toUpperCase();
+  const groups = (prov === 'TRIPAY' || prov === 'MAYAR')
+    ? PAYMENT_GROUPS
+    : prov === 'SAWERIA'
+      ? SAWERIA_PAYMENT_GROUPS
+      : QIOSPAY_PAYMENT_GROUPS;
   const validCodes = groups.flatMap((g) => g.items.map((i) => i.code));
   if (!validCodes.includes(SELECTED_PM)) SELECTED_PM = 'QRIS';
   document.getElementById('paymentMethodsMount').innerHTML = groups.map((grp) => `
@@ -657,11 +676,40 @@ function renderBrokerInvoice(inv, buyerContact) {
   document.getElementById('ckStep1').style.display = 'none';
   const step2 = document.getElementById('ckStep2'); step2.style.display = 'block';
   const isSaweria = inv.provider === 'SAWERIA' || Boolean(inv.saweria_url);
+  const isQiosPay = inv.provider === 'QIOSPAY';
   const hasQR = Boolean(inv.qr_image_url) && !String(inv.qr_image_url).includes('/media/qris_');
   const hasVA = Boolean(inv.va_number);
-  const hasGateway = Boolean(inv.payment_url && (inv.provider === 'TRIPAY' || inv.provider === 'MAYAR'));
+  const hasGateway = Boolean(inv.payment_url && (inv.provider === 'TRIPAY' || inv.provider === 'MAYAR' || isQiosPay));
 
-  if (isSaweria) {
+  if (isQiosPay) {
+    step2.innerHTML = `
+      <div class="invoice-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <span class="mono" style="font-size:12px;color:#38bdf8;font-weight:800;">🔒 QRIS DINAMIS OTOMATIS • #${esc(inv.order_id)}</span>
+          <span id="ckTimer" class="mono" style="background:rgba(245,158,11,0.18);color:#fbbf24;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;">⏱ 15:00</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Metode: <strong style="color:#fff;">${esc(inv.payment_method_label || inv.payment_method)}</strong></div>
+
+        <div class="copy-row">
+          <div>
+            <div style="font-size:11px;color:#a7f3d0;font-weight:700;">✨ Nominal Otomatis Terisi Saat Scan ${inv.unique_code ? `(kode unik +${inv.unique_code})` : ''}</div>
+            <div class="mono" style="font-size:23px;font-weight:800;color:#34d399;">${rp(inv.amount_idr)}</div>
+          </div>
+          <button type="button" class="copy-btn" onclick="copyText('${inv.amount_idr}', this)">Salin</button>
+        </div>
+
+        ${hasQR ? `<div style="text-align:center;margin:13px 0;background:#fff;border-radius:14px;padding:14px;color:#0f172a;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Scan QRIS Dinamis — GoPay • DANA • OVO • ShopeePay • Semua Bank</div><img src="${esc(inv.qr_image_url)}" alt="QRIS Dinamis" style="width:225px;height:225px;border-radius:10px;border:1px solid #e2e8f0;object-fit:contain;" /><div style="font-size:11px;color:#475569;margin-top:7px;">Nominal <strong>${rp(inv.amount_idr)}</strong> langsung terisi &amp; terkunci di aplikasi pembayaran kamu.</div></div>` : ''}
+
+        <div style="margin-top:11px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">
+          🔄 <strong>Auto-Deteksi Aktif (tiap 3 detik):</strong> Begitu pembayaran QRIS sukses, halaman ini otomatis berubah jadi <strong>LUNAS</strong> &amp; langsung membuka akses file/iklan kamu!
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:13px;">
+        ${hasGateway ? `<a class="btn btn-emerald btn-block" style="padding:12px;" href="${esc(inv.payment_url)}" target="_blank" rel="noopener">📱 Buka / Download QRIS di Halaman Bayar ↗</a>` : ''}
+        <button type="button" class="btn btn-ghost btn-block" onclick="checkOrderStatus('${esc(inv.order_id)}', true)">🔄 Cek Status Pembayaran Sekarang</button>
+      </div>`;
+  } else if (isSaweria) {
     step2.innerHTML = `
       <div class="invoice-box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
