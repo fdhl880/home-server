@@ -1,0 +1,717 @@
+"""
+KazePlay Interactive Telegram Bot — 24/7 Storefront, Self-Serve Advertising,
+Referral Tracker, Auto-Delivery, and Admin Control Panel.
+Uses resilient long-polling with automatic backoff (zero external bot library bloat!).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional
+
+import requests
+
+from core.config import MEDIA_DIR, Settings
+from core.db import DEFAULT_AD_PACKAGES, KazePlayDB, get_ad_package
+from core.digital_factory import ensure_product_packs, generate_promo_card_png
+from core.events import get_active_event
+from core.moderation import moderate_ad_submission
+from core.payments import PaymentManager
+from core.radar import fetch_live_free_games
+from core.social_hub import SocialHub
+
+logger = logging.getLogger("kazeplay.bot")
+
+
+def _rp(val: int) -> str:
+    return f"Rp {int(val):,}".replace(",", ".")
+
+
+class KazePlayTelegramBot:
+    def __init__(
+        self,
+        settings: Settings,
+        db: KazePlayDB,
+        payments: PaymentManager,
+        social: SocialHub,
+        on_order_paid: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ):
+        self.settings = settings
+        self.db = db
+        self.payments = payments
+        self.social = social
+        self.on_order_paid = on_order_paid
+        self._offset = 0
+        self._stop_event = threading.Event()
+        self._bot_username = ""
+        self._ad_draft_state: Dict[str, str] = {}  # chat_id -> selected ad package_code
+        self.last_heartbeat_ts: float = 0.0
+        self.online: bool = False
+
+    @property
+    def api_base(self) -> str:
+        return f"https://api.telegram.org/bot{self.settings.telegram_bot_token}"
+
+    def _call(self, method: str, payload: Optional[Dict[str, Any]] = None, files: Any = None, timeout: int = 20) -> Dict[str, Any]:
+        if not self.settings.telegram_bot_token:
+            return {"ok": False, "description": "Missing TELEGRAM_BOT_TOKEN"}
+        try:
+            if files:
+                r = requests.post(f"{self.api_base}/{method}", data=payload or {}, files=files, timeout=timeout)
+            else:
+                r = requests.post(f"{self.api_base}/{method}", json=payload or {}, timeout=timeout)
+            return r.json()
+        except Exception as exc:
+            logger.debug("Telegram API %s error: %s", method, exc)
+            return {"ok": False, "description": str(exc)}
+
+    def verify_bot(self) -> Dict[str, Any]:
+        res = self._call("getMe", timeout=10)
+        if res.get("ok") and isinstance(res.get("result"), dict):
+            self._bot_username = str(res["result"].get("username") or "")
+            self.online = True
+            self.last_heartbeat_ts = time.time()
+        return res
+
+    def send_message(self, chat_id: str | int, text: str, reply_markup: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "chat_id": str(chat_id),
+            "text": text[:4000],
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        return self._call("sendMessage", payload)
+
+    def send_document(self, chat_id: str | int, file_path: str, caption: str = "") -> Dict[str, Any]:
+        if not file_path or not os.path.exists(file_path):
+            return {"ok": False, "description": "File not found"}
+        with open(file_path, "rb") as fh:
+            return self._call(
+                "sendDocument",
+                payload={"chat_id": str(chat_id), "caption": caption[:1000], "parse_mode": "HTML"},
+                files={"document": (os.path.basename(file_path), fh)},
+                timeout=45,
+            )
+
+    def send_photo(self, chat_id: str | int, image_path: str, caption: str = "") -> Dict[str, Any]:
+        if not image_path or not os.path.exists(image_path):
+            return {"ok": False, "description": "Photo not found"}
+        with open(image_path, "rb") as fh:
+            return self._call(
+                "sendPhoto",
+                payload={"chat_id": str(chat_id), "caption": caption[:1000], "parse_mode": "HTML"},
+                files={"photo": (os.path.basename(image_path), fh)},
+                timeout=30,
+            )
+
+    def notify_admin(self, text: str) -> None:
+        if self.settings.telegram_admin_chat_id:
+            self.send_message(self.settings.telegram_admin_chat_id, text)
+
+    # ---------- Shared 1-Jalur Fulfillment Engine (Called by Webhooks, Bot Sandbox & Reconciliation Worker) ----------
+    def deliver_paid_order(self, order: Dict[str, Any]) -> Dict[str, Any]:
+        """Automatically fulfill a PAID order (Digital Template ZIP or Self-Serve Multi-Social Ad)."""
+        oid = order["order_id"]
+        otype = order["order_type"]
+        buyer_cid = str(order.get("buyer_telegram_id") or "")
+
+        if otype == "DIGITAL_PRODUCT":
+            ensure_product_packs(self.db)
+            prod = self.db.get_product(order["sku_or_pkg"])
+            pack_path = (prod or {}).get("pack_file_path", "")
+            canva_url = (prod or {}).get("canva_url", "")
+            dl_url = f"{self.settings.public_base_url}/api/download/{order['download_token']}"
+            if buyer_cid:
+                canva_line = f"\n🎨 <b>Link Canva Editable:</b> {canva_url}" if canva_url else ""
+                self.send_message(
+                    buyer_cid,
+                    f"✅ <b>PEMBAYARAN LUNAS — {oid}</b>\n\n"
+                    f"📦 Produk: <b>{order['item_name']}</b>\n"
+                    f"💰 Nominal: <b>{_rp(order['amount_idr'])}</b>\n"
+                    f"⬇️ Link Download Cadangan: {dl_url}{canva_line}\n\n"
+                    f"<i>File paket lengkap (.PPTX + IG Feed/Story + Poster A4) sedang dikirim tepat di bawah pesan ini!</i>",
+                )
+                if pack_path and os.path.exists(pack_path):
+                    self.send_document(buyer_cid, pack_path, caption=f"🎁 Paket {order['item_name']} — KazePlay")
+            self.db.mark_order_delivered(oid)
+            self.notify_admin(
+                f"💰 <b>[ORDER DIGITAL LUNAS]</b>\n"
+                f"🆔 <code>{oid}</code> | {_rp(order['amount_idr'])}\n"
+                f"📦 {order['item_name']}\n"
+                f"👤 {order.get('buyer_name', 'Customer')} | Auto-delivered ✅"
+            )
+            return {"ok": True, "type": "DIGITAL_PRODUCT", "download_url": dl_url}
+
+        if otype == "AD_CAMPAIGN":
+            camp = self.db.get_ad_by_order(oid)
+            if not camp:
+                return {"ok": False, "error": "Ad campaign not found"}
+            channels = json.loads(camp.get("channels_json") or "[]")
+            tracked_url = f"{self.settings.public_base_url}/r/{camp['campaign_id']}" if camp.get("target_url") else self.settings.public_base_url
+            promo_png = generate_promo_card_png(
+                title=camp["title"],
+                subtitle=camp["body"][:120],
+                badge="SPONSORED • KAZEPLAY ADS",
+                price_text="KLIK LINK UNTUK INFO",
+                accent_hex="#D97706",
+                out_path=os.path.join(MEDIA_DIR, f"{camp['campaign_id']}.png"),
+            )
+            ad_body = f"{camp['body']}\n\n🔗 {tracked_url}" if camp.get("target_url") else camp["body"]
+            ad_body += (
+                f"\n\n<i>📢 Iklan resmi via {self.settings.brand_name} Self-Serve Ads "
+                f"(Mau usahamu/turnamenmu tayang otomatis di sini mulai Rp 20rb? Klik /iklan)</i>"
+            )
+            disp = self.social.broadcast(
+                post_type="PAID_PROMOTE_AD",
+                title=f"📢 [SPONSORED] {camp['title']}",
+                text=ad_body,
+                target_url=tracked_url,
+                image_path=promo_png,
+                platforms=channels,
+                pin_telegram=bool(camp.get("pin_post")),
+                cta_label="🔗 Kunjungi Pengiklan",
+            )
+            tg_msg_id = int((disp.get("telegram") or {}).get("message_id") or 0)
+            self.db.mark_ad_published(
+                camp["campaign_id"],
+                duration_hours=int(camp.get("duration_hours") or 24),
+                telegram_message_id=tg_msg_id,
+                dispatch_results=disp,
+            )
+            self.db.mark_order_delivered(oid)
+
+            ok_plats = [k.upper() for k, v in disp.items() if isinstance(v, dict) and v.get("ok")]
+            banner_note = " + Banner Web KazePlay aktif!" if camp.get("web_banner") else ""
+            if buyer_cid:
+                self.send_message(
+                    buyer_cid,
+                    f"✅ <b>IKLAN KAMU SUDAH TAYANG OTOMATIS!</b>\n\n"
+                    f"🆔 Campaign: <code>{camp['campaign_id']}</code> (Order <code>{oid}</code>)\n"
+                    f"📣 Judul: <b>{camp['title']}</b>\n"
+                    f"📡 Kanal tayang: <b>{', '.join(ok_plats) if ok_plats else 'Antrean Server / Web Banner'}</b>{banner_note}\n"
+                    f"🔗 Link Terlacak (Click Tracker): <code>{tracked_url}</code>\n"
+                    f"⏱️ Durasi aktif: <b>{camp['duration_hours']} jam</b> — laporan jumlah klik otomatis dikirim saat tayang selesai!",
+                )
+            self.notify_admin(
+                f"📣 <b>[PAID PROMOTE LUNAS & TAYANG]</b>\n"
+                f"🆔 <code>{camp['campaign_id']}</code> | {_rp(order['amount_idr'])}\n"
+                f"📌 {camp['title']}\n"
+                f"📡 Sent: {', '.join(ok_plats) or 'Web Banner'}"
+            )
+            return {"ok": True, "type": "AD_CAMPAIGN", "campaign_id": camp["campaign_id"], "tracked_url": tracked_url, "dispatch": disp}
+
+    def send_ad_expiry_report(self, camp: Dict[str, Any]) -> None:
+        """Auto-send verified performance report + repeat booking pitch when an ad finishes."""
+        adv_cid = str(camp.get("advertiser_telegram_id") or "")
+        clicks = int(camp.get("click_count") or 0)
+        if adv_cid:
+            self.send_message(
+                adv_cid,
+                f"📊 <b>LAPORAN PERFORMA IKLAN — {camp['campaign_id']}</b>\n\n"
+                f"📣 Judul: <b>{camp['title']}</b>\n"
+                f"⏱️ Status: <b>SELESAI TAYANG ({camp.get('duration_hours', 24)} jam)</b>\n"
+                f"👆 Total Klik Link Terlacak: <b>{clicks} klik</b>\n\n"
+                f"🚀 Mau tayangkan promo berikutnya otomatis? Ketik /iklan untuk pesan slot baru!",
+            )
+
+        return {"ok": False, "error": f"Unknown order_type {otype}"}
+
+    # ---------- Bot Commands & Callback Router ----------
+    def _main_menu_markup(self) -> Dict[str, Any]:
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": "🎨 Katalog Template (IG/Poster/PPT)", "callback_data": "MENU_KATALOG"},
+                ],
+                [
+                    {"text": "📢 Pasang Iklan Lintas Medsos", "callback_data": "MENU_IKLAN"},
+                    {"text": "🎮 Radar Game Gratis", "callback_data": "MENU_RADAR"},
+                ],
+                [
+                    {"text": "🎁 Link Referral Saya", "callback_data": "MENU_REF"},
+                    {"text": "🌐 Buka Web Tools SEO", "url": self.settings.public_base_url},
+                ],
+            ]
+        }
+
+    def handle_update(self, upd: Dict[str, Any]) -> None:
+        if "callback_query" in upd:
+            cq = upd["callback_query"]
+            cq_id = cq.get("id")
+            if cq_id:
+                self._call("answerCallbackQuery", {"callback_query_id": cq_id})
+            msg = cq.get("message") or {}
+            chat_id = str((msg.get("chat") or {}).get("id") or "")
+            user = cq.get("from") or {}
+            data = str(cq.get("data") or "")
+            if chat_id:
+                self._handle_callback(chat_id, user, data)
+            return
+
+        msg = upd.get("message") or {}
+        if not msg:
+            return
+        chat_id = str((msg.get("chat") or {}).get("id") or "")
+        text = str(msg.get("text") or "").strip()
+        user = msg.get("from") or {}
+        if not chat_id or not text:
+            return
+
+        full_name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() or "Pengguna"
+        username = str(user.get("username") or "")
+
+        # Handle ongoing Self-Serve Ad Draft input
+        if not text.startswith("/") and chat_id in self._ad_draft_state:
+            pkg_code = self._ad_draft_state.pop(chat_id)
+            self._process_ad_submission(chat_id, full_name, pkg_code, text)
+            return
+
+        parts = text.split()
+        cmd = parts[0].split("@")[0].lower()
+
+        if cmd == "/start":
+            ref_by = parts[1] if len(parts) > 1 else ""
+            self.db.upsert_user(chat_id, username=username, full_name=full_name, referred_by=ref_by)
+            ev = get_active_event()
+            self.send_message(
+                chat_id,
+                f"⚡ <b>Selamat datang di {self.settings.brand_name} — Auto-Hub 24 Jam!</b>\n\n"
+                f"🔥 <b>Event Terdekat: {ev['name']} ({ev['countdown_label']})</b>\n"
+                f"<i>{ev['tagline']}</i>\n"
+                f"🎟️ Kode Promo Aktif: <code>{ev['promo_code']}</code> (Diskon <b>{ev['discount_pct']}%</b>!)\n\n"
+                f"Pilih menu di bawah — semua serba otomatis (Bayar QRIS → terkirim dalam 3 detik):",
+                reply_markup=self._main_menu_markup(),
+            )
+        elif cmd == "/katalog":
+            self._send_catalog(chat_id)
+        elif cmd == "/beli" and len(parts) >= 2:
+            sku = parts[1].upper()
+            promo = parts[2].upper() if len(parts) >= 3 else ""
+            self._start_product_checkout(chat_id, full_name, sku, promo)
+        elif cmd == "/iklan":
+            self._send_ad_packages(chat_id)
+        elif cmd == "/radar":
+            self._send_radar(chat_id)
+        elif cmd == "/referral":
+            self._send_referral(chat_id, username, full_name)
+        elif cmd == "/simbayar" and len(parts) >= 2:
+            self._handle_mock_pay(chat_id, parts[1].upper())
+        elif cmd == "/claimadmin":
+            if not self.settings.telegram_admin_chat_id:
+                self.settings.telegram_admin_chat_id = chat_id
+                self.send_message(
+                    chat_id,
+                    f"👑 Chat ID kamu (<code>{chat_id}</code>) sekarang terdaftar sebagai <b>Admin KazePlay</b> (sesi aktif).\n"
+                    f"Simpan permanen di <code>.env</code>: <code>TELEGRAM_ADMIN_CHAT_ID={chat_id}</code>",
+                )
+            else:
+                self.send_message(chat_id, "🔒 Admin sudah terdaftar.")
+        elif cmd == "/admin":
+            self._send_admin_panel(chat_id)
+        elif cmd == "/backup":
+            if self._is_admin(chat_id):
+                bp = self.db.create_consistent_backup()
+                self.send_document(chat_id, bp, caption="🛡️ Backup SQLite WAL KazePlay berhasil dibuat!")
+        elif cmd == "/broadcast_promo":
+            if self._is_admin(chat_id):
+                res = self.broadcast_seasonal_promo()
+                self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+        elif cmd == "/setcanva" and len(parts) >= 3 and self._is_admin(chat_id):
+            ok = self.db.update_product_canva_url(parts[1].upper(), parts[2])
+            self.send_message(chat_id, "✅ Link Canva diperbarui!" if ok else "❌ SKU tidak ditemukan.")
+        elif cmd == "/acc" and len(parts) >= 2 and self._is_admin(chat_id):
+            oid = parts[1].upper()
+            paid = self.db.mark_order_paid(oid)
+            if paid:
+                self.deliver_paid_order(paid)
+                self.send_message(chat_id, f"✅ Order <code>{oid}</code> dikonfirmasi lunas & langsung dikirim otomatis!")
+            else:
+                self.send_message(chat_id, f"ℹ️ Order <code>{oid}</code> tidak ditemukan / sudah lunas.")
+        elif cmd == "/mediakit":
+            self._send_media_kit(chat_id)
+        else:
+            self.send_message(chat_id, "Pilih menu utama KazePlay:", reply_markup=self._main_menu_markup())
+
+    def _is_admin(self, chat_id: str) -> bool:
+        return bool(self.settings.telegram_admin_chat_id and str(chat_id) == str(self.settings.telegram_admin_chat_id))
+
+    def _handle_callback(self, chat_id: str, user: Dict[str, Any], data: str) -> None:
+        full_name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() or "Customer"
+        username = str(user.get("username") or "")
+        if data == "MENU_KATALOG":
+            self._send_catalog(chat_id)
+        elif data == "MENU_IKLAN":
+            self._send_ad_packages(chat_id)
+        elif data == "MENU_RADAR":
+            self._send_radar(chat_id)
+        elif data == "MENU_REF":
+            self._send_referral(chat_id, username, full_name)
+        elif data.startswith("BUY:"):
+            sku = data.split(":", 1)[1]
+            ev = get_active_event()
+            self._start_product_checkout(chat_id, full_name, sku, ev["promo_code"])
+        elif data.startswith("PREV:"):
+            sku = data.split(":", 1)[1]
+            self._send_product_preview(chat_id, sku)
+        elif data.startswith("ADPKG:"):
+            pkg_code = data.split(":", 1)[1]
+            pkg = get_ad_package(pkg_code)
+            if not pkg:
+                return
+            self._ad_draft_state[chat_id] = pkg_code
+            self.send_message(
+                chat_id,
+                f"📢 <b>Paket Dipilih: {pkg['name']} ({_rp(pkg['price_idr'])})</b>\n\n"
+                f"Sekarang kirim 1 pesan dengan format:\n"
+                f"<code>Judul Iklan | Isi Promo Lengkap | https://link-kamu.com</code>\n\n"
+                f"🛡️ <i>Filter otomatis KazePlay akan menolak judol/slot/scam/18+.</i>",
+            )
+        elif data.startswith("MOCKPAY:"):
+            oid = data.split(":", 1)[1]
+            self._handle_mock_pay(chat_id, oid)
+        elif data.startswith("ADMINACC:") and self._is_admin(chat_id):
+            oid = data.split(":", 1)[1]
+            paid = self.db.mark_order_paid(oid)
+            if paid:
+                self.deliver_paid_order(paid)
+                self.send_message(chat_id, f"✅ Transfer BNI order <code>{oid}</code> ACC → otomatis terkirim!")
+            else:
+                self.send_message(chat_id, f"ℹ️ Order <code>{oid}</code> sudah diproses sebelumnya.")
+
+    def _send_catalog(self, chat_id: str) -> None:
+        ev = get_active_event()
+        prods = self.db.list_products(active_only=True)
+        # Prioritize seasonal event match at top!
+        prods.sort(key=lambda p: (0 if p.get("event_id") == ev["event_id"] else 1, p["price_idr"]))
+        lines = [
+            f"🎨 <b>KATALOG TEMPLATE DIGITAL KAZEPLAY</b>",
+            f"🔥 Sorotan Event: <b>{ev['name']} ({ev['countdown_label']})</b> — Promo otomatis <code>{ev['promo_code']}</code> (-{ev['discount_pct']}%)\n",
+        ]
+        buttons = []
+        for p in prods:
+            tag = "🔥 EVENT TERDEKAT! " if p.get("event_id") == ev["event_id"] else ""
+            lines.append(
+                f"• {tag}<b>{p['name']}</b>\n"
+                f"  💰 <b>{_rp(p['price_idr'])}</b> <s>{_rp(p['original_price_idr'])}</s> | <i>{p['format_label']}</i>\n"
+            )
+            buttons.append([
+                {"text": f"👁️ Preview {p['sku'].replace('PACK_', '')}", "callback_data": f"PREV:{p['sku']}"},
+                {"text": f"💳 Beli ({_rp(p['price_idr'])})", "callback_data": f"BUY:{p['sku']}"},
+            ])
+        self.send_message(chat_id, "\n".join(lines), reply_markup={"inline_keyboard": buttons})
+
+    def _send_product_preview(self, chat_id: str, sku: str) -> None:
+        """Send high-res 1080x1080 studio design preview photo to customer BEFORE checkout."""
+        ensure_product_packs(self.db)
+        prod = self.db.get_product(sku)
+        if not prod:
+            self.send_message(chat_id, "❌ Produk tidak ditemukan.")
+            return
+        prev_png = os.path.join(MEDIA_DIR, f"preview_{sku}.png")
+        cap = (
+            f"👁️ <b>PREVIEW DESAIN — {prod['name']}</b>\n\n"
+            f"📦 Format: <i>{prod['format_label']}</i>\n"
+            f"✨ Termasuk Editor Browser Offline + PPTX 5 Slide + SVG Vektor!\n"
+            f"💰 Harga: <b>{_rp(prod['price_idr'])}</b> <s>{_rp(prod['original_price_idr'])}</s>"
+        )
+        if os.path.exists(prev_png):
+            self.send_photo(chat_id, prev_png, caption=cap)
+        self.send_message(
+            chat_id,
+            "Suka dengan desainnya? Klik tombol di bawah untuk langsung order otomatis 24 jam:",
+            reply_markup={
+                "inline_keyboard": [
+                    [{"text": f"💳 Beli {prod['sku']} ({_rp(prod['price_idr'])})", "callback_data": f"BUY:{prod['sku']}"}],
+                    [{"text": "⬅️ Kembali ke Katalog", "callback_data": "MENU_KATALOG"}],
+                ]
+            },
+        )
+
+    def _start_product_checkout(self, chat_id: str, buyer_name: str, sku: str, promo_code: str = "") -> None:
+        prod = self.db.get_product(sku)
+        if not prod:
+            self.send_message(chat_id, f"❌ SKU <code>{sku}</code> tidak ditemukan. Ketik /katalog.")
+            return
+        ev = get_active_event()
+        price = int(prod["price_idr"])
+        applied_promo = ""
+        if promo_code and promo_code.upper() == ev["promo_code"].upper():
+            disc = int(round(price * ev["discount_pct"] / 100.0))
+            price = max(5000, price - disc)
+            applied_promo = ev["promo_code"]
+
+        order = self.db.create_order(
+            order_type="DIGITAL_PRODUCT",
+            sku_or_pkg=sku,
+            item_name=prod["name"],
+            amount_idr=price,
+            provider=self.payments.active_provider,
+            buyer_telegram_id=chat_id,
+            buyer_name=buyer_name,
+            promo_code=applied_promo,
+        )
+        inv = self.payments.create_qris_invoice(order)
+        if not inv.get("ok"):
+            self.send_message(chat_id, f"⚠️ Gagal membuat invoice QRIS: {inv.get('error')}")
+            return
+
+        kb = [[{"text": "💳 Buka Halaman Pembayaran", "url": inv["payment_url"]}]]
+        if inv.get("sandbox") and inv.get("provider") == "MOCK_QRIS":
+            kb.append([{"text": "✅ [SANDBOX] Simulasi Bayar Lunas Sekarang", "callback_data": f"MOCKPAY:{order['order_id']}"}])
+
+        promo_txt = f" (Diskon <code>{applied_promo}</code> aktif!)" if applied_promo else ""
+        pay_instr = (
+            f"🏦 <b>Transfer Bank {inv.get('bank_name')} {inv.get('bank_account')}</b> a.n. {inv.get('bank_holder')}\n"
+            f"🔢 Nominal tepat (dengan kode unik): <b>{_rp(inv.get('exact_amount_idr', price))}</b>"
+            if inv.get("provider") == "BANK_TRANSFER_BNI"
+            else (
+                f"📱 <b>Scan QRIS Dinamis</b> (nominal terkunci otomatis: <b>{_rp(inv.get('exact_amount_idr', price))}</b>)\n"
+                f"🏦 Settlement: {inv.get('bank_name')} a.n. {inv.get('bank_holder')}"
+                if inv.get("provider") == "STATIC_QRIS_DYNAMIC"
+                else f"🏦 Gateway: <code>{inv['provider']}</code> (Bisa bayar pakai GoPay/DANA/OVO/ShopeePay/m-Banking)"
+            )
+        )
+        if inv.get("provider") == "STATIC_QRIS_DYNAMIC" and inv.get("qr_image_path") and os.path.exists(inv["qr_image_path"]):
+            self.send_photo(chat_id, inv["qr_image_path"], caption=f"📱 Scan QRIS Dinamis {order['order_id']} — Nominal persis: {_rp(inv.get('exact_amount_idr', price))}")
+        self.send_message(
+            chat_id,
+            f"🧾 <b>INVOICE — {order['order_id']}</b>\n\n"
+            f"📦 Produk: <b>{prod['name']}</b>\n"
+            f"💰 Harga: <b>{_rp(price)}</b>{promo_txt}\n"
+            f"{pay_instr}\n\n"
+            f"⚡ <i>Begitu pembayaran terkonfirmasi, file paket lengkap (.PPTX 5 Slide + Editor Browser Offline + IG/Poster SVG) otomatis masuk ke chat ini!</i>",
+            reply_markup={"inline_keyboard": kb},
+        )
+        if inv.get("provider") in ("BANK_TRANSFER_BNI", "STATIC_QRIS_DYNAMIC") and self.settings.telegram_admin_chat_id:
+            self.send_message(
+                self.settings.telegram_admin_chat_id,
+                f"🏦 <b>[ORDER {inv['provider']} BARU]</b>\n🆔 <code>{order['order_id']}</code> | <b>{_rp(inv.get('exact_amount_idr', price))}</b>\n📦 {prod['name']} ({buyer_name})",
+                reply_markup={"inline_keyboard": [[{"text": f"✅ ACC Terima Dana {order['order_id']}", "callback_data": f"ADMINACC:{order['order_id']}"}]]},
+            )
+
+    def _send_ad_packages(self, chat_id: str) -> None:
+        lines = [
+            "📢 <b>JASA ADVERTISING / PAID PROMOTE OTOMATIS KAZEPLAY</b>",
+            "Promosikan toko, turnamen game, event sekolah, atau produk UMKM kamu ke jaringan medsos & web KazePlay — <b>100% otomatis!</b>\n",
+        ]
+        buttons = []
+        for pkg in DEFAULT_AD_PACKAGES:
+            lines.append(
+                f"• <b>{pkg['name']}</b>\n"
+                f"  💰 <b>{_rp(pkg['price_idr'])}</b> | Durasi: {pkg['duration_hours']} jam\n"
+                f"  <i>{pkg['description']}</i>\n"
+            )
+            buttons.append([{"text": f"📣 Pilih {pkg['code']} ({_rp(pkg['price_idr'])})", "callback_data": f"ADPKG:{pkg['code']}"}])
+        self.send_message(chat_id, "\n".join(lines), reply_markup={"inline_keyboard": buttons})
+
+    def _process_ad_submission(self, chat_id: str, adv_name: str, pkg_code: str, raw_text: str) -> None:
+        pkg = get_ad_package(pkg_code)
+        if not pkg:
+            return
+        parts = [p.strip() for p in raw_text.split("|")]
+        if len(parts) < 2:
+            self._ad_draft_state[chat_id] = pkg_code
+            self.send_message(chat_id, "⚠️ Format kurang tepat. Kirim ulang: <code>Judul Iklan | Isi Promo | https://link</code>")
+            return
+        title, body = parts[0], parts[1]
+        url = parts[2] if len(parts) >= 3 else ""
+        mod = moderate_ad_submission(title, body, url)
+        if not mod["approved"]:
+            self.send_message(chat_id, "🛑 <b>Iklan Ditolak Filter Moderasi Otomatis:</b>\n• " + "\n• ".join(mod["reasons"]))
+            return
+
+        order = self.db.create_order(
+            order_type="AD_CAMPAIGN",
+            sku_or_pkg=pkg_code,
+            item_name=f"Iklan: {mod['sanitized_title']}",
+            amount_idr=pkg["price_idr"],
+            provider=self.payments.active_provider,
+            buyer_telegram_id=chat_id,
+            buyer_name=adv_name,
+        )
+        camp = self.db.create_ad_campaign(
+            order_id=order["order_id"],
+            package=pkg,
+            advertiser_telegram_id=chat_id,
+            advertiser_name=adv_name,
+            title=mod["sanitized_title"],
+            body=mod["sanitized_body"],
+            target_url=mod["target_url"],
+        )
+        inv = self.payments.create_qris_invoice(order)
+        kb = [[{"text": "💳 Bayar QRIS & Tayangkan Iklan", "url": inv["payment_url"]}]]
+        if inv.get("sandbox") and inv.get("provider") == "MOCK_QRIS":
+            kb.append([{"text": "✅ [SANDBOX] Simulasi Bayar Iklan Lunas", "callback_data": f"MOCKPAY:{order['order_id']}"}])
+
+        self.send_message(
+            chat_id,
+            f"✅ <b>Materi Iklan LOLOS Moderasi!</b>\n\n"
+            f"🆔 Campaign: <code>{camp['campaign_id']}</code> | Order: <code>{order['order_id']}</code>\n"
+            f"📣 Judul: <b>{camp['title']}</b>\n"
+            f"💰 Total: <b>{_rp(pkg['price_idr'])}</b>\n\n"
+            f"⚡ <i>Segera setelah QRIS lunas, server langsung memposting iklan kamu ke semua kanal paket!</i>",
+            reply_markup={"inline_keyboard": kb},
+        )
+
+    def _handle_mock_pay(self, chat_id: str, order_id: str) -> None:
+        if self.payments.active_provider != "MOCK_QRIS":
+            self.send_message(chat_id, "🔒 Mode sandbox nonaktif (gateway live aktif).")
+            return
+        paid = self.db.mark_order_paid(order_id)
+        if not paid:
+            self.send_message(chat_id, f"ℹ️ Order <code>{order_id}</code> tidak ditemukan atau sudah diproses.")
+            return
+        self.deliver_paid_order(paid)
+
+    def _send_radar(self, chat_id: str) -> None:
+        recent = self.db.list_recent_giveaways(limit=5)
+        if not recent:
+            live = fetch_live_free_games(limit=5)
+            for item in live:
+                self.db.mark_giveaway_seen(item)
+            recent = self.db.list_recent_giveaways(limit=5)
+        if not recent:
+            self.send_message(chat_id, "🎮 Belum ada data radar game gratis saat ini (cek koneksi internet server).")
+            return
+        lines = ["🎮 <b>RADAR GAME GRATIS TERBARU (Epic Games / Steam / PC)</b>\n"]
+        for g in recent:
+            lines.append(f"• <b>{g['title']}</b> ({g['worth']})\n  🕹️ {g['platform']} | 🔗 {g['open_url']}\n")
+        lines.append("<i>Sumber resmi: GamerPower.com</i>")
+        self.send_message(chat_id, "\n".join(lines))
+
+    def _send_referral(self, chat_id: str, username: str, full_name: str) -> None:
+        u = self.db.upsert_user(chat_id, username=username, full_name=full_name)
+        bot_u = self._bot_username or "KazePlayBot"
+        link = f"https://t.me/{bot_u}?start={chat_id}"
+        self.send_message(
+            chat_id,
+            f"🎁 <b>PROGRAM REFERRAL OTOMATIS KAZEPLAY</b>\n\n"
+            f"🔗 Link undangan kamu:\n<code>{link}</code>\n\n"
+            f"⭐ Poin Referral kamu saat ini: <b>{u.get('referral_points', 0)} teman</b>\n"
+            f"<i>Bagikan ke grup kelas / guild game! Setiap 5 teman bergabung, kamu bisa tukar 1 bundel template gratis!</i>",
+        )
+
+    def _send_media_kit(self, chat_id: str) -> None:
+        st = self.db.get_stats()
+        plats = ", ".join(p.upper() for p in self.social.connected_platforms()) or "TELEGRAM + WEB TOOLS"
+        self.send_message(
+            chat_id,
+            f"📊 <b>MEDIA KIT RESMI — {self.settings.brand_name} ADS</b>\n\n"
+            f"👥 Pengguna Bot & Komunitas: <b>{st['users_count']}</b> | 🌐 Kunjungan Web: <b>{st['web_visits']}</b>\n"
+            f"📡 Kanal Distribusi Aktif: <b>{plats}</b>\n"
+            f"👆 Total Klik Iklan Terlacak: <b>{st['total_ad_clicks']} klik</b>\n"
+            f"🛡️ Moderasi Anti-Judol 100% — Audiens Bersih (Pelajar, Gamer, & UMKM)\n\n"
+            f"💡 Paket mulai <b>Rp 20.000</b> (Auto-Publish + Laporan Klik Real-Time!). Ketik /iklan untuk mulai.",
+        )
+
+    def _send_admin_panel(self, chat_id: str) -> None:
+        if not self._is_admin(chat_id):
+            self.send_message(chat_id, "🔒 Khusus admin. Jika kamu pemilik bot dan admin belum diset, ketik /claimadmin.")
+            return
+        st = self.db.get_stats()
+        ev = get_active_event()
+        plats = ", ".join(self.social.connected_platforms()) or "Belum ada channel medsos terhubung"
+        bank_lbl = f"{self.settings.bank_settlement_name} {self.settings.bank_settlement_account}" if self.settings.bank_settlement_account else "Belum diset"
+        self.send_message(
+            chat_id,
+            f"👑 <b>ADMIN PANEL — {self.settings.brand_name}</b>\n\n"
+            f"💰 Total Omzet: <b>{_rp(st['total_revenue_idr'])}</b> ({st['paid_orders_count']} order lunas)\n"
+            f"⏳ Order Pending: {st['pending_orders_count']} | 👥 Users: {st['users_count']} | 🌐 Web: {st['web_visits']}\n"
+            f"📢 Iklan Aktif: {st['active_ads_count']} (Total Klik: {st['total_ad_clicks']}) | 📡 Posts: {st['social_posts_sent']}\n"
+            f"💳 Gateway: <code>{self.payments.active_provider}</code> | 🏦 Settlement: <code>{bank_lbl}</code>\n"
+            f"🔥 Event Aktif: <b>{ev['name']} ({ev['countdown_label']})</b>\n"
+            f"🌐 Kanal Aktif: <code>{plats}</code>\n\n"
+            f"Perintah Admin:\n"
+            f"• <code>/backup</code> — Backup DB SQLite langsung ke chat ini\n"
+            f"• <code>/broadcast_promo</code> — Kirim promo KazePlay + event ke semua medsos\n"
+            f"• <code>/acc ORDER_ID</code> — Konfirmasi order transfer BNI manual\n"
+            f"• <code>/setcanva SKU https://canva.com/...</code> — Pasang link Canva di produk",
+        )
+
+    def broadcast_seasonal_promo(self) -> Dict[str, Any]:
+        """Auto-refresh seasonal template packs + broadcast KazePlay promo & ad-slot pitch across all channels."""
+        ensure_product_packs(self.db)
+        ev = get_active_event()
+        prods = self.db.list_products(active_only=True)
+        hero = next((p for p in prods if p.get("event_id") == ev["event_id"]), prods[0] if prods else None)
+        if not hero:
+            return {"ok": False, "error": "No active products"}
+
+        img_path = os.path.join(MEDIA_DIR, f"preview_{hero['sku']}.png")
+        if not os.path.exists(img_path):
+            img_path = generate_promo_card_png(
+                title=hero["name"],
+                subtitle=ev["tagline"],
+                badge=f"{ev['name']} • {ev['countdown_label']}",
+                price_text=f"CUMA {_rp(hero['price_idr'])} (KODE: {ev['promo_code']})",
+                accent_hex=ev.get("theme_color") or "#B45309",
+                out_path=os.path.join(MEDIA_DIR, f"promo_{ev['event_id']}.png"),
+            )
+        bot_u = f"@{self._bot_username}" if self._bot_username else "@KazePlay_bot"
+        text = (
+            f"🔥 <b>{ev['name']} tinggal {ev['countdown_label']}!</b>\n"
+            f"{ev['tagline']}\n\n"
+            f"📦 <b>{hero['name']}</b>\n"
+            f"✨ Isi Paket: PPTX 5 Slide Editable + IG Feed/Story + Poster A4 + Editor Offline di HP!\n"
+            f"💰 Harga Promo: <b>{_rp(hero['price_idr'])}</b> (kode <code>{ev['promo_code']}</code> diskon {ev['discount_pct']}%)\n"
+            f"⚡ Order otomatis 24 jam di {bot_u} atau Web — bayar QRIS, file langsung masuk 3 detik!\n\n"
+            f"📢 <i>Punya usaha/turnamen/produk? Pasang iklan lintas medsos otomatis mulai Rp 20rb di {bot_u} (/iklan)!</i>"
+        )
+        res = self.social.broadcast(
+            post_type="SEASONAL_EVENT_PROMO",
+            title=f"🎨 {hero['name']}",
+            text=text,
+            target_url=self.settings.public_base_url,
+            image_path=img_path,
+            cta_label="💳 Ambil Paket Sekarang",
+        )
+        # Also send 1-Tap Ready visual package to Admin for TikTok / IG Reels / WA Story!
+        if img_path and self.settings.telegram_admin_chat_id:
+            self.send_photo(
+                self.settings.telegram_admin_chat_id,
+                img_path,
+                caption=f"📱 <b>[1-TAP READY TIKTOK / IG STORY]</b>\n\n{text}\n🔗 {self.settings.public_base_url}",
+            )
+        return res
+
+    # ---------- Resilient Long-Polling Loop ----------
+    def poll_forever(self) -> None:
+        if not self.settings.telegram_bot_token:
+            logger.warning("Telegram bot disabled (TELEGRAM_BOT_TOKEN empty).")
+            return
+        self.verify_bot()
+        backoff = 2.0
+        while not self._stop_event.is_set():
+            try:
+                r = requests.get(
+                    f"{self.api_base}/getUpdates",
+                    params={"offset": self._offset, "timeout": 25},
+                    timeout=35,
+                )
+                data = r.json()
+                if data.get("ok"):
+                    self.online = True
+                    self.last_heartbeat_ts = time.time()
+                    backoff = 2.0
+                    for upd in data.get("result") or []:
+                        self._offset = max(self._offset, int(upd.get("update_id", 0)) + 1)
+                        try:
+                            self.handle_update(upd)
+                        except Exception as h_exc:
+                            logger.error("Telegram update handler error: %s", h_exc, exc_info=True)
+                else:
+                    time.sleep(min(30.0, backoff))
+                    backoff = min(30.0, backoff * 1.5)
+            except Exception as exc:
+                self.online = False
+                logger.debug("Telegram polling reconnecting after error: %s", exc)
+                time.sleep(min(30.0, backoff))
+                backoff = min(30.0, backoff * 1.5)
+
+    def stop(self) -> None:
+        self._stop_event.set()

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KazePlay — Template IG, Poster, PPT Event Indonesia, Tools Gaming Gratis & Paid Promote Otomatis</title>
+  <meta name="description" content="Download template IG Feed, Poster Event, PPT Aesthetic (Tahun Baru, Ramadhan, 17 Agustus, Wisuda, Turnamen Esports), kalkulator winrate MLBB gratis, radar game gratis, dan pasang iklan lintas medsos otomatis via QRIS 24 jam." />
+  <meta name="keywords" content="template ig, poster event, ppt aesthetic, kalkulator winrate mlbb, game gratis epic steam, paid promote otomatis, kazeplay" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #111827;
+      --surface-2: #1a2336;
+      --border: #26324d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #38bdf8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #162142 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 18px 64px; }
+    .event-ribbon {
+      background: linear-gradient(90deg, #4f46e5, #0ea5e9);
+      color: #fff;
+      text-align: center;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .event-ribbon code {
+      background: rgba(0,0,0,0.28);
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin: 0 4px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 22px 0 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+    .brand span { color: var(--accent-2); }
+    .nav-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pill.active, .pill:hover { background: var(--accent); border-color: var(--accent); }
+    .hero {
+      background: linear-gradient(135deg, rgba(99,102,241,0.16), rgba(56,189,248,0.08));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      margin: 12px 0 24px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (max-width: 780px) { .hero { grid-template-columns: 1fr; } }
+    .hero h1 { font-size: 30px; line-height: 1.2; margin-bottom: 10px; }
+    .hero p { color: var(--muted); font-size: 15px; margin-bottom: 16px; }
+    .badge {
+      display: inline-block;
+      background: rgba(56,189,248,0.16);
+      color: var(--accent-2);
+      border: 1px solid rgba(56,189,248,0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .stat-card .num { font-size: 20px; font-weight: 800; color: var(--accent-2); }
+    .stat-card .lbl { font-size: 12px; color: var(--muted); }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card.hero-event { border-color: var(--accent-2); box-shadow: 0 0 0 1px rgba(56,189,248,0.25); }
+    .card h3 { font-size: 17px; }
+    .card .desc { font-size: 13.5px; color: var(--muted); }
+    .price-row { display: flex; align-items: baseline; gap: 10px; }
+    .price { font-size: 22px; font-weight: 800; color: var(--ok); }
+    .strike { font-size: 13px; color: var(--muted); text-decoration: line-through; }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-ok { background: var(--ok); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .input, textarea, select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+    }
+    label { font-size: 13px; font-weight: 600; color: #cbd5e1; }
+    .banner-slot {
+      background: linear-gradient(90deg, rgba(245,158,11,0.16), rgba(99,102,241,0.16));
+      border: 1px dashed var(--warn);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 99;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 460px;
+      width: 100%;
+      padding: 24px;
+    }
+    .result-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    .nick-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .nick-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .small-btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 7px;
+      padding: 5px 10px; font-size: 12px; cursor: pointer;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div id="eventRibbon" class="event-ribbon">
+    ⚡ KazePlay Auto-Hub 24 Jam — Template Event Indonesia, Tools Gaming Gratis & Paid Promote Otomatis via QRIS
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="brand">Kaze<span>Play</span></div>
+      <div class="nav-pills">
+        <button class="pill active" data-tab="katalog">🎨 Template Event & PPT</button>
+        <button class="pill" data-tab="iklan">📢 Pasang Iklan Otomatis</button>
+        <button class="pill" data-tab="tools">🎮 Tools Gaming Gratis</button>
+        <button class="pill" data-tab="radar">🎁 Radar Game Gratis</button>
+      </div>
+    </header>
+
+    <div id="sponsoredBanners"></div>
+
+    <div class="hero">
+      <div>
+        <div id="heroBadge" class="badge">AUTO-STORE 24/7 • BAYAR QRIS LANGSUNG KIRIM</div>
+        <h1 id="heroTitle">Template IG, Poster & PPT Siap Edit Sesuai Event Indonesia</h1>
+        <p id="heroDesc">Semua file (.PPTX + IG Feed 1080x1080 + IG Story + Poster A4) otomatis terkirim dalam 3 detik setelah bayar QRIS lewat GoPay, DANA, OVO, ShopeePay, atau m-Banking.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn" style="width:auto;" onclick="switchTab('katalog')">Lihat Katalog Promo</button>
+          <button class="btn btn-outline" style="width:auto;" onclick="switchTab('iklan')">Pasang Iklan Lintas Medsos</button>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="num" id="stProvider">QRIS</div><div class="lbl">Payment Otomatis 24 Jam</div></div>
+        <div class="stat-card"><div class="num" id="stOrders">0</div><div class="lbl">Order Sukses Otomatis</div></div>
+        <div class="stat-card"><div class="num" id="stAds">0</div><div class="lbl">Kampanye Iklan Aktif</div></div>
+        <div class="stat-card"><div class="num" id="stEvent">LIVE</div><div class="lbl">Event Musiman Terdekat</div></div>
+      </div>
+    </div>
+
+    <!-- TAB 1: KATALOG PRODUK DIGITAL -->
+    <section id="tab-katalog" class="section active">
+      <div id="productGrid" class="grid"></div>
+    </section>
+
+    <!-- TAB 2: SELF-SERVE ADVERTISING -->
+    <section id="tab-iklan" class="section">
+      <div class="banner-slot" style="border-style:solid; border-color:var(--accent-2); background:rgba(56,189,248,0.08);">
+        <div>
+          <div style="font-size:11px; color:var(--accent-2); font-weight:800;">📊 LIVE MEDIA KIT KAZEPLAY ADS NETWORK</div>
+          <div id="mediaKitLine" style="font-size:13.5px; color:#e2e8f0; margin-top:4px;">Audiens Bersih Pelajar, Gamer & UMKM • Filter Anti-Judol 100% • Pelacakan Klik Real-Time + Laporan Performa Otomatis!</div>
+        </div>
+        <span class="badge" style="margin:0;">AUTO-PUBLISH 24 JAM</span>
+      </div>
+      <div class="grid" style="grid-template-columns: 1fr 1.2fr;">
+        <div id="adPackagesList" style="display:flex; flex-direction:column; gap:14px;"></div>
+        <div class="card">
+          <h3>📢 Form Pasang Iklan Lintas Medsos (Auto-Tayang!)</h3>
+          <p class="desc">Isi materi promosi usaha/turnamen/produk kamu → lihat live preview di bawah → bayar QRIS → server langsung memposting ke jaringan medsos & web KazePlay + kirim laporan klik otomatis!</p>
+          <label>Paket Iklan</label>
+          <select id="adPackageSelect" onchange="updateAdPreview()"></select>
+          <label>Nama Pengiklan / Brand</label>
+          <input id="adName" class="input" placeholder="Contoh: Kedai Kopi Nusantara / Turnamen MLBB SMA" oninput="updateAdPreview()" />
+          <label>Judul Iklan (4–90 karakter)</label>
+          <input id="adTitle" class="input" placeholder="Contoh: Open Registration Turnamen MLBB Prize Pool 2 Juta!" oninput="updateAdPreview()" />
+          <label>Isi Promosi Lengkap (15–700 karakter)</label>
+          <textarea id="adBody" rows="3" placeholder="Tulis detail promo, tanggal, harga, atau cara daftar..." oninput="updateAdPreview()"></textarea>
+          <label>Link Tujuan (Opsional, diawali https://)</label>
+          <input id="adUrl" class="input" placeholder="https://instagram.com/tokokamu atau https://wa.me/62..." oninput="updateAdPreview()" />
+          <div class="result-box" style="margin-bottom:12px; border-color:var(--warn);">
+            <div style="font-size:11px; color:var(--warn); font-weight:800; margin-bottom:4px;">👁️ LIVE PREVIEW IKLAN KAMU (OTOMATIS DILACAK KLIKNYA):</div>
+            <div id="adPrevTitle" style="font-weight:800; font-size:15px;">Open Registration Turnamen MLBB Prize Pool 2 Juta!</div>
+            <div id="adPrevBody" style="font-size:13px; color:var(--muted); margin-top:4px;">Tulis detail promo kamu di atas untuk melihat tampilan langsung iklanmu di Web & Telegram KazePlay.</div>
+          </div>
+          <button class="btn" onclick="submitAdOrder()">🚀 Cek Moderasi & Buat Pembayaran Otomatis</button>
+          <div id="adError" style="color:var(--danger); font-size:13px; margin-top:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FREE GAMING SEO TOOLS (100% WORKS EVEN OFFLINE / ON EDGE!) -->
+    <section id="tab-tools" class="section">
+      <div class="grid">
+        <div class="card">
+          <h3>🏆 Kalkulator Winrate MLBB</h3>
+          <p class="desc">Hitung berapa kali menang beruntun (win streak) untuk mencapai target winrate hero/akun kamu.</p>
+          <label>Total Match Saat Ini</label>
+          <input id="wrMatch" type="number" class="input" value="150" min="1" />
+          <label>Winrate Saat Ini (%)</label>
+          <input id="wrNow" type="number" class="input" value="52.5" step="0.1" min="0" max="100" />
+          <label>Target Winrate (%)</label>
+          <input id="wrTarget" type="number" class="input" value="60" step="0.1" min="1" max="99.9" />
+          <button class="btn" onclick="calcWinrate()">Hitung Win Streak</button>
+          <div id="wrResult" class="result-box">Masukkan angka lalu klik Hitung.</div>
+        </div>
+
+        <div class="card">
+          <h3>✨ Generator Nickname Keren & Simbol Estetik</h3>
+          <p class="desc">Buat nama squad / nickname MLBB, FF, PUBG, dan Valorant siap copy-paste 1 klik.</p>
+          <label>Nama Dasar Kamu</label>
+          <input id="nickInput" class="input" value="Kaze" placeholder="Ketik nama kamu..." />
+          <button class="btn" onclick="generateNicks()">Buat Variasi Nickname</button>
+          <div id="nickResults" class="nick-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>💎 Kalkulator Budget Top-Up & Promo</h3>
+          <p class="desc">Hitung estimasi kebutuhan diamond + diskon voucher event agar tidak boros jajan game.</p>
+          <label>Target Diamond yang Dibutuhkan</label>
+          <input id="dmNeed" type="number" class="input" value="344" min="5" />
+          <label>Estimasi Harga per 100 Diamond (Rp)</label>
+          <input id="dmRate" type="number" class="input" value="28500" min="1000" />
+          <button class="btn" onclick="calcDiamond()">Hitung Estimasi Biaya</button>
+          <div id="dmResult" class="result-box">Estimasi biaya tampil di sini.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RADAR GAME GRATIS -->
+    <section id="tab-radar" class="section">
+      <div id="radarGrid" class="grid"></div>
+      <p style="margin-top:14px; font-size:12.5px; color:var(--muted);">Data giveaway resmi bersumber dari <a href="https://www.gamerpower.com" target="_blank" rel="noopener">GamerPower.com</a>. Diperbarui otomatis setiap 3 jam oleh server KazePlay.</p>
+    </section>
+
+    <footer>
+      <strong>KazePlay Auto-Hub</strong> — Server Otomatis 24 Jam (Template Event Digital • Tools Gaming Gratis • Self-Serve Advertising Anti-Judol).
+    </footer>
+  </div>
+
+  <!-- PREVIEW DESIGN MODAL -->
+  <div id="previewModal" class="modal-backdrop">
+    <div class="modal" style="max-width:560px;">
+      <h3 id="pvTitle" style="margin-bottom:8px;">Preview Desain Studio</h3>
+      <img id="pvImg" src="" alt="Preview Desain" style="width:100%; border-radius:14px; border:1px solid var(--border); margin-bottom:12px;" />
+      <p id="pvDesc" class="desc" style="margin-bottom:10px;"></p>
+      <div id="pvDeliverables" class="result-box" style="margin-bottom:14px; font-size:13px;"></div>
+      <div style="display:flex; gap:10px;">
+        <button id="pvBuyBtn" class="btn btn-ok">💳 Beli Paket Ini Sekarang</button>
+        <button class="btn btn-outline" style="width:auto;" onclick="closePreview()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="checkoutModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="mTitle">Checkout QRIS Otomatis</h3>
+      <p id="mSubtitle" class="desc" style="margin:6px 0 12px;"></p>
+      <div id="mForm">
+        <label>Nama Kamu</label>
+        <input id="mBuyerName" class="input" placeholder="Nama lengkap / panggilan" />
+        <label>Email (Opsional untuk struk)</label>
+        <input id="mBuyerEmail" class="input" placeholder="email@contoh.com" />
+        <label>Kode Promo Event (Otomatis Terisi!)</label>
+        <input id="mPromoCode" class="input" />
+        <div style="display:flex; gap:10px;">
+          <button class="btn" onclick="confirmProductCheckout()">💳 Buat QRIS Sekarang</button>
+          <button class="btn btn-outline" style="width:auto;" onclick="closeModal()">Batal</button>
+        </div>
+      </div>
+      <div id="mInvoice" style="display:none;"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
