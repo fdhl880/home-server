@@ -454,10 +454,24 @@ class KazePlayTelegramBot:
                 res = self.broadcast_seasonal_promo()
                 self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
         elif cmd == "/riset_tren" and self._is_admin(chat_id):
-            from core.trend_researcher import fetch_live_indonesia_trends, format_telegram_trend_brief
-            self.send_message(chat_id, "🔎 Meriset tren film, pop-culture & Google Trends Indonesia live...")
+            from core.trend_researcher import (
+                fetch_live_indonesia_trends,
+                format_telegram_trend_brief,
+                render_trend_drop_poster,
+            )
+            self.send_message(chat_id, "🔎 Meriset tren film, pop-culture & Google Trends Indonesia live + merender poster sesuai tema...")
             tdata = fetch_live_indonesia_trends(force_refresh=True)
             self.send_message(chat_id, format_telegram_trend_brief(tdata))
+            drops = tdata.get("drops") or []
+            if drops:
+                top = drops[0]
+                poster_p = render_trend_drop_poster(top)
+                if poster_p and os.path.exists(poster_p):
+                    self.send_photo(
+                        chat_id,
+                        poster_p,
+                        caption=f"🎬 <b>TREND DROP #1 SIAP POSTING</b>\nTema: <code>{html.escape(str(top.get('theme_mood', '')))}</code>\nTopik: {html.escape(str(top.get('topic', '')))}",
+                    )
         elif cmd == "/video" and self._is_admin(chat_id):
             from core.video_factory import generate_vertical_promo_video
             sku_req = parts[1].upper() if len(parts) >= 2 else "PACK_SULTAN_ALL_ACCESS"

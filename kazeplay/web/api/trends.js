@@ -1,6 +1,7 @@
-// Vercel Serverless Live Viral Trend Researcher (`/api/trends`)
-// Queries live Indonesian Google Trends + Viral Film & Pop-Culture RSS feeds directly from Edge/Node,
-// caches cleanly for 1 hour (`s-maxage=3600`), and outputs brand-safe Anti-AI Editorial Design Drops.
+// Vercel Serverless Live Viral Trend Researcher v2 (`/api/trends`)
+// Queries live Indonesian Google Trends + Viral Film + Pop-Culture RSS feeds and synthesizes
+// theme-matched editorial design drops with bespoke real 35mm photography (`web/assets/trends/*.webp`),
+// distinct visual moods (zero duplicates!), matching color palettes, and matching typography.
 
 const UNSAFE = [
   'korupsi', 'pembunuhan', 'tewas', 'kecelakaan', 'meninggal', 'ditangkap',
@@ -9,71 +10,151 @@ const UNSAFE = [
   'kebakaran', 'banjir', 'gempa', 'bencana', 'perang', 'konflik', 'ilegal', 'lk21', 'indoxxi',
 ];
 
-const FALLBACK_DROPS = [
-  {
-    id: 'TREND_CINEMA_A24',
-    category: 'FILM_BIOSKOP',
-    category_label: 'Film & Bioskop Hits',
-    topic: 'Estetika Poster Film Horor & Drama Bioskop Indonesia',
-    design_badge: 'TREND DROP • A24 CINEMA',
-    design_title: 'MALAM PULANG\nKE KAMPUNG',
-    design_sub: 'Review Film & Jadwal Nobar Komunitas • Gaya Editorial A24 Minimalis • Siap Edit Judul & Tanggal',
-    design_cta: 'BOOKING NOBAR / BACA REVIEW',
-    design_brand: '@CINEMACLUB.ID',
+const MOODS = {
+  mountain_cinema: {
+    mood_key: 'mountain_cinema',
+    theme_mood: 'Alpine Dawn 35mm (A24)',
+    artwork_url: '/assets/trends/trend_mountain_cinema.webp',
+    layout_mode: 'a24_cinema',
+    accent_hex: '#D97706',
+    font_style: 'serif',
+    is_light: false,
+  },
+  indie_film_dusk: {
+    mood_key: 'indie_film_dusk',
+    theme_mood: 'Twilight Cinema 35mm (A24)',
+    artwork_url: '/assets/trends/trend_indie_film_dusk.webp',
     layout_mode: 'a24_cinema',
     accent_hex: '#B91C1C',
+    font_style: 'serif',
     is_light: false,
-    target_sku: 'PACK_PENSI_PEMUDA',
-    tiktok_hook: 'Poster film bioskop Indonesia yang lagi viral ternyata cuma butuh 3 elemen tipografi ini.',
   },
-  {
+  matchday_stadium: {
+    mood_key: 'matchday_stadium',
+    theme_mood: 'Stadium Night 800T (Brutalist)',
+    artwork_url: '/assets/trends/trend_matchday_stadium.webp',
+    layout_mode: 'vct_brutalist',
+    accent_hex: '#DC2626',
+    font_style: 'impact',
+    is_light: false,
+  },
+  matcha_culinary: {
+    mood_key: 'matcha_culinary',
+    theme_mood: 'Kinfolk Slow-Bar Paper',
+    artwork_url: '/assets/trends/trend_matcha_culinary.webp',
+    layout_mode: 'kinfolk_paper',
+    accent_hex: '#2F4F3E',
+    font_style: 'serif',
+    is_light: true,
+  },
+  career_desk: {
+    mood_key: 'career_desk',
+    theme_mood: 'Apple Minimal Career',
+    artwork_url: '/assets/trends/trend_career_desk.webp',
+    layout_mode: 'apple_minimal',
+    accent_hex: '#0A0A0B',
+    font_style: 'clean',
+    is_light: true,
+  },
+  stage_pop: {
+    mood_key: 'stage_pop',
+    theme_mood: 'Festival Twilight 35mm',
+    artwork_url: '/assets/trends/trend_stage_pop.webp',
+    layout_mode: 'a24_cinema',
+    accent_hex: '#2563EB',
+    font_style: 'bold',
+    is_light: false,
+  },
+  beauty_lifestyle: {
+    mood_key: 'beauty_lifestyle',
+    theme_mood: 'Aesop Travertine Editorial',
+    artwork_url: '/assets/trends/trend_beauty_lifestyle.webp',
+    layout_mode: 'kinfolk_paper',
+    accent_hex: '#B45309',
+    font_style: 'serif',
+    is_light: true,
+  },
+  hamper_festive: {
+    mood_key: 'hamper_festive',
+    theme_mood: 'Kinfolk Rattan Heritage',
+    artwork_url: '/assets/trends/trend_hamper_festive.webp',
+    layout_mode: 'kinfolk_paper',
+    accent_hex: '#8C6B32',
+    font_style: 'serif',
+    is_light: true,
+  },
+};
+
+function withMood(drop, key) {
+  return { ...drop, ...(MOODS[key] || MOODS.indie_film_dusk) };
+}
+
+const FALLBACK_DROPS = [
+  withMood({
+    id: 'TREND_MOUNTAIN_3726',
+    category: 'FILM_BIOSKOP',
+    category_label: 'Film & Alam Viral',
+    topic: 'Film 3726 MDPL & Estetika Pendakian Gunung Rinjani',
+    design_badge: 'TREND DROP • ALPINE CINEMA 35MM',
+    design_title: '3726 MDPL:\nDI ATAS AWAN',
+    design_sub: 'Review Film, Open Trip Gunung & Poster Nobar Komunitas • Foto Rinjani 35mm Asli',
+    design_cta: 'NOBAR / OPEN TRIP',
+    design_brand: '@CINEMAKAZE.ID',
+    target_sku: 'PACK_NEWYEAR_2027',
+    tiktok_hook: 'Lagi rame film 3726 MDPL — ini template poster 35mm gunung buat review atau open trip!',
+  }, 'mountain_cinema'),
+  withMood({
+    id: 'TREND_CINEMA_DUSK',
+    category: 'FILM_BIOSKOP',
+    category_label: 'Film Horor & Drama ID',
+    topic: 'Gelombang Film Misteri & Nostalgia Kampung Indonesia',
+    design_badge: 'TREND DROP • A24 TWILIGHT FILM',
+    design_title: 'MALAM PULANG\nKE KAMPUNG',
+    design_sub: 'Poster Review Film, Podcast Misteri & Jadwal Nobar • Foto Veranda Senja 35mm',
+    design_cta: 'TONTON REVIEW / JADWAL',
+    design_brand: '@FILMCLUB.ID',
+    target_sku: 'PACK_NEWYEAR_2027',
+    tiktok_hook: 'Poster review film bioskop Indonesia yang kelihatan mahal ternyata kuncinya di tone 35mm ini.',
+  }, 'indie_film_dusk'),
+  withMood({
     id: 'TREND_CPNS_KARIER',
     category: 'KARIER_CPNS',
     category_label: 'Karier & CPNS Viral',
     topic: 'Persiapan Formasi CPNS & Rekrutmen BUMN',
-    design_badge: 'TREND DROP • APPLE MINIMAL',
+    design_badge: 'TREND DROP • APPLE CAREER CLEAN',
     design_title: 'LOLOS SCREENING\nHRD & BUMN',
-    design_sub: 'Format CV ATS Harvard Clean • Surat Lamaran Resmi • Checklist Dokumen CPNS & Magang',
+    design_sub: 'Format CV ATS Harvard Bersih • Surat Lamaran Resmi • Checklist Dokumen CPNS & Magang',
     design_cta: 'EDIT CV ATS SEKARANG',
-    design_brand: 'KAZEPLAY CAREER EDITION',
-    layout_mode: 'apple_minimal',
-    accent_hex: '#0A0A0B',
-    is_light: true,
+    design_brand: 'KAZEPLAY CAREER LAB',
     target_sku: 'PACK_CV_ATS_PRO',
-    tiktok_hook: 'Lagi rame rekrutmen & CPNS — berhenti pakai CV penuh warna yang langsung ditolak sistem ATS.',
-  },
-  {
+    tiktok_hook: 'Lagi rame rekrutmen & CPNS — berhenti pakai CV warna-warni yang langsung ditolak ATS.',
+  }, 'career_desk'),
+  withMood({
     id: 'TREND_MATCHDAY_SPORTS',
     category: 'SPORTS_MATCHDAY',
     category_label: 'Matchday & Nobar',
     topic: 'Poster Nobar Bola & Matchday Besar Akhir Pekan',
-    design_badge: 'TREND DROP • MATCHDAY BRUTALIST',
+    design_badge: 'TREND DROP • STADIUM 800T',
     design_title: 'NOBAR BIG MATCH\nMALAM INI',
     design_sub: 'Kick-Off 21.00 WIB • Layar Lebar HD + Paket Kopi & Snack • Reservasi Meja Terbatas',
     design_cta: 'RESERVASI MEJA WA',
     design_brand: '@KEDAINOBAR.ID',
-    layout_mode: 'vct_brutalist',
-    accent_hex: '#DC2626',
-    is_light: false,
     target_sku: 'PACK_ESPORTS_TOURNEY',
-    tiktok_hook: 'Cafe kamu ngadain nobar bola tapi posternya masih kaku? Pakai gaya editorial brutalist ini.',
-  },
-  {
+    tiktok_hook: 'Cafe kamu ngadain nobar bola? Pakai poster stadion malam Cinestill 800T brutalist ini.',
+  }, 'matchday_stadium'),
+  withMood({
     id: 'TREND_KINFOLK_CAFE',
     category: 'VIRAL_UMKM',
-    category_label: 'F&B & Cafe Viral',
-    topic: 'Estetika Slow-Bar Matcha & Artisan Coffee',
-    design_badge: 'TREND DROP • KINFOLK PAPER',
+    category_label: 'F&B & Slow-Bar Viral',
+    topic: 'Estetika Slow-Bar Matcha & Kuliner Kekinian',
+    design_badge: 'TREND DROP • KINFOLK SLOW-BAR',
     design_title: 'SLOW BAR MENU\nEDISI TERBATAS',
-    design_sub: 'Ceremonial Matcha Latte | Rp 28.000 • Dirty Espresso Oat | Rp 24.000 • Salt Bread Warm | Rp 18.000',
+    design_sub: 'Ceremonial Matcha Latte | Rp 28.000 • Dirty Espresso Oat | Rp 24.000 • Artisanal Snack | Rp 18.000',
     design_cta: 'LIHAT MENU & ORDER WA',
     design_brand: 'SLOW BAR COFFEE • 08.00–22.00',
-    layout_mode: 'kinfolk_paper',
-    accent_hex: '#2F4F3E',
-    is_light: true,
     target_sku: 'PACK_UMKM_CAFE',
-    tiktok_hook: 'Kenapa kedai kopi estetik di Jaksel & Bali kelihatan mahal? Rahasianya di ruang kosong & kertas menu ini.',
-  },
+    tiktok_hook: 'Kenapa kedai matcha & kopi Jaksel kelihatan mahal? Rahasianya di foto natural & kertas menu ini.',
+  }, 'matcha_culinary'),
 ];
 
 function decodeEntities(s) {
@@ -102,7 +183,7 @@ async function fetchRssTitles(url, limit = 10) {
   const timer = setTimeout(() => ctl.abort(), 5500);
   try {
     const r = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 KazePlayTrendResearcher/1.0' },
+      headers: { 'User-Agent': 'Mozilla/5.0 KazePlayTrendResearcher/2.0' },
       signal: ctl.signal,
     });
     if (!r.ok) return [];
@@ -130,109 +211,141 @@ function classifyToDrop(headline, sourceTag, idx) {
   if (!isBrandSafe(headline)) return null;
   const low = headline.toLowerCase();
 
+  if (/(3726|mdpl|rinjani|gunung|pendaki|puncak|alam|hiking)/.test(low)) {
+    const clean = headline.replace(/^(viral:|saksikan|film)\s*/i, '').trim();
+    const disp = clean.split(/\s+/).slice(0, 4).join(' ').toUpperCase().slice(0, 26) || '3726 MDPL EDITION';
+    return withMood({
+      id: `TREND_MTN_${idx}`,
+      category: 'FILM_BIOSKOP',
+      category_label: 'Film & Alam Viral',
+      topic: headline.slice(0, 74),
+      source_headline: headline,
+      design_badge: 'LIVE TREND • ALPINE CINEMA 35MM',
+      design_title: disp,
+      design_sub: `Tema gunung 35mm menyesuaikan tren: ${headline.slice(0, 64)} • Siap edit review & open trip`,
+      design_cta: 'NOBAR / OPEN TRIP',
+      design_brand: '@CINEMAKAZE.ID',
+      target_sku: 'PACK_NEWYEAR_2027',
+    }, 'mountain_cinema');
+  }
+
   if (sourceTag === 'film' || /(film|bioskop|sinopsis|horor|series|drama|movie|tayang|pulang|nadia omara)/.test(low)) {
     const clean = headline.replace(/^(viral:|saksikan|daftar|\d+\s+film)\s*/i, '').trim();
     const disp = clean.split(/\s+/).slice(0, 4).join(' ').toUpperCase().slice(0, 26) || 'EDISI FILM VIRAL';
-    return {
+    return withMood({
       id: `TREND_FILM_${idx}`,
       category: 'FILM_BIOSKOP',
       category_label: 'Film & Bioskop Viral',
-      topic: headline.slice(0, 72),
+      topic: headline.slice(0, 74),
       source_headline: headline,
-      design_badge: 'LIVE TREND • A24 CINEMA POSTER',
+      design_badge: 'LIVE TREND • A24 TWILIGHT CINEMA',
       design_title: disp,
-      design_sub: `Terinspirasi gelombang viral: ${headline.slice(0, 68)} • Gaya poster sinematik A24 minimalis`,
-      design_cta: 'TONTON REVIEW / JADWAL NOBAR',
+      design_sub: `Tema sinema senja 35mm: ${headline.slice(0, 64)} • Cocok review film, podcast & nobar`,
+      design_cta: 'TONTON REVIEW / NOBAR',
       design_brand: '@CINEMAKAZE.ID',
-      layout_mode: 'a24_cinema',
-      accent_hex: '#B91C1C',
-      is_light: false,
-      target_sku: 'PACK_PENSI_PEMUDA',
-      tiktok_hook: `Lagi viral banget soal "${clean.slice(0, 38)}" — pakai poster sinematik A24 ini buat konten review kamu!`,
-    };
+      target_sku: 'PACK_NEWYEAR_2027',
+    }, 'indie_film_dusk');
   }
 
-  if (/(anime|manga|konser|musik|album|festival|kpop|cosplay|esport)/.test(low)) {
+  if (/(anime|manga|konser|musik|koplo|album|festival|kpop|cosplay|pensi)/.test(low)) {
     const disp = headline.split(/\s+/).slice(0, 4).join(' ').toUpperCase().slice(0, 26);
-    return {
-      id: `TREND_POP_${idx}`,
+    return withMood({
+      id: `TREND_STAGE_${idx}`,
       category: 'ANIME_POP',
-      category_label: 'Pop Culture & Anime',
-      topic: headline.slice(0, 72),
+      category_label: 'Musik & Pop Culture',
+      topic: headline.slice(0, 74),
       source_headline: headline,
-      design_badge: 'LIVE TREND • SWISS POP CULTURE',
+      design_badge: 'LIVE TREND • FESTIVAL 35MM',
       design_title: disp,
-      design_sub: `Estetika editorial terinspirasi: ${headline.slice(0, 66)} • Bersih & siap edit langsung di HP`,
-      design_cta: 'LIHAT DETAIL & KOLEKSI',
+      design_sub: `Foto panggung 35mm menyesuaikan tren: ${headline.slice(0, 64)} • Siap edit poster acara & konten`,
+      design_cta: 'INFO ACARA / LINEUP',
       design_brand: '@KAZECULTURE.ID',
-      layout_mode: 'swiss',
-      accent_hex: '#1D4ED8',
-      is_light: true,
       target_sku: 'PACK_PENSI_PEMUDA',
-      tiktok_hook: `Tren pop-culture minggu ini (${headline.slice(0, 34)}) — bikin feed kamu estetik minimalis tanpa terlihat AI!`,
-    };
+    }, 'stage_pop');
   }
 
   if (/(cpns|bumn|beasiswa|utbk|snbt|kuliah|loker|rekrutmen|kerja)/.test(low)) {
     const tag = headline.split(/\s+/).slice(0, 2).join(' ').toUpperCase();
-    return {
+    return withMood({
       id: `TREND_CAREER_${idx}`,
       category: 'KARIER_CPNS',
       category_label: 'Karier & CPNS Viral',
-      topic: headline.slice(0, 72),
+      topic: headline.slice(0, 74),
       source_headline: headline,
-      design_badge: 'LIVE TREND • HARVARD ATS CLEAN',
+      design_badge: 'LIVE TREND • APPLE CAREER CLEAN',
       design_title: `SIAP LOLOS\n${tag}`,
-      design_sub: `Lagi dicari di Indonesia: ${headline.slice(0, 64)} • CV ATS bersih & langsung lolos screening HRD`,
+      design_sub: `Lagi dicari di Indonesia: ${headline.slice(0, 62)} • CV ATS bersih lolos screening HRD`,
       design_cta: 'BUAT CV ATS SEKARANG',
       design_brand: 'KAZEPLAY CAREER LAB',
-      layout_mode: 'apple_minimal',
-      accent_hex: '#0A0A0B',
-      is_light: true,
       target_sku: 'PACK_CV_ATS_PRO',
-      tiktok_hook: `Lagi trending di Google Indonesia: ${headline.slice(0, 40)}! Ini format CV ATS paling bersih buat lamar kerja.`,
-    };
+    }, 'career_desk');
   }
 
-  if (/(timnas|liga|fc|psv|united|madrid|barca|arsenal|chelsea|getafe|match|badminton|motogp)/.test(low)) {
-    return {
+  if (/(timnas|liga|fc|psv|united|madrid|barca|arsenal|chelsea|getafe|match|badminton|motogp|esport)/.test(low)) {
+    return withMood({
       id: `TREND_MATCH_${idx}`,
       category: 'SPORTS_MATCHDAY',
       category_label: 'Matchday & Nobar',
       topic: `Nobar & Matchday: ${headline.slice(0, 52)}`,
       source_headline: headline,
-      design_badge: 'LIVE TREND • MATCHDAY BRUTALIST',
+      design_badge: 'LIVE TREND • STADIUM 800T',
       design_title: `MATCHDAY\n${headline.toUpperCase().slice(0, 18)}`,
-      design_sub: 'Poster Nobar Cafe & Komunitas • Layar Lebar HD • Paket Kopi & Snack Spesial Malam Ini',
+      design_sub: 'Foto stadion malam Cinestill 800T • Poster Nobar Cafe & Komunitas • Layar Lebar HD',
       design_cta: 'BOOKING MEJA NOBAR',
       design_brand: '@NOBARCLUB.ID',
-      layout_mode: 'vct_brutalist',
-      accent_hex: '#DC2626',
-      is_light: false,
       target_sku: 'PACK_ESPORTS_TOURNEY',
-      tiktok_hook: `Lagi rame banget soal ${headline.slice(0, 26)}! Cafe wajib pakai poster nobar gaya VCT brutalist ini.`,
-    };
+    }, 'matchday_stadium');
   }
 
-  if (sourceTag === 'viral' || /(kopi|matcha|kuliner|makanan|skincare|fashion|promo|tiktok|viral|umkm)/.test(low)) {
+  if (/(skincare|beauty|makeup|fashion|outfit|glowing|parfum)/.test(low)) {
     const disp = headline.split(/\s+/).slice(0, 4).join(' ').toUpperCase().slice(0, 26);
-    return {
+    return withMood({
+      id: `TREND_BEAUTY_${idx}`,
+      category: 'VIRAL_UMKM',
+      category_label: 'Beauty & Lifestyle',
+      topic: headline.slice(0, 74),
+      source_headline: headline,
+      design_badge: 'LIVE TREND • AESOP EDITORIAL',
+      design_title: disp,
+      design_sub: `Foto still-life travertine: ${headline.slice(0, 62)} • Siap edit katalog & promo`,
+      design_cta: 'LIHAT KATALOG',
+      design_brand: '@STUDIOBEAUTY.ID',
+      target_sku: 'PACK_BEAUTY_SKINCARE',
+    }, 'beauty_lifestyle');
+  }
+
+  if (/(ramadhan|lebaran|hampers|mudik|parcel|kue)/.test(low)) {
+    const disp = headline.split(/\s+/).slice(0, 4).join(' ').toUpperCase().slice(0, 26);
+    return withMood({
+      id: `TREND_FEST_${idx}`,
+      category: 'VIRAL_UMKM',
+      category_label: 'Musiman & Hampers',
+      topic: headline.slice(0, 74),
+      source_headline: headline,
+      design_badge: 'LIVE TREND • KINFOLK HAMPERS',
+      design_title: disp,
+      design_sub: `Foto rotan & nastar alami: ${headline.slice(0, 62)} • Siap cetak & PO WA`,
+      design_cta: 'OPEN PO HAMPERS',
+      design_brand: '@HAMPERSKAZE.ID',
+      target_sku: 'PACK_RAMADHAN_2027',
+    }, 'hamper_festive');
+  }
+
+  if (sourceTag === 'viral' || /(seblak|kopi|matcha|kuliner|makanan|rasa|promo|tiktok|viral|umkm)/.test(low)) {
+    const disp = headline.split(/\s+/).slice(0, 4).join(' ').toUpperCase().slice(0, 26);
+    return withMood({
       id: `TREND_VIRAL_${idx}`,
       category: 'VIRAL_UMKM',
-      category_label: 'Tren Viral Indonesia',
-      topic: headline.slice(0, 72),
+      category_label: 'Kuliner & Viral ID',
+      topic: headline.slice(0, 74),
       source_headline: headline,
-      design_badge: 'LIVE TREND • KINFOLK EDITORIAL',
+      design_badge: 'LIVE TREND • KINFOLK SLOW-BAR',
       design_title: disp,
-      design_sub: `Konten cepat tanggap tren: ${headline.slice(0, 66)} • Layout bersih ala majalah, anti-AI`,
-      design_cta: 'EDIT TEMPLATE INI SEKARANG',
+      design_sub: `Konten cepat tanggap tren: ${headline.slice(0, 64)} • Foto natural editorial siap edit`,
+      design_cta: 'EDIT TEMPLATE INI',
       design_brand: '@BRANDKAMU.ID',
-      layout_mode: 'kinfolk_paper',
-      accent_hex: '#2F4F3E',
-      is_light: true,
       target_sku: 'PACK_UMKM_CAFE',
-      tiktok_hook: `Cara numpang tren "${headline.slice(0, 36)}" biar jualan naik tapi desain tetap berkelas.`,
-    };
+    }, 'matcha_culinary');
   }
   return null;
 }
@@ -255,22 +368,21 @@ module.exports = async function handler(req, res) {
   if (viralTitles.length) { sourcesOk.push('viral'); viralTitles.forEach((t) => signals.push({ s: 'viral', t })); }
 
   const drops = [];
-  const catCounts = {};
+  const seenMoods = new Set();
   signals.forEach((sig, i) => {
     if (drops.length >= 6) return;
     const d = classifyToDrop(sig.t, sig.s, i + 1);
     if (!d) return;
-    if ((catCounts[d.category] || 0) >= 2) return;
-    catCounts[d.category] = (catCounts[d.category] || 0) + 1;
+    if (seenMoods.has(d.mood_key)) return;
+    seenMoods.add(d.mood_key);
     drops.push(d);
   });
 
-  const existing = new Set(drops.map((d) => d.category));
   for (const fb of FALLBACK_DROPS) {
     if (drops.length >= 6) break;
-    if (!existing.has(fb.category)) {
+    if (!seenMoods.has(fb.mood_key)) {
       drops.push(fb);
-      existing.add(fb.category);
+      seenMoods.add(fb.mood_key);
     }
   }
 

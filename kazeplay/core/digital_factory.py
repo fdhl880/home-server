@@ -1506,6 +1506,32 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 if prod.get("category") == "WEBSITE_TEMPLATE":
                     for rel_path, content in build_agency_website_files(sku).items():
                         zf.writestr(rel_path, content)
+                if sku == "PACK_SULTAN_ALL_ACCESS":
+                    sultan_guide = (
+                        "============================================================\n"
+                        "KAZEPLAY SULTAN ALL-ACCESS PASS — AKTIVASI LINTAS DEVICE\n"
+                        "============================================================\n"
+                        "1. Simpan KODE ORDER LUNAS kamu (format: KP26xxxxxxxxxx).\n"
+                        "2. Di HP atau Laptop mana pun, buka https://kazeplay.vercel.app\n"
+                        "   lalu klik tombol 'Sultan Pass' di pojok kanan atas.\n"
+                        "3. Masukkan Kode Order kamu -> server otomatis memverifikasi\n"
+                        "   pembayaran QRIS dan langsung membuka SEMUA 37+ Template,\n"
+                        "   4 Layanan Pro, dan SEMUA Trend Drop Masa Depan TANPA WATERMARK!\n"
+                        "4. Di dalam ZIP ini juga sudah disertakan langsung SEMUA 4 Website\n"
+                        "   Full Source Code + semua Bonus CV ATS, Worksheet, Budget & RSVP!\n"
+                    )
+                    zf.writestr("00_CARA_AKTIVASI_SULTAN_PASS_SELAMANYA.txt", sultan_guide)
+                    for wsku, wdir in (
+                        ("PACK_WEB_UMKM_CAFE", "04_Website_UMKM_Cafe"),
+                        ("PACK_WEB_LINK_BIO", "04_Website_Link_In_Bio"),
+                        ("PACK_WEB_ESPORTS_HUB", "04_Website_Esports_Hub"),
+                        ("PACK_WEB_PORTFOLIO_EVENT", "04_Website_Portfolio_Undangan"),
+                    ):
+                        for rel_path, content in build_agency_website_files(wsku).items():
+                            zf.writestr(f"{wdir}/{rel_path}", content)
+                    for bsku in ("PACK_CV_ATS_PRO", "PACK_WORKSHEET_ANAK", "PACK_BUDGET_PLANNER", "PACK_UNDANGAN_NIKAH"):
+                        for b_name, b_content in build_niche_bonus_files(bsku, prod, theme).items():
+                            zf.writestr(f"05_Sultan_Bonus_{bsku}/{b_name}", b_content)
                 if preview_png and os.path.exists(preview_png):
                     zf.write(preview_png, arcname="06_Siap_Upload_IG_Feed_1080x1080.png")
                 if story_png and os.path.exists(story_png):

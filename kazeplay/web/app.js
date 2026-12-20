@@ -7,6 +7,8 @@ let CURRENT_STUDIO_SKU = null;
 let CURRENT_STUDIO_RATIO = 'feed';
 let CURRENT_STUDIO_ACCENT = '#D4AF37';
 let CURRENT_STUDIO_LOGO = '';
+let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
+let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let UNLOCKED_SKUS = new Set(JSON.parse(localStorage.getItem('kp_unlocked_skus') || '["PACK_FREE_STARTER"]'));
 UNLOCKED_SKUS.add('PACK_FREE_STARTER');
 const URL_REF = new URLSearchParams(window.location.search).get('ref');
@@ -256,6 +258,8 @@ function openStudioEditor(sku) {
   CURRENT_STUDIO_SKU = sku;
   CURRENT_STUDIO_RATIO = 'feed';
   CURRENT_STUDIO_LOGO = '';
+  CURRENT_STUDIO_CUSTOM_ARTWORK = '';
+  CURRENT_STUDIO_CUSTOM_LIGHT = null;
   const isWeb = prod.category === 'WEBSITE_TEMPLATE';
   const unlocked = Number(prod.price_idr) === 0 || UNLOCKED_SKUS.has(sku) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
 
@@ -393,8 +397,10 @@ function rerenderStudioCanvas() {
   const isUnlocked = Number(prod.price_idr) === 0 || UNLOCKED_SKUS.has(CURRENT_STUDIO_SKU) || UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
   const artIdx = Number(document.getElementById('edArtwork')?.value || 0);
   const artPick = (window.KazeStudio.ARTWORKS && window.KazeStudio.ARTWORKS[artIdx]) || null;
-  const chosenArtwork = artPick && artPick.src ? artPick.src : prod.artwork;
-  const chosenLight = artPick && artPick.light !== null ? Boolean(artPick.light) : Boolean(prod.light);
+  const chosenArtwork = (artPick && artPick.src) ? artPick.src : (CURRENT_STUDIO_CUSTOM_ARTWORK || prod.artwork);
+  const chosenLight = (artPick && artPick.light !== null)
+    ? Boolean(artPick.light)
+    : (CURRENT_STUDIO_CUSTOM_LIGHT !== null ? Boolean(CURRENT_STUDIO_CUSTOM_LIGHT) : Boolean(prod.light));
   window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
     sku: CURRENT_STUDIO_SKU,
     archetype: def.archetype || 'editorial_event',
@@ -864,6 +870,8 @@ function markCheckoutDeliveredUI(d) {
     UNLOCKED_SKUS.add(CHECKOUT_CTX.sku);
     if (CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS') {
       (BOOTSTRAP?.products || []).forEach((p) => UNLOCKED_SKUS.add(p.sku));
+      if (d.order_id) localStorage.setItem('kp_sultan_order_id', d.order_id);
+      updateSultanNavUI();
     }
     localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
     renderProducts();
@@ -874,15 +882,17 @@ function markCheckoutDeliveredUI(d) {
     }
   }
   const isProSvc = CHECKOUT_CTX.sku && CHECKOUT_CTX.sku.startsWith('SVC_');
+  const isSultanBuy = CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS';
   document.getElementById('ckStep2').innerHTML = `
     <div style="background:var(--emerald-soft);border:1.5px solid #34d399;border-radius:16px;padding:22px;text-align:center;">
       <div style="font-size:38px;margin-bottom:6px;">✅</div>
-      <h3 style="color:#065f46;margin-bottom:4px;">KASIR AUTO-LUNAS!</h3>
-      <p style="font-size:13px;color:#047857;margin-bottom:16px;">Order <code>${esc(d.order_id)}</code> terverifikasi — seluruh akses tanpa watermark telah terbuka!</p>
+      <h3 style="color:#065f46;margin-bottom:4px;">${isSultanBuy ? 'SULTAN ALL-ACCESS AKTIF SELAMANYA!' : 'KASIR AUTO-LUNAS!'}</h3>
+      <p style="font-size:13px;color:#047857;margin-bottom:14px;">Order <code>${esc(d.order_id)}</code> terverifikasi — seluruh akses tanpa watermark telah terbuka!</p>
+      ${isSultanBuy ? `<div style="background:#fff;border:1px solid #a7f3d0;border-radius:12px;padding:12px;margin-bottom:14px;text-align:left;font-size:12px;color:#065f46;"><strong>Simpan Kode Sultan Pass kamu (untuk login di HP / Laptop lain):</strong><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><code class="mono" style="font-size:15px;font-weight:800;">${esc(d.order_id)}</code><button type="button" class="copy-btn" onclick="copyText('${esc(d.order_id)}', this)">Salin Kode</button></div></div>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px;">
-        ${CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku && !isProSvc ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); openStudioEditor('${esc(CHECKOUT_CTX.sku)}');">✏️ Buka Editor HD Tanpa Watermark &amp; Export PDF/PNG/SVG</button>` : ''}
-        ${isProSvc ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); switchTab('layanan');">⚡ Kembali ke Layanan Pro &amp; Download Hasil</button>` : ''}
-        ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">⬇️ Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:800;color:#065f46;font-size:13.5px;">📢 Iklan kamu langsung di-broadcast ke seluruh jaringan media KazePlay!</div>' : '')}
+        ${CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku && !isProSvc ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); openStudioEditor('${esc(CHECKOUT_CTX.sku)}');">Buka Studio HD Tanpa Watermark &amp; Export</button>` : ''}
+        ${isProSvc ? `<button type="button" class="btn btn-brand btn-block" onclick="closeCheckout(); switchTab('layanan');">Kembali ke Layanan Pro &amp; Download Hasil</button>` : ''}
+        ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">⬇️ Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:800;color:#065f46;font-size:13.5px;">Iklan kamu langsung di-broadcast ke seluruh jaringan media KazePlay!</div>' : '')}
         <button type="button" class="btn btn-ghost btn-block" onclick="closeCheckout()">Tutup</button>
       </div>
     </div>`;
@@ -949,27 +959,92 @@ async function loadLiveTrends() {
   if (badge) badge.textContent = '● Offline Fallback';
 }
 
+function updateSultanNavUI() {
+  const btn = document.getElementById('sultanNavBtn');
+  if (!btn) return;
+  const isSultan = UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS');
+  if (isSultan) {
+    btn.textContent = '★ Sultan Aktif';
+    btn.style.background = '#ecfdf5';
+    btn.style.borderColor = '#10b981';
+    btn.style.color = '#059669';
+  }
+}
+
+function openSultanPassModal() {
+  const saved = localStorage.getItem('kp_sultan_order_id') || '';
+  const inp = document.getElementById('sultanOrderInput');
+  if (inp && saved && !inp.value) inp.value = saved;
+  const msg = document.getElementById('sultanVerifyMsg');
+  if (msg) msg.textContent = UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS') ? '✅ Sultan All-Access sudah aktif di perangkat ini!' : '';
+  document.getElementById('sultanModal').classList.add('open');
+}
+
+function closeSultanPassModal() {
+  document.getElementById('sultanModal').classList.remove('open');
+}
+
+async function verifySultanPass() {
+  const inp = document.getElementById('sultanOrderInput');
+  const msg = document.getElementById('sultanVerifyMsg');
+  const btn = document.getElementById('sultanVerifyBtn');
+  const oid = (inp?.value || '').trim().toUpperCase();
+  if (!oid || oid.length < 6) {
+    if (msg) { msg.style.color = 'var(--rose)'; msg.textContent = 'Masukkan Kode Order lunas yang valid (contoh: KP261221XXXXXX).'; }
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Memverifikasi ke server pembayaran...';
+  try {
+    const r = await fetch(`/api/checkout?action=sultan-pass&order_id=${encodeURIComponent(oid)}`);
+    const d = await r.json();
+    if (r.ok && d && (d.status === 'PAID' || d.status === 'DELIVERED')) {
+      if (d.is_sultan || d.unlocked_sku === 'PACK_SULTAN_ALL_ACCESS') {
+        UNLOCKED_SKUS.add('PACK_SULTAN_ALL_ACCESS');
+        (BOOTSTRAP?.products || []).forEach((p) => UNLOCKED_SKUS.add(p.sku));
+        localStorage.setItem('kp_sultan_order_id', oid);
+        localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
+        updateSultanNavUI();
+        renderProducts();
+        if (msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `✅ SULTAN PASS AKTIF (${oid})! Seluruh 37+ Template, 4 Website, 4 Layanan Pro & Trend Drop terbuka selamanya.`; }
+      } else if (d.unlocked_sku) {
+        UNLOCKED_SKUS.add(d.unlocked_sku);
+        localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
+        renderProducts();
+        if (msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `✅ Akses produk ${d.unlocked_sku} berhasil dipulihkan di perangkat ini!`; }
+      } else {
+        if (msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `✅ Order ${oid} terkonfirmasi LUNAS.`; }
+      }
+    } else {
+      if (msg) { msg.style.color = 'var(--rose)'; msg.textContent = (d && d.error) || 'Kode Order belum berstatus LUNAS atau tidak ditemukan.'; }
+    }
+  } catch (_) {
+    if (msg) { msg.style.color = 'var(--rose)'; msg.textContent = 'Gagal menghubungi server verifikasi. Coba lagi.'; }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verifikasi & Buka Akses di Perangkat Ini';
+  }
+}
+
 function renderLiveTrends() {
   const mount = document.getElementById('liveTrendsGrid');
   if (!mount || !LIVE_TRENDS.length) return;
-  const MODE_LABELS = {
-    a24_cinema: 'A24 Cinema',
-    apple_minimal: 'Apple Minimal',
-    kinfolk_paper: 'Kinfolk Paper',
-    vct_brutalist: 'VCT Brutalist',
-    linear_dark: 'Linear Dark',
-    swiss: 'Swiss Grid',
-  };
   mount.innerHTML = LIVE_TRENDS.slice(0, 4).map((t) => `
     <button type="button" class="trend-card" onclick="openTrendDropInStudio('${esc(t.id)}')">
-      <div>
-        <div class="trend-cat">${esc(t.category_label || 'TREN INDONESIA')}</div>
-        <div class="trend-title" style="margin-top:4px;">${esc((t.design_title || t.topic || '').replace(/\n/g, ' '))}</div>
-        <div class="trend-sub" style="margin-top:5px;">${esc((t.topic || '').slice(0, 74))}</div>
+      <div class="trend-thumb">
+        <img src="${esc(t.artwork_url || '/assets/trends/trend_indie_film_dusk.webp')}" alt="${esc(t.topic || '')}" loading="lazy" />
+        <span class="trend-mood-pill">${esc(t.theme_mood || '35mm Editorial')}</span>
       </div>
-      <div class="trend-foot">
-        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);">${esc(MODE_LABELS[t.layout_mode] || 'Editorial')}</span>
-        <span>Edit Langsung ↗</span>
+      <div class="trend-body">
+        <div>
+          <div class="trend-cat">${esc(t.category_label || 'TREN INDONESIA')}</div>
+          <div class="trend-title" style="margin-top:4px;">${esc((t.design_title || t.topic || '').replace(/\n/g, ' '))}</div>
+          <div class="trend-sub" style="margin-top:5px;">${esc((t.topic || '').slice(0, 72))}</div>
+        </div>
+        <div class="trend-foot">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);">Tema Otomatis</span>
+          <span>Edit di Studio ↗</span>
+        </div>
       </div>
     </button>
   `).join('');
@@ -980,8 +1055,14 @@ function openTrendDropInStudio(trendId) {
   if (!drop) return;
   openStudioEditor(drop.target_sku || 'PACK_NEWYEAR_2027');
   setTimeout(() => {
+    CURRENT_STUDIO_CUSTOM_ARTWORK = drop.artwork_url || '';
+    CURRENT_STUDIO_CUSTOM_LIGHT = typeof drop.is_light === 'boolean' ? drop.is_light : null;
     const laySel = document.getElementById('edLayoutMode');
     if (laySel && drop.layout_mode) laySel.value = drop.layout_mode;
+    const fSel = document.getElementById('edFont');
+    if (fSel && drop.font_style) fSel.value = drop.font_style;
+    const artSel = document.getElementById('edArtwork');
+    if (artSel) artSel.value = '0';
     const bEl = document.getElementById('edBadge'); if (bEl) bEl.value = drop.design_badge || 'LIVE TREND DROP';
     const tEl = document.getElementById('edTitle'); if (tEl) tEl.value = drop.design_title || drop.topic;
     const sEl = document.getElementById('edSub'); if (sEl) sEl.value = drop.design_sub || '';
@@ -992,6 +1073,7 @@ function openTrendDropInStudio(trendId) {
   }, 60);
 }
 
+updateSultanNavUI();
 generateNicks();
 loadBootstrap();
 loadLiveTrends();

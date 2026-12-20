@@ -180,10 +180,11 @@ module.exports = async (req, res) => {
   const action = String((req.query && req.query.action) || '').toLowerCase();
   const host = `https://${req.headers.host || 'kazeplay.vercel.app'}`;
 
-  // --- GET: Order Status Check (Termux + Live QiosPay API Verification!) ---
+  // --- GET: Order Status Check & Cross-Device Sultan Pass Restore (Termux + Live QiosPay API!) ---
   if (req.method === 'GET') {
     const oid = String((req.query && req.query.order_id) || '').trim().toUpperCase();
     if (!oid) return res.status(400).json({ ok: false, error: 'order_id wajib diisi' });
+    const isRestore = action === 'restore' || action === 'sultan-pass';
     let termuxData = null;
     if (backend) {
       try {
@@ -193,7 +194,9 @@ module.exports = async (req, res) => {
           d.download_url = `${backend}${d.download_url}`;
         }
         if (r.ok && d && (d.status === 'PAID' || d.status === 'DELIVERED')) {
-          return res.status(200).json(d);
+          const skuUp = String(d.sku_or_pkg || d.sku || '').toUpperCase();
+          const isSultan = skuUp === 'PACK_SULTAN_ALL_ACCESS' || Number(d.amount_idr || 0) >= 80000;
+          return res.status(200).json({ ...d, is_sultan: isSultan, unlocked_sku: skuUp || (isSultan ? 'PACK_SULTAN_ALL_ACCESS' : '') });
         }
         if (r.ok) termuxData = d;
       } catch (_) {}
@@ -211,6 +214,9 @@ module.exports = async (req, res) => {
           if (qd) {
             const st = String(qd.status || '').toLowerCase();
             if (st === 'paid') {
+              const metaSku = String((qd.metadata && qd.metadata.sku) || (termuxData && termuxData.sku_or_pkg) || '').toUpperCase();
+              const paidAmt = Number(qd.total_amount || qd.amount || (termuxData && termuxData.amount_idr) || 0);
+              const isSultan = metaSku === 'PACK_SULTAN_ALL_ACCESS' || /SULTAN|ALL-ACCESS/i.test(String(qd.keterangan || '')) || paidAmt >= 80000;
               return res.status(200).json({
                 ...(termuxData || {}),
                 ok: true,
@@ -218,7 +224,10 @@ module.exports = async (req, res) => {
                 status: 'PAID',
                 provider: 'QIOSPAY',
                 paid_by: qd.paid_by || '',
-                amount_idr: Number(qd.total_amount || qd.amount || (termuxData && termuxData.amount_idr) || 0),
+                amount_idr: paidAmt,
+                sku_or_pkg: metaSku || (isSultan ? 'PACK_SULTAN_ALL_ACCESS' : ''),
+                unlocked_sku: metaSku || (isSultan ? 'PACK_SULTAN_ALL_ACCESS' : ''),
+                is_sultan: isSultan,
               });
             }
             if (st === 'expired' || st === 'cancelled') {
@@ -233,6 +242,9 @@ module.exports = async (req, res) => {
           }
         }
       } catch (_) {}
+    }
+    if (isRestore) {
+      return res.status(404).json({ ok: false, error: 'Kode Order tidak ditemukan atau belum berstatus LUNAS di server pembayaran.' });
     }
     if (termuxData) return res.status(200).json(termuxData);
     return res.status(200).json({

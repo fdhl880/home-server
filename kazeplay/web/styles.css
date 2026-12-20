@@ -85,11 +85,16 @@ body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans
 .trends-kicker { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 3px; }
 .trends-head h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.03em; }
 .trends-status { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--emerald); font-weight: 700; background: var(--emerald-soft); padding: 4px 10px; border-radius: 99px; }
-.trends-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-.trend-card { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: border-color .15s, transform .15s; text-align: left; }
-.trend-card:hover { border-color: var(--ink); transform: translateY(-2px); background: var(--surface); }
+.trends-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.trend-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; transition: border-color .15s, transform .15s, box-shadow .15s; text-align: left; }
+.trend-card:hover { border-color: var(--ink); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.trend-thumb { position: relative; aspect-ratio: 16 / 10; width: 100%; overflow: hidden; background: #0a0a0b; }
+.trend-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease; }
+.trend-card:hover .trend-thumb img { transform: scale(1.04); }
+.trend-mood-pill { position: absolute; left: 10px; top: 10px; background: rgba(10, 10, 11, 0.78); backdrop-filter: blur(6px); color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; padding: 3px 8px; border-radius: 99px; letter-spacing: 0.04em; }
+.trend-body { padding: 12px 14px 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; flex: 1; }
 .trend-cat { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.trend-title { font-size: 14.5px; font-weight: 800; color: var(--ink); line-height: 1.28; letter-spacing: -0.02em; }
+.trend-title { font-size: 14.5px; font-weight: 800; color: var(--ink); line-height: 1.25; letter-spacing: -0.02em; }
 .trend-sub { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 .trend-foot { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--ink); padding-top: 8px; border-top: 1px solid var(--line); }
 

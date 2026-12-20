@@ -35,7 +35,10 @@
           <button type="button" class="nav-tab" data-tab="tools">Tools Gaming</button>
           <button type="button" class="nav-tab" data-tab="radar">Radar Game</button>
         </div>
-        <button type="button" class="nav-cta" onclick="scrollToCatalog()">Buka Studio ↗</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="sultanNavBtn" class="btn btn-ghost" style="padding:8px 13px;font-size:12.5px;border-radius:999px;" onclick="openSultanPassModal()">Sultan Pass</button>
+          <button type="button" class="nav-cta" onclick="scrollToCatalog()">Buka Studio ↗</button>
+        </div>
       </nav>
     </div>
   </div>
@@ -538,6 +541,38 @@ Fajar Ramadhan</textarea></div>
         </div>
 
         <div id="ckStep2" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SULTAN ALL-ACCESS PASS & CROSS-DEVICE RESTORE MODAL -->
+  <div id="sultanModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <div style="font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.08em;">KAZEPLAY SULTAN ALL-ACCESS</div>
+          <h3 style="font-size:17px;">Aktivasi &amp; Pulihkan Akses Lintas Device</h3>
+        </div>
+        <button type="button" class="modal-close" onclick="closeSultanPassModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;font-size:12.5px;line-height:1.6;">
+          <strong style="display:block;margin-bottom:6px;color:var(--ink);">Apa itu Sultan All-Access (Rp 99.000 Sekali Bayar)?</strong>
+          • <strong>Buka SEMUA 37+ Template Studio</strong> &amp; <strong>4 Website Live</strong> tanpa watermark selamanya.<br>
+          • <strong>Buka SEMUA 4 Layanan Pro</strong> (E-Sertifikat Massal, Undangan Web /u, AI Kalender 30 Hari, Bingkai Shopee).<br>
+          • <strong>Akses Otomatis Semua Trend Drop Baru</strong> setiap hari tanpa bayar ulang.<br>
+          • <strong>Berlaku di HP &amp; Laptop mana pun</strong> cukup masukkan Kode Order Lunas di bawah.
+        </div>
+        <div class="field">
+          <label for="sultanOrderInput">Sudah Bayar? Masukkan Kode Order Lunas (contoh: KP261221XXXXXX)</label>
+          <input id="sultanOrderInput" class="input mono" placeholder="KP26..." style="text-transform:uppercase;" />
+        </div>
+        <button type="button" id="sultanVerifyBtn" class="btn btn-primary btn-block" onclick="verifySultanPass()">Verifikasi &amp; Buka Akses di Perangkat Ini</button>
+        <div id="sultanVerifyMsg" style="font-size:12.5px;font-weight:700;margin-top:10px;"></div>
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:12px;color:var(--muted);">Belum punya Sultan Pass?</span>
+          <button type="button" class="btn btn-emerald" style="padding:8px 14px;font-size:12.5px;" onclick="closeSultanPassModal(); openProductCheckout('PACK_SULTAN_ALL_ACCESS');">Ambil Sultan Pass (Rp 99rb) ↗</button>
+        </div>
       </div>
     </div>
   </div>
