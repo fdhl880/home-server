@@ -14,15 +14,23 @@ echo "============================================================"
 echo "  KAZEPLAY AUTO-HUB 24/7 — TERMUX / LINUX LAUNCHER"
 echo "============================================================"
 
-# 1. Auto-isi .env dari Vercel Encrypted Vault (ZERO nano .env!)
-if ! grep -qE "^STATIC_QRIS_PAYLOAD=000201" "$APP_DIR/.env" 2>/dev/null || [ "${FORCE_SYNC:-0}" = "1" ]; then
-  python3 "$APP_DIR/auto_env.py" ${FORCE_SYNC:+--force} || true
+# 1. Pastikan dependensi terpasang (di Termux pakai prebuilt `pkg install python-pillow` biar 0 compile!)
+if ! python3 -c "import PIL" >/dev/null 2>&1; then
+  if command -v pkg >/dev/null 2>&1; then
+    echo "[*] Memasang python-pillow prebuilt Termux..."
+    pkg install -y python-pillow || true
+  else
+    pip install --quiet pillow || true
+  fi
+fi
+if ! python3 -c "import flask, requests, qrcode" >/dev/null 2>&1; then
+  echo "[*] Memasang paket Python murni (flask, requests, qrcode)..."
+  pip install --quiet flask requests qrcode || pip install --quiet flask requests
 fi
 
-# 2. Pastikan dependensi ringan (flask, requests, pillow, qrcode) terpasang
-if ! python3 -c "import flask, requests, PIL" >/dev/null 2>&1; then
-  echo "[*] Memasang paket Python KazePlay (flask, requests, pillow, qrcode)..."
-  pip install --quiet -r requirements.txt || pip install --quiet flask requests pillow
+# 2. Auto-isi .env dari Vercel Encrypted Vault (ZERO nano .env!)
+if ! grep -qE "^STATIC_QRIS_PAYLOAD=000201" "$APP_DIR/.env" 2>/dev/null || [ "${FORCE_SYNC:-0}" = "1" ]; then
+  python3 "$APP_DIR/auto_env.py" ${FORCE_SYNC:+--force} || true
 fi
 
 # 3. Hentikan instance KazePlay lama (jika sedang jalan) supaya tidak bentrok port 8090
