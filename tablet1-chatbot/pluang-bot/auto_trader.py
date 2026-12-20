@@ -1221,6 +1221,7 @@ def _sweep_stale_orders_on_flat(bn_client, open_pos: list, max_age_sec: float = 
         for p in (open_pos or [])
         if isinstance(p, dict) and p.get("status") == "OPEN"
     }
+    open_pairs |= _get_resmom_live_symbols_safe()
     cancelled = []
     try:
         orders = bn_client.get_open_orders()
@@ -1310,9 +1311,19 @@ def _safe_get_positions(bn_client) -> tuple:
     return None, None
 
 
+def _get_resmom_live_symbols_safe() -> set:
+    """Return active LIVE symbols owned by Engine #2 (0-Beta 96H ResMom) so Engine #1 never collides with them."""
+    try:
+        from strategies.residual_momentum_engine import get_resmom_live_symbols
+        return get_resmom_live_symbols(os.path.join(RESULTS_DIR, "resmom_state.json"))
+    except Exception:
+        return set()
+
+
 def _get_effective_open_positions(local_positions: list, bn_client) -> tuple:
     """
     Merge live exchange open positions with local OPEN positions (C-12).
+    Excludes Engine #2 (0-Beta 96H ResMom) live legs so Engine #1's 6-slot CTA cap stays isolated.
     Returns `(effective_open_list, live_active_or_None, err_or_None)`.
     """
     local_open = [p for p in (local_positions or []) if isinstance(p, dict) and p.get("status") == "OPEN"]
@@ -1322,6 +1333,7 @@ def _get_effective_open_positions(local_positions: list, bn_client) -> tuple:
     if live_raw is None:
         return local_open, None, None
 
+    resmom_live_syms = _get_resmom_live_symbols_safe()
     merged_by_pair = {}
     live_active = []
     for lp in live_raw:
@@ -1332,6 +1344,8 @@ def _get_effective_open_positions(local_positions: list, bn_client) -> tuple:
         if amt <= 0:
             continue
         sym = str(lp.get("symbol") or "").upper()
+        if sym and sym in resmom_live_syms:
+            continue
         direction = str(lp.get("direction") or ("LONG" if raw_signed >= 0 else "SHORT")).upper()
         side = _norm_pos_side(lp)
         entry = {
@@ -4294,7 +4308,10 @@ def _monitor_and_update_positions_impl():
                     if sym_l:
                         bn_live_map[(sym_l, side_l)] = lp
                 # Auto-import untracked live Binance positions (keyed by symbol + positionSide for Hedge-mode safety)
+                _resmom_syms_mon = _get_resmom_live_symbols_safe()
                 for (sym_l, side_l), lp in bn_live_map.items():
+                    if sym_l in _resmom_syms_mon:
+                        continue
                     already_tracked = any(
                         p.get("status") == "OPEN"
                         and (p.get("binance_pair") or p.get("symbol", "").replace("-USD", "USDT")).upper() == sym_l
@@ -5936,10 +5953,13 @@ def _check_wallet_and_position_guard_impl():
                         else:
                             valid_open_pos.append(p)
 
+                _resmom_syms_grd = _get_resmom_live_symbols_safe()
                 for lp in live_pos:
                     amt = abs(float(lp.get("position_amount", lp.get("positionAmt", 0))))
                     if amt > 0:
                         pair_sym = str(lp.get("symbol") or "").upper()
+                        if pair_sym in _resmom_syms_grd:
+                            continue
                         lp_side = _norm_pos_side(lp)
                         already_in = any(
                             (p.get("binance_pair") or p.get("symbol", "").replace("-USD", "USDT")).upper() == pair_sym
@@ -7332,7 +7352,7 @@ def run_full_scan_cycle():
         _open_pairs_loop = {
             str(p.get("binance_pair") or p.get("symbol", "").replace("-USD", "USDT")).upper()
             for p in eff_open_loop
-        }
+        } | _get_resmom_live_symbols_safe()
         if str(pair_disp).upper() in _open_pairs_loop:
             continue
         _pre_dir_item = str(item.get("_quant_direction") or "").upper()
@@ -7962,6 +7982,80 @@ def _run_periodic_shadow_promotion(min_interval_sec: float = 3600.0) -> None:
         logger.debug("Periodic shadow promotion check skipped: %s", sp_exc)
 
 
+_LAST_RESMOM_CHECK_TS = 0.0
+
+
+def _run_periodic_residual_momentum(
+    guard: "dict | None" = None,
+    bn_client=None,
+    min_check_sec: float = 900.0,
+    force: bool = False,
+) -> "dict | None":
+    """
+    Engine #2 Scheduler (0-Beta 96H Residual Cross-Sectional Momentum, 7Y SR=+1.48 Maker / Combined +2.09).
+    Throttled check every 15m; executes strictly 1x per 24h UTC rebalance:
+      - Shadow Paper ($100 virtual) automatically when live equity < $60 (Rp 1jt) or panic/breaker active.
+      - Live Binance Maker-First GTX + 15% emergency SL automatically once live equity >= $60 (Rp 1jt).
+    """
+    global _LAST_RESMOM_CHECK_TS
+    now = time.time()
+    if (not force) and (now - _LAST_RESMOM_CHECK_TS < min_check_sec):
+        return None
+    _LAST_RESMOM_CHECK_TS = now
+    try:
+        cfg = _get_config()
+        rm_cfg = cfg.get("residual_momentum_engine") if isinstance(cfg.get("residual_momentum_engine"), dict) else {}
+        if not bool(rm_cfg.get("enabled", False)):
+            return None
+        from strategies.residual_momentum_engine import ResidualMomentumManager
+
+        state_p = os.path.join(RESULTS_DIR, "resmom_state.json")
+        mgr = ResidualMomentumManager(config=cfg, state_path=state_p, persist=True)
+        if (not force) and (not mgr.is_rebalance_due(now)):
+            return None
+
+        # Gather Engine #1 active CTA pairs so Engine #2 never collides on the same symbol
+        cta_open = [
+            str(p.get("binance_pair") or p.get("symbol", "").replace("-USD", "USDT")).upper()
+            for p in _load_positions_safe(strict=False)
+            if isinstance(p, dict) and str(p.get("status", "")).upper() == "OPEN"
+        ]
+        live_eq = float((guard or {}).get("live_equity", 0.0) or 0.0)
+        work_eq = float((guard or {}).get("working_usdt", live_eq) or 0.0)
+        panic_file = os.path.join(RESULTS_DIR, "panic_lock.json")
+        p_data = read_json_safe(panic_file, default=None, strict_on_corrupt=False, expected_type=dict)
+        panic_on = bool(isinstance(p_data, dict) and p_data.get("locked", False))
+        brk_on = False
+        try:
+            brk_on = bool(load_hard_risk_engine(cfg).is_circuit_breaker_active(now))
+        except Exception:
+            brk_on = False
+
+        res = mgr.run_rebalance_cycle(
+            live_equity_usdt=live_eq,
+            working_equity_usdt=work_eq,
+            exclude_symbols=cta_open,
+            bn_client=bn_client or get_binance_client(),
+            auto_execute_live=bool(cfg.get("auto_execute_on_binance", cfg.get("auto_execute", True))),
+            panic_or_breaker_active=(panic_on or brk_on),
+            force=force,
+            now_ts=now,
+            notify_fn=send_telegram,
+        )
+        if isinstance(res, dict) and res.get("ran"):
+            sh_r = res.get("shadow") or {}
+            print(
+                f"[ENGINE #2 RESMOM] ✅ Rebalance #{res.get('rebalance_count')} [{res.get('mode')}] | "
+                f"L={len((res.get('target') or {}).get('longs') or [])} S={len((res.get('target') or {}).get('shorts') or [])} | "
+                f"Shadow=${sh_r.get('new_equity_usdt', 100.0):.2f} ({sh_r.get('period_ret_pct', 0.0):+.2f}%)",
+                flush=True,
+            )
+        return res
+    except Exception as rm_exc:
+        logger.warning("Engine #2 Residual Momentum rebalance skipped: %s", rm_exc)
+        return None
+
+
 def start_loop():
     """
     Main loop with two-tier scanning:
@@ -8123,6 +8217,9 @@ def start_loop():
 
                 # Hourly Shadow Strategy Graduation check (promotes eligible degraded strategies back to LIVE)
                 _run_periodic_shadow_promotion(min_interval_sec=3600.0)
+
+                # Engine #2 (0-Beta 96H Residual Cross-Sectional Momentum): 24H rebalance (Shadow <$60 -> Live >=$60)
+                _run_periodic_residual_momentum(guard=guard, bn_client=bn_client, min_check_sec=900.0)
 
                 # Feature #6b: Open-Position Latency / WS+REST Staleness Watchdog (>60s blackout while 20x open)
                 if guard.get("open_positions"):

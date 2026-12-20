@@ -1414,6 +1414,13 @@ def handle_panic_command(chat_id):
         except Exception as exc:
             logger.error("Failed updating POSITIONS_FILE during /panic: %s", exc)
 
+    # Also clear tracked Engine #2 (0-Beta 96H Residual Momentum) live positions on /panic flatten
+    try:
+        from strategies.residual_momentum_engine import clear_resmom_live_positions
+        clear_resmom_live_positions(os.path.join(RESULTS_DIR, "resmom_state.json"), reason="Manual /panic command")
+    except Exception as _rm_p_exc:
+        logger.debug("Engine #2 resmom_state clear during /panic skipped: %s", _rm_p_exc)
+
     # Write panic_lock.json atomically via state_io
     panic_path = os.path.join(RESULTS_DIR, "panic_lock.json")
     panic_payload = {

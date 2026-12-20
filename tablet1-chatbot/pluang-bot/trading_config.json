@@ -87,6 +87,20 @@
     "min_sweep_usdt": 2.0,
     "min_remaining_futures_usdt": 600.0
   },
+  "residual_momentum_engine": {
+    "enabled": true,
+    "allow_live": true,
+    "min_live_equity_usdt": 60.0,
+    "shadow_virtual_equity_usdt": 100.0,
+    "allocation_fraction": 0.35,
+    "leverage": 3,
+    "emergency_sl_pct": 15.0,
+    "k_per_side": 5,
+    "exit_rank_buffer": 12,
+    "rebalance_interval_hours": 24.0,
+    "universe_limit": 35,
+    "min_volume_24h_usd": 20000000
+  },
   "auto_gear_system": {
     "enabled": true,
     "downshift_hysteresis_pct": 0.10,
@@ -191,6 +205,6 @@
   "auto_execute_on_binance": true,
   "enforce_backtest_gate": false,
   "trading_mode": "AI_QUANT_SOVEREIGN_V3",
-  "updated_at": "2026-12-20 14:15:00 WIB",
-  "note": "Pyrofuel v6.0 — 7-Year (2020-2026 / 1.94M Bars) Fastest Institutional 4-Pod 4H+6H 6-Slot Barbell CTA Edition: QUANT_H4_OFI_BREAKOUT + QUANT_H4_SQUEEZE_BREAKOUT + QUANT_H4_BTC_REGIME_CTA30 + QUANT_H6_BTC_REGIME_CTA20 (2,274 trades / 27.1 per mo, PF 1.32, +403R, t=+4.78, SR 1.62, 7/7 Years Profitable, U20 PF 1.25) + Taleb Barbell Auto-Ratchet (7x Isolated ZERO-Liq liq_ratio>=2.14x, 10% <$60 -> 5% @$60 -> 3% @$200, 6-Slot 3L+3S, TP2 4.0R, 240h/360h barriers) + Automatic Shadow Trading on $0/Low Balance."
+  "updated_at": "2026-12-20 14:40:00 WIB",
+  "note": "Pyrofuel v7.0 — 7-Year (2020-2026 / 1.94M Bars) Dual-Engine Hedge-Fund Architecture (Combined 7Y SR=+2.09 Maker / +1.93 Taker, corr=+0.11): Engine #1 = 4-Pod 4H+6H 6-Slot Institutional CTA (OFI/SQZ/4H30/6H20, t=+4.78, SR 1.62, 7/7 Years Profitable, Taleb Barbell 7x Isolated 10%->$60:5%->$200:3%) + Engine #2 = 0-Beta 96H Residual Cross-Sectional Momentum (5L+5S dollar-neutral rank-buffered 24H rebalance, SR 1.48 Maker, Auto-Shadow $100 below $60 -> Auto-Live 3x Isolated >= $60 with 35% cap & 15% emergency SL)."
 }

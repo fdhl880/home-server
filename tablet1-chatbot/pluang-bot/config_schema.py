@@ -106,6 +106,20 @@ DEFAULT_TRADING_CONFIG: Dict[str, Any] = {
         "enabled": True,
         "downshift_hysteresis_pct": 0.10,
     },
+    "residual_momentum_engine": {
+        "enabled": True,
+        "allow_live": True,
+        "min_live_equity_usdt": 60.0,
+        "shadow_virtual_equity_usdt": 100.0,
+        "allocation_fraction": 0.35,
+        "leverage": 3,
+        "emergency_sl_pct": 15.0,
+        "k_per_side": 5,
+        "exit_rank_buffer": 12,
+        "rebalance_interval_hours": 24.0,
+        "universe_limit": 35,
+        "min_volume_24h_usd": 20000000.0,
+    },
     "max_concurrent_positions": 2,
     "max_same_direction_positions": 1,
     "max_daily_trades": 12,
@@ -245,7 +259,7 @@ def validate_trading_config(
 
     merged = copy.deepcopy(DEFAULT_TRADING_CONFIG)
     for key, value in normalized_raw.items():
-        if key in ("sniper_75_mode", "profit_vault", "macro_event_blackout"):
+        if key in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "residual_momentum_engine"):
             if not isinstance(value, dict):
                 raise ConfigValidationError(f"'{key}' must be an object, got {type(value).__name__}")
             merged[key].update(value)
@@ -505,6 +519,41 @@ def validate_trading_config(
             pv["min_remaining_futures_usdt"], "profit_vault.min_remaining_futures_usdt", min_val=0.0, max_val=1000000.0
         )
 
+    # Nested: residual_momentum_engine (Engine #2 — 0-Beta 96H Residual Cross-Sectional Momentum)
+    rm = merged["residual_momentum_engine"]
+    rm["enabled"] = _check_bool(rm.get("enabled", True), "residual_momentum_engine.enabled")
+    rm["allow_live"] = _check_bool(rm.get("allow_live", True), "residual_momentum_engine.allow_live")
+    rm["min_live_equity_usdt"] = _check_number(
+        rm.get("min_live_equity_usdt", 60.0), "residual_momentum_engine.min_live_equity_usdt", min_val=10.0, max_val=100000.0
+    )
+    rm["shadow_virtual_equity_usdt"] = _check_number(
+        rm.get("shadow_virtual_equity_usdt", 100.0), "residual_momentum_engine.shadow_virtual_equity_usdt", min_val=10.0, max_val=1000000.0
+    )
+    rm["allocation_fraction"] = _check_number(
+        rm.get("allocation_fraction", 0.35), "residual_momentum_engine.allocation_fraction", min_val=0.05, max_val=0.50
+    )
+    rm["leverage"] = _check_number(
+        rm.get("leverage", 3), "residual_momentum_engine.leverage", min_val=1, max_val=5, integer_only=True
+    )
+    rm["emergency_sl_pct"] = _check_number(
+        rm.get("emergency_sl_pct", 15.0), "residual_momentum_engine.emergency_sl_pct", min_val=5.0, max_val=25.0
+    )
+    rm["k_per_side"] = _check_number(
+        rm.get("k_per_side", 5), "residual_momentum_engine.k_per_side", min_val=2, max_val=10, integer_only=True
+    )
+    rm["exit_rank_buffer"] = _check_number(
+        rm.get("exit_rank_buffer", 12), "residual_momentum_engine.exit_rank_buffer", min_val=4, max_val=25, integer_only=True
+    )
+    rm["rebalance_interval_hours"] = _check_number(
+        rm.get("rebalance_interval_hours", 24.0), "residual_momentum_engine.rebalance_interval_hours", min_val=1.0, max_val=168.0
+    )
+    rm["universe_limit"] = _check_number(
+        rm.get("universe_limit", 35), "residual_momentum_engine.universe_limit", min_val=15, max_val=80, integer_only=True
+    )
+    rm["min_volume_24h_usd"] = _check_number(
+        rm.get("min_volume_24h_usd", 20000000.0), "residual_momentum_engine.min_volume_24h_usd", min_val=1000000.0, max_val=1000000000.0
+    )
+
     return merged
 
 
@@ -636,7 +685,7 @@ def save_validated_trading_config(
         current = load_trading_config(target)
         merged = copy.deepcopy(current)
         for k, v in updates.items():
-            if k in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "auto_gear_system") and isinstance(v, dict) and isinstance(merged.get(k), dict):
+            if k in ("sniper_75_mode", "profit_vault", "macro_event_blackout", "auto_gear_system", "residual_momentum_engine") and isinstance(v, dict) and isinstance(merged.get(k), dict):
                 merged[k].update(v)
             else:
                 merged[k] = v
