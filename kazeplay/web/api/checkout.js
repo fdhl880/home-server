@@ -168,7 +168,11 @@ module.exports = async (req, res) => {
     : 'QRIS';
   const methodMeta = PAYMENT_METHODS[methodKey];
 
-  // Priority 1: Proxy to live Termux backend if configured
+  // Priority 1: Proxy to live Termux backend so order is saved in SQLite for automatic Webhook fulfillment!
+  const forceSaweriaUser =
+    String(process.env.PAYMENT_PROVIDER || '').toUpperCase() === 'SAWERIA'
+      ? (process.env.SAWERIA_USERNAME || '').trim().replace(/^@/, '')
+      : '';
   if (backend) {
     const endpoint = kind === 'ad' ? '/api/orders/ad' : '/api/orders/product';
     try {
@@ -180,6 +184,22 @@ module.exports = async (req, res) => {
       });
       const data = await r.json();
       if (r.ok || r.status === 400 || r.status === 404 || r.status === 429) {
+        // Strictly enforce Saweria-only response (NEVER leak personal BNI bank or broken local /media/qris PNGs!)
+        if (r.ok && data && data.ok && forceSaweriaUser) {
+          const sUrl = `https://saweria.co/${encodeURIComponent(forceSaweriaUser)}`;
+          data.provider = 'SAWERIA';
+          data.saweria_url = sUrl;
+          data.payment_url = sUrl;
+          data.unique_code = 0;
+          data.payment_method = methodKey;
+          data.payment_method_label = methodMeta.label;
+          data.qr_string = sUrl;
+          data.qr_image_url = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(sUrl)}`;
+          data.bank_name = '';
+          data.bank_account = '';
+          data.bank_holder = '';
+          data.va_number = '';
+        }
         return res.status(r.status).json(data);
       }
     } catch (_) {}

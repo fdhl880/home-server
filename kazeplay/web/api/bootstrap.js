@@ -6,12 +6,17 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=60');
 
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
+  const forceSaweria = String(process.env.PAYMENT_PROVIDER || '').toUpperCase() === 'SAWERIA' && Boolean((process.env.SAWERIA_USERNAME || '').trim());
   if (backend) {
     try {
       const r = await fetch(`${backend}/api/bootstrap`, { signal: AbortSignal.timeout(5000) });
       if (r.ok) {
         const data = await r.json();
         data.cloud_proxy = true;
+        if (forceSaweria) {
+          data.payment_provider = 'SAWERIA';
+          data.bank_settlement = { bank: '', configured: false };
+        }
         return res.status(200).json(data);
       }
     } catch (_) {}

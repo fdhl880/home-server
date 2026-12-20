@@ -594,8 +594,9 @@ const SAWERIA_PAYMENT_GROUPS = [
 ];
 
 function renderPaymentMethods() {
-  const isSaweria = String(BOOTSTRAP?.payment_provider || '').toUpperCase() === 'SAWERIA';
-  const groups = isSaweria ? SAWERIA_PAYMENT_GROUPS : PAYMENT_GROUPS;
+  const prov = String(BOOTSTRAP?.payment_provider || 'SAWERIA').toUpperCase();
+  const useFullGateway = prov === 'TRIPAY' || prov === 'MAYAR';
+  const groups = useFullGateway ? PAYMENT_GROUPS : SAWERIA_PAYMENT_GROUPS;
   const validCodes = groups.flatMap((g) => g.items.map((i) => i.code));
   if (!validCodes.includes(SELECTED_PM)) SELECTED_PM = 'QRIS';
   document.getElementById('paymentMethodsMount').innerHTML = groups.map((grp) => `
@@ -656,7 +657,8 @@ function renderBrokerInvoice(inv, buyerContact) {
   document.getElementById('ckStep1').style.display = 'none';
   const step2 = document.getElementById('ckStep2'); step2.style.display = 'block';
   const isSaweria = inv.provider === 'SAWERIA' || Boolean(inv.saweria_url);
-  const hasQR = Boolean(inv.qr_image_url), hasVA = Boolean(inv.va_number), hasBank = Boolean(inv.bank_account);
+  const hasQR = Boolean(inv.qr_image_url) && !String(inv.qr_image_url).includes('/media/qris_');
+  const hasVA = Boolean(inv.va_number);
   const hasGateway = Boolean(inv.payment_url && (inv.provider === 'TRIPAY' || inv.provider === 'MAYAR'));
 
   if (isSaweria) {
@@ -722,9 +724,8 @@ function renderBrokerInvoice(inv, buyerContact) {
           <button type="button" class="copy-btn" onclick="copyText('${inv.amount_idr}', this)">Salin</button>
         </div>
 
-        ${hasQR ? `<div style="text-align:center;margin:13px 0;background:#fff;border-radius:14px;padding:14px;color:#0f172a;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Scan QRIS Dinamis — DANA • GoPay • OVO • ShopeePay • Semua Bank</div><img src="${esc(inv.qr_image_url)}" alt="QRIS Dinamis" style="width:215px;height:215px;border-radius:10px;border:1px solid #e2e8f0;" /></div>` : ''}
+        ${hasQR ? `<div style="text-align:center;margin:13px 0;background:#fff;border-radius:14px;padding:14px;color:#0f172a;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Scan QRIS — DANA • GoPay • OVO • LinkAja • Semua Bank</div><img src="${esc(inv.qr_image_url)}" alt="QRIS" style="width:215px;height:215px;border-radius:10px;border:1px solid #e2e8f0;" /></div>` : ''}
         ${hasVA ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Nomor Virtual Account / Kode Bayar</div><div class="mono" style="font-size:17px;font-weight:800;">${esc(inv.va_number)}</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.va_number)}', this)">Salin</button></div>` : ''}
-        ${hasBank ? `<div class="copy-row"><div><div style="font-size:11px;color:#94a3b8;">Rekening ${esc(inv.bank_name)} a.n. <strong style="color:#fff;">${esc(inv.bank_holder)}</strong></div><div class="mono" style="font-size:18px;font-weight:800;">${esc(inv.bank_account)}</div></div><button type="button" class="copy-btn" onclick="copyText('${esc(inv.bank_account)}', this)">Salin</button></div>` : ''}
 
         <div style="margin-top:11px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">
           🔄 <strong>Auto-Deteksi Aktif (tiap 3 detik):</strong> Begitu dana <strong>${rp(inv.amount_idr)}</strong> masuk, halaman ini otomatis berubah jadi <strong>LUNAS</strong> tanpa perlu refresh!
