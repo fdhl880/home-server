@@ -59,15 +59,15 @@ def _make_slides(
 SKU_RICH_SPECS: Dict[str, Dict[str, Any]] = {
     "PACK_SULTAN_ALL_ACCESS": {
         "bg": "#0B0B0C", "surface": "#151518", "ink": "#F7F5F0", "muted": "#9E9B95", "accent": "#D4B886",
-        "tag": "KAZE PRO PASS · 30 HARI PENUH",
-        "title": "KAZE PRO PASS 30 HARI",
+        "tag": "KazePlay Pro Pass · 30 HARI PENUH",
+        "title": "KazePlay Pro Pass 30 HARI",
         "sub": "Akses penuh 37+ Koleksi Editorial 35mm, 4 Website Live, 4 Otomatisasi Pro & Drop Tren Harian selama 30 hari",
         "meta": "RP 49.000 / 30 HARI · LINTAS HP & LAPTOP · TANPA AUTO-DEBIT",
         "cta": "AKTIFKAN PRO PASS · Rp 49.000",
         "layout": "bento",
         "cards": [("37+ Koleksi 35mm", "17 Event Nasional, Menu Kedai Tokyo, Undangan Kinfolk, Skincare & CV ATS."), ("4 Otomatisasi Pro", "E-Sertifikat Massal, Undangan Web /u, AI Kalender 30 Hari & Bingkai Shopee."), ("4 Website Live", "Website UMKM Order WA, Link-in-Bio, Portofolio & Event Hub siap online Rp 0.")],
         "steps": [("Pilih Koleksi", "Buka studio dari 37+ sistem visual editorial"), ("Edit di Browser", "Ubah teks, logo, font & foto tanpa Canva Pro"), ("Riset Tren Live", "Akses drop tema film & pop-culture Indonesia harian"), ("Export 5 Format", "PNG HD, PDF Cetak A4, JPG, SVG Vektor & PPTX")],
-        "tiers": [("Satuan Kit", "Rp 19.000", "1 Paket Editorial + Editor Web + PPTX 8 Slide"), ("KAZE PRO PASS", "Rp 49.000 / 30 Hari", "SEMUA 37+ Kit + 4 Website + 4 Pro Tools + Drop Tren!"), ("All-Media Ads", "Rp 59.000", "Broadcast Iklan Serentak ke 7 Kanal + TikTok Video 9:16")],
+        "tiers": [("Satuan Kit", "Rp 19.000", "1 Paket Editorial + Editor Web + PPTX 8 Slide"), ("KazePlay Pro Pass", "Rp 49.000 / 30 Hari", "SEMUA 37+ Kit + 4 Website + 4 Pro Tools + Drop Tren!"), ("All-Media Ads", "Rp 59.000", "Broadcast Iklan Serentak ke 7 Kanal + TikTok Video 9:16")],
         "metrics": [("37+", "Sistem Visual 35mm"), ("30 Hari", "Akses Penuh Cross-Device"), ("Rp 0", "Biaya Hosting Website")],
         "checklist": ["Akses penuh seluruh 37+ koleksi desain & 4 website selama 30 hari", "Akses penuh 4 Layanan Otomatisasi Pro tanpa batas cetak", "Drop tema tren film & pop-culture Indonesia otomatis harian", "Berlaku lintas HP & Laptop cukup masukkan Kode Order Lunas"],
     },

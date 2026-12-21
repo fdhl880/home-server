@@ -128,7 +128,7 @@ module.exports = async (req, res) => {
       }
     }
     if (!authorized) {
-      return res.status(403).json({ ok: false, error: 'Aktifkan Undangan Web atau Kaze Pro Pass untuk menandatangani link live.' });
+      return res.status(403).json({ ok: false, error: 'Aktifkan Undangan Web atau KazePlay Pro Pass untuk menandatangani link live.' });
     }
     const sig = signInvitePayload(dataB64);
     if (!sig) return res.status(503).json({ ok: false, error: 'Signing key unavailable' });

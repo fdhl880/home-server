@@ -501,7 +501,7 @@ class SocialHub:
 
         clean_title = self._plain_text(title)[:120]
         clean_text = self._plain_text(text)[:1400]
-        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba langsung di {target_url}" if target_url else "") + "\n\n#kazeatelier #desaineditorial #umkmindonesia #brandlokal #fyp"
+        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba langsung di {target_url}" if target_url else "") + "\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal #fyp"
         mutation = (
             "mutation CreateTikTok($input: CreatePostInput!) {"
             "  createPost(input: $input) {"

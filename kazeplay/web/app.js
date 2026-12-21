@@ -1,4 +1,4 @@
-// Kaze Atelier — 37 Unique Museum Catalog Systems, Essential Studio Editor,
+// KAZEPLAY — 37 Unique Museum Catalog Systems, Essential Studio Editor,
 // Cryptographic HKDF/HMAC-SHA256 Licensing, Anti-Copy Shield & Verified QRIS Cashier.
 let BOOTSTRAP = null;
 let LIVE_TRENDS = [];
@@ -109,7 +109,7 @@ function showShieldNotice(msg) {
     el.className = 'kaze-shield-toast';
     document.body.appendChild(el);
   }
-  el.textContent = msg || 'KARYA DILINDUNGI HAK CIPTA · KAZE ATELIER';
+  el.textContent = msg || 'KARYA DILINDUNGI HAK CIPTA · KAZEPLAY';
   el.classList.add('show');
   clearTimeout(_shieldToastTimer);
   _shieldToastTimer = setTimeout(() => el.classList.remove('show'), 2200);
@@ -120,7 +120,7 @@ function initAntiCopyShield() {
   document.addEventListener('contextmenu', (e) => {
     if (!isEditable(e.target)) {
       e.preventDefault();
-      showShieldNotice('KLIK KANAN DINONAKTIFKAN · KARYA DILINDUNGI KAZE ATELIER');
+      showShieldNotice('KLIK KANAN DINONAKTIFKAN · KARYA DILINDUNGI KAZEPLAY');
     }
   });
   document.addEventListener('dragstart', (e) => { e.preventDefault(); });
@@ -138,7 +138,7 @@ function initAntiCopyShield() {
     const ctrl = e.ctrlKey || e.metaKey;
     if (k === 'f12' || (ctrl && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k)) || (ctrl && ['u', 's', 'p'].includes(k))) {
       e.preventDefault();
-      showShieldNotice('AKSES INSPEKSI & SIMPAN HALAMAN DILINDUNGI · KAZE ATELIER');
+      showShieldNotice('AKSES INSPEKSI & SIMPAN HALAMAN DILINDUNGI · KAZEPLAY');
       return;
     }
     if (k === 'printscreen') {
@@ -147,7 +147,7 @@ function initAntiCopyShield() {
         box.classList.add('capture-blur');
         setTimeout(() => box.classList.remove('capture-blur'), 1400);
       }
-      showShieldNotice('PRATINJAU DILINDUNGI WATERMARK KRIPTOGRAFI · KAZE ATELIER');
+      showShieldNotice('PRATINJAU DILINDUNGI WATERMARK KRIPTOGRAFI · KAZEPLAY');
     }
   });
 }
@@ -250,7 +250,7 @@ async function loadBootstrap() {
               ...st,
               ...p,
               name: useCleanTitle && st.name ? st.name : String(p.name || st.name || '').replace(/🎁\s*/g, ''),
-              description: useCleanTitle && st.description ? st.description : String(p.description || st.description || '').replace(/KazePlay/gi, 'Kaze Atelier'),
+              description: useCleanTitle && st.description ? st.description : String(p.description || st.description || '').replace(/KazePlay/gi, 'KAZEPLAY'),
               artwork: st.artwork || p.artwork || '/assets/templates/tpl_newyear_2027.webp',
               light: typeof st.light === 'boolean' ? st.light : Boolean(p.light),
             };
@@ -396,13 +396,13 @@ function openStudioEditor(sku) {
   const unlocked = isSkuUnlocked(sku, prod.price_idr);
 
   document.getElementById('stTitleTop').textContent = prod.name;
-  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZE ATELIER — LIVE EDITORIAL STUDIO';
+  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZEPLAY — LIVE EDITORIAL STUDIO';
   document.getElementById('stGraphicWrap').style.display = isWeb ? 'none' : 'grid';
   document.getElementById('stWebWrap').style.display = isWeb ? 'grid' : 'none';
 
   const topBtn = document.getElementById('stUnlockOrDownloadBtn');
   topBtn.textContent = unlocked
-    ? (isWeb ? 'Download Website HTML Siap Online' : 'Export HD (Tanpa Watermark)')
+    ? (isWeb ? 'Download Website HTML Siap Online' : 'Export HD / Canva Editable')
     : `Beli ${rp(prod.price_idr)} & Hapus Watermark`;
 
   if (isWeb) {
@@ -460,7 +460,7 @@ function openStudioEditor(sku) {
     document.getElementById('lblCta').textContent = uiCfg.labels.cta;
     document.getElementById('lblBrand').textContent = uiCfg.labels.brand;
     const fmtSel = document.getElementById('edExportFmt');
-    if (fmtSel) { fmtSel.style.display = 'inline-block'; fmtSel.value = uiCfg.defaultExport || 'png'; }
+    if (fmtSel) { fmtSel.style.display = 'inline-block'; fmtSel.value = uiCfg.defaultExport || 'pptx'; }
     document.getElementById('edRatioPills').innerHTML = uiCfg.ratios.map(
       (r) => `<button type="button" class="r-pill ${r.id === CURRENT_STUDIO_RATIO ? 'active' : ''}" data-ratio="${r.id}" onclick="setStudioRatio('${r.id}')">${esc(r.label)}</button>`
     ).join('');
@@ -584,13 +584,13 @@ async function proceedFromEditorToPay() {
       const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig(), { unlocked: true, exportSeal: seal });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      a.download = `KazeAtelier_${CURRENT_STUDIO_SKU}_index.html`;
+      a.download = `KazePlay_${CURRENT_STUDIO_SKU}_index.html`;
       a.click();
     } else {
       await rerenderStudioCanvas(true);
       const c = document.getElementById('studioCanvas');
-      const fmt = (document.getElementById('edExportFmt')?.value || 'png').toLowerCase();
-      const base = `KazeAtelier_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}`;
+      const fmt = (document.getElementById('edExportFmt')?.value || 'pptx').toLowerCase();
+      const base = `KazePlay_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}`;
       window.KazeStudio.exportAuthorized(c, fmt, base, prod.name, seal);
     }
   } finally {
@@ -999,13 +999,13 @@ function markCheckoutDeliveredUI(d) {
   document.getElementById('ckStep2').innerHTML = `
     <div style="background:var(--emerald-soft);border:1px solid #166534;padding:22px;text-align:center;">
       <div class="mono" style="font-size:11px;font-weight:700;color:#166534;letter-spacing:.12em;margin-bottom:6px;">VERIFIED PAYMENT</div>
-      <h3 class="serif" style="font-size:30px;font-weight:400;color:#0e0e10;margin-bottom:6px;">${isSultanBuy ? `Kaze Pro Pass Aktif (${daysLeft} Hari)` : 'Pembayaran Lunas.'}</h3>
+      <h3 class="serif" style="font-size:30px;font-weight:400;color:#0e0e10;margin-bottom:6px;">${isSultanBuy ? `KazePlay Pro Pass Aktif (${daysLeft} Hari)` : 'Pembayaran Lunas.'}</h3>
       <p style="font-size:13px;color:#166534;margin-bottom:14px;">Order <code>${esc(d.order_id)}</code> terverifikasi — seluruh akses tanpa watermark telah terbuka.</p>
       ${isSultanBuy ? `<div style="background:#fff;border:1px solid var(--line);padding:12px;margin-bottom:14px;text-align:left;font-size:12px;color:#0e0e10;"><strong>Simpan Kode Pro Pass kamu (berlaku 30 hari di HP &amp; Laptop):</strong><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><code class="mono" style="font-size:15px;font-weight:800;">${esc(d.order_id)}</code><button type="button" class="copy-btn" onclick="copyText('${esc(d.order_id)}', this)">Salin Kode</button></div></div>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku && !isProSvc ? `<button type="button" class="btn btn-primary btn-block" onclick="closeCheckout(); openStudioEditor('${esc(CHECKOUT_CTX.sku)}');">Buka Studio HD Tanpa Watermark &amp; Export</button>` : ''}
         ${isProSvc ? `<button type="button" class="btn btn-primary btn-block" onclick="closeCheckout(); switchTab('layanan');">Kembali ke Otomatisasi Pro &amp; Download</button>` : ''}
-        ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:700;color:#166534;font-size:13px;">Kampanye langsung didistribusikan ke jaringan media Kaze Atelier.</div>' : '')}
+        ${d.download_url ? `<a class="btn btn-emerald btn-block" href="${esc(d.download_url)}">Download Bundel Lengkap (.ZIP + PPTX)</a>` : (CHECKOUT_CTX.type === 'ad' ? '<div style="font-weight:700;color:#166534;font-size:13px;">Kampanye langsung didistribusikan ke jaringan media KAZEPLAY.</div>' : '')}
         <button type="button" class="btn btn-ghost btn-block" onclick="closeCheckout()">Tutup</button>
       </div>
     </div>`;
@@ -1076,7 +1076,7 @@ function openSultanPassModal() {
   if (msg) {
     if (hasActiveProPass()) {
       msg.style.color = 'var(--emerald)';
-      msg.textContent = `Kaze Pro Pass aktif di perangkat ini (sisa ${getProPassDaysLeft()} hari).`;
+      msg.textContent = `KazePlay Pro Pass aktif di perangkat ini (sisa ${getProPassDaysLeft()} hari).`;
     } else {
       msg.textContent = '';
     }
@@ -1108,12 +1108,12 @@ async function verifySultanPass(silent) {
         localStorage.removeItem('kp_pro_pass_expires_at');
         updateSultanNavUI();
         renderProducts();
-        if (!silent && msg) { msg.style.color = 'var(--rose)'; msg.textContent = d.error || 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.'; }
+        if (!silent && msg) { msg.style.color = 'var(--rose)'; msg.textContent = d.error || 'Masa aktif KazePlay Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.'; }
       } else if (d.is_pro_pass || d.is_sultan || d.unlocked_sku === 'PACK_SULTAN_ALL_ACCESS') {
         addVerifiedToken(d.license_token || '', 'PACK_SULTAN_ALL_ACCESS', true, oid, d.expires_at);
         renderProducts();
         const left = d.days_remaining || getProPassDaysLeft();
-        if (!silent && msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `Kaze Pro Pass aktif (${oid}) — sisa ${left} hari. Token lisensi HMAC-SHA256 tersinkronisasi.`; }
+        if (!silent && msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `KazePlay Pro Pass aktif (${oid}) — sisa ${left} hari. Token lisensi HMAC-SHA256 tersinkronisasi.`; }
       } else if (d.unlocked_sku) {
         addVerifiedToken(d.license_token || '', d.unlocked_sku, false, oid, d.expires_at);
         renderProducts();

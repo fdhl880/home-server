@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
   }
 
   const lines = [
-    '# Auto-synced securely from Kaze Atelier Vercel Encrypted Vault',
+    '# Auto-synced securely from KAZEPLAY Vercel Encrypted Vault',
     'PORT=8090',
     'PUBLIC_BASE_URL=https://kazeplay.vercel.app',
     'ENABLE_NOTIF_LISTENER=true',

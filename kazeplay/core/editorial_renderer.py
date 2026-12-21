@@ -1,5 +1,5 @@
 """
-Kaze Atelier Gallery-Grade Editorial Renderer (`core/editorial_renderer.py`).
+KAZEPLAY Gallery-Grade Editorial Renderer (`core/editorial_renderer.py`).
 Built with genuine bundled studio typography (`core/fonts/`: Instrument Serif,
 Cormorant Garamond, Syne, Plus Jakarta Sans, Space Grotesk, JetBrains Mono),
 optical tracking, mixed upright+italic editorial contrast, uncropped 35mm
@@ -241,7 +241,7 @@ def infer_editorial_direction(style: str, title: str, badge: str) -> str:
     st = (style or "").upper()
     blob = f"{st} {title} {badge}".lower()
     if st in ("APPLE_MINIMAL", "NORDIC_ACADEMIC", "WEBSITE_UMKM", "WEBSITE_PORTFOLIO") or any(
-        k in blob for k in ("apple", "launch", "cv ats", "harvard", "worksheet", "website", "kaze atelier", "gratis")
+        k in blob for k in ("apple", "launch", "cv ats", "harvard", "worksheet", "website", "KAZEPLAY", "gratis")
     ):
         return "APPLE_MINIMAL"
     if st in ("LINEAR_OBSIDIAN",) or any(k in blob for k in ("sultan", "pro pass", "all-access", "37 template", "obsidian", "bundle", "30 hari")):
@@ -289,7 +289,7 @@ def render_editorial_square(
 
         # Quiet gallery masthead
         draw_kaze_mark(d, 72, 60, 28, ink)
-        draw_tracked_text(d, (114, 65), "KAZE ATELIER", ink, load_font(17, bold=True, mono=True), tracking=4.5)
+        draw_tracked_text(d, (114, 65), "KAZEPLAY", ink, load_font(17, bold=True, mono=True), tracking=4.5)
         tag_txt = (badge or "EDITORIAL EDITION 2027").upper()[:30]
         tw = measure_tracked(d, tag_txt, load_font(15, bold=False, mono=True), tracking=2.2)
         draw_tracked_text(d, (1008 - tw, 66), tag_txt, mut, load_font(15, bold=False, mono=True), tracking=2.2)
@@ -354,7 +354,7 @@ def render_editorial_square(
         # Outer architectural gallery border (1px precision)
         d.rectangle([(44, 44), (1036, 1036)], outline=rule, width=1)
         draw_kaze_mark(d, 78, 74, 28, ink)
-        draw_tracked_text(d, (120, 79), "KAZE ATELIER", ink, load_font(17, bold=True, mono=True), tracking=4.2)
+        draw_tracked_text(d, (120, 79), "KAZEPLAY", ink, load_font(17, bold=True, mono=True), tracking=4.2)
         rt = "PRO PASS · 30 HARI"
         rw = measure_tracked(d, rt, load_font(15, bold=False, mono=True), tracking=2.2)
         draw_tracked_text(d, (1002 - rw, 80), rt, warm, load_font(15, bold=False, mono=True), tracking=2.2)
@@ -437,7 +437,7 @@ def render_editorial_square(
 
         # Authentic A24 wide-tracked top cinema billing
         draw_kaze_mark(d, 72, 58, 28, (250, 248, 244))
-        bill = (badge or "A KAZE ATELIER EDITION").upper()[:36]
+        bill = (badge or "A KAZEPLAY EDITION").upper()[:36]
         bw = measure_tracked(d, bill, load_font(15, bold=False, mono=True), tracking=3.4)
         draw_tracked_text(d, (1008 - bw, 64), bill, (236, 232, 224), load_font(15, bold=False, mono=True), tracking=3.4)
 
@@ -465,7 +465,7 @@ def render_editorial_square(
 
         # Theatrical micro-credits bottom strip
         d.line([(72, 962), (1008, 962)], fill=(90, 88, 86), width=1)
-        draw_tracked_text(d, (72, 982), "KAZE ATELIER  ·  35MM EDITORIAL ARCHIVE", (184, 180, 174), load_font(14, bold=False, mono=True), tracking=2.4)
+        draw_tracked_text(d, (72, 982), "KAZEPLAY  ·  35MM EDITORIAL ARCHIVE", (184, 180, 174), load_font(14, bold=False, mono=True), tracking=2.4)
         rt = "KAZEPLAY.VERCEL.APP"
         rw = measure_tracked(d, rt, load_font(14, bold=True, mono=True), tracking=2.4)
         draw_tracked_text(d, (1008 - rw, 982), rt, (246, 244, 240), load_font(14, bold=True, mono=True), tracking=2.4)
@@ -602,7 +602,7 @@ def render_editorial_square(
 
         # Top broadcast masthead
         draw_kaze_mark(d, 96, 62, 28, ink)
-        draw_tracked_text(d, (138, 67), "KAZE ATELIER  //  BROADCAST SYSTEM", mut, load_font(15, bold=True, mono=True), tracking=2.6)
+        draw_tracked_text(d, (138, 67), "KAZEPLAY  //  BROADCAST SYSTEM", mut, load_font(15, bold=True, mono=True), tracking=2.6)
         d.line([(96, 114), (1012, 114)], fill=rule, width=1)
 
         # Monumental wide uncropped Leica 800T photograph across upper-middle canvas!
@@ -690,7 +690,7 @@ def render_editorial_vertical(
 
     # Top TikTok/Reels safe zone header (y >= 240)
     draw_kaze_mark(d, 76, 250, 34, (250, 248, 244))
-    draw_tracked_text(d, (124, 257), "KAZE ATELIER", (236, 232, 224), load_font(19, bold=True, mono=True), tracking=4.5)
+    draw_tracked_text(d, (124, 257), "KAZEPLAY", (236, 232, 224), load_font(19, bold=True, mono=True), tracking=4.5)
 
     # Lower-middle editorial serif inside safe zone
     draw_tracked_text(d, (76, 940), (badge or "EDITORIAL DROP").upper()[:34], (212, 184, 134), load_font(18, bold=True, mono=True), tracking=3.0)

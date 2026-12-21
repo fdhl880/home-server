@@ -111,7 +111,7 @@ function buildStructuredCalendar(nicheKey, brand, produk, promo, tone) {
             ? `Tampilkan screenshot chat puas pelanggan / rating bintang 5 di atas background foto ${pr} yang bersih.`
             : pil.type.includes('Behind')
               ? `Rekam proses persiapan / packing pesanan ${b} dengan musik trending pelan dan teks cerita singkat.`
-              : `Gunakan template editorial Kaze Atelier dengan kontras tajam, tulis besar "${pm}" dan nomor WhatsApp pemesanan.`;
+              : `Gunakan template editorial KAZEPLAY dengan kontras tajam, tulis besar "${pm}" dan nomor WhatsApp pemesanan.`;
 
     const caption = `${hook}\n\n${tonePrefix} Di ${b}, kami memastikan ${pr} selalu memberikan nilai terbaik untuk kamu.\n\n🔥 Penawaran spesial: ${pm}\n👉 ${pil.cta}\n\n${n.tags} #${b.replace(/[^a-zA-Z0-9]/g, '')}`;
 

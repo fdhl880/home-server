@@ -10,10 +10,10 @@ window.KazeStudio = (function () {
     // === BUNDLE & FREE ===
     PACK_SULTAN_ALL_ACCESS: {
       archetype: 'sultan_bundle', defaultRatio: 'feed',
-      badge: 'KAZE PRO PASS · 30 HARI PENUH',
+      badge: 'KAZEPLAY PRO PASS · 30 HARI PENUH',
       title: 'SATU AKSES.\n30 HARI PENUH.',
       sub: '37+ Koleksi Editorial 35mm • 4 Website Live • 4 Otomatisasi Pro • Drop Tren Harian',
-      cta: 'RP 49.000 / 30 HARI · TANPA AUTO-DEBIT', brand: 'KAZE ATELIER', font: 'serif', accent: '#D4B886',
+      cta: 'RP 49.000 / 30 HARI · TANPA AUTO-DEBIT', brand: 'KAZEPLAY', font: 'serif', accent: '#D4B886',
       items: ['37+ Koleksi 35mm (17 Event ID)', '4 Website Live Siap Online', '4 Otomatisasi Pro (Cert/Undangan/AI)', 'Drop Tren Film & Viral Harian'],
     },
     PACK_FREE_STARTER: {
@@ -498,7 +498,7 @@ window.KazeStudio = (function () {
     ctx.fillText((cfg.cta || 'HEBAT SEKALI!').slice(0, 32), innerX, fy + 28 * s);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#57534E';
-    ctx.fillText((cfg.brand || 'KAZE ATELIER').toUpperCase().slice(0, 28), innerX + innerW, fy + 28 * s);
+    ctx.fillText((cfg.brand || 'KAZEPLAY').toUpperCase().slice(0, 28), innerX + innerW, fy + 28 * s);
     applySubtleCanvasGrain(ctx, W, H, 0.04);
   }
 
@@ -1372,7 +1372,7 @@ window.KazeStudio = (function () {
     ctx.textBaseline = 'top';
     ctx.fillText(cfg.brand.toUpperCase(), pad, H - pad * 0.78);
     ctx.textAlign = 'right';
-    ctx.fillText('KAZE ATELIER', W - pad, H - pad * 0.78);
+    ctx.fillText('KAZEPLAY', W - pad, H - pad * 0.78);
     applySubtleCanvasGrain(ctx, W, H, 0.04);
   }
 
@@ -1404,7 +1404,7 @@ window.KazeStudio = (function () {
     ctx.font = `700 ${Math.round(15 * s)}px "JetBrains Mono", monospace`;
     ctx.fillStyle = '#E8E3D8';
     ctx.textAlign = 'left';
-    ctx.fillText('KAZE ATELIER · PRO PASS', pad + 28 * s, pad + 28 * s);
+    ctx.fillText('KAZEPLAY · PRO PASS', pad + 28 * s, pad + 28 * s);
     ctx.textAlign = 'right';
     ctx.fillStyle = gold;
     ctx.fillText('EDITION 2027', W - pad - 28 * s, pad + 28 * s);
@@ -2238,11 +2238,12 @@ window.KazeStudio = (function () {
   const NATIVE_TO_DATA_URL = HTMLCanvasElement.prototype.toDataURL;
   const NATIVE_TO_BLOB = HTMLCanvasElement.prototype.toBlob;
   const LOCKED_CANVASES = new WeakSet();
+  let LAST_RENDER_CTX = null;
   const PREVIEW_SESSION_TAG = (() => {
     let h = 2166136261;
     const seed = `${Date.now()}-${Math.random()}-${navigator.userAgent || ''}`;
     for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return 'KA-' + (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
+    return 'KP-' + (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
   })();
 
   function applyCanvasExportLock(canvas, locked) {
@@ -2279,6 +2280,7 @@ window.KazeStudio = (function () {
     const def = DEFAULTS[cfg.sku] || {};
     const merged = { ...def, ...cfg };
     const arch = merged.archetype || 'editorial_event';
+    LAST_RENDER_CTX = { cfg: merged, bgImg, logoImg };
 
     if (merged.layoutMode && merged.layoutMode !== 'auto') {
       drawAgencyVariant(ctx, W, H, merged, s, logoImg, bgImg);
@@ -2313,7 +2315,7 @@ window.KazeStudio = (function () {
       for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
         for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
           ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0) ? inkA : inkB;
-          ctx.fillText(`KAZE ATELIER · PREVIEW · ${PREVIEW_SESSION_TAG}`, xx, yy);
+          ctx.fillText(`KAZEPLAY · PREVIEW · ${PREVIEW_SESSION_TAG}`, xx, yy);
         }
       }
       ctx.restore();
@@ -2337,8 +2339,8 @@ window.KazeStudio = (function () {
       ? ''
       : `body{user-select:none!important;-webkit-user-select:none!important}.ka-prev-bar{position:sticky;top:0;z-index:999;background:#0e0e10;color:#d4b886;border-bottom:1px solid #d4b886;padding:8px 12px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em}.ka-prev-wm{position:fixed;inset:0;pointer-events:none;z-index:998;display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;letter-spacing:.2em;transform:rotate(-28deg);color:rgba(154,118,64,.22)}`;
     const previewGuardHtml = isUnlocked
-      ? `<!-- Kaze Atelier Verified Commercial License: ${seal || 'LICENSED'} -->`
-      : `<div class="ka-prev-bar">MODE PRATINJAU TERKUNCI · BAYAR QRIS UNTUK EXPORT SOURCE HTML BERSIH</div><div class="ka-prev-wm">KAZE ATELIER PREVIEW · ${PREVIEW_SESSION_TAG}</div><script>document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('copy',e=>e.preventDefault());</script>`;
+      ? `<!-- KazePlay Verified Commercial License: ${seal || 'LICENSED'} -->`
+      : `<div class="ka-prev-bar">MODE PRATINJAU TERKUNCI · BAYAR QRIS UNTUK EXPORT SOURCE HTML BERSIH</div><div class="ka-prev-wm">KAZEPLAY PREVIEW · ${PREVIEW_SESSION_TAG}</div><script>document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('copy',e=>e.preventDefault());</script>`;
 
     if (sku === 'PACK_WEB_LINK_BIO') {
       return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name}</title>
@@ -2364,113 +2366,113 @@ window.KazeStudio = (function () {
   const ARCHETYPE_UI = {
     cv_ats: {
       ratios: [
-        { id: 'poster', label: '📄 Dokumen CV A4 (Siap Lamar)' },
-        { id: 'ppt', label: '💼 Slide Portfolio (16:9)' },
-        { id: 'story', label: '📱 Kartu Profil HP (9:16)' },
-        { id: 'feed', label: '🖼️ Ringkasan CV (1:1)' },
+        { id: 'poster', label: 'Dokumen CV A4' },
+        { id: 'ppt', label: 'Slide Portfolio (16:9)' },
+        { id: 'story', label: 'Kartu Profil HP (9:16)' },
+        { id: 'feed', label: 'Ringkasan CV (1:1)' },
       ],
       labels: { badge: 'Status / Header CV', title: 'Nama Lengkap & Gelar', sub: 'Posisi | Email | WA | Kota', cta: 'Status Ketersediaan Kerja', brand: 'Link LinkedIn / Portfolio' },
-      defaultExport: 'pdf',
+      defaultExport: 'pptx',
     },
     worksheet: {
       ratios: [
-        { id: 'poster', label: '📄 Lembar Cetak A4 (PAUD/TK)' },
-        { id: 'feed', label: '🎴 Kartu Flashcard (1:1)' },
-        { id: 'ppt', label: '📊 Slide Mengajar (16:9)' },
-        { id: 'story', label: '📱 Latihan di HP (9:16)' },
+        { id: 'poster', label: 'Lembar Cetak A4' },
+        { id: 'feed', label: 'Kartu Flashcard (1:1)' },
+        { id: 'ppt', label: 'Slide Mengajar (16:9)' },
+        { id: 'story', label: 'Latihan HP (9:16)' },
       ],
       labels: { badge: 'Kategori Lembar Kerja', title: 'Judul Aktivitas Anak', sub: 'Instruksi Untuk Anak / Bunda', cta: 'Pesan Pujian / Kolom Nilai', brand: 'Nama PAUD / TK / Pengajar' },
-      defaultExport: 'pdf',
+      defaultExport: 'pptx',
     },
     budget_planner: {
       ratios: [
-        { id: 'poster', label: '📄 Planner Cetak A4' },
-        { id: 'story', label: '📱 Tracker HP (9:16)' },
-        { id: 'ppt', label: '📊 Dashboard Bulanan (16:9)' },
-        { id: 'feed', label: '🖼️ Ringkasan Budget (1:1)' },
+        { id: 'poster', label: 'Planner Cetak A4' },
+        { id: 'story', label: 'Tracker HP (9:16)' },
+        { id: 'ppt', label: 'Dashboard Bulanan (16:9)' },
+        { id: 'feed', label: 'Ringkasan Budget (1:1)' },
       ],
       labels: { badge: 'Judul / Periode Planner', title: 'Nama Rencana Keuangan', sub: 'Pemasukan | Pengeluaran | Tabungan', cta: 'Target Tabungan / Dana Darurat', brand: 'Catatan / Nama Pemilik' },
-      defaultExport: 'pdf',
+      defaultExport: 'pptx',
     },
     wedding_invite: {
       ratios: [
-        { id: 'story', label: '📱 Undangan WA / Story (9:16)' },
-        { id: 'poster', label: '💌 Kartu Cetak A4 (3:4)' },
-        { id: 'feed', label: '🖼️ Save The Date (1:1)' },
-        { id: 'ppt', label: '🖥️ Layar Resepsi (16:9)' },
+        { id: 'story', label: 'Undangan WA / Story (9:16)' },
+        { id: 'poster', label: 'Kartu Cetak A4 (3:4)' },
+        { id: 'feed', label: 'Save The Date (1:1)' },
+        { id: 'ppt', label: 'Layar Resepsi (16:9)' },
       ],
       labels: { badge: 'Tajuk Acara / Undangan', title: 'Nama Mempelai / Yang Beracara', sub: 'Tanggal • Jam • Nama Lokasi', cta: 'Teks Tombol RSVP / Info', brand: 'Nama Keluarga / Penyelenggara' },
-      defaultExport: 'png',
+      defaultExport: 'pptx',
     },
     menu_pricelist: {
       ratios: [
-        { id: 'poster', label: '📄 Menu / Pricelist A4' },
-        { id: 'feed', label: '🖼️ Katalog IG Feed (1:1)' },
-        { id: 'story', label: '📱 Menu IG Story (9:16)' },
-        { id: 'ppt', label: '🖥️ Display TV / Kasir (16:9)' },
+        { id: 'poster', label: 'Menu / Pricelist A4' },
+        { id: 'feed', label: 'Katalog IG Feed (1:1)' },
+        { id: 'story', label: 'Menu IG Story (9:16)' },
+        { id: 'ppt', label: 'Display TV / Kasir (16:9)' },
       ],
       labels: { badge: 'Kategori Menu / Layanan', title: 'Nama Toko / Usaha', sub: 'Daftar Item | Harga (pisahkan dengan •)', cta: 'Cara Order / Nomor WA', brand: 'Jam Buka / Instagram Toko' },
-      defaultExport: 'pdf',
+      defaultExport: 'pptx',
     },
     thumbnail_creator: {
       ratios: [
-        { id: 'ppt', label: '🎬 YouTube Thumbnail (16:9)' },
-        { id: 'story', label: '📱 Cover TikTok / Reels (9:16)' },
-        { id: 'feed', label: '🖼️ Cover IG Feed (1:1)' },
-        { id: 'poster', label: '📄 Poster Promo (3:4)' },
+        { id: 'ppt', label: 'YouTube Thumbnail (16:9)' },
+        { id: 'story', label: 'Cover TikTok / Reels (9:16)' },
+        { id: 'feed', label: 'Cover IG Feed (1:1)' },
+        { id: 'poster', label: 'Poster Promo (3:4)' },
       ],
       labels: { badge: 'Stiker Hook / Viral Atas', title: 'Judul Besar Thumbnail (High-CTR)', sub: 'Sub-Hook Penarik Klik', cta: 'Ajakan Tonton / Episode', brand: 'Nama Channel / Kualitas' },
-      defaultExport: 'jpg',
+      defaultExport: 'pptx',
     },
     proposal_deck: {
       ratios: [
-        { id: 'ppt', label: '📊 Slide Presentasi (16:9)' },
-        { id: 'poster', label: '📄 Dokumen Cetak A4' },
-        { id: 'feed', label: '🖼️ Ringkasan IG (1:1)' },
-        { id: 'story', label: '📱 Story Presentasi (9:16)' },
+        { id: 'ppt', label: 'Slide Presentasi (16:9)' },
+        { id: 'poster', label: 'Dokumen Cetak A4' },
+        { id: 'feed', label: 'Ringkasan IG (1:1)' },
+        { id: 'story', label: 'Story Presentasi (9:16)' },
       ],
       labels: { badge: 'Header / Nama Program', title: 'Judul Deck / Proposal / Acara', sub: '3 Poin Utama (pisahkan dengan •)', cta: 'Penanggung Jawab / Kontak', brand: 'Instansi / Kampus / Organisasi' },
-      defaultExport: 'pdf',
+      defaultExport: 'pptx',
     },
     commerce_frame: {
       ratios: [
-        { id: 'feed', label: '🛒 Bingkai Shopee / Tokped (1:1)' },
-        { id: 'story', label: '📱 Overlay TikTok Live (9:16)' },
-        { id: 'ppt', label: '🖥️ Banner Toko (16:9)' },
-        { id: 'poster', label: '📄 Katalog Promo A4' },
+        { id: 'feed', label: 'Bingkai Shopee / Tokped (1:1)' },
+        { id: 'story', label: 'Overlay TikTok Live (9:16)' },
+        { id: 'ppt', label: 'Banner Toko (16:9)' },
+        { id: 'poster', label: 'Katalog Promo A4' },
       ],
       labels: { badge: 'Pita Promo Atas (Gratis Ongkir)', title: 'Teks Diskon Utama', sub: 'Detail Promo / Voucher / COD', cta: 'Tombol Checkout / Keranjang', brand: 'Nama Toko / Garansi' },
-      defaultExport: 'jpg',
+      defaultExport: 'pptx',
     },
     esports_hud: {
       ratios: [
-        { id: 'feed', label: '🎮 Poster Turnamen (1:1)' },
-        { id: 'story', label: '📱 Story Pendaftaran (9:16)' },
-        { id: 'poster', label: '📄 Poster Cetak A4' },
-        { id: 'ppt', label: '🖥️ Overlay Live Stream (16:9)' },
+        { id: 'feed', label: 'Poster Turnamen (1:1)' },
+        { id: 'story', label: 'Story Pendaftaran (9:16)' },
+        { id: 'poster', label: 'Poster Cetak A4' },
+        { id: 'ppt', label: 'Overlay Live Stream (16:9)' },
       ],
       labels: { badge: 'Nama Game / Status Pendaftaran', title: 'Nama Turnamen Esports', sub: 'Prize Pool | Kuota Tim | Biaya Daftar', cta: 'Info Daftar & Nomor WA Panitia', brand: 'Penyelenggara / Info Live' },
-      defaultExport: 'png',
+      defaultExport: 'pptx',
     },
     sultan_bundle: {
       ratios: [
-        { id: 'feed', label: '🔥 Katalog Promo (1:1)' },
-        { id: 'story', label: '📱 Story Promo (9:16)' },
-        { id: 'poster', label: '📄 Brosur Cetak A4' },
-        { id: 'ppt', label: '📊 Slide Penawaran (16:9)' },
+        { id: 'feed', label: 'Katalog Promo (1:1)' },
+        { id: 'story', label: 'Story Promo (9:16)' },
+        { id: 'poster', label: 'Brosur Cetak A4' },
+        { id: 'ppt', label: 'Slide Penawaran (16:9)' },
       ],
       labels: { badge: 'Label Paket Bundel', title: 'Judul Penawaran Utama', sub: '4 Fitur Unggulan (pisahkan dengan •)', cta: 'Harga Promo & CTA', brand: 'Nama Studio / Kontak' },
-      defaultExport: 'png',
+      defaultExport: 'pptx',
     },
     editorial_event: {
       ratios: [
-        { id: 'feed', label: '🖼️ IG Feed (1:1)' },
-        { id: 'story', label: '📱 IG Story / TikTok (9:16)' },
-        { id: 'poster', label: '📄 Poster Cetak A4 (3:4)' },
-        { id: 'ppt', label: '📊 Slide Acara (16:9)' },
+        { id: 'feed', label: 'IG Feed (1:1)' },
+        { id: 'story', label: 'IG Story / TikTok (9:16)' },
+        { id: 'poster', label: 'Poster Cetak A4 (3:4)' },
+        { id: 'ppt', label: 'Slide Acara (16:9)' },
       ],
       labels: { badge: 'Label / Nama Event', title: 'Judul Utama (bisa Enter)', sub: 'Detail Promo / Jadwal (pisahkan •)', cta: 'Tombol CTA / Harga / Kontak', brand: 'Nama Brand / IG / Instansi' },
-      defaultExport: 'png',
+      defaultExport: 'pptx',
     },
   };
 
@@ -2505,7 +2507,7 @@ window.KazeStudio = (function () {
     pushStr('\nendstream\nendobj\n');
     const contentStream = `q\n${ptW} 0 0 ${ptH} 0 0 cm\n/Im0 Do\nQ\n`;
     startObj(5); pushStr(`<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
-    startObj(6); pushStr(`<< /Producer (Kaze Atelier Studio) /Subject (Licensed Export ${safeSeal}) >>\nendobj\n`);
+    startObj(6); pushStr(`<< /Producer (KazePlay Studio) /Subject (Licensed Export ${safeSeal}) >>\nendobj\n`);
 
     const xrefPos = pos;
     pushStr('xref\n0 7\n0000000000 65535 f \n');
@@ -2516,26 +2518,43 @@ window.KazeStudio = (function () {
 
   function canvasToSvgBlob(canvas, title, exportSeal) {
     if (LOCKED_CANVASES.has(canvas)) return new Blob([], { type: 'image/svg+xml' });
+    if (window.KazeCanvaExporter && LAST_RENDER_CTX) {
+      return window.KazeCanvaExporter.buildMultiLayerSvgBlob(
+        LAST_RENDER_CTX.cfg,
+        LAST_RENDER_CTX.bgImg,
+        LAST_RENDER_CTX.logoImg,
+        exportSeal
+      );
+    }
     const dataUrl = NATIVE_TO_DATA_URL.call(canvas, 'image/png');
-    const safeTitle = String(title || 'Kaze Atelier Design').replace(/[<>&"]/g, '');
-    const safeSeal = String(exportSeal || 'KA-VERIFIED').replace(/[^A-Z0-9-]/g, '');
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kaze Atelier Verified License: ${safeSeal} -->\n<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}">\n  <title>${safeTitle}</title>\n  <image href="${dataUrl}" width="${canvas.width}" height="${canvas.height}" preserveAspectRatio="xMidYMid slice"/>\n</svg>`;
+    const safeTitle = String(title || 'KazePlay Design').replace(/[<>&"]/g, '');
+    const safeSeal = String(exportSeal || 'KP-VERIFIED').replace(/[^A-Z0-9-]/g, '');
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- KazePlay Verified License: ${safeSeal} -->\n<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}">\n  <title>${safeTitle}</title>\n  <image href="${dataUrl}" width="${canvas.width}" height="${canvas.height}" preserveAspectRatio="xMidYMid slice"/>\n</svg>`;
     return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   }
 
   function canvasToDocHtmlBlob(canvas, title, exportSeal) {
     if (LOCKED_CANVASES.has(canvas)) return new Blob([], { type: 'text/html' });
     const dataUrl = NATIVE_TO_DATA_URL.call(canvas, 'image/png');
-    const safeTitle = String(title || 'Kaze Atelier Document').replace(/[<>&"]/g, '');
-    const safeSeal = String(exportSeal || 'KA-VERIFIED').replace(/[^A-Z0-9-]/g, '');
-    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${safeTitle}</title><!-- Kaze Atelier Verified License: ${safeSeal} --><style>@page{margin:0}body{margin:0;background:#fff;display:flex;justify-content:center;align-items:center}img{width:100%;max-width:210mm;height:auto;display:block}</style></head><body><img src="${dataUrl}" alt="${safeTitle}"/></body></html>`;
+    const safeTitle = String(title || 'KazePlay Document').replace(/[<>&"]/g, '');
+    const safeSeal = String(exportSeal || 'KP-VERIFIED').replace(/[^A-Z0-9-]/g, '');
+    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${safeTitle}</title><!-- KazePlay Verified License: ${safeSeal} --><style>@page{margin:0}body{margin:0;background:#fff;display:flex;justify-content:center;align-items:center}img{width:100%;max-width:210mm;height:auto;display:block}</style></head><body><img src="${dataUrl}" alt="${safeTitle}"/></body></html>`;
     return new Blob([html], { type: 'text/html;charset=utf-8' });
   }
 
   function exportAuthorized(canvas, fmt, baseName, title, exportSeal) {
     if (LOCKED_CANVASES.has(canvas)) return false;
     const a = document.createElement('a');
-    if (fmt === 'pdf') {
+    if (fmt === 'pptx' && window.KazeCanvaExporter && LAST_RENDER_CTX) {
+      const pptxBlob = window.KazeCanvaExporter.buildCanvaPptxBlob(
+        LAST_RENDER_CTX.cfg,
+        LAST_RENDER_CTX.bgImg,
+        LAST_RENDER_CTX.logoImg,
+        exportSeal
+      );
+      a.href = URL.createObjectURL(pptxBlob);
+      a.download = `${baseName}_CanvaEditable.pptx`;
+    } else if (fmt === 'pdf') {
       a.href = URL.createObjectURL(canvasToPdfBlob(canvas, exportSeal));
       a.download = `${baseName}.pdf`;
     } else if (fmt === 'jpg') {
@@ -2543,7 +2562,7 @@ window.KazeStudio = (function () {
       a.download = `${baseName}.jpg`;
     } else if (fmt === 'svg') {
       a.href = URL.createObjectURL(canvasToSvgBlob(canvas, title, exportSeal));
-      a.download = `${baseName}.svg`;
+      a.download = `${baseName}_MultiLayer.svg`;
     } else if (fmt === 'html') {
       a.href = URL.createObjectURL(canvasToDocHtmlBlob(canvas, title, exportSeal));
       a.download = `${baseName}_print.html`;

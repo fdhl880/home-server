@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Undangan Digital Resmi — Kaze Atelier</title>
+  <title>Undangan Digital Resmi — KAZEPLAY</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -39,8 +39,8 @@
   </style>
 </head>
 <body>
-  <div id="prevRibbon" class="preview-ribbon">MODE PRATINJAU TERKUNCI · Selesaikan Pembayaran QRIS di Kaze Atelier untuk Tanda Tangan Live</div>
-  <div id="prevWm" class="preview-wm">KAZE ATELIER PREVIEW</div>
+  <div id="prevRibbon" class="preview-ribbon">MODE PRATINJAU TERKUNCI · Selesaikan Pembayaran QRIS di KAZEPLAY untuk Tanda Tangan Live</div>
+  <div id="prevWm" class="preview-wm">KAZEPLAY PREVIEW</div>
 
   <section id="cover" class="cover">
     <div class="cover-inner">
@@ -98,7 +98,7 @@
     </section>
 
     <div class="mono" style="text-align:center;font-size:10.5px;letter-spacing:.1em;color:var(--mut);margin-top:20px;">
-      CRAFTED WITH <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">KAZE ATELIER</a>
+      CRAFTED WITH <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">KAZEPLAY</a>
     </div>
   </main>
 
@@ -137,7 +137,7 @@
 
     const th = THEMES[DATA.theme] || THEMES.ivory;
     Object.entries(th).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, v));
-    document.title = `${DATA.names} — Undangan Digital · Kaze Atelier`;
+    document.title = `${DATA.names} — Undangan Digital · KAZEPLAY`;
     const initials = DATA.names.split(/\s+/).filter((w) => w !== '&').slice(0, 2).map((w) => w[0]).join(' · ').toUpperCase() || 'K · A';
     document.getElementById('covMono').textContent = initials;
     document.getElementById('covType').textContent = DATA.type;

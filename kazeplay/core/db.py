@@ -21,7 +21,7 @@ _DB_LOCK = threading.RLock()
 DEFAULT_PRODUCTS: List[Dict[str, Any]] = [
     {
         "sku": "PACK_SULTAN_ALL_ACCESS",
-        "name": "Kaze Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 4 Pro Tools)",
+        "name": "KazePlay Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 4 Pro Tools)",
         "category": "BUNDLE_SULTAN",
         "event_id": "NEWYEAR_2027",
         "price_idr": 49000,
@@ -39,7 +39,7 @@ DEFAULT_PRODUCTS: List[Dict[str, Any]] = [
         "price_idr": 0,
         "original_price_idr": 25000,
         "format_label": "Rp 0 GRATIS • Uji Kualitas Studio Editor & Export HD Tanpa Login",
-        "description": "Buktikan kualitas Kaze Atelier tanpa biaya — edit teks, tipografi, warna & logo langsung di browser lalu export poster HD bebas watermark.",
+        "description": "Buktikan kualitas KAZEPLAY tanpa biaya — edit teks, tipografi, warna & logo langsung di browser lalu export poster HD bebas watermark.",
         "accent_color": "#0A0A0B",
         "canva_url": "",
     },
@@ -533,7 +533,7 @@ DEFAULT_AD_PACKAGES: List[Dict[str, Any]] = [
         "channels": ["telegram", "discord", "tiktok", "instagram", "threads", "facebook", "bluesky", "twitter", "whatsapp"],
         "pin_post": True,
         "web_banner": False,
-        "description": "Distribusi serentak ke seluruh jaringan media Kaze Atelier termasuk Video 9:16 TikTok & X + PIN 24 jam Telegram + laporan klik real-time.",
+        "description": "Distribusi serentak ke seluruh jaringan media KAZEPLAY termasuk Video 9:16 TikTok & X + PIN 24 jam Telegram + laporan klik real-time.",
     },
     {
         "code": "AD_SULTAN_7D",
@@ -543,7 +543,7 @@ DEFAULT_AD_PACKAGES: List[Dict[str, Any]] = [
         "channels": ["telegram", "discord", "tiktok", "instagram", "threads", "facebook", "bluesky", "twitter", "pinterest", "linkedin", "whatsapp"],
         "pin_post": True,
         "web_banner": True,
-        "description": "Eksposur maksimal di seluruh jaringan media + Video 9:16 TikTok + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website Kaze Atelier.",
+        "description": "Eksposur maksimal di seluruh jaringan media + Video 9:16 TikTok + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website KAZEPLAY.",
     },
 ]
 

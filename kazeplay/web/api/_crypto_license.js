@@ -1,4 +1,4 @@
-// Kaze Atelier — Cryptographic License & Anti-Forgery Engine
+// KazePlay — Cryptographic License & Anti-Forgery Engine
 // Uses RFC 5869 HKDF-SHA256 domain-separated 256-bit keys + HMAC-SHA256 signatures
 // + constant-time timingSafeEqual verification so client-side localStorage tampering
 // or URL parameter stripping (?p=1 removal) is cryptographically impossible.
@@ -61,7 +61,7 @@ function issueLicenseToken({ orderId, sku, isProPass, expiresAtMs }) {
 
   const payload = {
     v: 1,
-    iss: 'kaze-atelier',
+    iss: 'kazeplay',
     oid: String(orderId || '').trim().toUpperCase(),
     sku: skuClean || (scope === 'ALL' ? 'PACK_SULTAN_ALL_ACCESS' : ''),
     scope,
@@ -93,7 +93,7 @@ function verifyLicenseToken(token, requiredSku) {
   } catch (_) {
     return { valid: false, reason: 'corrupt_payload' };
   }
-  if (!payload || payload.iss !== 'kaze-atelier' || !payload.exp) {
+  if (!payload || (payload.iss !== 'kazeplay' && payload.iss !== 'kaze-atelier') || !payload.exp) {
     return { valid: false, reason: 'invalid_claims' };
   }
   if (Date.now() > Number(payload.exp)) {

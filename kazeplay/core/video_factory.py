@@ -1,5 +1,5 @@
 """
-Kaze Atelier Automated 9:16 Cinema/Editorial Reel Factory (`core/video_factory.py`).
+KAZEPLAY Automated 9:16 Cinema/Editorial Reel Factory (`core/video_factory.py`).
 Generates crisp 1080x1920 30fps HD .mp4 vertical promo reels (H.264 + warm editorial
 ambient beat) tailored for TikTok, Instagram Reels, YouTube Shorts, and Telegram Video.
 
@@ -7,7 +7,7 @@ ambient beat) tailored for TikTok, Instagram Reels, YouTube Shorts, and Telegram
   - Beat 1 (0.0-2.8s): Full-bleed 35mm atmospheric Cinema Hook + colossal Instrument Serif+Italic
   - Beat 2 (2.8-5.5s): Crisp Kinfolk Gallery Linen Cut + giant uncropped 35mm specimen frame
   - Beat 3 (5.5-8.2s): Full-bleed Live Trend 35mm Cut (Rinjani / Cinestill 800T) + Swiss index
-  - Beat 4 (8.2-10.8s): A24 Obsidian Closer + Kaze Pro Pass Rp 49.000/30 Hari + kazeplay.vercel.app
+  - Beat 4 (8.2-10.8s): A24 Obsidian Closer + KazePlay Pro Pass Rp 49.000/30 Hari + kazeplay.vercel.app
 """
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def _render_scene_plates(
     d1 = ImageDraw.Draw(img1)
 
     draw_kaze_mark(d1, 80, 246, 36, white)
-    draw_tracked_text(d1, (132, 253), "KAZE ATELIER", white, load_font(20, bold=True, mono=True), tracking=5.0)
+    draw_tracked_text(d1, (132, 253), "KAZEPLAY", white, load_font(20, bold=True, mono=True), tracking=5.0)
     d1.line([(80, 306), (940, 306)], fill=(140, 136, 130), width=1)
 
     draw_tracked_text(d1, (80, 946), "ANTI-CANVA EDITORIAL HOUSE · ID", warm_gold, load_font(19, bold=True, mono=True), tracking=3.2)
@@ -271,7 +271,7 @@ def _render_scene_plates(
     plates.append(p3)
 
     # -------------------------------------------------------------------------
-    # SCENE 4 — A24 OBSIDIAN CLOSER + KAZE PRO PASS 30 HARI (Rp 49.000/bln)
+    # SCENE 4 — A24 OBSIDIAN CLOSER + KazePlay Pro Pass 30 HARI (Rp 49.000/bln)
     # -------------------------------------------------------------------------
     p4_bg = crop_cover(art_s4 or "", 1080, 1920) or Image.new("RGB", (1080, 1920), obsidian)
     b4 = p4_bg.convert("RGBA")
@@ -285,10 +285,10 @@ def _render_scene_plates(
     d4 = ImageDraw.Draw(img4)
 
     draw_kaze_mark(d4, 80, 246, 40, white)
-    draw_tracked_text(d4, (138, 255), "KAZE ATELIER", white, load_font(22, bold=True, mono=True), tracking=5.0)
+    draw_tracked_text(d4, (138, 255), "KAZEPLAY", white, load_font(22, bold=True, mono=True), tracking=5.0)
 
     draw_tracked_text(d4, (80, 668), "AKSES PENUH  ·  TANPA WATERMARK", warm_gold, load_font(19, bold=True, mono=True), tracking=3.2)
-    draw_tracked_text(d4, (80, 718), "Kaze Pro Pass,", white, load_font(104, serif=True, italic=False), tracking=-1.5)
+    draw_tracked_text(d4, (80, 718), "KazePlay Pro Pass,", white, load_font(104, serif=True, italic=False), tracking=-1.5)
     draw_tracked_text(d4, (80, 818), "30 hari penuh.", warm_gold, load_font(104, serif=True, italic=True), tracking=-1.0)
 
     d4.line([(80, 964), (940, 964)], fill=(250, 248, 244), width=1)
@@ -339,7 +339,7 @@ def generate_vertical_promo_video(
         price_cta = "Gratis Rp 0 — Coba Sekarang"
     else:
         price_cta = f"Mulai Rp {price_idr:,}".replace(",", ".")
-    hook = custom_hook or "KAZE ATELIER — DESAIN EDITORIAL 35MM"
+    hook = custom_hook or "KAZEPLAY — DESAIN EDITORIAL 35MM"
 
     target_mp4 = out_path or os.path.join(MEDIA_DIR, f"video_{sku}.mp4")
     tmp_dir = tempfile.mkdtemp(prefix="kp_vid_")
@@ -393,9 +393,9 @@ def generate_vertical_promo_video(
 
         caption = (
             f"Berhenti pakai template pasaran yang kelihatan dibuat asal-asalan.\n\n"
-            f"Kaze Atelier menghadirkan 37+ sistem visual fotografi 35mm (Menu Kedai Tokyo, Hampers Kinfolk, Poster Matchday, Undangan Digital, CV ATS & 4 Website Live) plus Riset Tren Film Indonesia harian — langsung edit di HP tanpa Canva Pro.\n\n"
-            f"Kaze Pro Pass 30 Hari cuma Rp 49.000 (atau coba Starter gratis) di https://kazeplay.vercel.app\n\n"
-            f"#kazeatelier #desaineditorial #brandlokal #umkmindonesia #fyp"
+            f"KAZEPLAY menghadirkan 37+ sistem visual fotografi 35mm (Menu Kedai Tokyo, Hampers Kinfolk, Poster Matchday, Undangan Digital, CV ATS & 4 Website Live) plus Riset Tren Film Indonesia harian — langsung edit di HP tanpa Canva Pro.\n\n"
+            f"KazePlay Pro Pass 30 Hari cuma Rp 49.000 (atau coba Starter gratis) di https://kazeplay.vercel.app\n\n"
+            f"#KazePlay #desaineditorial #brandlokal #umkmindonesia #fyp"
         )
         return {
             "ok": True,

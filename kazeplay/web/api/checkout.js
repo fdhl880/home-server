@@ -251,7 +251,7 @@ module.exports = async (req, res) => {
             unlocked_sku: unlockedSku,
             license_token: licenseToken,
             ...(isPass && win && win.expired
-              ? { error: 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
+              ? { error: 'Masa aktif KazePlay Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
               : {}),
           });
         }
@@ -300,7 +300,7 @@ module.exports = async (req, res) => {
                 is_sultan: activePass,
                 is_pro_pass: activePass,
                 ...(isPass && win && win.expired
-                  ? { error: 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
+                  ? { error: 'Masa aktif KazePlay Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
                   : {}),
               });
             }

@@ -1509,7 +1509,7 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 if sku == "PACK_SULTAN_ALL_ACCESS":
                     sultan_guide = (
                         "============================================================\n"
-                        "KAZE ATELIER PRO PASS (30 HARI) — AKTIVASI LINTAS PERANGKAT\n"
+                        "KAZEPLAY PRO PASS (30 HARI) — AKTIVASI LINTAS PERANGKAT\n"
                         "============================================================\n"
                         "1. Simpan KODE ORDER LUNAS kamu (format: KP26xxxxxxxxxx).\n"
                         "2. Di HP atau Laptop mana pun, buka https://kazeplay.vercel.app\n"

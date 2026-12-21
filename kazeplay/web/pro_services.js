@@ -178,9 +178,9 @@ window.KazeProServices = (function () {
       ctx.rotate(-0.35);
       ctx.font = '700 54px "JetBrains Mono", monospace';
       ctx.fillStyle = 'rgba(185,28,28,0.18)';
-      ctx.fillText('KAZE ATELIER · PROTECTED PREVIEW', 0, -180);
-      ctx.fillText('KAZE ATELIER · PROTECTED PREVIEW', 0, 0);
-      ctx.fillText('KAZE ATELIER · PROTECTED PREVIEW', 0, 180);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, -180);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 180);
       ctx.restore();
     }
   }
@@ -246,7 +246,7 @@ window.KazeProServices = (function () {
       if (i % 10 === 9) await new Promise((r) => setTimeout(r, 15));
     }
     const zip = buildZipBlob(files);
-    triggerDownload(zip, `KazeAtelier_Sertifikat_Massal_${cfg.names.length}Peserta.zip`);
+    triggerDownload(zip, `KazePlay_Sertifikat_Massal_${cfg.names.length}Peserta.zip`);
     if (btn) { btn.disabled = false; btn.textContent = `Download ${cfg.names.length} Sertifikat PDF (.ZIP)`; }
   }
 
@@ -386,13 +386,13 @@ window.KazeProServices = (function () {
     const rows = [['Hari', 'Pilar Konten', 'Format', 'Jam Posting', 'Hook', 'Ide Visual', 'Caption Siap Post']];
     LAST_CALENDAR.days.forEach((d) => rows.push([d.day, d.pillar, d.format, d.best_time, d.hook, d.visual_idea, d.caption]));
     const csv = '\uFEFF' + rows.map((r) => r.map(escCsv).join(',')).join('\n');
-    triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `KazeAtelier_Kalender_30Hari_${LAST_CALENDAR.brand.replace(/\W+/g, '_')}.csv`);
+    triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `KazePlay_Kalender_30Hari_${LAST_CALENDAR.brand.replace(/\W+/g, '_')}.csv`);
   }
 
   function exportCalendarTxt() {
     if (!LAST_CALENDAR || !LAST_CALENDAR.days || LAST_CALENDAR.preview_only) return;
     const txt = LAST_CALENDAR.days.map((d) => `=== HARI ${d.day}: ${d.pillar} (${d.best_time}) ===\nHOOK: ${d.hook}\nVISUAL: ${d.visual_idea}\nCAPTION:\n${d.caption}\n`).join('\n');
-    triggerDownload(new Blob([txt], { type: 'text/plain;charset=utf-8' }), `KazeAtelier_Kalender_30Hari_${LAST_CALENDAR.brand.replace(/\W+/g, '_')}.txt`);
+    triggerDownload(new Blob([txt], { type: 'text/plain;charset=utf-8' }), `KazePlay_Kalender_30Hari_${LAST_CALENDAR.brand.replace(/\W+/g, '_')}.txt`);
   }
 
   // ==================== SERVICE #6: BINGKAI & WATERMARK MASSAL SHOPEE / TIKTOK ====================
@@ -462,7 +462,7 @@ window.KazeProServices = (function () {
     ctx.rotate(-0.35);
     ctx.font = '700 34px "JetBrains Mono", monospace';
     ctx.fillStyle = unlocked ? 'rgba(14,14,16,0.10)' : 'rgba(185,28,28,0.18)';
-    ctx.fillText(unlocked ? (cfg.shopName || '@tokokamu.id') : 'KAZE ATELIER · PROTECTED PREVIEW', 0, 0);
+    ctx.fillText(unlocked ? (cfg.shopName || '@tokokamu.id') : 'KAZEPLAY · PROTECTED PREVIEW', 0, 0);
     ctx.restore();
   }
 
@@ -521,7 +521,7 @@ window.KazeProServices = (function () {
       const base = BULK_IMAGES[i].name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32);
       files.push({ name: `Framed_${String(i + 1).padStart(2, '0')}_${base}.jpg`, bytes: await blobToU8(blob) });
     }
-    triggerDownload(buildZipBlob(files), `KazeAtelier_FotoProduk_${files.length}pcs.zip`);
+    triggerDownload(buildZipBlob(files), `KazePlay_FotoProduk_${files.length}pcs.zip`);
   }
 
   return {

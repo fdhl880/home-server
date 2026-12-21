@@ -248,5 +248,5 @@ canvas#studioCanvas { max-width: 100%; max-height: 580px; width: auto; height: a
 .footer-grid { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
 @media print {
   body * { display: none !important; }
-  body::before { content: "Karya Kaze Atelier dilindungi hak cipta & lisensi kriptografi. Gunakan tombol Export HD setelah pembayaran terverifikasi."; display: block; padding: 48px; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0e0e10; }
+  body::before { content: "Karya KAZEPLAY dilindungi hak cipta & lisensi kriptografi. Gunakan tombol Export HD setelah pembayaran terverifikasi."; display: block; padding: 48px; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0e0e10; }
 }
