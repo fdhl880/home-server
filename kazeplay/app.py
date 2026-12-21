@@ -142,6 +142,11 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
     def index():
         return send_from_directory(WEB_DIR, "index.html")
 
+    @app.route("/iklan")
+    @app.route("/ads")
+    def iklan_page():
+        return send_from_directory(WEB_DIR, "iklan.html")
+
     @app.route("/hq")
     @app.route("/office")
     def hq_office():

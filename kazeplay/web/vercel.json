@@ -1,5 +1,8 @@
 {
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/ads", "destination": "/iklan.html" }
+  ],
   "functions": {
     "api/*.js": {
       "includeFiles": "static_catalog.json"

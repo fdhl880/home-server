@@ -31,7 +31,7 @@
         <div class="nav-links">
           <button type="button" class="nav-tab active" data-tab="katalog">Koleksi (37)</button>
           <button type="button" class="nav-tab" data-tab="layanan">Otomatisasi Pro (4)</button>
-          <button type="button" class="nav-tab" data-tab="iklan">Distribusi Media</button>
+          <a href="/iklan" class="nav-tab" style="text-decoration:none;">Pasang Iklan ↗</a>
         </div>
         <div class="nav-right">
           <button type="button" id="sultanNavBtn" class="nav-pass-btn" onclick="openSultanPassModal()">Pro Pass · 30 Hari</button>
@@ -135,7 +135,7 @@
             <li>— 100% moderasi Anti-Judol &amp; laporan klik real-time</li>
           </ul>
         </div>
-        <button type="button" class="btn btn-ghost btn-block" onclick="switchTab('iklan')">Pasang Kampanye Media</button>
+        <a href="/iklan" class="btn btn-ghost btn-block" style="text-decoration:none;">Buka Halaman Pasang Iklan →</a>
       </div>
     </section>
 
@@ -393,6 +393,37 @@ Fajar Ramadhan</textarea></div>
         <h3 class="serif" style="font-size:28px;font-weight:400;margin-bottom:4px;">Contoh Tayangan Mitra di Jaringan KAZEPLAY</h3>
         <p style="font-size:13px;color:var(--muted);">Setiap kampanye otomatis dibuatkan visual editorial, tautan click-tracker, dan laporan klik transparan.</p>
         <div id="adShowcaseGrid" class="ad-showcase-grid"></div>
+      </div>
+    </section>
+
+    <!-- Filosofi & Makna KazePlay (Architectural Design Manifesto) -->
+    <section class="manifesto-band" id="filosofiBand" aria-label="Filosofi dan Makna KAZEPLAY">
+      <div class="manifesto-mark-col">
+        <div class="mono" style="font-size:10px;letter-spacing:.16em;color:#d4b886;font-weight:700;">ANATOMI TANDA · KAZE (風) + PLAY</div>
+        <svg viewBox="0 0 360 190" width="100%" style="max-width:340px;display:block;margin:14px 0;" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="358" height="188" stroke="#2a2a32" stroke-width="1"/>
+          <line x1="180" y1="1" x2="180" y2="189" stroke="#222228" stroke-dasharray="3 5"/>
+          <line x1="1" y1="95" x2="359" y2="95" stroke="#222228" stroke-dasharray="3 5"/>
+          <rect x="48" y="34" width="22" height="122" fill="#FAF9F6"/>
+          <polygon points="118,34 146,34 108,95 146,156 118,156 80,95" fill="#FAF9F6"/>
+          <polygon points="126,77 148,95 126,113" fill="#D4B886"/>
+          <line x1="70" y1="48" x2="196" y2="48" stroke="#9a7640" stroke-width="1"/>
+          <text x="204" y="52" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#d4b886" letter-spacing="1.2">01 · PILAR GRID SWISS</text>
+          <line x1="136" y1="95" x2="196" y2="95" stroke="#d4b886" stroke-width="1"/>
+          <text x="204" y="99" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#faf9f6" letter-spacing="1.2">02 · PLAY / AKSI KARYA</text>
+          <line x1="132" y1="142" x2="196" y2="142" stroke="#9a7640" stroke-width="1"/>
+          <text x="204" y="146" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#b5b2aa" letter-spacing="1.2">03 · KAZE (風) ARAH GERAK</text>
+        </svg>
+        <div class="mono" style="font-size:10px;letter-spacing:.1em;color:#9c9992;">TIGA BIDANG GEOMETRIS · SATU KESATUAN MAKNA</div>
+      </div>
+      <div class="manifesto-copy-col">
+        <div class="mono" style="font-size:10.5px;letter-spacing:.16em;color:var(--bronze);font-weight:700;margin-bottom:8px;">FILOSOFI &amp; MAKNA KARYA</div>
+        <h2 class="serif" style="font-size:clamp(30px,3.2vw,42px);font-weight:400;line-height:1.04;margin-bottom:12px;"><em>Kaze</em> adalah arah angin; <em>Play</em> adalah ruang penciptaan.</h2>
+        <p style="font-size:13.5px;color:var(--muted);line-height:1.68;margin-bottom:16px;">Kami percaya desain kelas perusahaan seharusnya tidak menjadi monopoli agensi mahal. Setiap dari 37 koleksi di KAZEPLAY dibangun dengan disiplin grid Swiss, kejujuran fotografi 35mm, dan simbolisme budaya Indonesia — membawa pesan yang tenang, berwibawa, dan bermakna bagi brand maupun acara Anda.</p>
+        <div class="manifesto-pillars">
+          <div><strong class="mono" style="font-size:10.5px;color:var(--ink);letter-spacing:.08em;">01 · BUKAN HIASAN KOSONG</strong><p style="font-size:12px;color:var(--muted);margin-top:4px;">Setiap palet, rasio, dan tipografi menyimpan tesis visual yang selaras dengan konteks budaya lokal.</p></div>
+          <div><strong class="mono" style="font-size:10.5px;color:var(--ink);letter-spacing:.08em;">02 · MILIK ANDA SEUTUHNYA</strong><p style="font-size:12px;color:var(--muted);margin-top:4px;">Langsung editable di browser maupun Canva (.PPTX multi-layer) tanpa merusak struktur grid artistiknya.</p></div>
+        </div>
       </div>
     </section>
 

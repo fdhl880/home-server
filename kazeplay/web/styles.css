@@ -161,6 +161,13 @@ img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 .p-meta-top .p-status-ok { color: var(--emerald); }
 .p-body h3 { font-size: 15px; line-height: 1.32; font-weight: 700; letter-spacing: -0.015em; }
 .p-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.p-meaning { font-size: 14.5px; color: var(--bronze); line-height: 1.38; margin-top: 2px; border-left: 2px solid var(--line-strong); padding-left: 9px; }
+.manifesto-band { display: grid; grid-template-columns: 0.92fr 1.08fr; border: 1px solid var(--line); background: var(--surface); margin: 12px 0 36px; }
+@media (max-width: 860px) { .manifesto-band { grid-template-columns: 1fr; } }
+.manifesto-mark-col { background: #0e0e10; color: #faf9f6; padding: 30px 28px; display: flex; flex-direction: column; justify-content: space-between; }
+.manifesto-copy-col { padding: 32px 30px; display: flex; flex-direction: column; justify-content: center; }
+.manifesto-pillars { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 560px) { .manifesto-pillars { grid-template-columns: 1fr; } }
 .p-footer { padding: 12px 18px 18px; display: flex; flex-direction: column; gap: 11px; border-top: 1px solid var(--surface-soft); }
 .p-price-row { display: flex; align-items: baseline; justify-content: space-between; }
 .p-price { font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }

@@ -221,7 +221,7 @@ function scrollToCatalog() {
   switchTab('katalog');
   document.getElementById('tab-katalog').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-document.querySelectorAll('.nav-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('.nav-tab[data-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 document.querySelectorAll('#filterPills .f-pill').forEach((b) => {
   b.addEventListener('click', () => {
     ACTIVE_CAT = b.dataset.cat;
@@ -341,6 +341,46 @@ function renderProducts() {
     editorial_event: 'Editorial 35mm',
   };
 
+  const DESIGN_MEANINGS = {
+    PACK_SULTAN_ALL_ACCESS: 'Prisma zamrud & angka 30 — satu kunci arsitektural menuju seluruh ruang cipta.',
+    PACK_FREE_STARTER: 'Kompas presisi & ruang terbuka — titik mula karya berkelas tanpa sekat biaya.',
+    PACK_NEWYEAR_2027: 'Cahaya gelas malam & garis tipis emas — merayakan pergantian waktu dengan tenang.',
+    PACK_RAMADHAN_2027: 'Lengkungan alabaster & cahaya fajar — ruang hening, syukur, dan pembaruan diri.',
+    PACK_LEBARAN_2027: 'Lingkaran cahaya & kehangatan hidangan — simbol keutuhan silaturahmi keluarga.',
+    PACK_IMLEK_2027: 'Merah imperial & ranting plum — keteguhan, kehormatan, dan keberuntungan abadi.',
+    PACK_VALENTINE_2027: 'Chiaroscuro mawar beludru — kasih yang dewasa, puitis, dan jauh dari kesan klise.',
+    PACK_MERDEKA_82: 'Pilar merah vertikal & angka 82 bertumpuk — keteguhan bangsa yang terus melangkah.',
+    PACK_IDUL_ADHA_SANTRI: 'Geometri suci Rub el Hizb & terracotta — delapan arah keikhlasan dan berbagi.',
+    PACK_KARTINI_GURU_IBU: 'Tenunan batik indigo-emas — penghormatan bagi cahaya ilmu & ketangguhan perempuan.',
+    PACK_WISUDA_GRAD: 'Monograf biru akademik & pita buku — penutup satu bab, awal perjalanan panjang.',
+    PACK_PENSI_PEMUDA: 'Krom cair di atas batu basalt — energi kreatif generasi muda yang menembus batas.',
+    PACK_HARBOLNAS_SALE: 'Tipografi kinetik scanline & label arsip — ritme belanja modern yang tetap berkelas.',
+    PACK_NATAL_YEAREND: 'Bintang Polaris & cahaya musim dingin — kehangatan harapan di penghujung tahun.',
+    PACK_UMKM_CAFE: 'Cahaya pagi & daftar harga tipis Kyoto — kejujuran rasa yang menghormati seduhan.',
+    PACK_ESPORTS_TOURNEY: 'Pilar vermilion & garis laser — ketegangan satu detik menuju garis kemenangan.',
+    PACK_STUDENT_PPT_CV: 'Komposisi geometris Bauhaus — tesis, antitesis, dan sintesis dalam karya ilmiah.',
+    PACK_WEB_UMKM_CAFE: 'Etalase bersih beruang lega — membiarkan produk kuliner berbicara sendiri.',
+    PACK_WEB_PORTFOLIO_EVENT: 'Galeri kurasi dua kolom — menampilkan rekam jejak karya setara studio profesional.',
+    PACK_UNDANGAN_NIKAH: 'Segel lilin di atas kertas kapas — kesakralan janji yang disimpan sepanjang masa.',
+    PACK_AQIQAH_KHITANAN: 'Hilal sabit & tunas zaitun — doa awal kehidupan yang bersih dan tumbuh kokoh.',
+    PACK_ULANG_TAHUN_PARTY: 'Biru ultramarine & kertas blush — keberanian melangkah memasuki bab kedewasaan.',
+    PACK_BEAUTY_SKINCARE: 'Kaca patung & batu travertine — ritual kecantikan yang murni, tenang, dan terukur.',
+    PACK_BARBER_DISTRO: 'Garis bedah presisi di atas obsidian — disiplin ketajaman dalam tradisi grooming.',
+    PACK_PROPERTI_KOS: 'Arsitektur beton tropis senja — menghadirkan ketenangan ruang tinggal berkarakter.',
+    PACK_OTOMOTIF_BENGKEL: 'Titanium beralur & presisi mekanik — ketangguhan mesin dan keahlian bengkel.',
+    PACK_BRAND_KIT_UMKM: 'Buku monograf linen & palet terkunci — fondasi identitas agar merek mudah diingat.',
+    PACK_SHOPEE_TIKTOK_FRAME: 'Bingkai butik arsitektural — mengangkat produk harian ke kelas flagship store.',
+    PACK_YOUTUBE_THUMBNAIL: 'Bingkai sinema 35mm & fokus tunggal — menarik klik lewat cerita, bukan teriakan.',
+    PACK_MEDIA_KIT_INFLUENCER: 'Dossier data & potret panggung — memposisikan kreator setara mitra brand besar.',
+    PACK_CV_ATS_PRO: 'Hierarki tipografi editorial Swiss — kejelasan kompetensi yang langsung dibaca HRD.',
+    PACK_PROPOSAL_SPONSOR: 'Pitch dossier gelap & struktur angka — meyakinkan mitra lewat ketajaman visi.',
+    PACK_WORKSHEET_ANAK: 'Kolase warna primer lembut — menumbuhkan rasa ingin tahu anak lewat visual bersih.',
+    PACK_BUDGET_PLANNER: 'Buku kas Kakeibo kertas beras — kesadaran finansial yang tenang dan teratur.',
+    PACK_BIMBEL_WEBINAR: 'Poster kuliah arsitektural & cahaya meja — simbol jendela pencerahan ilmu.',
+    PACK_WEB_ESPORTS_HUB: 'Portal turnamen gelap bergrid tajam — panggung digital profesional bagi komunitas.',
+    PACK_WEB_LINK_BIO: 'Kartu identitas obsidian minimalis — menyatukan seluruh tautan bisnis dalam satu pintu.',
+  };
+
   grid.innerHTML = prods.map((p) => {
     const isWeb = p.category === 'WEBSITE_TEMPLATE';
     const def = window.KazeStudio.DEFAULTS[p.sku] || { archetype: 'editorial_event', badge: p.format_label.slice(0, 30), title: p.name.split('—')[0], sub: p.description };
@@ -350,6 +390,7 @@ function renderProducts() {
     const isProPassSku = p.sku === 'PACK_SULTAN_ALL_ACCESS';
     const isUnlocked = isSkuUnlocked(p.sku, p.price_idr);
     const bespokeCatalogImg = `/assets/catalog/${p.sku}.webp`;
+    const meaningTxt = DESIGN_MEANINGS[p.sku] || '';
 
     const metaBadge = isProPassSku ? 'PRO PASS · 30 HARI' : (isFree ? 'STARTER GRATIS' : esc(archTag));
     return `
@@ -364,6 +405,7 @@ function renderProducts() {
               <span class="${isUnlocked ? 'p-status-ok' : ''}">${isUnlocked ? (isFree ? 'GRATIS' : 'TERBUKA ✓') : 'EDIT DI BROWSER ↗'}</span>
             </div>
             <h3>${esc(p.name)}</h3>
+            ${meaningTxt ? `<p class="p-meaning serif-italic">“${esc(meaningTxt)}”</p>` : ''}
             <p class="p-desc">${esc(p.description)}</p>
           </div>
         </div>
