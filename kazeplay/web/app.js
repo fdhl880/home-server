@@ -234,60 +234,35 @@ function renderProducts() {
   if (!prods.length) { grid.innerHTML = '<div class="card-box">Tidak ada desain yang cocok dengan pencarianmu.</div>'; return; }
 
   const ARCH_LABELS = {
-    worksheet: '📄 Worksheet A4',
-    cv_ats: '📋 CV ATS HRD',
-    budget_planner: '💰 Budget Planner',
-    wedding_invite: '💍 Undangan Digital',
-    menu_pricelist: '☕ Pricelist & Menu',
-    esports_hud: '🎮 Esports HUD',
-    commerce_frame: '🛒 Bingkai Shopee/Live',
-    thumbnail_creator: '🎬 Thumbnail 16:9',
-    proposal_deck: '📊 Slide PPT / Deck',
-    sultan_bundle: '🔥 37-in-1 Sultan',
-    editorial_event: '🎨 HD Event Studio',
+    worksheet: 'Worksheet A4',
+    cv_ats: 'CV ATS HRD',
+    budget_planner: 'Budget Planner',
+    wedding_invite: 'Undangan Digital',
+    menu_pricelist: 'Pricelist & Menu',
+    esports_hud: 'Esports Broadcast',
+    commerce_frame: 'Flagship Frame',
+    thumbnail_creator: 'Thumbnail 16:9',
+    proposal_deck: 'Slide PPT / Deck',
+    sultan_bundle: 'Pro Pass 30 Hari',
+    editorial_event: 'Editorial 35mm',
   };
 
-  const HERO_SOCIAL_PREVIEWS = {
-    PACK_SULTAN_ALL_ACCESS: '/assets/social/promo_sultan.jpg',
-    PACK_FREE_STARTER: '/assets/social/promo_launch.jpg',
-    PACK_NEWYEAR_2027: '/assets/social/promo_newyear.jpg',
-    PACK_RAMADHAN_2027: '/assets/social/promo_ramadhan.jpg',
-    PACK_UMKM_CAFE: '/assets/social/promo_umkm.jpg',
-    PACK_ESPORTS_TOURNEY: '/assets/social/promo_esports.jpg',
-  };
-
-  grid.innerHTML = prods.map((p, idx) => {
+  grid.innerHTML = prods.map((p) => {
     const isWeb = p.category === 'WEBSITE_TEMPLATE';
     const def = window.KazeStudio.DEFAULTS[p.sku] || { archetype: 'editorial_event', badge: p.format_label.slice(0, 30), title: p.name.split('—')[0], sub: p.description };
-    const archTag = isWeb ? 'WEB BUILDER' : (ARCH_LABELS[def.archetype] || 'EDITORIAL').replace(/^[^\w\s]+\s*/, '');
+    const archTag = isWeb ? 'WEB BUILDER' : (ARCH_LABELS[def.archetype] || 'EDITORIAL').toUpperCase();
     const discPct = p.original_price_idr > p.price_idr ? Math.round((1 - p.price_idr / p.original_price_idr) * 100) : 0;
     const isFree = Number(p.price_idr) === 0;
     const isProPassSku = p.sku === 'PACK_SULTAN_ALL_ACCESS';
     const isUnlocked = isSkuUnlocked(p.sku, p.price_idr);
-
-    const directPreview = HERO_SOCIAL_PREVIEWS[p.sku];
-    let overlayHtml = '';
-    if (!directPreview) {
-      const cleanTitle = (isWeb ? p.name.replace('Template Website ', '') : def.title).replace(/\n/g, ' ');
-      const kicker = (isWeb ? 'WEBSITE LIVE' : def.badge).slice(0, 28).toUpperCase();
-      if (['esports_hud', 'commerce_frame', 'thumbnail_creator'].includes(def.archetype) || p.sku === 'PACK_MERDEKA_82' || p.sku === 'PACK_PENSI_PEMUDA') {
-        overlayHtml = `<div class="p-ed-brutal"><span class="ed-k">${esc(kicker)}</span><div class="ed-t">${esc(cleanTitle)}</div></div>`;
-      } else if (['wedding_invite', 'menu_pricelist'].includes(def.archetype) || p.sku === 'PACK_LEBARAN_2027' || p.sku === 'PACK_KARTINI_GURU_IBU' || p.sku === 'PACK_BEAUTY_SKINCARE') {
-        overlayHtml = `<div class="p-ed-kinfolk"><div class="ed-k">${esc(kicker)}</div><div class="ed-t">${esc(cleanTitle)}</div></div>`;
-      } else if (['cv_ats', 'worksheet', 'budget_planner', 'proposal_deck'].includes(def.archetype) || isWeb || p.light) {
-        overlayHtml = `<div class="p-ed-apple"><div class="ed-k">${esc(kicker)}</div><div class="ed-t">${esc(cleanTitle)}</div></div>`;
-      } else {
-        overlayHtml = `<div class="p-ed-a24"><div class="ed-k">${esc(kicker)}</div><div class="ed-t">${esc(cleanTitle)}</div></div>`;
-      }
-    }
+    const bespokeCatalogImg = `/assets/catalog/${p.sku}.webp`;
 
     const metaBadge = isProPassSku ? 'PRO PASS · 30 HARI' : (isFree ? 'STARTER GRATIS' : esc(archTag));
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
           <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')">
-            <img src="${esc(directPreview || p.artwork)}" alt="${esc(p.name)}" loading="lazy" />
-            ${overlayHtml}
+            <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" />
           </div>
           <div class="p-body">
             <div class="p-meta-top">
@@ -326,14 +301,14 @@ function openStudioEditor(sku) {
   const unlocked = isSkuUnlocked(sku, prod.price_idr);
 
   document.getElementById('stTitleTop').textContent = prod.name;
-  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'CANVA-STYLE HD GRAPHIC STUDIO — EDIT DI TEMPAT';
+  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZE ATELIER — LIVE EDITORIAL STUDIO';
   document.getElementById('stGraphicWrap').style.display = isWeb ? 'none' : 'grid';
   document.getElementById('stWebWrap').style.display = isWeb ? 'grid' : 'none';
 
   const topBtn = document.getElementById('stUnlockOrDownloadBtn');
   topBtn.textContent = unlocked
-    ? (isWeb ? '⬇️ Download Website HTML Siap Online' : '⬇️ Download PNG HD (Tanpa Watermark)')
-    : `💳 Beli ${rp(prod.price_idr)} & Hapus Watermark`;
+    ? (isWeb ? 'Download Website HTML Siap Online' : 'Export HD (Tanpa Watermark)')
+    : `Beli ${rp(prod.price_idr)} & Hapus Watermark`;
 
   if (isWeb) {
     const fmtSel = document.getElementById('edExportFmt');
@@ -609,7 +584,7 @@ function updateAdPreview() {
   const title = (document.getElementById('adTitle')?.value || 'Grand Opening Kopi Susu Aren Buy 1 Get 1!').trim();
   const body = (document.getElementById('adBody')?.value || 'Diskon spesial minggu ini untuk semua menu kopi & croissant hangat. Klik link untuk pesan langsung via WhatsApp!').trim();
   const url = (document.getElementById('adUrl')?.value || 'https://kazeplay.vercel.app/r/AD2612LIVE').trim();
-  const img = UPLOADED_BANNER_LOCAL || '/assets/templates/tpl_harbolnas_sale.webp';
+  const img = UPLOADED_BANNER_LOCAL || '/assets/catalog/PACK_HARBOLNAS_SALE.webp';
   const mount = document.getElementById('adMultiPreviewMount');
   if (!mount) return;
 

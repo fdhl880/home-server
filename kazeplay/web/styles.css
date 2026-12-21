@@ -152,24 +152,7 @@ body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans
 .p-card.hero-pick { border-color: var(--ink); }
 .p-art-wrap { position: relative; aspect-ratio: 1 / 1; overflow: hidden; cursor: pointer; background: #0e0e10; }
 .p-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
-.p-card:hover .p-art-wrap img { transform: scale(1.035); }
-
-/* Subtle Editorial Specimen Overlay for Non-Pre-Rendered SKUs (Zero Ugly Pills!) */
-.p-ed-a24 { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,12,0.10) 0%, rgba(10,10,12,0.04) 44%, rgba(10,10,12,0.82) 100%); padding: 18px; display: flex; flex-direction: column; justify-content: flex-end; color: #faf9f6; pointer-events: none; }
-.p-ed-a24 .ed-k { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .12em; color: #d4b886; margin-bottom: 5px; }
-.p-ed-a24 .ed-t { font-family: 'Instrument Serif', Georgia, serif; font-size: 27px; line-height: 1.02; font-weight: 400; }
-
-.p-ed-kinfolk { position: absolute; left: 0; right: 0; bottom: 0; background: #f5f1e8; color: #19221c; padding: 13px 16px; border-top: 1px solid #dad3c4; pointer-events: none; }
-.p-ed-kinfolk .ed-k { font-family: 'JetBrains Mono', monospace; font-size: 8.5px; letter-spacing: .12em; color: #9a7640; margin-bottom: 3px; }
-.p-ed-kinfolk .ed-t { font-family: 'Instrument Serif', Georgia, serif; font-size: 23px; line-height: 1.05; color: #19221c; }
-
-.p-ed-apple { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(250, 249, 246, 0.94); color: #0e0e10; padding: 13px 16px; border-top: 1px solid #e4e0d8; pointer-events: none; }
-.p-ed-apple .ed-k { font-family: 'JetBrains Mono', monospace; font-size: 8.5px; letter-spacing: .1em; color: #6e6c68; margin-bottom: 3px; }
-.p-ed-apple .ed-t { font-family: 'Instrument Serif', Georgia, serif; font-size: 22px; line-height: 1.08; color: #0e0e10; }
-
-.p-ed-brutal { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,12,14,0.12) 0%, rgba(12,12,14,0.84) 100%); padding: 18px; display: flex; flex-direction: column; justify-content: space-between; color: #faf9f6; pointer-events: none; }
-.p-ed-brutal .ed-k { display: inline-block; align-self: flex-start; background: #d92d20; color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; padding: 3px 7px; letter-spacing: .08em; }
-.p-ed-brutal .ed-t { font-size: 19px; font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; line-height: 1.05; }
+.p-card:hover .p-art-wrap img { transform: scale(1.03); }
 
 .p-body { padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .p-meta-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--bronze); font-weight: 700; }
