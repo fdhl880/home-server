@@ -3,48 +3,59 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Undangan Digital Resmi — KazePlay</title>
+  <title>Undangan Digital Resmi — Kaze Atelier</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root { --bg: #faf7f0; --card: #ffffff; --ink: #1c1917; --mut: #57534e; --acc: #b45309; --soft: #fef3c7; }
+    :root { --bg: #faf7f0; --card: #ffffff; --ink: #1c1917; --mut: #57534e; --acc: #9a7640; --line: #dfd8ca; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; overflow-x: hidden; }
-    .serif { font-family: 'Instrument Serif', Georgia, serif; }
-    .cover { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px; background: radial-gradient(circle at top, var(--soft), var(--bg)); transition: opacity .6s ease, transform .6s ease; }
-    .cover.opened { opacity: 0; pointer-events: none; transform: translateY(-24px); }
-    .monogram { width: 88px; height: 88px; border-radius: 50%; border: 2px solid var(--acc); display: flex; align-items: center; justify-content: center; font-size: 32px; color: var(--acc); margin-bottom: 18px; background: var(--card); box-shadow: 0 12px 30px rgba(0,0,0,.08); }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--acc); color: #fff; border: none; padding: 13px 26px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; text-decoration: none; box-shadow: 0 10px 24px rgba(0,0,0,.12); }
-    .btn-outline { background: var(--card); color: var(--acc); border: 1.5px solid var(--acc); box-shadow: none; }
-    .wrap { max-width: 540px; margin: 0 auto; padding: 28px 18px 80px; }
-    .card { background: var(--card); border: 1.5px solid rgba(0,0,0,.08); border-radius: 26px; padding: 30px 22px; margin-bottom: 18px; text-align: center; box-shadow: 0 14px 36px rgba(0,0,0,.05); }
-    .pill { display: inline-block; background: var(--soft); color: var(--acc); font-size: 11px; font-weight: 800; letter-spacing: .12em; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px; text-transform: uppercase; }
-    h1 { font-size: clamp(38px, 10vw, 56px); line-height: 1.06; margin-bottom: 10px; }
-    .cd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0; }
-    .cd-box { background: var(--bg); border: 1px solid rgba(0,0,0,.08); border-radius: 14px; padding: 12px 6px; }
-    .cd-box b { display: block; font-size: 24px; color: var(--acc); }
-    .cd-box span { font-size: 11px; color: var(--mut); font-weight: 700; }
-    .info-strip { background: var(--bg); border-radius: 16px; padding: 16px; margin: 14px 0; text-align: left; }
-    .input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1.5px solid #e2e8f0; margin-bottom: 10px; font-family: inherit; font-size: 14px; }
-    .preview-ribbon { background: #dc2626; color: #fff; text-align: center; padding: 7px 12px; font-size: 12px; font-weight: 800; position: sticky; top: 0; z-index: 60; display: none; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; overflow-x: hidden; user-select: none; -webkit-user-select: none; }
+    input, textarea, select { user-select: text; -webkit-user-select: text; }
+    .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .cover { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px; background: var(--bg); transition: opacity .6s ease, transform .6s ease; }
+    .cover-inner { max-width: 440px; width: 100%; border: 1px solid var(--acc); padding: 48px 28px; background: var(--card); }
+    .cover.opened { opacity: 0; pointer-events: none; transform: translateY(-20px); }
+    .monogram { width: 78px; height: 78px; border-radius: 50%; border: 1px solid var(--acc); display: flex; align-items: center; justify-content: center; font-size: 30px; font-style: italic; color: var(--acc); margin: 0 auto 20px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--bg); border: 1px solid var(--ink); padding: 13px 24px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: opacity .15s; }
+    .btn:hover { opacity: .88; }
+    .btn-outline { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 32px 18px 80px; }
+    .card { background: var(--card); border: 1px solid var(--line); padding: 34px 26px; margin-bottom: 18px; text-align: center; }
+    .kicker { display: inline-block; font-family: 'JetBrains Mono', monospace; color: var(--acc); font-size: 10px; font-weight: 700; letter-spacing: .2em; margin-bottom: 12px; text-transform: uppercase; }
+    h1 { font-size: clamp(42px, 10vw, 60px); line-height: .96; margin-bottom: 12px; }
+    .cd-grid { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); margin: 22px 0 4px; }
+    .cd-box { padding: 14px 6px; border-right: 1px solid var(--line); }
+    .cd-box:last-child { border-right: none; }
+    .cd-box b { display: block; font-family: 'Instrument Serif', Georgia, serif; font-size: 30px; font-weight: 400; color: var(--ink); line-height: 1; }
+    .cd-box span { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .12em; color: var(--mut); text-transform: uppercase; }
+    .info-strip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 18px 8px; margin: 16px 0 20px; text-align: center; }
+    .input { width: 100%; padding: 11px 14px; border: 1px solid var(--line); background: var(--bg); margin-bottom: 10px; font-family: inherit; font-size: 13.5px; color: var(--ink); }
+    .preview-ribbon { background: #0e0e10; color: #d4b886; border-bottom: 1px solid #d4b886; text-align: center; padding: 9px 14px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; position: sticky; top: 0; z-index: 60; display: block; }
+    .preview-wm { position: fixed; inset: 0; pointer-events: none; z-index: 55; display: flex; align-items: center; justify-content: center; opacity: 0.14; font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; letter-spacing: .24em; transform: rotate(-28deg); color: #0e0e10; }
+    body.verified-live .preview-ribbon, body.verified-live .preview-wm { display: none !important; }
+    @media print { body * { display: none !important; } }
   </style>
 </head>
 <body>
-  <div id="prevRibbon" class="preview-ribbon">MODE PREVIEW — Selesaikan pembayaran QRIS di KazePlay untuk menghapus banner ini!</div>
+  <div id="prevRibbon" class="preview-ribbon">MODE PRATINJAU TERKUNCI · Selesaikan Pembayaran QRIS di Kaze Atelier untuk Tanda Tangan Live</div>
+  <div id="prevWm" class="preview-wm">KAZE ATELIER PREVIEW</div>
 
   <section id="cover" class="cover">
-    <div id="covMono" class="monogram serif">D&amp;R</div>
-    <span id="covType" class="pill">THE WEDDING INVITATION</span>
-    <h1 id="covNames" class="serif">Dinda &amp; Raka</h1>
-    <p id="covGuest" style="font-size:14px;color:var(--mut);margin:10px 0 22px;">Kepada Yth. Bapak/Ibu/Saudara/i<br><strong id="guestName" style="color:var(--ink);font-size:16px;">Tamu Undangan Terhormat</strong></p>
-    <button type="button" class="btn" onclick="document.getElementById('cover').classList.add('opened')">✉️ Buka Undangan</button>
+    <div class="cover-inner">
+      <div id="covMono" class="monogram serif">D · R</div>
+      <span id="covType" class="kicker">THE WEDDING INVITATION</span>
+      <h1 id="covNames" class="serif"><em>Dinda &amp; Raka</em></h1>
+      <p id="covGuest" style="font-size:13.5px;color:var(--mut);margin:14px 0 24px;">Kepada Yth. Bapak/Ibu/Saudara/i<br><strong id="guestName" style="color:var(--ink);font-size:15.5px;">Tamu Undangan Terhormat</strong></p>
+      <button type="button" class="btn" onclick="document.getElementById('cover').classList.add('opened')">Buka Undangan ↗</button>
+    </div>
   </section>
 
   <main class="wrap">
     <section class="card">
-      <span id="mainType" class="pill">THE WEDDING OF</span>
-      <h1 id="mainNames" class="serif">Dinda &amp; Raka</h1>
+      <span id="mainType" class="kicker">THE WEDDING OF</span>
+      <h1 id="mainNames" class="serif"><em>Dinda &amp; Raka</em></h1>
       <p id="mainQuote" style="font-size:13.5px;color:var(--mut);margin:10px 0 18px;">Dengan memohon rahmat dan ridho Tuhan YME, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara bahagia kami.</p>
       <div class="cd-grid">
         <div class="cd-box"><b id="cdD">00</b><span>Hari</span></div>
@@ -55,70 +66,86 @@
     </section>
 
     <section class="card">
-      <span class="pill">JADWAL &amp; LOKASI ACARA</span>
-      <h2 class="serif" style="font-size:32px;margin-bottom:8px;">Waktu &amp; Tempat</h2>
+      <span class="kicker">JADWAL &amp; LOKASI ACARA</span>
+      <h2 class="serif" style="font-size:34px;margin-bottom:4px;">Waktu &amp; Tempat</h2>
       <div class="info-strip">
-        <div style="font-weight:800;font-size:15px;margin-bottom:4px;">📅 <span id="evDateTxt">Minggu, 25 Mei 2027</span></div>
-        <div style="font-size:13.5px;color:var(--mut);margin-bottom:8px;">⏰ <span id="evTimeTxt">09.00 – 13.00 WIB</span></div>
-        <div style="font-size:13.5px;color:var(--ink);">📍 <strong id="evVenueTxt">Ballroom Hotel Nusantara, Medan</strong></div>
+        <div class="mono" style="font-weight:700;font-size:13px;letter-spacing:.08em;margin-bottom:6px;" id="evDateTxt">MINGGU, 25 MEI 2027</div>
+        <div style="font-size:13.5px;color:var(--mut);margin-bottom:8px;" id="evTimeTxt">09.00 – 13.00 WIB</div>
+        <div style="font-size:14px;color:var(--ink);font-weight:600;" id="evVenueTxt">Ballroom Hotel Nusantara, Medan</div>
       </div>
-      <a id="mapsBtn" class="btn btn-outline" href="https://maps.google.com" target="_blank" rel="noopener">🗺️ Buka Petunjuk Arah Google Maps ↗</a>
+      <a id="mapsBtn" class="btn btn-outline" href="https://maps.google.com" target="_blank" rel="noopener">Petunjuk Arah Google Maps ↗</a>
     </section>
 
     <section id="giftCard" class="card">
-      <span class="pill">AMPLOP DIGITAL</span>
-      <h2 class="serif" style="font-size:30px;margin-bottom:6px;">Tanda Kasih</h2>
+      <span class="kicker">AMPLOP DIGITAL</span>
+      <h2 class="serif" style="font-size:32px;margin-bottom:6px;">Tanda Kasih</h2>
       <p style="font-size:13px;color:var(--mut);margin-bottom:14px;">Doa restu Anda merupakan karunia terindah. Bagi yang ingin mengirimkan tanda kasih secara digital:</p>
-      <div class="info-strip" style="text-align:center;">
-        <div id="giftBank" style="font-size:12px;font-weight:800;color:var(--acc);letter-spacing:.08em;">BANK BNI / GOPAY</div>
-        <div id="giftAcct" style="font-size:22px;font-weight:800;margin:4px 0;">1234567890</div>
-        <div id="giftHolder" style="font-size:13px;color:var(--mut);margin-bottom:10px;">a.n. Mempelai</div>
-        <button type="button" class="btn btn-outline" style="padding:8px 18px;font-size:12.5px;" onclick="copyGift(this)">📋 Salin Nomor Rekening</button>
+      <div class="info-strip">
+        <div id="giftBank" class="mono" style="font-size:11px;font-weight:700;color:var(--acc);letter-spacing:.14em;">BANK BNI / GOPAY</div>
+        <div id="giftAcct" class="mono" style="font-size:21px;font-weight:700;margin:6px 0;">1234567890</div>
+        <div id="giftHolder" style="font-size:13px;color:var(--mut);margin-bottom:14px;">a.n. Mempelai</div>
+        <button type="button" class="btn btn-outline" style="padding:9px 16px;font-size:11px;" onclick="copyGift(this)">Salin Nomor Rekening</button>
       </div>
     </section>
 
     <section class="card">
-      <span class="pill">KONFIRMASI KEHADIRAN (RSVP)</span>
-      <h2 class="serif" style="font-size:30px;margin-bottom:10px;">Kirim Ucapan &amp; RSVP</h2>
+      <span class="kicker">KONFIRMASI KEHADIRAN (RSVP)</span>
+      <h2 class="serif" style="font-size:32px;margin-bottom:14px;">Kirim Ucapan &amp; RSVP</h2>
       <input id="rsvpName" class="input" placeholder="Nama Kamu" />
-      <select id="rsvpStatus" class="input"><option value="InsyaAllah Hadir">✅ InsyaAllah Hadir</option><option value="Mohon Maaf Berhalangan">🙏 Mohon Maaf Berhalangan</option></select>
-      <textarea id="rsvpMsg" class="input" rows="3" placeholder="Tulis doa & ucapan terbaik..."></textarea>
-      <button type="button" class="btn" style="width:100%;" onclick="sendRsvpWa()">💬 Kirim Ucapan &amp; RSVP via WhatsApp</button>
+      <select id="rsvpStatus" class="input"><option value="InsyaAllah Hadir">InsyaAllah Hadir</option><option value="Mohon Maaf Berhalangan">Mohon Maaf Berhalangan</option></select>
+      <textarea id="rsvpMsg" class="input" rows="3" placeholder="Tulis doa &amp; ucapan terbaik..."></textarea>
+      <button type="button" class="btn" style="width:100%;" onclick="sendRsvpWa()">Kirim Ucapan &amp; RSVP via WhatsApp ↗</button>
     </section>
 
-    <div style="text-align:center;font-size:12px;color:var(--mut);margin-top:20px;">
-      Dibuat dengan elegan di <a href="/" style="color:var(--acc);font-weight:700;text-decoration:none;">KazePlay Digital Invitation</a>
+    <div class="mono" style="text-align:center;font-size:10.5px;letter-spacing:.1em;color:var(--mut);margin-top:20px;">
+      CRAFTED WITH <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">KAZE ATELIER</a>
     </div>
   </main>
 
   <script>
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('copy', (e) => {
+      if (!['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) e.preventDefault();
+    });
+
     const THEMES = {
-      ivory: { bg: '#faf7f0', card: '#ffffff', ink: '#1c1917', mut: '#57534e', acc: '#b45309', soft: '#fef3c7' },
-      emerald: { bg: '#f0fdf4', card: '#ffffff', ink: '#064e3b', mut: '#3f6255', acc: '#059669', soft: '#d1fae5' },
-      rose: { bg: '#fff1f2', card: '#ffffff', ink: '#4c0519', mut: '#881337', acc: '#db2777', soft: '#fce7f3' },
+      ivory: { bg: '#faf7f0', card: '#ffffff', ink: '#1c1917', mut: '#57534e', acc: '#9a7640', line: '#dfd8ca' },
+      emerald: { bg: '#f2f5f1', card: '#ffffff', ink: '#16281e', mut: '#4a5c51', acc: '#2d5a42', line: '#d4ddd5' },
+      rose: { bg: '#faf4f2', card: '#ffffff', ink: '#2b181b', mut: '#6b4f54', acc: '#9f4756', line: '#e6d6d3' },
     };
     let DATA = { type: 'THE WEDDING INVITATION', names: 'Dinda & Raka', dateIso: '2027-05-25', dateText: 'Minggu, 25 Mei 2027', time: '09.00 – 13.00 WIB', venue: 'Ballroom Hotel Nusantara, Medan', maps: 'https://maps.google.com', bank: 'BANK BNI', acct: '', holder: '', wa: '6281234567890', theme: 'ivory', quote: '' };
     const qs = new URLSearchParams(window.location.search);
     if (qs.get('to')) document.getElementById('guestName').textContent = qs.get('to');
-    if (qs.get('p') === '1') document.getElementById('prevRibbon').style.display = 'block';
-    if (qs.get('d')) {
+
+    const rawD = qs.get('d') || '';
+    const rawSig = qs.get('sig') || '';
+    if (rawD) {
       try {
-        const b64 = qs.get('d').replace(/-/g, '+').replace(/_/g, '/');
+        const b64 = rawD.replace(/-/g, '+').replace(/_/g, '/');
         const jsonStr = decodeURIComponent(escape(atob(b64)));
         DATA = { ...DATA, ...JSON.parse(jsonStr) };
       } catch (_) {}
     }
+
+    // Cryptographic HMAC-SHA256 verification: removing ?p=1 NEVER unlocks watermark without server signature!
+    if (rawD && rawSig && qs.get('p') !== '1') {
+      fetch(`/api/license?action=verify-invite&d=${encodeURIComponent(rawD)}&sig=${encodeURIComponent(rawSig)}`)
+        .then((r) => r.json())
+        .then((res) => { if (res && res.ok && res.authentic) document.body.classList.add('verified-live'); })
+        .catch(() => {});
+    }
+
     const th = THEMES[DATA.theme] || THEMES.ivory;
     Object.entries(th).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, v));
-    document.title = `${DATA.names} — Undangan Digital`;
-    const initials = DATA.names.split(/\s+/).filter((w) => w !== '&').slice(0, 2).map((w) => w[0]).join('&').toUpperCase() || '♡';
+    document.title = `${DATA.names} — Undangan Digital · Kaze Atelier`;
+    const initials = DATA.names.split(/\s+/).filter((w) => w !== '&').slice(0, 2).map((w) => w[0]).join(' · ').toUpperCase() || 'K · A';
     document.getElementById('covMono').textContent = initials;
     document.getElementById('covType').textContent = DATA.type;
     document.getElementById('mainType').textContent = DATA.type;
-    document.getElementById('covNames').textContent = DATA.names;
-    document.getElementById('mainNames').textContent = DATA.names;
+    document.getElementById('covNames').innerHTML = `<em>${DATA.names.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</em>`;
+    document.getElementById('mainNames').innerHTML = `<em>${DATA.names.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</em>`;
     if (DATA.quote) document.getElementById('mainQuote').textContent = DATA.quote;
-    document.getElementById('evDateTxt').textContent = DATA.dateText || DATA.dateIso;
+    document.getElementById('evDateTxt').textContent = (DATA.dateText || DATA.dateIso).toUpperCase();
     document.getElementById('evTimeTxt').textContent = DATA.time;
     document.getElementById('evVenueTxt').textContent = DATA.venue;
     const mBtn = document.getElementById('mapsBtn');
@@ -131,7 +158,7 @@
       document.getElementById('giftCard').style.display = 'none';
     }
     function copyGift(btn) {
-      navigator.clipboard.writeText(DATA.acct || '').then(() => { btn.textContent = '✓ Tersalin!'; setTimeout(() => (btn.textContent = '📋 Salin Nomor Rekening'), 1600); });
+      navigator.clipboard.writeText(DATA.acct || '').then(() => { btn.textContent = 'Tersalin ✓'; setTimeout(() => (btn.textContent = 'Salin Nomor Rekening'), 1600); });
     }
     function sendRsvpWa() {
       const nm = document.getElementById('rsvpName').value.trim() || 'Tamu Undangan';

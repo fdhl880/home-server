@@ -395,12 +395,31 @@ Fajar Ramadhan</textarea></div>
         <div id="adShowcaseGrid" class="ad-showcase-grid"></div>
       </div>
     </section>
+
+    <!-- Quiet Architectural FAQ, Commercial License & Security Trust Band -->
+    <section class="faq-ledger" aria-label="Lisensi Komersial, Keamanan & Panduan">
+      <div class="faq-col">
+        <div class="mono faq-k">01 / LISENSI KOMERSIAL</div>
+        <h3 class="serif faq-t">Bebas dipakai jualan &amp; proyek klien.</h3>
+        <p class="faq-p">Seluruh 37+ sistem visual, 4 website live, dan output Otomatisasi Pro berlisensi komersial untuk brand pribadi, UMKM, panitia acara, maupun proyek agensi klien (dilarang menjual ulang file mentah sebagai template kompetitor).</p>
+      </div>
+      <div class="faq-col">
+        <div class="mono faq-k">02 / KEAMANAN KRIPTOGRAFI</div>
+        <h3 class="serif faq-t">Verifikasi QRIS &amp; lisensi HMAC-SHA256.</h3>
+        <p class="faq-p">Setiap pembayaran diverifikasi langsung oleh webhook kriptografi server QiosPay (HMAC-SHA256 + anti-replay). Lisensi Pro Pass 30 hari diterbitkan sebagai token bertanda tangan digital yang sinkron di HP &amp; Laptop via Kode Order.</p>
+      </div>
+      <div class="faq-col">
+        <div class="mono faq-k">03 / BANTUAN &amp; KANAL RESMI</div>
+        <h3 class="serif faq-t">Butuh bantuan order atau iklan?</h3>
+        <p class="faq-p">Akses terbuka otomatis dalam 3 detik setelah scan QRIS. Jika butuh pemulihan Kode Order, custom campaign, atau pertanyaan lisensi, hubungi kanal resmi kami langsung di <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700;text-decoration:underline;">Telegram @Kazeplayid ↗</a>.</p>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong style="color:var(--ink);letter-spacing:.1em;" class="mono">KAZE ATELIER</strong> — Anti-Canva Editorial Design &amp; Campaign House Indonesia.</div>
-      <div class="mono" style="font-size:10.5px;letter-spacing:.06em;">QRIS DINAMIS AUTO-LUNAS 3 DETIK · 7 KANAL DISTRIBUSI AKTIF</div>
+      <div class="mono" style="font-size:10.5px;letter-spacing:.06em;">HMAC-SHA256 LICENSE · ANTI-COPY PROTECTED · <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none;font-weight:700;">@KAZEPLAYID ↗</a></div>
     </div>
   </footer>
 
@@ -427,28 +446,6 @@ Fajar Ramadhan</textarea></div>
       <div class="modal-body">
         <div id="stGraphicWrap" class="studio-grid">
           <div class="studio-panel">
-            <button type="button" class="btn btn-block" style="background:#f7f5f0;color:#0e0e10;margin-bottom:10px;padding:9px;font-size:12px;" onclick="randomizeStudioLook()">Acak Variasi Editorial Baru</button>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div class="field">
-                <label>Gaya Layout Editorial</label>
-                <select id="edLayoutMode" onchange="rerenderStudioCanvas()">
-                  <option value="auto">Auto (Sesuai Kategori)</option>
-                  <option value="apple_minimal">Kinfolk Gallery (Light)</option>
-                  <option value="a24_cinema">A24 Cinema Full-Bleed</option>
-                  <option value="kinfolk_paper">Kinfolk Archival Paper</option>
-                  <option value="vct_brutalist">Swiss Brutalist (0px)</option>
-                  <option value="linear_dark">Obsidian Architectural</option>
-                  <option value="swiss">Neo-Swiss Grid</option>
-                  <option value="magazine">Editorial Cover</option>
-                  <option value="bento">Modular Grid</option>
-                  <option value="split">Split Showcase</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Fotografi 35mm Latar</label>
-                <select id="edArtwork" onchange="rerenderStudioCanvas()"></select>
-              </div>
-            </div>
             <div class="field"><label id="lblBadge">Label / Kicker Atas</label><input id="edBadge" class="input" oninput="rerenderStudioCanvas()" /></div>
             <div class="field"><label id="lblTitle">Judul Utama (Enter untuk baris baru)</label><textarea id="edTitle" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
             <div class="field"><label id="lblSub">Sub-Judul / Detail</label><textarea id="edSub" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
@@ -472,9 +469,8 @@ Fajar Ramadhan</textarea></div>
             </div>
 
             <div class="field">
-              <label>Warna Aksen &amp; Kedalaman Scrim</label>
+              <label>Warna Aksen</label>
               <div class="swatch-row" id="edSwatches"></div>
-              <input id="edGlass" type="range" min="0" max="92" value="72" oninput="rerenderStudioCanvas()" />
             </div>
 
             <div class="field">
@@ -490,9 +486,12 @@ Fajar Ramadhan</textarea></div>
               <button type="button" class="r-pill" data-ratio="poster" onclick="setStudioRatio('poster')">Poster A4 (3:4)</button>
               <button type="button" class="r-pill" data-ratio="ppt" onclick="setStudioRatio('ppt')">Slide Deck (16:9)</button>
             </div>
-            <canvas id="studioCanvas"></canvas>
+            <div class="canvas-stage-box">
+              <canvas id="studioCanvas"></canvas>
+              <div class="canvas-shield" aria-hidden="true"></div>
+            </div>
             <div id="stStatusNote" style="font-size:12px;color:#9e9b95;margin-top:10px;text-align:center;">
-              Bebas ubah teks, tipografi, fotografi &amp; rasio. Setelah lunas atau Pro Pass aktif, watermark otomatis hilang &amp; langsung bisa export HD.
+              Pratinjau dilindungi watermark kriptografi. Setelah lunas atau Pro Pass aktif, tombol Export HD terbuka otomatis dalam resolusi penuh tanpa watermark.
             </div>
           </div>
         </div>

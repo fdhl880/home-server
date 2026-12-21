@@ -769,22 +769,36 @@
       "description": "Eksposur maksimal di seluruh jaringan media + Video 9:16 TikTok + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website Kaze Atelier."
     }
   ],
-  "ad_showcase": [
+  "ad_showcase_samples": [
     {
-      "title": "Grand Opening Kopi Senja — Buy 1 Get 1!",
-      "brand": "Kopi Senja Nusantara",
+      "campaign_id": "AD2612KOPI",
+      "title": "Grand Opening Kedai Kopi Senja — Buy 1 Get 1",
+      "brand": "Kopi Senja Roastery",
+      "body": "Seduhan kopi susu gula aren & croissant butter hangat setiap pagi. Klik tautan untuk pesan langsung via WhatsApp tanpa antre.",
       "artwork": "/assets/templates/art_kyoto_espresso.webp",
-      "channels": "Telegram @Kazeplayid + Discord + Bluesky + IG/TikTok Kit + Web Banner",
-      "clicks": "482 klik terlacak",
-      "pkg": "Pro All-Medsos"
+      "reach_est": "14.2K Impresi",
+      "channels": ["Telegram Pin", "TikTok 9:16", "X", "Instagram", "Facebook", "Discord", "Bluesky"],
+      "clicks": 482
     },
     {
-      "title": "Garuda MLBB Championship — Prize Pool Rp 3 Juta",
+      "campaign_id": "AD2612SKIN",
+      "title": "Apothecary N° 04 — Clinical Botanical Serum Drop",
+      "brand": "Glow Atelier ID",
+      "body": "Peluncuran seri serum botani & treatment kulit sensitif edisi terbatas. Klaim konsultasi gratis dan potongan 25% minggu ini.",
+      "artwork": "/assets/templates/art_sculptural_fragrance.webp",
+      "reach_est": "19.8K Impresi",
+      "channels": ["Telegram Pin", "Instagram", "Facebook", "X", "Bluesky", "Web Banner"],
+      "clicks": 715
+    },
+    {
+      "campaign_id": "AD2612CUP",
+      "title": "Garuda Matchday Championship — Prize Pool Rp 3 Juta",
       "brand": "Garuda Esports ID",
+      "body": "Open registration 32 tim MLBB & Valorant nasional. Live stream penuh, bracket otomatis, dan sertifikat resmi untuk seluruh peserta.",
       "artwork": "/assets/trends/trend_matchday_stadium.webp",
-      "channels": "10+ Saluran Resmi + Pin Telegram 24 Jam + Kit TikTok 9:16 + Web Banner 7 Hari",
-      "clicks": "1.240 klik terlacak",
-      "pkg": "Sultan Omni-Media 7 Hari"
+      "reach_est": "31.5K Impresi",
+      "channels": ["TikTok 9:16", "Telegram Pin", "Discord", "X", "Instagram", "Facebook", "Bluesky"],
+      "clicks": 1240
     }
   ],
   "active_web_banners": []

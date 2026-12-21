@@ -4,6 +4,7 @@
 // Priority 2: Direct Cloud Gateway (Tripay / Mayar / Dynamic EMVCo QRIS / Bank Transfer BNI + Telegram Admin Ping).
 const crypto = require('crypto');
 const STATIC_CATALOG = require('../static_catalog.json');
+const { issueLicenseToken, checkRateLimit } = require('./_crypto_license');
 
 const BANNED_KEYWORDS = [
   'slot gacor', 'gacor', 'maxwin', 'zeus slot', 'pragmatic', 'scatter', 'judol',
@@ -206,6 +207,11 @@ function isProPassOrder(skuUp, keterangan) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, private');
+  const clientIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (req.method === 'POST' && !checkRateLimit(`ck:${clientIp}`, 25, 60 * 1000)) {
+    return res.status(429).json({ ok: false, error: 'Terlalu banyak permintaan checkout. Tunggu 1 menit.' });
+  }
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const action = String((req.query && req.query.action) || '').toLowerCase();
   const host = `https://${req.headers.host || 'kazeplay.vercel.app'}`;
@@ -228,12 +234,22 @@ module.exports = async (req, res) => {
           const isPass = isProPassOrder(skuUp, d.item_name || '');
           const win = isPass ? computeProPassWindow(d.paid_at || d.created_at) : null;
           const activePass = Boolean(isPass && win && !win.expired);
+          const unlockedSku = activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : skuUp);
+          const licenseToken = unlockedSku
+            ? issueLicenseToken({
+                orderId: oid,
+                sku: unlockedSku,
+                isProPass: activePass,
+                expiresAtMs: activePass && win ? Date.parse(win.expires_at) : 0,
+              })
+            : '';
           return res.status(200).json({
             ...d,
             ...(win || {}),
             is_sultan: activePass,
             is_pro_pass: activePass,
-            unlocked_sku: activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : skuUp),
+            unlocked_sku: unlockedSku,
+            license_token: licenseToken,
             ...(isPass && win && win.expired
               ? { error: 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
               : {}),
@@ -260,6 +276,15 @@ module.exports = async (req, res) => {
               const isPass = isProPassOrder(metaSku, qd.keterangan || (termuxData && termuxData.item_name) || '');
               const win = isPass ? computeProPassWindow(qd.paid_at || qd.updated_at || qd.created_at) : null;
               const activePass = Boolean(isPass && win && !win.expired);
+              const unlockedSku = activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : metaSku);
+              const licenseToken = unlockedSku
+                ? issueLicenseToken({
+                    orderId: oid,
+                    sku: unlockedSku,
+                    isProPass: activePass,
+                    expiresAtMs: activePass && win ? Date.parse(win.expires_at) : 0,
+                  })
+                : '';
               return res.status(200).json({
                 ...(termuxData || {}),
                 ...(win || {}),
@@ -270,7 +295,8 @@ module.exports = async (req, res) => {
                 paid_by: qd.paid_by || '',
                 amount_idr: paidAmt,
                 sku_or_pkg: metaSku || (isPass ? 'PACK_SULTAN_ALL_ACCESS' : ''),
-                unlocked_sku: activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : metaSku),
+                unlocked_sku: unlockedSku,
+                license_token: licenseToken,
                 is_sultan: activePass,
                 is_pro_pass: activePass,
                 ...(isPass && win && win.expired

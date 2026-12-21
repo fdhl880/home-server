@@ -1,5 +1,5 @@
-// KazePlay Studio v5 — 18+ Photorealistic Templates, Canva-Style In-Web Editor,
-// Broker-Style Auto-Mutation Cashier Checkout (3-sec auto-lunas!), & All-Media Ad Studio.
+// Kaze Atelier — 37 Unique Museum Catalog Systems, Essential Studio Editor,
+// Cryptographic HKDF/HMAC-SHA256 Licensing, Anti-Copy Shield & Verified QRIS Cashier.
 let BOOTSTRAP = null;
 let LIVE_TRENDS = [];
 let ACTIVE_CAT = 'ALL';
@@ -9,28 +9,54 @@ let CURRENT_STUDIO_ACCENT = '#D4AF37';
 let CURRENT_STUDIO_LOGO = '';
 let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
-let UNLOCKED_SKUS = new Set(JSON.parse(localStorage.getItem('kp_unlocked_skus') || '["PACK_FREE_STARTER"]'));
-UNLOCKED_SKUS.add('PACK_FREE_STARTER');
+let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
+
+// Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
+localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
+let LICENSE_TOKENS = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('kp_license_tokens') || '[]');
+    return Array.isArray(raw) ? raw.filter((t) => typeof t === 'string' && t.startsWith('KAZE1.')) : [];
+  } catch (_) { return []; }
+})();
+let VERIFIED_SKUS = new Set(['PACK_FREE_STARTER']);
+let VERIFIED_PRO_PASS_EXP_MS = 0;
 const PRO_PASS_DAYS = 30;
 const PRO_PASS_MS = PRO_PASS_DAYS * 86400 * 1000;
 
-function getProPassExpiryMs() {
-  const raw = localStorage.getItem('kp_pro_pass_expires_at') || '';
-  const n = Number(raw);
-  if (!Number.isNaN(n) && n > 1e11) return n;
-  if (raw) {
-    const p = Date.parse(raw);
-    if (!Number.isNaN(p)) return p;
+window.getLicenseTokens = () => [...LICENSE_TOKENS];
+
+function saveLicenseTokens() {
+  localStorage.setItem('kp_license_tokens', JSON.stringify([...new Set(LICENSE_TOKENS)].slice(0, 50)));
+}
+
+function addVerifiedToken(token, unlockedSku, isProPass, orderId, expiresAtIsoOrMs) {
+  if (typeof token === 'string' && token.startsWith('KAZE1.')) {
+    if (!LICENSE_TOKENS.includes(token)) LICENSE_TOKENS.push(token);
+    saveLicenseTokens();
   }
-  return 0;
+  if (isProPass || unlockedSku === 'PACK_SULTAN_ALL_ACCESS') {
+    let expMs = 0;
+    if (typeof expiresAtIsoOrMs === 'number' && expiresAtIsoOrMs > 0) {
+      expMs = expiresAtIsoOrMs > 1e12 ? expiresAtIsoOrMs : expiresAtIsoOrMs * 1000;
+    } else if (typeof expiresAtIsoOrMs === 'string' && expiresAtIsoOrMs) {
+      const p = Date.parse(expiresAtIsoOrMs);
+      if (!Number.isNaN(p)) expMs = p;
+    }
+    VERIFIED_PRO_PASS_EXP_MS = expMs || (Date.now() + PRO_PASS_MS);
+    VERIFIED_SKUS.add('PACK_SULTAN_ALL_ACCESS');
+    if (orderId) localStorage.setItem('kp_sultan_order_id', orderId);
+    updateSultanNavUI();
+  } else if (unlockedSku) {
+    VERIFIED_SKUS.add(unlockedSku);
+  }
 }
 
 function hasActiveProPass() {
-  if (!UNLOCKED_SKUS.has('PACK_SULTAN_ALL_ACCESS')) return false;
-  const exp = getProPassExpiryMs();
-  if (exp > 0 && Date.now() > exp) {
-    UNLOCKED_SKUS.delete('PACK_SULTAN_ALL_ACCESS');
-    localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
+  if (!VERIFIED_SKUS.has('PACK_SULTAN_ALL_ACCESS')) return false;
+  if (VERIFIED_PRO_PASS_EXP_MS > 0 && Date.now() > VERIFIED_PRO_PASS_EXP_MS) {
+    VERIFIED_SKUS.delete('PACK_SULTAN_ALL_ACCESS');
+    VERIFIED_PRO_PASS_EXP_MS = 0;
     return false;
   }
   return true;
@@ -38,32 +64,92 @@ function hasActiveProPass() {
 
 function getProPassDaysLeft() {
   if (!hasActiveProPass()) return 0;
-  const exp = getProPassExpiryMs();
-  if (!exp) return PRO_PASS_DAYS;
-  return Math.max(1, Math.ceil((exp - Date.now()) / 86400000));
-}
-
-function grantProPass(orderId, expiresAtIsoOrMs) {
-  let expMs = 0;
-  if (typeof expiresAtIsoOrMs === 'number' && expiresAtIsoOrMs > 0) {
-    expMs = expiresAtIsoOrMs > 1e12 ? expiresAtIsoOrMs : expiresAtIsoOrMs * 1000;
-  } else if (typeof expiresAtIsoOrMs === 'string' && expiresAtIsoOrMs) {
-    const p = Date.parse(expiresAtIsoOrMs);
-    if (!Number.isNaN(p)) expMs = p;
-  }
-  if (!expMs) expMs = Date.now() + PRO_PASS_MS;
-  UNLOCKED_SKUS.add('PACK_SULTAN_ALL_ACCESS');
-  (BOOTSTRAP?.products || []).forEach((p) => UNLOCKED_SKUS.add(p.sku));
-  if (orderId) localStorage.setItem('kp_sultan_order_id', orderId);
-  localStorage.setItem('kp_pro_pass_expires_at', String(expMs));
-  localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
-  updateSultanNavUI();
+  if (!VERIFIED_PRO_PASS_EXP_MS) return PRO_PASS_DAYS;
+  return Math.max(1, Math.ceil((VERIFIED_PRO_PASS_EXP_MS - Date.now()) / 86400000));
 }
 
 function isSkuUnlocked(sku, priceIdr) {
   if (Number(priceIdr) === 0 || sku === 'PACK_FREE_STARTER') return true;
   if (hasActiveProPass()) return true;
-  return UNLOCKED_SKUS.has(sku) && sku !== 'PACK_SULTAN_ALL_ACCESS';
+  return VERIFIED_SKUS.has(sku) && sku !== 'PACK_SULTAN_ALL_ACCESS';
+}
+
+async function verifyStoredLicensesOnBoot() {
+  if (!LICENSE_TOKENS.length) {
+    if (localStorage.getItem('kp_sultan_order_id')) { await verifySultanPass(true); }
+    return;
+  }
+  try {
+    const r = await fetch('/api/license', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', tokens: LICENSE_TOKENS }),
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d && d.ok) {
+      LICENSE_TOKENS = Array.isArray(d.valid_tokens) ? d.valid_tokens : [];
+      saveLicenseTokens();
+      VERIFIED_SKUS = new Set(['PACK_FREE_STARTER', ...(d.unlocked_skus || [])]);
+      VERIFIED_PRO_PASS_EXP_MS = d.pro_pass && d.pro_pass.expires_at_ms ? Number(d.pro_pass.expires_at_ms) : 0;
+      if (d.pro_pass && d.pro_pass.order_id) localStorage.setItem('kp_sultan_order_id', d.pro_pass.order_id);
+      updateSultanNavUI();
+      if (BOOTSTRAP) renderProducts();
+    }
+  } catch (_) {}
+}
+
+// Global Anti-Copy, Anti-Drag, Anti-Right-Click & Anti-Inspect Shield
+let _shieldToastTimer = null;
+function showShieldNotice(msg) {
+  let el = document.getElementById('kazeShieldToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'kazeShieldToast';
+    el.className = 'kaze-shield-toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg || 'KARYA DILINDUNGI HAK CIPTA · KAZE ATELIER';
+  el.classList.add('show');
+  clearTimeout(_shieldToastTimer);
+  _shieldToastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function initAntiCopyShield() {
+  const isEditable = (target) => Boolean(target && (target.closest('input, textarea, select, [data-allow-select="true"]')));
+  document.addEventListener('contextmenu', (e) => {
+    if (!isEditable(e.target)) {
+      e.preventDefault();
+      showShieldNotice('KLIK KANAN DINONAKTIFKAN · KARYA DILINDUNGI KAZE ATELIER');
+    }
+  });
+  document.addEventListener('dragstart', (e) => { e.preventDefault(); });
+  document.addEventListener('copy', (e) => {
+    if (!isEditable(document.activeElement)) {
+      e.preventDefault();
+      showShieldNotice('SALIN KONTEN DINONAKTIFKAN · GUNAKAN EXPORT HD RESMI');
+    }
+  });
+  document.addEventListener('cut', (e) => {
+    if (!isEditable(document.activeElement)) e.preventDefault();
+  });
+  document.addEventListener('keydown', (e) => {
+    const k = String(e.key || '').toLowerCase();
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (k === 'f12' || (ctrl && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k)) || (ctrl && ['u', 's', 'p'].includes(k))) {
+      e.preventDefault();
+      showShieldNotice('AKSES INSPEKSI & SIMPAN HALAMAN DILINDUNGI · KAZE ATELIER');
+      return;
+    }
+    if (k === 'printscreen') {
+      const box = document.querySelector('.canvas-stage-box');
+      if (box) {
+        box.classList.add('capture-blur');
+        setTimeout(() => box.classList.remove('capture-blur'), 1400);
+      }
+      showShieldNotice('PRATINJAU DILINDUNGI WATERMARK KRIPTOGRAFI · KAZE ATELIER');
+    }
+  });
 }
 const URL_REF = new URLSearchParams(window.location.search).get('ref');
 if (URL_REF) localStorage.setItem('kp_referrer', URL_REF.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 32));
@@ -157,14 +243,22 @@ async function loadBootstrap() {
           const stc = await sr.json();
           const artMap = {};
           (stc.products || []).forEach((p) => { artMap[p.sku] = p; });
-          live.products = (live.products && live.products.length >= 15 ? live.products : stc.products).map((p) => ({
-            ...(artMap[p.sku] || {}),
-            ...p,
-            artwork: p.artwork || (artMap[p.sku] && artMap[p.sku].artwork) || '/assets/templates/tpl_newyear_2027.webp',
-            light: typeof p.light === 'boolean' ? p.light : Boolean(artMap[p.sku]?.light),
-          }));
+          live.products = (live.products && live.products.length >= 15 ? live.products : stc.products).map((p) => {
+            const st = artMap[p.sku] || {};
+            const useCleanTitle = p.sku === 'PACK_FREE_STARTER' || p.sku === 'PACK_SULTAN_ALL_ACCESS';
+            return {
+              ...st,
+              ...p,
+              name: useCleanTitle && st.name ? st.name : String(p.name || st.name || '').replace(/🎁\s*/g, ''),
+              description: useCleanTitle && st.description ? st.description : String(p.description || st.description || '').replace(/KazePlay/gi, 'Kaze Atelier'),
+              artwork: st.artwork || p.artwork || '/assets/templates/tpl_newyear_2027.webp',
+              light: typeof st.light === 'boolean' ? st.light : Boolean(p.light),
+            };
+          });
           live.indonesia_events = live.indonesia_events || stc.indonesia_events;
-          live.ad_showcase_samples = live.ad_showcase_samples || stc.ad_showcase_samples;
+          live.ad_showcase_samples = (live.ad_showcase_samples && live.ad_showcase_samples.length)
+            ? live.ad_showcase_samples
+            : (stc.ad_showcase_samples || stc.ad_showcase || []);
         }
       } catch (_) {}
       BOOTSTRAP = live;
@@ -297,6 +391,7 @@ function openStudioEditor(sku) {
   CURRENT_STUDIO_LOGO = '';
   CURRENT_STUDIO_CUSTOM_ARTWORK = '';
   CURRENT_STUDIO_CUSTOM_LIGHT = null;
+  CURRENT_STUDIO_LAYOUT_MODE = 'auto';
   const isWeb = prod.category === 'WEBSITE_TEMPLATE';
   const unlocked = isSkuUnlocked(sku, prod.price_idr);
 
@@ -377,15 +472,7 @@ function openStudioEditor(sku) {
     document.getElementById('edBrand').value = def.brand;
     document.getElementById('edFont').value = def.font || 'serif';
     document.getElementById('edSize').value = arch === 'cv_ats' || arch === 'budget_planner' ? 58 : 72;
-    document.getElementById('edGlass').value = 78;
     document.getElementById('edLogoFile').value = '';
-    const laySel = document.getElementById('edLayoutMode');
-    if (laySel) laySel.value = 'auto';
-    const artSel = document.getElementById('edArtwork');
-    if (artSel && window.KazeStudio.ARTWORKS) {
-      artSel.innerHTML = window.KazeStudio.ARTWORKS.map((a, idx) => `<option value="${idx}">${esc(a.label)}</option>`).join('');
-      artSel.value = '0';
-    }
     CURRENT_STUDIO_ACCENT = def.accent || prod.accent_color || '#D4AF37';
     document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
       (c) => `<span class="swatch" style="background:${c};" onclick="CURRENT_STUDIO_ACCENT='${c}'; rerenderStudioCanvas();"></span>`
@@ -410,38 +497,19 @@ function handleStudioLogo(input) {
   r.readAsDataURL(f);
 }
 
-function randomizeStudioLook() {
-  const laySel = document.getElementById('edLayoutMode');
-  const artSel = document.getElementById('edArtwork');
-  const fontSel = document.getElementById('edFont');
-  const layouts = ['apple_minimal', 'a24_cinema', 'kinfolk_paper', 'vct_brutalist', 'linear_dark', 'swiss', 'magazine', 'bento', 'split'];
-  if (laySel) laySel.value = layouts[Math.floor(Math.random() * layouts.length)];
-  if (artSel && window.KazeStudio.ARTWORKS) {
-    artSel.value = String(Math.floor(Math.random() * window.KazeStudio.ARTWORKS.length));
-  }
-  if (fontSel) {
-    const fonts = ['serif', 'bold', 'impact', 'clean'];
-    fontSel.value = fonts[Math.floor(Math.random() * fonts.length)];
-  }
-  CURRENT_STUDIO_ACCENT = ACCENT_SWATCHES[Math.floor(Math.random() * ACCENT_SWATCHES.length)];
-  rerenderStudioCanvas();
-}
-
-function rerenderStudioCanvas() {
+function rerenderStudioCanvas(forceUnlockedOverride) {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
-  if (!prod) return;
+  if (!prod) return Promise.resolve();
   const def = window.KazeStudio.DEFAULTS[CURRENT_STUDIO_SKU] || {};
-  const isUnlocked = isSkuUnlocked(CURRENT_STUDIO_SKU, prod.price_idr);
-  const artIdx = Number(document.getElementById('edArtwork')?.value || 0);
-  const artPick = (window.KazeStudio.ARTWORKS && window.KazeStudio.ARTWORKS[artIdx]) || null;
-  const chosenArtwork = (artPick && artPick.src) ? artPick.src : (CURRENT_STUDIO_CUSTOM_ARTWORK || prod.artwork);
-  const chosenLight = (artPick && artPick.light !== null)
-    ? Boolean(artPick.light)
-    : (CURRENT_STUDIO_CUSTOM_LIGHT !== null ? Boolean(CURRENT_STUDIO_CUSTOM_LIGHT) : Boolean(prod.light));
-  window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
+  const isUnlocked = typeof forceUnlockedOverride === 'boolean'
+    ? forceUnlockedOverride
+    : isSkuUnlocked(CURRENT_STUDIO_SKU, prod.price_idr);
+  const chosenArtwork = CURRENT_STUDIO_CUSTOM_ARTWORK || prod.artwork;
+  const chosenLight = CURRENT_STUDIO_CUSTOM_LIGHT !== null ? Boolean(CURRENT_STUDIO_CUSTOM_LIGHT) : Boolean(prod.light);
+  return window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
     sku: CURRENT_STUDIO_SKU,
     archetype: def.archetype || 'editorial_event',
-    layoutMode: document.getElementById('edLayoutMode')?.value || 'auto',
+    layoutMode: CURRENT_STUDIO_LAYOUT_MODE || 'auto',
     monogram: def.monogram || '',
     artwork: chosenArtwork,
     light: chosenLight,
@@ -453,7 +521,7 @@ function rerenderStudioCanvas() {
     brand: document.getElementById('edBrand').value,
     font: document.getElementById('edFont').value,
     titleSize: Number(document.getElementById('edSize').value || 72),
-    glassOpacity: Number(document.getElementById('edGlass').value || 78) / 100,
+    glassOpacity: 0.88,
     accent: CURRENT_STUDIO_ACCENT,
     logoDataUrl: CURRENT_STUDIO_LOGO,
     unlocked: isUnlocked,
@@ -473,7 +541,9 @@ function getWebBuilderConfig() {
 }
 
 function rerenderWebBuilder() {
-  const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig());
+  const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
+  const unlocked = prod ? isSkuUnlocked(CURRENT_STUDIO_SKU, prod.price_idr) : false;
+  const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig(), { unlocked });
   document.getElementById('wbLiveFrame').srcdoc = html;
 }
 
@@ -483,48 +553,53 @@ function setWebPreviewWidth(w) {
   document.getElementById('wbMobBtn').classList.toggle('active', w !== '100%');
 }
 
-function proceedFromEditorToPay() {
+async function proceedFromEditorToPay() {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
   if (!prod) return;
   const isUnlocked = isSkuUnlocked(CURRENT_STUDIO_SKU, prod.price_idr);
-  if (isUnlocked) {
-    if (prod.category === 'WEBSITE_TEMPLATE') {
-      const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig());
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      a.download = `KazePlay_${CURRENT_STUDIO_SKU}_index.html`;
-      a.click();
-    } else {
-      const c = document.getElementById('studioCanvas');
-      const fmt = (document.getElementById('edExportFmt')?.value || 'png').toLowerCase();
-      const base = `KazePlay_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}`;
-      const a = document.createElement('a');
-      if (fmt === 'pdf') {
-        a.href = URL.createObjectURL(window.KazeStudio.canvasToPdfBlob(c));
-        a.download = `${base}.pdf`;
-      } else if (fmt === 'jpg') {
-        a.href = c.toDataURL('image/jpeg', 0.94);
-        a.download = `${base}.jpg`;
-      } else if (fmt === 'svg') {
-        a.href = URL.createObjectURL(window.KazeStudio.canvasToSvgBlob(c, prod.name));
-        a.download = `${base}.svg`;
-      } else if (fmt === 'html') {
-        a.href = URL.createObjectURL(window.KazeStudio.canvasToDocHtmlBlob(c, prod.name));
-        a.download = `${base}_print.html`;
-      } else {
-        a.href = c.toDataURL('image/png');
-        a.download = `${base}.png`;
-      }
-      a.click();
-    }
+  if (!isUnlocked) {
+    closeStudioEditor();
+    openProductCheckout(CURRENT_STUDIO_SKU);
     return;
   }
-  closeStudioEditor();
-  openProductCheckout(CURRENT_STUDIO_SKU);
+
+  // Cryptographically authorize export via HMAC-SHA256 server endpoint before releasing HD output!
+  const topBtn = document.getElementById('stUnlockOrDownloadBtn');
+  const prevLbl = topBtn ? topBtn.textContent : '';
+  if (topBtn) { topBtn.disabled = true; topBtn.textContent = 'Memverifikasi Lisensi Kriptografi...'; }
+  try {
+    const authRes = await fetch('/api/license', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'authorize-export', sku: CURRENT_STUDIO_SKU, tokens: LICENSE_TOKENS }),
+    });
+    const authData = await authRes.json().catch(() => ({}));
+    if (!authRes.ok || !authData.authorized) {
+      closeStudioEditor();
+      openProductCheckout(CURRENT_STUDIO_SKU);
+      return;
+    }
+    const seal = authData.export_seal || 'KA-VERIFIED';
+    if (prod.category === 'WEBSITE_TEMPLATE') {
+      const html = window.KazeStudio.buildEditableWebsiteHTML(CURRENT_STUDIO_SKU, getWebBuilderConfig(), { unlocked: true, exportSeal: seal });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = `KazeAtelier_${CURRENT_STUDIO_SKU}_index.html`;
+      a.click();
+    } else {
+      await rerenderStudioCanvas(true);
+      const c = document.getElementById('studioCanvas');
+      const fmt = (document.getElementById('edExportFmt')?.value || 'png').toLowerCase();
+      const base = `KazeAtelier_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}`;
+      window.KazeStudio.exportAuthorized(c, fmt, base, prod.name, seal);
+    }
+  } finally {
+    if (topBtn) { topBtn.disabled = false; topBtn.textContent = prevLbl; }
+  }
 }
 
 window.isServiceUnlocked = function (sku) {
-  return hasActiveProPass() || UNLOCKED_SKUS.has(sku);
+  return hasActiveProPass() || VERIFIED_SKUS.has(sku);
 };
 function switchProSub(id, btn) {
   document.querySelectorAll('.pro-pane').forEach((el) => (el.style.display = el.id === 'pro-' + id ? 'block' : 'none'));
@@ -552,25 +627,30 @@ function renderAdPackages() {
 }
 
 function renderAdShowcase() {
-  const list = BOOTSTRAP?.ad_showcase_samples || [];
-  document.getElementById('adShowcaseGrid').innerHTML = list.map((ad) => `
+  const list = BOOTSTRAP?.ad_showcase_samples || BOOTSTRAP?.ad_showcase || [];
+  const mount = document.getElementById('adShowcaseGrid');
+  if (!mount) return;
+  mount.innerHTML = list.map((ad) => {
+    const channels = Array.isArray(ad.channels) ? ad.channels : String(ad.channels || '').split('+').map((s) => s.trim()).filter(Boolean);
+    return `
     <div class="ad-demo-card">
       <div class="ad-demo-visual">
         <img src="${esc(ad.artwork)}" alt="${esc(ad.title)}" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0.15) 0%,rgba(15,23,42,0.88) 100%);padding:16px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;">
-          <span style="font-size:10px;font-weight:800;color:#fde047;">SPONSORED • ${esc(ad.brand)} • ${esc(ad.reach_est)}</span>
-          <div style="font-size:16px;font-weight:800;line-height:1.2;margin-top:3px;">${esc(ad.title)}</div>
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,14,16,0.12) 0%,rgba(14,14,16,0.88) 100%);padding:16px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;">
+          <span class="mono" style="font-size:10px;font-weight:700;color:#d4b886;letter-spacing:.1em;">SPONSORED · ${esc(ad.brand)}${ad.reach_est ? ` · ${esc(ad.reach_est)}` : ''}</span>
+          <div class="serif" style="font-size:24px;line-height:1.05;margin-top:4px;">${esc(ad.title)}</div>
         </div>
       </div>
       <div style="padding:14px 16px;">
-        <p style="font-size:12.5px;color:var(--ink-2);margin-bottom:10px;">${esc(ad.body)}</p>
+        <p style="font-size:12.5px;color:var(--ink-2);margin-bottom:10px;">${esc(ad.body || '')}</p>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-          <span style="font-size:11.5px;font-weight:800;color:var(--emerald);">👆 ${ad.clicks} klik terlacak (/r/${esc(ad.campaign_id)})</span>
-          <span style="font-size:11px;color:var(--muted);">Status: SELESAI TAYANG ✓</span>
+          <span class="mono" style="font-size:11px;font-weight:700;color:var(--emerald);">${esc(ad.clicks)} klik terlacak${ad.campaign_id ? ` (/r/${esc(ad.campaign_id)})` : ''}</span>
+          <span class="mono" style="font-size:10.5px;color:var(--muted);">SELESAI TAYANG ✓</span>
         </div>
-        <div class="media-pills">${(ad.channels || []).map((c) => `<span class="m-pill">${esc(c)}</span>`).join('')}</div>
+        <div class="media-pills">${channels.map((c) => `<span class="m-pill">${esc(c)}</span>`).join('')}</div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 function setAdPreviewMode(m) {
@@ -904,12 +984,8 @@ function markCheckoutDeliveredUI(d) {
   if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
   setBrokerStep(4);
   if (CHECKOUT_CTX.type === 'product' && CHECKOUT_CTX.sku) {
-    if (CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS') {
-      grantProPass(d.order_id, d.expires_at);
-    } else {
-      UNLOCKED_SKUS.add(CHECKOUT_CTX.sku);
-      localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
-    }
+    const isPass = CHECKOUT_CTX.sku === 'PACK_SULTAN_ALL_ACCESS' || Boolean(d.is_pro_pass);
+    addVerifiedToken(d.license_token || '', CHECKOUT_CTX.sku, isPass, d.order_id, d.expires_at);
     renderProducts();
     if (window.KazeProServices) {
       window.KazeProServices.previewCert();
@@ -952,27 +1028,6 @@ function closeCheckout() {
   if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
   if (COUNTDOWN_TIMER) clearInterval(COUNTDOWN_TIMER);
   document.getElementById('checkoutModal').classList.remove('open');
-}
-
-// === RADAR & FREE GAMING TOOLS ===
-function renderRadar() {
-  const grid = document.getElementById('radarGrid'), gives = BOOTSTRAP?.recent_giveaways || [];
-  if (!gives.length) { grid.innerHTML = `<div class="card-box"><h3>🎮 Radar Game Gratis Aktif</h3><p style="font-size:13px;color:var(--muted);margin-top:6px;">Giveaway PC &amp; Mobile resmi dari Epic Games &amp; Steam akan muncul otomatis saat server Termux sinkron.</p></div>`; return; }
-  grid.innerHTML = gives.map((g) => `<div class="card-box"><span class="m-pill" style="margin-bottom:8px;display:inline-block;">${esc(g.platform)} • ${esc(g.worth)} → GRATIS</span><h3 style="font-size:15.5px;margin-bottom:12px;">${esc(g.title)}</h3><a class="btn btn-emerald btn-block" href="${esc(g.open_url)}" target="_blank" rel="noopener">Klaim Gratis ↗</a></div>`).join('');
-}
-function calcWinrate() {
-  const m = parseFloat(document.getElementById('wrMatch').value), w = parseFloat(document.getElementById('wrNow').value), t = parseFloat(document.getElementById('wrTarget').value), out = document.getElementById('wrResult');
-  if (!m || isNaN(w) || isNaN(t) || t >= 100 || t <= 0) { out.textContent = 'Masukkan angka valid.'; return; }
-  out.innerHTML = t <= w ? `🎉 Winrate kamu sudah mencapai <strong>${t}%</strong>!` : `🔥 Butuh <strong>${Math.ceil((t * m - 100 * (m * (w / 100))) / (100 - t))} WIN berturut-turut</strong> untuk tembus <strong>${t}%</strong>!`;
-}
-function generateNicks() {
-  const base = (document.getElementById('nickInput').value || 'Kaze').trim();
-  const styles = [`⚡ Ｋａｚｅ・${base} ツ`, `★彡[${base}]彡★`, `꧁༺${base}༻꧂`, `『${base.toUpperCase()}』×͜×`, `亗 ${base} • ID 亗`, `✦ ${base}.exe ✦`];
-  document.getElementById('nickResults').innerHTML = styles.map((s) => `<div class="nick-row"><span>${esc(s)}</span><button type="button" class="copy-btn" onclick="copyText('${esc(s).replace(/'/g, "\\'")}', this)">Salin</button></div>`).join('');
-}
-function calcDiamond() {
-  const need = parseFloat(document.getElementById('dmNeed').value) || 0, rate = parseFloat(document.getElementById('dmRate').value) || 28500;
-  document.getElementById('dmResult').innerHTML = `💰 Estimasi <strong>${need} Diamond</strong> ≈ <strong>${rp(Math.ceil((need / 100) * rate))}</strong>`;
 }
 
 // === LIVE VIRAL TREND RESEARCHER INDONESIA ===
@@ -1048,22 +1103,21 @@ async function verifySultanPass(silent) {
     const d = await r.json();
     if (r.ok && d && (d.status === 'PAID' || d.status === 'DELIVERED')) {
       if (d.expired) {
-        UNLOCKED_SKUS.delete('PACK_SULTAN_ALL_ACCESS');
+        VERIFIED_SKUS.delete('PACK_SULTAN_ALL_ACCESS');
+        VERIFIED_PRO_PASS_EXP_MS = 0;
         localStorage.removeItem('kp_pro_pass_expires_at');
-        localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
         updateSultanNavUI();
         renderProducts();
         if (!silent && msg) { msg.style.color = 'var(--rose)'; msg.textContent = d.error || 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.'; }
       } else if (d.is_pro_pass || d.is_sultan || d.unlocked_sku === 'PACK_SULTAN_ALL_ACCESS') {
-        grantProPass(oid, d.expires_at);
+        addVerifiedToken(d.license_token || '', 'PACK_SULTAN_ALL_ACCESS', true, oid, d.expires_at);
         renderProducts();
         const left = d.days_remaining || getProPassDaysLeft();
-        if (!silent && msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `Kaze Pro Pass aktif (${oid}) — sisa ${left} hari. Seluruh 37+ Koleksi, 4 Website, 4 Otomatisasi Pro & Drop Tren terbuka.`; }
+        if (!silent && msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `Kaze Pro Pass aktif (${oid}) — sisa ${left} hari. Token lisensi HMAC-SHA256 tersinkronisasi.`; }
       } else if (d.unlocked_sku) {
-        UNLOCKED_SKUS.add(d.unlocked_sku);
-        localStorage.setItem('kp_unlocked_skus', JSON.stringify([...UNLOCKED_SKUS]));
+        addVerifiedToken(d.license_token || '', d.unlocked_sku, false, oid, d.expires_at);
         renderProducts();
-        if (!silent && msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `Akses produk ${d.unlocked_sku} berhasil dipulihkan di perangkat ini.`; }
+        if (!silent && msg) { msg.style.color = 'var(--emerald)'; msg.textContent = `Akses produk ${d.unlocked_sku} berhasil dipulihkan & diverifikasi kriptografi.`; }
       } else if (!silent && msg) {
         msg.style.color = 'var(--emerald)'; msg.textContent = `Order ${oid} terkonfirmasi LUNAS.`;
       }
@@ -1110,12 +1164,9 @@ function openTrendDropInStudio(trendId) {
   setTimeout(() => {
     CURRENT_STUDIO_CUSTOM_ARTWORK = drop.artwork_url || '';
     CURRENT_STUDIO_CUSTOM_LIGHT = typeof drop.is_light === 'boolean' ? drop.is_light : null;
-    const laySel = document.getElementById('edLayoutMode');
-    if (laySel && drop.layout_mode) laySel.value = drop.layout_mode;
+    CURRENT_STUDIO_LAYOUT_MODE = drop.layout_mode || 'auto';
     const fSel = document.getElementById('edFont');
     if (fSel && drop.font_style) fSel.value = drop.font_style;
-    const artSel = document.getElementById('edArtwork');
-    if (artSel) artSel.value = '0';
     const bEl = document.getElementById('edBadge'); if (bEl) bEl.value = drop.design_badge || 'LIVE TREND DROP';
     const tEl = document.getElementById('edTitle'); if (tEl) tEl.value = drop.design_title || drop.topic;
     const sEl = document.getElementById('edSub'); if (sEl) sEl.value = drop.design_sub || '';
@@ -1126,8 +1177,9 @@ function openTrendDropInStudio(trendId) {
   }, 60);
 }
 
+initAntiCopyShield();
 updateSultanNavUI();
-if (localStorage.getItem('kp_sultan_order_id')) { verifySultanPass(true); }
+verifyStoredLicensesOnBoot();
 loadBootstrap();
 loadLiveTrends();
 setTimeout(() => { if (window.KazeProServices) { window.KazeProServices.previewCert(); window.KazeProServices.previewBulkFrame(); } }, 400);

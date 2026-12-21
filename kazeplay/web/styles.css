@@ -22,7 +22,9 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
-body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [data-allow-select="true"] { user-select: text; -webkit-user-select: text; }
+img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
 .serif-italic { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-style: italic; }
 .mono { font-family: 'JetBrains Mono', monospace; }
@@ -205,7 +207,10 @@ body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans
 .studio-panel label { color: #c7c4bd; font-size: 11.5px; font-weight: 700; display: block; margin-bottom: 4px; }
 .studio-panel .input, .studio-panel textarea, .studio-panel select { background: #0b0b0d; border-color: #303038; color: #f7f5f0; font-size: 13px; padding: 9px 11px; }
 .studio-stage { background: #08080a; border: 1px solid #26262b; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 460px; }
-canvas#studioCanvas { max-width: 100%; max-height: 580px; width: auto; height: auto; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55); }
+.canvas-stage-box { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.canvas-shield { position: absolute; inset: 0; z-index: 5; background: transparent; cursor: default; }
+.canvas-stage-box.capture-blur canvas { filter: blur(18px); transition: filter .15s; }
+canvas#studioCanvas { max-width: 100%; max-height: 580px; width: auto; height: auto; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55); display: block; }
 .ratio-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .r-pill { background: #18181c; border: 1px solid #2e2e36; color: #c7c4bd; padding: 6px 11px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
 .r-pill.active { background: #f7f5f0; border-color: #f7f5f0; color: #0b0b0d; }
@@ -229,5 +234,19 @@ canvas#studioCanvas { max-width: 100%; max-height: 580px; width: auto; height: a
 
 .sponsored-wrap { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
 .sponsored-banner { background: var(--surface); border: 1px solid var(--bronze); padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.site-footer { border-top: 1px solid var(--line); background: var(--surface); padding: 36px 0; margin-top: 32px; color: var(--muted); font-size: 12px; }
+.faq-ledger { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); background: var(--surface); margin: 8px 0 42px; }
+@media (max-width: 860px) { .faq-ledger { grid-template-columns: 1fr; } }
+.faq-col { padding: 26px 24px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.faq-col:last-child { border-right: none; }
+@media (max-width: 860px) { .faq-col { border-right: none; border-bottom: 1px solid var(--line); } .faq-col:last-child { border-bottom: none; } }
+.faq-k { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--bronze); }
+.faq-t { font-size: 26px; line-height: 1.08; color: var(--ink); font-weight: 400; }
+.faq-p { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.kaze-shield-toast { position: fixed; bottom: 22px; right: 22px; z-index: 9999; background: #0e0e10; color: #faf9f6; border: 1px solid #d4b886; padding: 10px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity .18s, transform .18s; }
+.kaze-shield-toast.show { opacity: 1; transform: translateY(0); }
+.site-footer { border-top: 1px solid var(--line); background: var(--surface); padding: 36px 0; margin-top: 16px; color: var(--muted); font-size: 12px; }
 .footer-grid { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
+@media print {
+  body * { display: none !important; }
+  body::before { content: "Karya Kaze Atelier dilindungi hak cipta & lisensi kriptografi. Gunakan tombol Export HD setelah pembayaran terverifikasi."; display: block; padding: 48px; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #0e0e10; }
+}

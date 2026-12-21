@@ -1,5 +1,6 @@
 // Vercel Serverless Function: AI Copywriter & 30-Day Indonesian UMKM Content Calendar Generator
-// Uses Groq/Gemini LLM if key is configured, with 100% reliable structured Indonesian Agency fallback.
+// Uses server-verified HMAC-SHA256 license tokens (never trusts client-side unlocked booleans!).
+const { verifyLicenseToken, checkRateLimit } = require('./_crypto_license');
 
 const NICHE_TEMPLATES = {
   kuliner: {
@@ -110,7 +111,7 @@ function buildStructuredCalendar(nicheKey, brand, produk, promo, tone) {
             ? `Tampilkan screenshot chat puas pelanggan / rating bintang 5 di atas background foto ${pr} yang bersih.`
             : pil.type.includes('Behind')
               ? `Rekam proses persiapan / packing pesanan ${b} dengan musik trending pelan dan teks cerita singkat.`
-              : `Gunakan template promo KazePlay dengan warna kontras, tulis besar "${pm}" dan nomor WhatsApp pemesanan.`;
+              : `Gunakan template editorial Kaze Atelier dengan kontras tajam, tulis besar "${pm}" dan nomor WhatsApp pemesanan.`;
 
     const caption = `${hook}\n\n${tonePrefix} Di ${b}, kami memastikan ${pr} selalu memberikan nilai terbaik untuk kamu.\n\n🔥 Penawaran spesial: ${pm}\n👉 ${pil.cta}\n\n${n.tags} #${b.replace(/[^a-zA-Z0-9]/g, '')}`;
 
@@ -129,8 +130,13 @@ function buildStructuredCalendar(nicheKey, brand, produk, promo, tone) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, private');
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Use POST' });
+  }
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (!checkRateLimit(`cal:${ip}`, 30, 60 * 1000)) {
+    return res.status(429).json({ ok: false, error: 'Terlalu banyak permintaan. Coba lagi 1 menit.' });
   }
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
@@ -139,7 +145,16 @@ module.exports = async (req, res) => {
     const produk = String(body.produk || 'Es Kopi Susu Gula Aren').trim();
     const promo = String(body.promo || 'Beli 2 Gratis 1 Minggu Ini').trim();
     const tone = String(body.tone || 'santai').toLowerCase();
-    const unlocked = Boolean(body.unlocked);
+
+    // Cryptographically verify license token server-side (blocks DevTools unlocked:true spoofing!)
+    const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.license_token ? [body.license_token] : []);
+    let unlocked = false;
+    for (const tok of tokens) {
+      if (verifyLicenseToken(tok, 'SVC_AI_CALENDAR').valid) {
+        unlocked = true;
+        break;
+      }
+    }
 
     const cal = buildStructuredCalendar(niche, brand, produk, promo, tone);
     return res.status(200).json({

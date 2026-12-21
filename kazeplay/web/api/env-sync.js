@@ -2,6 +2,7 @@
 // Zero secrets are ever committed to GitHub — Termux authenticates once with ENV_SYNC_PIN
 // over HTTPS and receives the ready-to-run .env straight from Vercel's Encrypted Env Vault!
 const crypto = require('crypto');
+const { checkRateLimit, hashSha256 } = require('./_crypto_license');
 
 const SYNC_KEYS = [
   'BRAND_NAME',
@@ -57,10 +58,11 @@ const SYNC_KEYS = [
 ];
 
 function safeEqual(a, b) {
-  const ba = Buffer.from(String(a || ''), 'utf8');
-  const bb = Buffer.from(String(b || ''), 'utf8');
-  if (ba.length === 0 || ba.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ba, bb);
+  if (!a || !b) return false;
+  // Constant-time SHA-256 digest comparison eliminates secret length timing side-channels
+  const ha = Buffer.from(hashSha256(a), 'hex');
+  const hb = Buffer.from(hashSha256(b), 'hex');
+  return crypto.timingSafeEqual(ha, hb);
 }
 
 module.exports = async (req, res) => {
@@ -69,6 +71,11 @@ module.exports = async (req, res) => {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Use POST' });
+  }
+
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (!checkRateLimit(`envsync:${ip}`, 10, 15 * 60 * 1000)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
   }
 
   const expectedPin = (process.env.ENV_SYNC_PIN || '').trim();
@@ -82,7 +89,7 @@ module.exports = async (req, res) => {
   }
 
   const lines = [
-    '# Auto-synced securely from KazePlay Vercel Encrypted Vault',
+    '# Auto-synced securely from Kaze Atelier Vercel Encrypted Vault',
     'PORT=8090',
     'PUBLIC_BASE_URL=https://kazeplay.vercel.app',
     'ENABLE_NOTIF_LISTENER=true',
