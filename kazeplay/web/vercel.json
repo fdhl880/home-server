@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
-  "rewrites": [
-    { "source": "/ads", "destination": "/iklan.html" }
+  "redirects": [
+    { "source": "/ads", "destination": "/iklan", "permanent": false }
   ],
   "functions": {
     "api/*.js": {
