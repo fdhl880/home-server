@@ -1,5 +1,5 @@
 {
-  "brand": "KazePlay",
+  "brand": "Kaze Atelier",
   "payment_provider": "QIOSPAY",
   "sandbox_mode": false,
   "design_edition": {
@@ -138,31 +138,31 @@
   "products": [
     {
       "sku": "PACK_SULTAN_ALL_ACCESS",
-      "name": "🔥 ALL-ACCESS SULTAN BUNDLE (Semua 35+ Paket Desain & 4 Website + Update Tiap Bulan!)",
+      "name": "Kaze Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 4 Pro Tools)",
       "category": "BUNDLE_SULTAN",
       "event_id": "NEWYEAR_2027",
       "is_event_hero": true,
-      "price_idr": 99000,
-      "original_price_idr": 499000,
-      "artwork": "/assets/templates/tpl_sultan_obsidian.webp",
+      "price_idr": 49000,
+      "original_price_idr": 129000,
+      "artwork": "/assets/social/promo_sultan.jpg",
       "light": false,
-      "accent_color": "#F59E0B",
-      "format_label": "SEMUA 35+ Paket Template + 4 Website + Akses Update Bulanan Otomatis Selamanya",
-      "description": "Bayar sekali dapat SEMUA koleksi KazePlay Studio (17 Event Indonesia, Undangan, UMKM, Shopee/TikTok, CV ATS, Worksheet Anak, 4 Website Live) + semua rilis desain baru otomatis tiap bulan!"
+      "accent_color": "#D4B886",
+      "format_label": "Pass 30 Hari · Semua 37+ Kit + 4 Website + 4 Otomatisasi Pro + Drop Tren Harian",
+      "description": "Satu pass bulanan tanpa perpanjangan otomatis — buka seluruh 37+ koleksi editorial 35mm, 4 website siap online, 4 otomatisasi pro, dan drop tren harian lintas HP & laptop selama 30 hari penuh."
     },
     {
       "sku": "PACK_FREE_STARTER",
-      "name": "🎁 Starter Pack GRATIS (Sampel 3 Poster + Story Siap Edit di Web)",
+      "name": "Starter Edition Gratis (Sampel Editorial 35mm Siap Edit di Browser)",
       "category": "FREE_STARTER",
       "event_id": "NEWYEAR_2027",
       "is_event_hero": true,
       "price_idr": 0,
       "original_price_idr": 25000,
-      "artwork": "/assets/templates/tpl_umkm_cafe.webp",
+      "artwork": "/assets/social/promo_launch.jpg",
       "light": true,
-      "accent_color": "#10B981",
-      "format_label": "Rp 0 GRATIS • Coba Langsung Editor Web + Download HD Tanpa Bayar",
-      "description": "Buktikan kualitas KazePlay gratis 100%! Langsung edit teks, warna & logo di website dan download poster sampel HD tanpa login & tanpa bayar."
+      "accent_color": "#0E0E10",
+      "format_label": "Rp 0 GRATIS · Uji Kualitas Studio Editor & Export HD Tanpa Login",
+      "description": "Buktikan kualitas Kaze Atelier gratis 100% — edit teks, tipografi, warna & logo langsung di browser dan export poster HD tanpa watermark."
     },
     {
       "sku": "PACK_NEWYEAR_2027",
@@ -715,7 +715,7 @@
     {
       "code": "AD_BASIC_TG",
       "name": "Starter Broadcast (Telegram + Discord + Bluesky)",
-      "price_idr": 20000,
+      "price_idr": 25000,
       "duration_hours": 24,
       "channels": [
         "telegram",
@@ -724,12 +724,12 @@
       ],
       "pin_post": false,
       "web_banner": false,
-      "description": "1x Auto-Post poster & link terlacak ke Telegram, Discord Partner & Bluesky + laporan klik."
+      "description": "1x Auto-Post poster editorial & link terlacak ke Telegram, Discord Partner & Bluesky + laporan klik."
     },
     {
       "code": "AD_PRO_SOCIAL",
-      "name": "Pro All-Medsos (Telegram Pin 24j + TikTok Video + IG + FB + X + Discord + Bluesky)",
-      "price_idr": 50000,
+      "name": "All-Media Campaign (7 Kanal: TikTok Video 9:16 + X + IG + FB + Telegram Pin + Discord + Bluesky)",
+      "price_idr": 59000,
       "duration_hours": 24,
       "channels": [
         "telegram",
@@ -744,12 +744,12 @@
       ],
       "pin_post": true,
       "web_banner": false,
-      "description": "Broadcast serentak ke seluruh jaringan media sosial KazePlay (termasuk Video 9:16 TikTok!) + PIN 24 jam Telegram + laporan klik real-time."
+      "description": "Distribusi serentak ke 7 kanal aktif termasuk Video 9:16 TikTok & X + PIN 24 jam Telegram + laporan klik real-time."
     },
     {
       "code": "AD_SULTAN_7D",
-      "name": "Sultan Full-Media (Semua Platform + TikTok Video 9:16 + Banner Web 7 Hari)",
-      "price_idr": 115000,
+      "name": "Editorial Spotlight 7 Hari (Semua Kanal + Video 9:16 + Banner Web 7 Hari)",
+      "price_idr": 129000,
       "duration_hours": 168,
       "channels": [
         "telegram",
@@ -766,7 +766,7 @@
       ],
       "pin_post": true,
       "web_banner": true,
-      "description": "Eksposur maksimal seluruh platform media (termasuk auto-render video 9:16 TikTok!) + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website KazePlay."
+      "description": "Eksposur maksimal di seluruh jaringan media + Video 9:16 TikTok + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website Kaze Atelier."
     }
   ],
   "ad_showcase": [

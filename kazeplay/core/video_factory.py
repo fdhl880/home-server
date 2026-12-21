@@ -1,13 +1,13 @@
 """
-KazePlay Automated 9:16 Vertical Promo Video Factory (`core/video_factory.py`).
-Generates crisp 1080x1920 30fps HD .mp4 vertical promo videos (H.264 + copyright-free synth beat)
-tailored for TikTok, Instagram Reels, YouTube Shorts, and Telegram Video Channels!
+Kaze Atelier Automated 9:16 Cinema/Editorial Reel Factory (`core/video_factory.py`).
+Generates crisp 1080x1920 30fps HD .mp4 vertical promo reels (H.264 + warm editorial
+ambient beat) tailored for TikTok, Instagram Reels, YouTube Shorts, and Telegram Video.
 
-Runs cleanly on Termux Android (`pkg install ffmpeg`) & Windows/Linux:
-  - Scene 1 (0.0-3.2s): Viral Hook + Smooth Ken Burns Zoom-in on HD Studio Artwork
-  - Scene 2 (3.2-6.4s): Bento 3-Point Value Showcase + Checkmarks inside Liquid Glass Card
-  - Scene 3 (6.4-9.5s): High-Conversion Price Offer + QRIS Auto-Lunas + kazeplay.vercel.app CTA
-  - Smooth xfade slide-up transitions + synthesized upbeat ambient chord/beat audio track!
+4-Beat Kinfolk x A24 x Pentagram Editorial Pacing (10.5s total — ZERO empty black voids!):
+  - Beat 1 (0.0-2.8s): Full-bleed 35mm atmospheric Cinema Hook + colossal Instrument Serif+Italic
+  - Beat 2 (2.8-5.5s): Crisp Kinfolk Gallery Linen Cut + giant uncropped 35mm specimen frame
+  - Beat 3 (5.5-8.2s): Full-bleed Live Trend 35mm Cut (Rinjani / Cinestill 800T) + Swiss index
+  - Beat 4 (8.2-10.8s): A24 Obsidian Closer + Kaze Pro Pass Rp 49.000/30 Hari + kazeplay.vercel.app
 """
 from __future__ import annotations
 
@@ -27,23 +27,24 @@ from core.pack_catalog_pro import get_pro_theme
 
 logger = logging.getLogger("kazeplay.video")
 TEMPLATES_ART_DIR = os.path.join(BASE_DIR, "web", "assets", "templates")
+TRENDS_ART_DIR = os.path.join(BASE_DIR, "web", "assets", "trends")
 
 
 def _find_ffmpeg() -> Optional[str]:
     return shutil.which("ffmpeg")
 
 
-def _synth_promo_beat_wav(out_wav: str, duration_sec: float = 9.5, sample_rate: int = 44100) -> str:
-    """Generate a clean, warm, copyright-free 120 BPM lo-fi/electronic promo audio bed in pure Python stdlib."""
+def _synth_promo_beat_wav(out_wav: str, duration_sec: float = 10.8, sample_rate: int = 44100) -> str:
+    """Generate a warm, minimal, copyright-free 116 BPM editorial deep-lounge audio bed in pure Python stdlib."""
     total_samples = int(duration_sec * sample_rate)
-    # Warm major-7th chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+    # Lush editorial neo-soul / warm Rhodes progression (Dm9 -> G13 -> Cmaj9 -> A7sus4)
     chords = [
-        (261.63, 329.63, 392.00, 493.88),
-        (220.00, 261.63, 329.63, 392.00),
-        (174.61, 220.00, 261.63, 329.63),
-        (196.00, 246.94, 293.66, 329.63),
+        (146.83, 220.00, 261.63, 329.63),
+        (196.00, 246.94, 329.63, 349.23),
+        (130.81, 196.00, 246.94, 293.66),
+        (110.00, 164.81, 220.00, 293.66),
     ]
-    bpm = 120.0
+    bpm = 116.0
     beat_sec = 60.0 / bpm
     buf = bytearray(total_samples * 2)
 
@@ -54,23 +55,23 @@ def _synth_promo_beat_wav(out_wav: str, duration_sec: float = 9.5, sample_rate: 
         beat_pos = (t % beat_sec) / beat_sec
         half_pos = (t % (beat_sec / 2.0)) / (beat_sec / 2.0)
 
-        # Warm pad chord with gentle tremolo
-        pad = sum(math.sin(2.0 * math.pi * f * t) for f in freqs) * 0.085
-        # Soft punchy kick on every beat (sine pitch drop 120Hz -> 48Hz)
-        kick_env = math.exp(-beat_pos * 14.0)
-        kick_f = 48.0 + 72.0 * math.exp(-beat_pos * 24.0)
-        kick = math.sin(2.0 * math.pi * kick_f * t) * kick_env * 0.28
-        # Subtle bright arpeggio chime on eighth notes
+        # Warm electric piano pad with subtle sidechain ducking on the kick
+        duck = 0.55 + 0.45 * min(1.0, beat_pos * 3.2)
+        pad = sum(math.sin(2.0 * math.pi * f * t) for f in freqs) * 0.08 * duck
+        # Deep tight sub kick (92Hz -> 44Hz)
+        kick_env = math.exp(-beat_pos * 15.0)
+        kick_f = 44.0 + 48.0 * math.exp(-beat_pos * 26.0)
+        kick = math.sin(2.0 * math.pi * kick_f * t) * kick_env * 0.27
+        # Delicate high harmonic pluck on off-beats
         arp_note = freqs[int(t / (beat_sec / 2.0)) % len(freqs)] * 2.0
-        arp_env = math.exp(-half_pos * 9.0)
-        arp = math.sin(2.0 * math.pi * arp_note * t) * arp_env * 0.09
+        arp_env = math.exp(-half_pos * 11.0)
+        arp = math.sin(2.0 * math.pi * arp_note * t) * arp_env * 0.065
 
-        # Smooth fade-in (0.3s) & fade-out (0.6s)
         env = 1.0
-        if t < 0.3:
-            env = t / 0.3
-        elif t > duration_sec - 0.6:
-            env = max(0.0, (duration_sec - t) / 0.6)
+        if t < 0.28:
+            env = t / 0.28
+        elif t > duration_sec - 0.7:
+            env = max(0.0, (duration_sec - t) / 0.7)
 
         sample = max(-0.92, min(0.92, (pad + kick + arp) * env))
         struct.pack_into("<h", buf, i * 2, int(sample * 32767))
@@ -83,31 +84,11 @@ def _synth_promo_beat_wav(out_wav: str, duration_sec: float = 9.5, sample_rate: 
     return out_wav
 
 
-def _hex_rgb(hx: str) -> Tuple[int, int, int]:
-    h = (hx or "#D4AF37").lstrip("#")
-    if len(h) != 6:
-        return (212, 175, 55)
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
-
-
-def _load_font(size: int, bold: bool = True, serif: bool = False):
-    from PIL import ImageFont
-
-    cands = (
-        ("georgiab.ttf", "DejaVuSerif-Bold.ttf", "segoeuib.ttf", "arialbd.ttf", "/system/fonts/Roboto-Bold.ttf")
-        if serif
-        else (
-            ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "/system/fonts/Roboto-Bold.ttf")
-            if bold
-            else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "/system/fonts/Roboto-Regular.ttf")
-        )
-    )
-    for c in cands:
-        try:
-            return ImageFont.truetype(c, size)
-        except Exception:
-            continue
-    return ImageFont.load_default()
+def _first_existing(*candidates: Optional[str]) -> Optional[str]:
+    for c in candidates:
+        if c and os.path.exists(c):
+            return c
+    return None
 
 
 def _render_scene_plates(
@@ -122,164 +103,212 @@ def _render_scene_plates(
     out_dir: str,
 ) -> List[str]:
     """
-    Render 3 ultra-clean Apple Keynote x Linear x A24 1080x1920 vertical scene plates:
-      - Scene 1: Matte Obsidian (#09090B) + 35mm grain + KazePlay monochrome mark + bold editorial hook + framed art specimen
-      - Scene 2: Crisp Contrast Cut -> Apple Gallery White (#F5F5F7) + 1px hairline numbered specs (01 / 02 / 03)
-      - Scene 3: Full-Bleed A24 Atmospheric Finish + sculptural serif CTA + solid monochrome pill (ZERO neon/orange borders!)
-    All typography stays cleanly inside TikTok/Reels safe zone (x: 76..940, y: 240..1540).
+    Render 4 museum-grade 1080x1920 vertical cinema/editorial scene plates using our bundled studio fonts.
+    Zero empty black voids, zero Windows Segoe/Arial fonts, zero shrunk noisy card strips.
+    Safe zone strictly respected (x: 76..940, y: 230..1580).
     """
     from PIL import Image, ImageDraw
 
-    from core.editorial_renderer import apply_subtle_grain, crop_cover, draw_kaze_mark, load_font, wrap_lines
+    from core.editorial_renderer import (
+        apply_subtle_grain,
+        crop_cover,
+        draw_centered_tracked,
+        draw_kaze_mark,
+        draw_tracked_text,
+        load_font,
+        wrap_lines,
+    )
 
     plates: List[str] = []
-    obsidian = (9, 9, 11)
-    gallery = (245, 245, 247)
-    white = (255, 255, 255)
-    mut_dark = (161, 161, 170)
-    mut_light = (102, 102, 110)
-    rule_dark = (42, 42, 48)
-    rule_light = (212, 212, 216)
+    obsidian = (11, 11, 12)
+    linen = (245, 241, 232)
+    ink_dark = (22, 24, 22)
+    white = (252, 250, 246)
+    warm_gold = (212, 184, 134)
+    mut_dark = (186, 182, 174)
+    mut_light = (108, 104, 96)
+
+    # Pick 4 genuinely distinct 35mm editorial photographs for maximum visual rhythm!
+    art_s1 = _first_existing(
+        os.path.join(TRENDS_ART_DIR, "trend_indie_film_dusk.webp"),
+        art_path,
+        os.path.join(TEMPLATES_ART_DIR, "tpl_newyear_2027.webp"),
+    )
+    art_s2 = _first_existing(
+        os.path.join(TRENDS_ART_DIR, "trend_matcha_culinary.webp"),
+        os.path.join(TEMPLATES_ART_DIR, "tpl_umkm_cafe.webp"),
+        os.path.join(TEMPLATES_ART_DIR, "tpl_ramadhan_lebaran.webp"),
+    )
+    art_s3 = _first_existing(
+        os.path.join(TRENDS_ART_DIR, "trend_mountain_cinema.webp"),
+        os.path.join(TRENDS_ART_DIR, "trend_matchday_stadium.webp"),
+        os.path.join(TEMPLATES_ART_DIR, "tpl_esports_cyber.webp"),
+    )
+    art_s4 = _first_existing(
+        os.path.join(TEMPLATES_ART_DIR, "tpl_newyear_2027.webp"),
+        os.path.join(TEMPLATES_ART_DIR, "tpl_sultan_obsidian.webp"),
+        art_s1,
+    )
 
     # -------------------------------------------------------------------------
-    # SCENE 1 — MATTE OBSIDIAN EDITORIAL HOOK (Apple / Linear Dark Keynote)
+    # SCENE 1 — FULL-BLEED 35MM A24 CINEMA HOOK (Zero Empty Black Void!)
     # -------------------------------------------------------------------------
-    img1 = Image.new("RGB", (1080, 1920), obsidian)
+    p1_bg = crop_cover(art_s1 or "", 1080, 1920) or Image.new("RGB", (1080, 1920), obsidian)
+    b1 = p1_bg.convert("RGBA")
+    sc1 = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    sd1 = ImageDraw.Draw(sc1)
+    for row in range(480):
+        sd1.line([(0, row), (1080, row)], fill=(8, 8, 10, int(185 * (1 - row / 480.0))))
+    for row in range(1220):
+        alpha = int(244 * ((row / 1220.0) ** 1.12))
+        sd1.line([(0, 700 + row), (1080, 700 + row)], fill=(8, 8, 10, alpha))
+    img1 = Image.alpha_composite(b1, sc1).convert("RGB")
     d1 = ImageDraw.Draw(img1)
 
-    draw_kaze_mark(d1, 80, 260, 42, white)
-    d1.text((138, 268), "KAZEPLAY  /  STUDIO", fill=mut_dark, font=load_font(22, bold=True, mono=True))
-    d1.line([(80, 336), (940, 336)], fill=rule_dark, width=2)
+    draw_kaze_mark(d1, 80, 246, 36, white)
+    draw_tracked_text(d1, (132, 253), "KAZE ATELIER", white, load_font(20, bold=True, mono=True), tracking=5.0)
+    d1.line([(80, 306), (940, 306)], fill=(140, 136, 130), width=1)
 
-    d1.text((80, 382), hook_pill.upper()[:34], fill=(212, 212, 216), font=load_font(22, bold=True, mono=True))
+    draw_tracked_text(d1, (80, 946), "ANTI-CANVA EDITORIAL HOUSE · ID", warm_gold, load_font(19, bold=True, mono=True), tracking=3.2)
+    hf1_r = load_font(114, serif=True, italic=False)
+    hf1_i = load_font(114, serif=True, italic=True)
+    draw_tracked_text(d1, (80, 998), "Berhenti pakai", white, hf1_r, tracking=-1.5)
+    draw_tracked_text(d1, (80, 1104), "template pasaran.", warm_gold, hf1_i, tracking=-1.0)
 
-    y = 434
-    hf1 = load_font(84, bold=True, serif=False)
-    for ln in wrap_lines(d1, title, hf1, 850, 3):
-        d1.text((80, y), ln, fill=white, font=hf1)
-        y += 94
+    d1.line([(80, 1256), (940, 1256)], fill=(250, 248, 244), width=1)
+    sub1 = "Sistem visual 35mm untuk brand lokal, UMKM, kreator & event Indonesia."
+    y1 = 1286
+    for ln in wrap_lines(d1, sub1, load_font(28, bold=False), 840, 2):
+        d1.text((80, y1), ln, fill=mut_dark, font=load_font(28, bold=False))
+        y1 += 40
 
-    y += 18
-    for ln in wrap_lines(d1, subtitle, load_font(31, bold=False), 820, 2):
-        d1.text((80, y), ln, fill=mut_dark, font=load_font(31, bold=False))
-        y += 44
+    d1.rectangle([(80, 1468), (940, 1471)], fill=(86, 84, 80))
+    d1.rectangle([(80, 1468), (295, 1471)], fill=white)
+    draw_tracked_text(d1, (80, 1492), "01 / 04   AESTHETIC EDITION 2027", mut_dark, load_font(17, bold=False, mono=True), tracking=2.6)
 
-    # Crisp unbordered framed studio specimen strip below typography
-    # If real rendered editorial social showcases exist, display a 3-card real design gallery!
-    spec_y = max(y + 48, 860)
-    spec_h = min(490, 1400 - spec_y)
-    social_dir = os.path.join(BASE_DIR, "web", "assets", "social")
-    triptych_cands = [
-        os.path.join(social_dir, "promo_umkm.jpg"),
-        os.path.join(social_dir, "promo_ramadhan.jpg"),
-        os.path.join(social_dir, "promo_esports.jpg"),
-    ]
-    from core.editorial_renderer import build_gallery_triptych
-
-    if spec_h >= 240 and all(os.path.exists(p) for p in triptych_cands) and (not art_path or "sultan" in os.path.basename(art_path).lower()):
-        trip = build_gallery_triptych(triptych_cands, 860, spec_h, bg_rgb=obsidian, gap=14)
-        if trip is not None:
-            img1.paste(trip, (80, spec_y))
-    else:
-        photo1 = crop_cover(art_path or "", 860, spec_h)
-        if photo1 is not None and spec_h >= 240:
-            img1.paste(photo1, (80, spec_y))
-            d1.rectangle([(80, spec_y), (940, spec_y + spec_h)], outline=(54, 54, 62), width=2)
-
-    # Razor-thin 3px monochrome progress hairline (Step 1/3)
-    d1.rectangle([(80, 1468), (940, 1472)], fill=rule_dark)
-    d1.rectangle([(80, 1468), (366, 1472)], fill=white)
-    d1.text((80, 1492), "01 / 03   EDITORIAL EDITION", fill=mut_dark, font=load_font(20, bold=True, mono=True))
-
-    img1 = apply_subtle_grain(img1, strength=7)
+    img1 = apply_subtle_grain(img1, strength=9)
     p1 = os.path.join(out_dir, "scene1.png")
     img1.save(p1, format="PNG")
     plates.append(p1)
 
     # -------------------------------------------------------------------------
-    # SCENE 2 — CRISP CONTRAST CUT TO APPLE GALLERY WHITE (#F5F5F7)
+    # SCENE 2 — KINFOLK GALLERY LINEN CUT (Huge Uncropped 35mm Print Inset!)
     # -------------------------------------------------------------------------
-    img2 = Image.new("RGB", (1080, 1920), gallery)
+    img2 = Image.new("RGB", (1080, 1920), linen)
     d2 = ImageDraw.Draw(img2)
 
-    draw_kaze_mark(d2, 80, 260, 42, obsidian)
-    d2.text((138, 268), "APA YANG KAMU DAPAT", fill=mut_light, font=load_font(22, bold=True, mono=True))
-    d2.line([(80, 336), (940, 336)], fill=rule_light, width=2)
+    draw_centered_tracked(d2, 540, 248, "KAZE  ATELIER", ink_dark, load_font(26, serif=True, italic=False), tracking=12.0)
+    draw_centered_tracked(d2, 540, 294, "35MM PHOTOGRAPHY  ·  ZERO AI CLUTTER", (154, 118, 64), load_font(16, bold=True, mono=True), tracking=3.2)
 
-    d2.text((80, 386), "Satu paket.", fill=obsidian, font=load_font(82, bold=True))
-    d2.text((80, 474), "Tanpa ribet.", fill=mut_light, font=load_font(82, bold=True))
+    # Giant museum-proportioned uncropped 35mm photo filling the heart of the 9:16 screen!
+    photo2 = crop_cover(art_s2 or "", 880, 690)
+    if photo2 is not None:
+        img2.paste(photo2, (100, 356))
+    else:
+        d2.rectangle([(100, 356), (980, 1046)], fill=(226, 220, 206))
 
-    safe_cards = cards[:3] if cards else [
-        ("Edit Langsung di Web", "Ganti teks, palet & logo di HP tanpa Canva Pro."),
-        ("Gaya Anti-AI Editorial", "Apple Minimal, A24 Cinema, Kinfolk, Swiss & Brutalist."),
-        ("Siap Upload & Cetak", "PNG HD, PDF Cetak A4, SVG Vektor & Deck PPTX."),
-    ]
-    ry = 636
-    for ci, (ct, cd) in enumerate(safe_cards):
-        d2.line([(80, ry), (940, ry)], fill=rule_light, width=2)
-        d2.text((80, ry + 34), f"0{ci + 1}", fill=mut_light, font=load_font(26, bold=True, mono=True))
-        d2.text((168, ry + 28), ct[:28], fill=obsidian, font=load_font(40, bold=True))
-        sy = ry + 92
-        for ln in wrap_lines(d2, cd, load_font(28, bold=False), 760, 2):
-            d2.text((168, sy), ln, fill=mut_light, font=load_font(28, bold=False))
-            sy += 38
-        ry += 250
-    d2.line([(80, ry), (940, ry)], fill=rule_light, width=2)
+    hf2_r = load_font(96, serif=True, italic=False)
+    hf2_i = load_font(96, serif=True, italic=True)
+    draw_centered_tracked(d2, 540, 1094, "37+ Sistem Visual", ink_dark, hf2_r, tracking=-1.2)
+    draw_centered_tracked(d2, 540, 1188, "kelas majalah editorial.", (154, 118, 64), hf2_i, tracking=-0.8)
 
-    # Progress hairline (Step 2/3)
-    d2.rectangle([(80, 1468), (940, 1472)], fill=rule_light)
-    d2.rectangle([(80, 1468), (654, 1472)], fill=obsidian)
-    d2.text((80, 1492), "02 / 03   DIRANCANG BUKAN SEPERTI AI", fill=mut_light, font=load_font(20, bold=True, mono=True))
+    d2.line([(450, 1310), (630, 1310)], fill=(154, 118, 64), width=1)
+    draw_centered_tracked(d2, 540, 1336, "Menu Cafe · Undangan · 17 Event ID · CV ATS · 4 Web Live", mut_light, load_font(24, bold=False))
+    draw_centered_tracked(d2, 540, 1378, "Langsung edit teks & logo di HP — export PNG, PDF A4, SVG, PPTX.", mut_light, load_font(22, bold=False))
 
-    img2 = apply_subtle_grain(img2, strength=5)
+    d2.rectangle([(100, 1468), (980, 1471)], fill=(214, 206, 192))
+    d2.rectangle([(100, 1468), (540, 1471)], fill=ink_dark)
+    draw_tracked_text(d2, (100, 1492), "02 / 04   KINFOLK  ·  TOKYO CAFE  ·  SWISS", mut_light, load_font(17, bold=False, mono=True), tracking=2.4)
+
+    img2 = apply_subtle_grain(img2, strength=6)
     p2 = os.path.join(out_dir, "scene2.png")
     img2.save(p2, format="PNG")
     plates.append(p2)
 
     # -------------------------------------------------------------------------
-    # SCENE 3 — FULL-BLEED A24 ATMOSPHERIC FINISH (Zero Boxes, Pure Monochrome Pill)
+    # SCENE 3 — FULL-BLEED LIVE TREND RESEARCHER 35MM CUT (Rinjani / Cinema)
     # -------------------------------------------------------------------------
-    photo3 = crop_cover(art_path or "", 1080, 1920)
-    if photo3 is None:
-        photo3 = Image.new("RGB", (1080, 1920), obsidian)
-    base3 = photo3.convert("RGBA")
-    scrim = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(scrim)
-    for row in range(1920):
-        # Smooth filmic gradient darker toward lower 60% for effortless reading
-        ratio = row / 1920.0
-        alpha = int(115 + 128 * (ratio ** 1.15))
-        sd.line([(0, row), (1080, row)], fill=(9, 9, 11, min(244, alpha)))
-    img3 = Image.alpha_composite(base3, scrim).convert("RGB")
+    p3_bg = crop_cover(art_s3 or "", 1080, 1920) or Image.new("RGB", (1080, 1920), obsidian)
+    b3 = p3_bg.convert("RGBA")
+    sc3 = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    sd3 = ImageDraw.Draw(sc3)
+    for row in range(440):
+        sd3.line([(0, row), (1080, row)], fill=(8, 8, 10, int(170 * (1 - row / 440.0))))
+    for row in range(1320):
+        alpha = int(246 * ((row / 1320.0) ** 0.95))
+        sd3.line([(0, 600 + row), (1080, 600 + row)], fill=(8, 8, 10, alpha))
+    img3 = Image.alpha_composite(b3, sc3).convert("RGB")
     d3 = ImageDraw.Draw(img3)
 
-    draw_kaze_mark(d3, 80, 260, 48, white)
-    d3.text((146, 271), "KAZEPLAY", fill=white, font=load_font(28, bold=True))
+    draw_kaze_mark(d3, 80, 246, 36, white)
+    draw_tracked_text(d3, (132, 253), "LIVE TREND ENGINE", white, load_font(20, bold=True, mono=True), tracking=4.2)
 
-    d3.text((80, 680), "BAYAR QRIS  •  AUTO-LUNAS 3 DETIK", fill=(212, 212, 216), font=load_font(22, bold=True, mono=True))
-    d3.text((80, 734), "Coba gratis,", fill=white, font=load_font(86, bold=True, serif=True))
-    d3.text((80, 828), "langsung edit.", fill=(212, 212, 216), font=load_font(86, bold=True, serif=True))
+    draw_tracked_text(d3, (80, 814), "RISET FILM & VIRAL INDONESIA OTOMATIS", white, load_font(19, bold=True, mono=True), tracking=2.8)
+    draw_tracked_text(d3, (80, 864), "TREN HARI INI,", white, load_font(68, bold=True, display=True), tracking=-2.0)
+    draw_tracked_text(d3, (80, 944), "langsung jadi template.", warm_gold, load_font(94, serif=True, italic=True), tracking=-1.0)
 
-    d3.line([(80, 964), (940, 964)], fill=(255, 255, 255), width=2)
-    d3.text((80, 1002), price_cta[:34], fill=white, font=load_font(42, bold=True))
-    d3.text((80, 1064), "37+ Template Studio  •  4 Website  •  Riset Tren Live", fill=mut_dark, font=load_font(26, bold=False))
+    # Clean razor-thin 3-row architectural spec list
+    rows3 = [
+        ("01", "Tanpa Canva Pro — edit di browser HP & Laptop"),
+        ("02", "4 Otomatisasi Pro (Sertifikat, Undangan /u, AI Kalender)"),
+        ("03", "Distribusi Iklan 7 Kanal Medsos + Video 9:16"),
+    ]
+    ry3 = 1094
+    for num, desc in rows3:
+        d3.line([(80, ry3), (940, ry3)], fill=(96, 94, 90), width=1)
+        draw_tracked_text(d3, (80, ry3 + 28), num, warm_gold, load_font(20, bold=True, mono=True), tracking=2.0)
+        d3.text((150, ry3 + 24), desc, fill=white, font=load_font(26, bold=False))
+        ry3 += 96
+    d3.line([(80, ry3), (940, ry3)], fill=(96, 94, 90), width=1)
 
-    # Crisp pure white Apple pill CTA
-    d3.rounded_rectangle([(80, 1168), (940, 1282)], radius=57, fill=white)
-    url_txt = "kazeplay.vercel.app"
-    uf = load_font(44, bold=True)
-    ub = d3.textbbox((0, 0), url_txt, font=uf)
-    d3.text((80 + (860 - (ub[2] - ub[0])) // 2, 1196), url_txt, fill=obsidian, font=uf)
-
-    d3.text((80, 1316), "KLIK LINK DI BIO  •  TANPA WATERMARK SETELAH LUNAS", fill=(212, 212, 216), font=load_font(21, bold=True, mono=True))
-
-    d3.rectangle([(80, 1468), (940, 1472)], fill=white)
-    d3.text((80, 1492), "03 / 03   KAZEPLAY STUDIO 2027", fill=mut_dark, font=load_font(20, bold=True, mono=True))
+    d3.rectangle([(80, 1468), (940, 1471)], fill=(86, 84, 80))
+    d3.rectangle([(80, 1468), (725, 1471)], fill=white)
+    draw_tracked_text(d3, (80, 1492), "03 / 04   OTOMATIS 24 JAM", mut_dark, load_font(17, bold=False, mono=True), tracking=2.6)
 
     img3 = apply_subtle_grain(img3, strength=9)
     p3 = os.path.join(out_dir, "scene3.png")
     img3.save(p3, format="PNG")
     plates.append(p3)
+
+    # -------------------------------------------------------------------------
+    # SCENE 4 — A24 OBSIDIAN CLOSER + KAZE PRO PASS 30 HARI (Rp 49.000/bln)
+    # -------------------------------------------------------------------------
+    p4_bg = crop_cover(art_s4 or "", 1080, 1920) or Image.new("RGB", (1080, 1920), obsidian)
+    b4 = p4_bg.convert("RGBA")
+    sc4 = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    sd4 = ImageDraw.Draw(sc4)
+    for row in range(1920):
+        ratio = row / 1920.0
+        alpha = int(152 + 94 * (ratio ** 1.1))
+        sd4.line([(0, row), (1080, row)], fill=(9, 9, 11, min(246, alpha)))
+    img4 = Image.alpha_composite(b4, sc4).convert("RGB")
+    d4 = ImageDraw.Draw(img4)
+
+    draw_kaze_mark(d4, 80, 246, 40, white)
+    draw_tracked_text(d4, (138, 255), "KAZE ATELIER", white, load_font(22, bold=True, mono=True), tracking=5.0)
+
+    draw_tracked_text(d4, (80, 668), "AKSES PENUH  ·  TANPA WATERMARK", warm_gold, load_font(19, bold=True, mono=True), tracking=3.2)
+    draw_tracked_text(d4, (80, 718), "Kaze Pro Pass,", white, load_font(104, serif=True, italic=False), tracking=-1.5)
+    draw_tracked_text(d4, (80, 818), "30 hari penuh.", warm_gold, load_font(104, serif=True, italic=True), tracking=-1.0)
+
+    d4.line([(80, 964), (940, 964)], fill=(250, 248, 244), width=1)
+    draw_tracked_text(d4, (80, 1004), price_cta[:32], white, load_font(54, serif=True, italic=False), tracking=-0.5)
+    d4.text((80, 1082), "Semua 37+ Kit · 4 Website · 4 Pro Tools · Trend Drop Harian", fill=mut_dark, font=load_font(25, bold=False))
+
+    # Crisp monograph architectural bar CTA (0px corners, razor-sharp luxury aesthetic!)
+    d4.rectangle([(80, 1178), (940, 1280)], fill=white)
+    draw_centered_tracked(d4, 510, 1212, "KAZEPLAY.VERCEL.APP", obsidian, load_font(30, bold=True, mono=True), tracking=4.0)
+
+    draw_tracked_text(d4, (80, 1316), "KLIK LINK DI BIO  ·  QRIS AUTO-LUNAS 3 DETIK", (226, 222, 214), load_font(19, bold=True, mono=True), tracking=2.6)
+
+    d4.rectangle([(80, 1468), (940, 1471)], fill=white)
+    draw_tracked_text(d4, (80, 1492), "04 / 04   COBA GRATIS DI BROWSER", mut_dark, load_font(17, bold=False, mono=True), tracking=2.6)
+
+    img4 = apply_subtle_grain(img4, strength=9)
+    p4 = os.path.join(out_dir, "scene4.png")
+    img4.save(p4, format="PNG")
+    plates.append(p4)
+
     return plates
 
 
@@ -291,7 +320,7 @@ def generate_vertical_promo_video(
     out_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Generate a 9.5-second 1080x1920 30fps HD .mp4 vertical promo video ready for
+    Generate a 10.6-second 1080x1920 30fps HD .mp4 vertical editorial reel ready for
     TikTok, Instagram Reels, YouTube Shorts, and Telegram Video!
     """
     ffmpeg_bin = _find_ffmpeg()
@@ -299,13 +328,18 @@ def generate_vertical_promo_video(
         return {"ok": False, "error": "ffmpeg belum terpasang (jalankan: pkg install ffmpeg di Termux)."}
 
     os.makedirs(MEDIA_DIR, exist_ok=True)
-    prod_data = prod or {"sku": sku, "name": sku, "price_idr": 19000, "accent_color": "#D4AF37"}
+    prod_data = prod or {"sku": sku, "name": sku, "price_idr": 49000, "accent_color": "#D4B886"}
     theme = get_pro_theme(sku, prod_data)
     art_info = SKU_ARTWORK_MAP.get(sku)
     art_path = os.path.join(TEMPLATES_ART_DIR, art_info[0]) if art_info else None
     price_idr = int(prod_data.get("price_idr") or 0)
-    price_cta = "GRATIS Rp 0 • DOWNLOAD HD" if price_idr == 0 else f"CUMA Rp {price_idr:,}".replace(",", ".") + " • FULL PACK"
-    hook = custom_hook or ("DESAIN AGENSI CUMA 99RB ALL-IN?!" if sku == "PACK_SULTAN_ALL_ACCESS" else f"DESAIN PRO CUMA Rp {price_idr:,}?!".replace(",", "."))
+    if sku == "PACK_SULTAN_ALL_ACCESS":
+        price_cta = f"Rp {price_idr:,} / 30 Hari".replace(",", ".")
+    elif price_idr == 0:
+        price_cta = "Gratis Rp 0 — Coba Sekarang"
+    else:
+        price_cta = f"Mulai Rp {price_idr:,}".replace(",", ".")
+    hook = custom_hook or "KAZE ATELIER — DESAIN EDITORIAL 35MM"
 
     target_mp4 = out_path or os.path.join(MEDIA_DIR, f"video_{sku}.mp4")
     tmp_dir = tempfile.mkdtemp(prefix="kp_vid_")
@@ -320,29 +354,32 @@ def generate_vertical_promo_video(
             art_path=art_path,
             out_dir=tmp_dir,
         )
-        wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "beat.wav"), duration_sec=9.4)
+        wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "beat.wav"), duration_sec=10.6)
 
-        # Smooth Ken Burns motion (zoompan 30fps) + slideup/fade xfade transitions + AAC synth audio!
+        # Smooth 4-beat Ken Burns motion + crisp editorial slide/fade cuts + warm lounge audio!
         filter_complex = (
-            "[0:v]scale=1240:2204,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=102:s=1080x1920:fps=30,format=yuv420p[v0];"
-            "[1:v]scale=1240:2204,zoompan=z='1.08-on*0.0008':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=102:s=1080x1920:fps=30,format=yuv420p[v1];"
-            "[2:v]scale=1240:2204,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=102:s=1080x1920:fps=30,format=yuv420p[v2];"
-            "[v0][v1]xfade=transition=slideup:duration=0.45:offset=2.95[v01];"
-            "[v01][v2]xfade=transition=fade:duration=0.45:offset=5.90[vout]"
+            "[0:v]scale=1200:2134,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v0];"
+            "[1:v]scale=1200:2134,zoompan=z='1.07-on*0.0007':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v1];"
+            "[2:v]scale=1200:2134,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v2];"
+            "[3:v]scale=1200:2134,zoompan=z='1.06-on*0.0006':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=96:s=1080x1920:fps=30,format=yuv420p[v3];"
+            "[v0][v1]xfade=transition=fade:duration=0.35:offset=2.65[v01];"
+            "[v01][v2]xfade=transition=slideleft:duration=0.35:offset=5.30[v012];"
+            "[v012][v3]xfade=transition=fade:duration=0.40:offset=7.95[vout]"
         )
         cmd = [
             ffmpeg_bin,
             "-y",
-            "-loop", "1", "-t", "3.4", "-i", plates[0],
-            "-loop", "1", "-t", "3.4", "-i", plates[1],
-            "-loop", "1", "-t", "3.4", "-i", plates[2],
+            "-loop", "1", "-t", "3.0", "-i", plates[0],
+            "-loop", "1", "-t", "3.0", "-i", plates[1],
+            "-loop", "1", "-t", "3.0", "-i", plates[2],
+            "-loop", "1", "-t", "3.2", "-i", plates[3],
             "-i", wav_path,
             "-filter_complex", filter_complex,
             "-map", "[vout]",
-            "-map", "3:a",
+            "-map", "4:a",
             "-c:v", "libx264",
             "-preset", "veryfast",
-            "-crf", "23",
+            "-crf", "22",
             "-pix_fmt", "yuv420p",
             "-c:a", "aac",
             "-b:a", "128k",
@@ -350,23 +387,22 @@ def generate_vertical_promo_video(
             "-movflags", "+faststart",
             target_mp4,
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         if proc.returncode != 0 or not os.path.exists(target_mp4):
             return {"ok": False, "error": f"ffmpeg gagal: {(proc.stderr or '')[-300:]}"}
 
         caption = (
-            f"🔥 {hook}\n\n"
-            f"✨ {theme['sample_title']} — {theme['sample_sub'][:110]}\n"
-            f"✅ Edit langsung di HP/Laptop tanpa Canva Pro (8 gaya layout agensi!)\n"
-            f"✅ Bayar QRIS Dinamis auto-lunas 3 detik di https://kazeplay.vercel.app\n\n"
-            f"#kazeplay #templatecanva #umkmindonesia #desainposter #fyp #bisnisdigital #jualanonline"
+            f"Berhenti pakai template pasaran yang kelihatan dibuat asal-asalan.\n\n"
+            f"Kaze Atelier menghadirkan 37+ sistem visual fotografi 35mm (Menu Kedai Tokyo, Hampers Kinfolk, Poster Matchday, Undangan Digital, CV ATS & 4 Website Live) plus Riset Tren Film Indonesia harian — langsung edit di HP tanpa Canva Pro.\n\n"
+            f"Kaze Pro Pass 30 Hari cuma Rp 49.000 (atau coba Starter gratis) di https://kazeplay.vercel.app\n\n"
+            f"#kazeatelier #desaineditorial #brandlokal #umkmindonesia #fyp"
         )
         return {
             "ok": True,
             "video_path": target_mp4,
             "filename": os.path.basename(target_mp4),
             "size_bytes": os.path.getsize(target_mp4),
-            "duration_sec": 9.3,
+            "duration_sec": 10.6,
             "resolution": "1080x1920",
             "caption": caption,
         }

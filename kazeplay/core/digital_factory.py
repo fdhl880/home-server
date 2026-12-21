@@ -1509,18 +1509,19 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 if sku == "PACK_SULTAN_ALL_ACCESS":
                     sultan_guide = (
                         "============================================================\n"
-                        "KAZEPLAY SULTAN ALL-ACCESS PASS — AKTIVASI LINTAS DEVICE\n"
+                        "KAZE ATELIER PRO PASS (30 HARI) — AKTIVASI LINTAS PERANGKAT\n"
                         "============================================================\n"
                         "1. Simpan KODE ORDER LUNAS kamu (format: KP26xxxxxxxxxx).\n"
                         "2. Di HP atau Laptop mana pun, buka https://kazeplay.vercel.app\n"
-                        "   lalu klik tombol 'Sultan Pass' di pojok kanan atas.\n"
+                        "   lalu klik tombol 'Pro Pass · 30 Hari' di pojok kanan atas.\n"
                         "3. Masukkan Kode Order kamu -> server otomatis memverifikasi\n"
-                        "   pembayaran QRIS dan langsung membuka SEMUA 37+ Template,\n"
-                        "   4 Layanan Pro, dan SEMUA Trend Drop Masa Depan TANPA WATERMARK!\n"
-                        "4. Di dalam ZIP ini juga sudah disertakan langsung SEMUA 4 Website\n"
-                        "   Full Source Code + semua Bonus CV ATS, Worksheet, Budget & RSVP!\n"
+                        "   pembayaran QRIS dan membuka SEMUA 37+ Koleksi Editorial,\n"
+                        "   4 Website Live, 4 Otomatisasi Pro & Drop Tren Harian selama 30 hari!\n"
+                        "4. Tanpa perpanjangan otomatis — perpanjang Rp 49.000 hanya saat butuh.\n"
+                        "5. Di dalam ZIP ini juga sudah disertakan SEMUA 4 Website\n"
+                        "   Full Source Code + seluruh Bonus CV ATS, Worksheet, Budget & RSVP!\n"
                     )
-                    zf.writestr("00_CARA_AKTIVASI_SULTAN_PASS_SELAMANYA.txt", sultan_guide)
+                    zf.writestr("00_CARA_AKTIVASI_PRO_PASS_30_HARI.txt", sultan_guide)
                     for wsku, wdir in (
                         ("PACK_WEB_UMKM_CAFE", "04_Website_UMKM_Cafe"),
                         ("PACK_WEB_LINK_BIO", "04_Website_Link_In_Bio"),

@@ -1,47 +1,129 @@
 """
-KazePlay Anti-AI Editorial Renderer (`core/editorial_renderer.py`).
-Six genuinely distinct, non-monotonous human art directions grounded in Apple,
-Linear/Vercel, A24 Cinema, Kinfolk Paper, Tokyo Specialty Cafe, and VCT Brutalist
-print principles — with tactile micro-grain, asymmetric typography, generous negative
-space, 1px hairline rules, and the pure monochrome KazePlay signature mark.
-ZERO frosted-glass neon-bordered AI-slop boxes!
+Kaze Atelier Gallery-Grade Editorial Renderer (`core/editorial_renderer.py`).
+Built with genuine bundled studio typography (`core/fonts/`: Instrument Serif,
+Cormorant Garamond, Syne, Plus Jakarta Sans, Space Grotesk, JetBrains Mono),
+optical tracking, mixed upright+italic editorial contrast, uncropped 35mm
+photography, hairline 1px Swiss rules, and subtle archival silver-halide grain.
+ZERO Windows system Arial/Segoe/Georgia fonts, ZERO AI neon boxes, ZERO clutter!
 """
 from __future__ import annotations
 
+from functools import lru_cache
 import os
 import random
 from typing import Dict, List, Optional, Tuple
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 _GRAIN_TILE_CACHE: Dict[int, Image.Image] = {}
 
 
-def load_font(size: int, bold: bool = True, serif: bool = False, mono: bool = False):
+def _font_path(filename: str) -> str:
+    return os.path.join(FONTS_DIR, filename)
+
+
+@lru_cache(maxsize=128)
+def load_font(
+    size: int,
+    bold: bool = True,
+    serif: bool = False,
+    mono: bool = False,
+    italic: bool = False,
+    display: bool = False,
+):
+    """Load real bundled OFL studio fonts from core/fonts/ (works identically on Windows & Termux!)."""
     if mono:
-        cands = ("consolab.ttf", "consola.ttf", "DejaVuSansMono-Bold.ttf", "DejaVuSansMono.ttf", "arialbd.ttf")
-    elif serif:
         cands = (
-            ("georgiab.ttf", "timesbd.ttf", "DejaVuSerif-Bold.ttf", "segoeuib.ttf")
-            if bold
-            else ("georgia.ttf", "times.ttf", "DejaVuSerif.ttf", "segoeui.ttf")
+            _font_path("JetBrainsMono-Bold.ttf" if bold else "JetBrainsMono-Medium.ttf"),
+            _font_path("JetBrainsMono-Medium.ttf"),
+            "DejaVuSansMono.ttf",
         )
+    elif display:
+        cands = (
+            _font_path("Syne-ExtraBold.ttf" if bold else "Syne-Bold.ttf"),
+            _font_path("SpaceGrotesk-Bold.ttf"),
+            _font_path("PlusJakartaSans-ExtraBold.ttf"),
+        )
+    elif serif:
+        if italic:
+            cands = (
+                _font_path("InstrumentSerif-Italic.ttf"),
+                _font_path("CormorantGaramond-BoldItalic.ttf"),
+                _font_path("InstrumentSerif-Regular.ttf"),
+            )
+        else:
+            cands = (
+                _font_path("InstrumentSerif-Regular.ttf"),
+                _font_path("CormorantGaramond-BoldItalic.ttf"),
+            )
     else:
         cands = (
-            ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "/system/fonts/Roboto-Bold.ttf")
+            (
+                _font_path("PlusJakartaSans-ExtraBold.ttf"),
+                _font_path("PlusJakartaSans-Bold.ttf"),
+                _font_path("SpaceGrotesk-Bold.ttf"),
+            )
             if bold
-            else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "/system/fonts/Roboto-Regular.ttf")
+            else (
+                _font_path("PlusJakartaSans-Medium.ttf"),
+                _font_path("PlusJakartaSans-Regular.ttf"),
+            )
         )
     for c in cands:
         try:
-            return ImageFont.truetype(c, size)
+            if os.path.exists(c) or not os.path.isabs(c):
+                return ImageFont.truetype(c, size)
         except Exception:
             continue
     return ImageFont.load_default()
 
 
+def measure_tracked(draw: ImageDraw.ImageDraw, text: str, font, tracking: float = 0.0) -> int:
+    if not text:
+        return 0
+    base = draw.textlength(text, font=font)
+    if abs(tracking) < 0.1:
+        return int(round(base))
+    return int(round(base + tracking * max(0, len(text) - 1)))
+
+
+def draw_tracked_text(
+    draw: ImageDraw.ImageDraw,
+    xy: Tuple[int, int],
+    text: str,
+    fill: Tuple[int, int, int],
+    font,
+    tracking: float = 0.0,
+) -> int:
+    """Draw typography with optical letter-spacing (tight negative for display, wide positive for kickers)."""
+    x, y = float(xy[0]), float(xy[1])
+    if abs(tracking) < 0.1:
+        draw.text((int(x), int(y)), text, fill=fill, font=font)
+        return measure_tracked(draw, text, font, 0.0)
+    start_x = x
+    for idx, ch in enumerate(text):
+        draw.text((int(round(x)), int(round(y))), ch, fill=fill, font=font)
+        adv = draw.textlength(ch, font=font)
+        x += adv + (tracking if idx < len(text) - 1 else 0.0)
+    return int(round(x - start_x))
+
+
+def draw_centered_tracked(
+    draw: ImageDraw.ImageDraw,
+    center_x: int,
+    y: int,
+    text: str,
+    fill: Tuple[int, int, int],
+    font,
+    tracking: float = 0.0,
+) -> None:
+    w = measure_tracked(draw, text, font, tracking)
+    draw_tracked_text(draw, (center_x - w // 2, y), text, fill, font, tracking)
+
+
 def draw_kaze_mark(draw: ImageDraw.ImageDraw, x: int, y: int, size: int, color: Tuple[int, int, int]) -> None:
-    """Draw the signature pure monochrome KazePlay geometric K + Play aperture mark."""
+    """Draw the signature pure monochrome Kaze geometric K + Play aperture mark."""
     def pt(nx: float, ny: float) -> Tuple[int, int]:
         return (int(x + size * (nx - 22.5) / 55.0), int(y + size * (ny - 22.0) / 56.0))
 
@@ -53,8 +135,8 @@ def draw_kaze_mark(draw: ImageDraw.ImageDraw, x: int, y: int, size: int, color: 
     draw.polygon([pt(66.8, 41.2), pt(77.5, 50.0), pt(66.8, 58.8)], fill=color)
 
 
-def apply_subtle_grain(img: Image.Image, strength: int = 8) -> Image.Image:
-    """Add tactile 35mm film / archival cotton paper micro-grain to kill sterile digital sheen."""
+def apply_subtle_grain(img: Image.Image, strength: int = 7) -> Image.Image:
+    """Add tactile 35mm film / archival cotton paper micro-grain to eliminate sterile digital sheen."""
     if strength <= 0:
         return img
     tile_sz = 256
@@ -71,25 +153,34 @@ def apply_subtle_grain(img: Image.Image, strength: int = 8) -> Image.Image:
     for ty in range(0, h, tile_sz):
         for tx in range(0, w, tile_sz):
             noise.paste(tile, (tx, ty))
-    # Subtle soft-light / centered additive blend
     rgb = img.convert("RGB")
-    return ImageChops.blend(rgb, ImageChops.overlay(rgb, noise), 0.36)
+    return ImageChops.blend(rgb, ImageChops.overlay(rgb, noise), 0.34)
 
 
-def wrap_lines(draw: ImageDraw.ImageDraw, text: str, font, max_w: int, max_lines: int) -> List[str]:
-    words = (text or "").replace("\n", " ").split()
+def wrap_lines(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font,
+    max_w: int,
+    max_lines: int,
+    tracking: float = 0.0,
+) -> List[str]:
+    """Wrap text cleanly while honoring explicit editorial '\\n' line breaks."""
     lines: List[str] = []
-    cur = ""
-    for w in words:
-        cand = (cur + " " + w).strip()
-        bb = draw.textbbox((0, 0), cand, font=font)
-        if (bb[2] - bb[0]) <= max_w or not cur:
-            cur = cand
-        else:
+    for raw_para in (text or "").split("\n"):
+        words = raw_para.strip().split()
+        if not words:
+            continue
+        cur = ""
+        for w in words:
+            cand = (cur + " " + w).strip()
+            if measure_tracked(draw, cand, font, tracking) <= max_w or not cur:
+                cur = cand
+            else:
+                lines.append(cur)
+                cur = w
+        if cur:
             lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
     return lines[:max_lines]
 
 
@@ -111,28 +202,38 @@ def crop_cover(path: str, w: int, h: int) -> Optional[Image.Image]:
     return src.resize((w, h), Image.Resampling.LANCZOS)
 
 
-def build_gallery_triptych(paths: List[str], w: int, h: int, bg_rgb: Tuple[int, int, int] = (245, 245, 247), gap: int = 18) -> Optional[Image.Image]:
-    """Compose a crisp 3-panel Apple gallery specimen strip with ZERO clipped edges (exact 1:1 uncropped cards)."""
-    valid = [p for p in paths if p and os.path.exists(p)]
-    if len(valid) < 2:
+def _pick_first_valid_path(art_path: Optional[str | List[str] | Tuple[str, ...]]) -> Optional[str]:
+    if isinstance(art_path, (list, tuple)):
+        for p in art_path:
+            if p and os.path.exists(p):
+                return p
         return None
-    n = min(3, len(valid))
-    max_panel_w = (w - gap * (n - 1)) // n
-    side = min(max_panel_w, h - 16)
-    total_w = side * n + gap * (n - 1)
-    start_x = (w - total_w) // 2
-    start_y = (h - side) // 2
+    return art_path if (art_path and os.path.exists(art_path)) else None
+
+
+def build_gallery_triptych(
+    paths: List[str],
+    w: int,
+    h: int,
+    bg_rgb: Tuple[int, int, int] = (250, 249, 246),
+    gap: int = 20,
+) -> Optional[Image.Image]:
+    """Compose a clean 2-panel museum photographic diptych (uncropped high-impact photography, zero tiny clutter!)."""
+    valid = [p for p in paths if p and os.path.exists(p)]
+    if not valid:
+        return None
+    if len(valid) == 1:
+        return crop_cover(valid[0], w, h)
     canvas = Image.new("RGB", (w, h), bg_rgb)
-    cd = ImageDraw.Draw(canvas)
-    shadow_col = (220, 220, 226) if sum(bg_rgb) > 400 else (24, 24, 28)
-    border_col = (212, 212, 216) if sum(bg_rgb) > 400 else (56, 56, 64)
-    for i in range(n):
-        im = Image.open(valid[i]).convert("RGB").resize((side, side), Image.Resampling.LANCZOS)
-        px = start_x + i * (side + gap)
-        py = start_y
-        cd.rectangle([(px + 4, py + 6), (px + side + 4, py + side + 6)], fill=shadow_col)
-        canvas.paste(im, (px, py))
-        cd.rectangle([(px, py), (px + side - 1, py + side - 1)], outline=border_col, width=1)
+    # Asymmetric Pentagram-style 62% / 38% photographic diptych!
+    w1 = int((w - gap) * 0.62)
+    w2 = w - gap - w1
+    p1 = crop_cover(valid[0], w1, h)
+    p2 = crop_cover(valid[1], w2, h)
+    if p1 is not None:
+        canvas.paste(p1, (0, 0))
+    if p2 is not None:
+        canvas.paste(p2, (w1 + gap, 0))
     return canvas
 
 
@@ -140,10 +241,10 @@ def infer_editorial_direction(style: str, title: str, badge: str) -> str:
     st = (style or "").upper()
     blob = f"{st} {title} {badge}".lower()
     if st in ("APPLE_MINIMAL", "NORDIC_ACADEMIC", "WEBSITE_UMKM", "WEBSITE_PORTFOLIO") or any(
-        k in blob for k in ("apple", "launch", "cv ats", "harvard", "worksheet", "website", "kazeplay studio", "gratis")
+        k in blob for k in ("apple", "launch", "cv ats", "harvard", "worksheet", "website", "kaze atelier", "gratis")
     ):
         return "APPLE_MINIMAL"
-    if st in ("LINEAR_OBSIDIAN",) or any(k in blob for k in ("sultan", "all-access", "37 template", "obsidian", "bundle")):
+    if st in ("LINEAR_OBSIDIAN",) or any(k in blob for k in ("sultan", "pro pass", "all-access", "37 template", "obsidian", "bundle", "30 hari")):
         return "LINEAR_OBSIDIAN"
     if st in ("TACTICAL_ESPORTS", "VCT_BRUTALIST") or any(
         k in blob for k in ("esport", "mlbb", "turnamen", "valorant", "matchday", "nobar", "harbolnas", "flash sale", "12.12", "pensi")
@@ -169,403 +270,394 @@ def render_editorial_square(
     art_path: Optional[str],
     out_path: str,
 ) -> str:
-    """Render 1080x1080 anti-AI editorial artwork across 6 genuinely different studio aesthetics."""
+    """
+    Render 1080x1080 museum/agency-grade editorial artwork across 6 distinct art directions
+    inspired by Kinfolk, Pentagram, A24, Apple, and Awwwards Minimal — using real studio fonts.
+    """
     mode = (direction or "APPLE_MINIMAL").upper()
 
     # =========================================================================
-    # 1. APPLE_MINIMAL — Pure #F5F5F7 Gallery Canvas, Huge Asymmetric Black Type, Clean Framed Preview
+    # 1. APPLE_MINIMAL — Kinfolk × Apple Gallery White (#FAF9F6), Monumental Serif+Italic, Uncropped 35mm Diptych
     # =========================================================================
     if mode == "APPLE_MINIMAL":
-        bg = (245, 245, 247)
-        ink = (10, 10, 11)
-        mut = (102, 102, 110)
-        rule = (212, 212, 216)
+        bg = (250, 249, 246)
+        ink = (14, 14, 15)
+        mut = (110, 108, 104)
+        rule = (224, 220, 212)
         img = Image.new("RGB", (1080, 1080), bg)
         d = ImageDraw.Draw(img)
 
-        # Top minimal architectural header strip
-        draw_kaze_mark(d, 76, 68, 38, ink)
-        d.text((130, 74), "KAZEPLAY", fill=ink, font=load_font(24, bold=True))
-        tag_txt = (badge or "STUDIO EDITION").upper()[:32]
-        tb = d.textbbox((0, 0), tag_txt, font=load_font(18, bold=True, mono=True))
-        d.text((1004 - (tb[2] - tb[0]), 78), tag_txt, fill=mut, font=load_font(18, bold=True, mono=True))
-        d.line([(76, 130), (1004, 130)], fill=rule, width=2)
+        # Quiet gallery masthead
+        draw_kaze_mark(d, 72, 60, 28, ink)
+        draw_tracked_text(d, (114, 65), "KAZE ATELIER", ink, load_font(17, bold=True, mono=True), tracking=4.5)
+        tag_txt = (badge or "EDITORIAL EDITION 2027").upper()[:30]
+        tw = measure_tracked(d, tag_txt, load_font(15, bold=False, mono=True), tracking=2.2)
+        draw_tracked_text(d, (1008 - tw, 66), tag_txt, mut, load_font(15, bold=False, mono=True), tracking=2.2)
+        d.line([(72, 112), (1008, 112)], fill=rule, width=1)
 
-        # Left-aligned oversized Apple display headline (generous whitespace!)
-        y = 178
-        hf = load_font(68, bold=True, serif=False)
-        for ln in wrap_lines(d, title, hf, 920, 2):
-            d.text((76, y), ln, fill=ink, font=hf)
-            y += 78
+        # Colossal mixed Instrument Serif Regular + Italic display headline (tight editorial leading!)
+        hf_reg = load_font(90, serif=True, italic=False)
+        hf_ita = load_font(90, serif=True, italic=True)
+        lines = wrap_lines(d, title, hf_reg, 930, 2, tracking=-1.5)
+        y = 148
+        for idx, ln in enumerate(lines):
+            f_use = hf_ita if idx == 1 else hf_reg
+            draw_tracked_text(d, (72, y), ln, ink, f_use, tracking=-1.2)
+            y += 88
 
-        sf = load_font(28, bold=False)
-        y += 14
-        for ln in wrap_lines(d, subtitle, sf, 860, 2):
-            d.text((76, y), ln, fill=mut, font=sf)
-            y += 40
+        # Quiet architectural subtitle (generous clearance below serif descenders!)
+        sf = load_font(23, bold=False)
+        y += 28
+        for ln in wrap_lines(d, subtitle, sf, 780, 2):
+            d.text((72, y), ln, fill=mut, font=sf)
+            y += 33
 
-        # Clean crisp artwork window (supports single photo OR 3-panel real design triptych!)
-        art_top = max(430, y + 34)
-        art_h = 442
-        art_w = 928
+        # Monumental sharp-cornered 35mm photographic gallery window (NO pills, NO shadows, NO clipart!)
+        art_top = max(436, y + 28)
+        art_h = 488
+        art_w = 936
         if isinstance(art_path, (list, tuple)):
             photo = build_gallery_triptych(list(art_path), art_w, art_h, bg_rgb=bg, gap=18)
         else:
             photo = crop_cover(art_path or "", art_w, art_h)
         if photo is not None:
-            if not isinstance(art_path, (list, tuple)):
-                d.rounded_rectangle([(82, art_top + 10), (76 + art_w + 6, art_top + art_h + 14)], radius=18, fill=(224, 224, 229))
-                mask = Image.new("L", (art_w, art_h), 0)
-                ImageDraw.Draw(mask).rounded_rectangle([(0, 0), (art_w - 1, art_h - 1)], radius=16, fill=255)
-                img.paste(photo, (76, art_top), mask)
-            else:
-                img.paste(photo, (76, art_top))
+            img.paste(photo, (72, art_top))
         else:
-            d.rounded_rectangle([(76, art_top), (1004, art_top + art_h)], radius=16, fill=(235, 235, 240))
+            d.rectangle([(72, art_top), (1008, art_top + art_h)], fill=(235, 232, 226))
 
-        # Bottom calm monochrome footer strip + pill CTA
-        foot_y = 934
-        d.line([(76, foot_y - 16), (1004, foot_y - 16)], fill=rule, width=2)
-        d.text((76, foot_y + 12), "kazeplay.vercel.app", fill=ink, font=load_font(24, bold=True))
-        d.text((76, foot_y + 44), "Edit di browser  •  QRIS Auto-Lunas 3 Detik", fill=mut, font=load_font(19, bold=False))
+        # Razor-clean architectural monograph footer (no fat rounded ovals!)
+        foot_y = 958
+        d.line([(72, foot_y - 14), (1008, foot_y - 14)], fill=rule, width=1)
+        draw_tracked_text(d, (72, foot_y + 10), "KAZEPLAY.VERCEL.APP", ink, load_font(17, bold=True, mono=True), tracking=2.0)
+        d.text((72, foot_y + 38), "Edit langsung di browser  ·  QRIS auto-lunas 3 detik", fill=mut, font=load_font(18, bold=False))
 
-        cta_clean = (cta or "COBA SEKARANG")[:24]
-        cf = load_font(23, bold=True)
-        cb = d.textbbox((0, 0), cta_clean, font=cf)
-        cw = min(420, (cb[2] - cb[0]) + 56)
-        d.rounded_rectangle([(1004 - cw, foot_y + 6), (1004, foot_y + 68)], radius=31, fill=ink)
-        d.text((1004 - cw + (cw - (cb[2] - cb[0])) // 2, foot_y + 22), cta_clean, fill=(255, 255, 255), font=cf)
+        cta_clean = (cta or "BUKA STUDIO").upper()[:24]
+        cf = load_font(16, bold=True, mono=True)
+        cw = measure_tracked(d, cta_clean, cf, tracking=2.2) + 46
+        d.rectangle([(1008 - cw, foot_y + 8), (1008, foot_y + 58)], fill=ink)
+        draw_tracked_text(d, (1008 - cw + 23, foot_y + 23), cta_clean, bg, cf, tracking=2.2)
 
         img = apply_subtle_grain(img, strength=5)
 
     # =========================================================================
-    # 2. LINEAR_OBSIDIAN — Matte #09090B, 1px Precision Hairlines, Crisp White Pill, Spec Rows
+    # 2. LINEAR_OBSIDIAN — Awwwards Dark Obsidian (#0B0B0C), Monumental Tall 35mm Photo + Architectural Index
     # =========================================================================
     elif mode == "LINEAR_OBSIDIAN":
-        bg = (9, 9, 11)
-        panel = (16, 16, 20)
-        ink = (250, 250, 250)
-        mut = (156, 163, 175)
-        rule = (39, 39, 44)
+        bg = (11, 11, 12)
+        ink = (247, 245, 240)
+        mut = (148, 146, 142)
+        rule = (42, 42, 46)
+        warm = (212, 184, 134)
         img = Image.new("RGB", (1080, 1080), bg)
         d = ImageDraw.Draw(img)
 
-        # Architectural outer hairline frame (zero neon!)
-        d.rectangle([(48, 48), (1032, 1032)], outline=rule, width=2)
-        draw_kaze_mark(d, 86, 84, 36, ink)
-        d.text((138, 90), "KAZEPLAY  /  PRO EDITION", fill=mut, font=load_font(20, bold=True, mono=True))
-        d.text((878, 90), "2027", fill=mut, font=load_font(20, bold=True, mono=True))
-        d.line([(48, 148), (1032, 148)], fill=rule, width=2)
+        # Outer architectural gallery border (1px precision)
+        d.rectangle([(44, 44), (1036, 1036)], outline=rule, width=1)
+        draw_kaze_mark(d, 78, 74, 28, ink)
+        draw_tracked_text(d, (120, 79), "KAZE ATELIER", ink, load_font(17, bold=True, mono=True), tracking=4.2)
+        rt = "PRO PASS · 30 HARI"
+        rw = measure_tracked(d, rt, load_font(15, bold=False, mono=True), tracking=2.2)
+        draw_tracked_text(d, (1002 - rw, 80), rt, warm, load_font(15, bold=False, mono=True), tracking=2.2)
+        d.line([(44, 128), (1036, 128)], fill=rule, width=1)
 
-        # Asymmetric 2-column upper hero: Left giant white display type, Right crisp cropped artwork
-        y = 196
-        d.text((86, y), (badge or "ALL-ACCESS").upper()[:30], fill=(212, 212, 216), font=load_font(19, bold=True, mono=True))
-        y += 42
-        hf = load_font(66, bold=True, serif=False)
-        for ln in wrap_lines(d, title, hf, 540, 3):
-            d.text((86, y), ln, fill=ink, font=hf)
-            y += 74
+        # Left column: Giant Instrument Serif + Italic headline & calm copy
+        draw_tracked_text(d, (78, 168), (badge or "ALL-ACCESS 30 HARI").upper()[:28], mut, load_font(15, bold=False, mono=True), tracking=2.4)
+        hf_reg = load_font(86, serif=True, italic=False)
+        hf_ita = load_font(86, serif=True, italic=True)
+        lines = wrap_lines(d, title, hf_reg, 480, 3, tracking=-1.2)
+        y = 208
+        for idx, ln in enumerate(lines):
+            draw_tracked_text(d, (78, y), ln, ink if idx != 1 else warm, hf_ita if idx == 1 else hf_reg, tracking=-1.0)
+            y += 84
 
-        # Right clean framed vertical specimen tile (or crisp exact-square 2x2 showcase collage!)
-        if isinstance(art_path, (list, tuple)) and len(art_path) >= 4:
-            gap_m = 12
-            side = 166
-            base_x = 648
-            base_y = 204
-            for mi, mp in enumerate(art_path[:4]):
-                if mp and os.path.exists(mp):
-                    tile = Image.open(mp).convert("RGB").resize((side, side), Image.Resampling.LANCZOS)
-                    tx = base_x + (mi % 2) * (side + gap_m)
-                    ty = base_y + (mi // 2) * (side + gap_m)
-                    img.paste(tile, (tx, ty))
-                    d.rectangle([(tx, ty), (tx + side - 1, ty + side - 1)], outline=(63, 63, 70), width=1)
+        y = max(y + 18, 468)
+        sf = load_font(22, bold=False)
+        for ln in wrap_lines(d, subtitle, sf, 470, 3):
+            d.text((78, y), ln, fill=mut, font=sf)
+            y += 32
+
+        # Right column: ONE monumental uncropped tall 35mm architectural photograph (NEVER blurry tiny 2x2!)
+        hero_src = _pick_first_valid_path(art_path)
+        photo = crop_cover(hero_src or "", 416, 486)
+        if photo is not None:
+            img.paste(photo, (586, 158))
         else:
-            photo = crop_cover(art_path or "", 330, 380)
-            if photo is not None:
-                img.paste(photo, (662, 194))
-                d.rectangle([(662, 194), (992, 574)], outline=(63, 63, 70), width=2)
+            d.rectangle([(586, 158), (1002, 644)], fill=(24, 24, 28))
 
-        # Clean subtitle under headline
-        y = max(y + 16, 466)
-        for ln in wrap_lines(d, subtitle, load_font(25, bold=False), 540, 3):
-            d.text((86, y), ln, fill=mut, font=load_font(25, bold=False))
-            y += 35
-
-        # Minimalist 3-column 1px-divided architectural spec bar (Vercel/Linear style!)
-        bar_y = 636
-        d.line([(48, bar_y), (1032, bar_y)], fill=rule, width=2)
-        d.line([(48, bar_y + 156), (1032, bar_y + 156)], fill=rule, width=2)
+        # Architectural 3-column 1px-divided spec ledger
+        bar_y = 678
+        d.line([(44, bar_y), (1036, bar_y)], fill=rule, width=1)
+        d.line([(44, bar_y + 150), (1036, bar_y + 150)], fill=rule, width=1)
         specs = [
-            ("01", "37+ PAKET", "Event, CV, Cafe, Web"),
-            ("02", "EDIT DI WEB", "PNG, PDF A4, PPTX"),
-            ("03", "SEKALI BAYAR", "Auto-Update Bulanan"),
+            ("01", "37+ Editorial Kits", "Menu, Undangan, Event, CV"),
+            ("02", "4 Live Websites", "Edit di tempat, deploy Rp 0"),
+            ("03", "Daily Trend Drops", "Otomatis ikut film & viral ID"),
         ]
-        col_w = (1032 - 48) // 3
+        col_w = (1036 - 44) // 3
         for idx, (num, head, desc) in enumerate(specs):
-            cx1 = 48 + idx * col_w
+            cx1 = 44 + idx * col_w
             if idx > 0:
-                d.line([(cx1, bar_y), (cx1, bar_y + 156)], fill=rule, width=2)
-            d.text((cx1 + 32, bar_y + 24), num, fill=mut, font=load_font(18, bold=True, mono=True))
-            d.text((cx1 + 32, bar_y + 56), head, fill=ink, font=load_font(26, bold=True))
-            d.text((cx1 + 32, bar_y + 98), desc, fill=mut, font=load_font(20, bold=False))
+                d.line([(cx1, bar_y), (cx1, bar_y + 150)], fill=rule, width=1)
+            draw_tracked_text(d, (cx1 + 32, bar_y + 24), num, warm, load_font(15, bold=True, mono=True), tracking=2.0)
+            d.text((cx1 + 32, bar_y + 54), head, fill=ink, font=load_font(23, bold=True))
+            d.text((cx1 + 32, bar_y + 92), desc, fill=mut, font=load_font(17, bold=False))
 
-        # High-contrast crisp monochrome solid white CTA block
-        d.rounded_rectangle([(86, 846), (620, 932)], radius=43, fill=ink)
-        cta_t = (cta or "AKSES SEKARANG")[:28]
-        cf = load_font(28, bold=True)
-        cb = d.textbbox((0, 0), cta_t, font=cf)
-        d.text((86 + (534 - (cb[2] - cb[0])) // 2, 872), cta_t, fill=bg, font=cf)
+        # Bottom quiet monograph pricing & CTA bar
+        draw_tracked_text(d, (78, 862), "RP 49.000", ink, load_font(56, serif=True, italic=False), tracking=-0.5)
+        draw_tracked_text(d, (292, 876), "/ 30 hari", warm, load_font(38, serif=True, italic=True), tracking=0.0)
+        d.text((78, 934), "Akses penuh lintas HP & Laptop  ·  Tanpa perpanjangan otomatis", fill=mut, font=load_font(17, bold=False))
 
-        d.text((662, 862), "kazeplay.vercel.app", fill=ink, font=load_font(24, bold=True))
-        d.text((662, 898), "QRIS Auto-Lunas 3 Detik", fill=mut, font=load_font(19, bold=False))
-        d.text((86, 976), "DESIGNED WITH RESTRAINT  •  ZERO AI CLUTTER", fill=(113, 113, 122), font=load_font(17, bold=True, mono=True))
+        cta_t = (cta or "AKTIFKAN PRO PASS").upper()[:24]
+        cf = load_font(16, bold=True, mono=True)
+        cw = measure_tracked(d, cta_t, cf, tracking=2.2) + 52
+        d.rectangle([(1002 - cw, 870), (1002, 928)], fill=ink)
+        draw_tracked_text(d, (1002 - cw + 26, 889), cta_t, bg, cf, tracking=2.2)
+        draw_tracked_text(d, (1002 - cw, 944), "KAZEPLAY.VERCEL.APP", mut, load_font(15, bold=False, mono=True), tracking=2.4)
+
         img = apply_subtle_grain(img, strength=7)
 
     # =========================================================================
-    # 3. A24_CINEMA — Full-Bleed Atmospheric Poster, 35mm Grain, Zero Box, Sculptural Lower Serif
+    # 3. A24_CINEMA — True Theatrical 35mm Film Poster (Full-Bleed, Zero Box, Colossal Lower Serif)
     # =========================================================================
     elif mode == "A24_CINEMA":
-        photo = crop_cover(art_path or "", 1080, 1080)
+        hero_src = _pick_first_valid_path(art_path)
+        photo = crop_cover(hero_src or "", 1080, 1080)
         if photo is None:
-            photo = Image.new("RGB", (1080, 1080), (14, 14, 17))
+            photo = Image.new("RGB", (1080, 1080), (14, 14, 16))
         base = photo.convert("RGBA")
         scrim = Image.new("RGBA", (1080, 1080), (0, 0, 0, 0))
         sd = ImageDraw.Draw(scrim)
-        # Organic cinematic top + lower-half gradient scrim (NO box, NO colored stroke!)
-        for row in range(240):
-            sd.line([(0, row), (1080, row)], fill=(8, 8, 10, int(150 * (1 - row / 240.0))))
-        for row in range(620):
-            alpha = int(238 * ((row / 620.0) ** 1.35))
-            sd.line([(0, 460 + row), (1080, 460 + row)], fill=(8, 8, 10, alpha))
+        for row in range(260):
+            sd.line([(0, row), (1080, row)], fill=(8, 8, 10, int(155 * (1 - row / 260.0))))
+        for row in range(600):
+            alpha = int(236 * ((row / 600.0) ** 1.45))
+            sd.line([(0, 480 + row), (1080, 480 + row)], fill=(8, 8, 10, alpha))
         img = Image.alpha_composite(base, scrim).convert("RGB")
         d = ImageDraw.Draw(img)
 
-        # Quiet A24-style top billing line
-        draw_kaze_mark(d, 72, 62, 34, (255, 255, 255))
-        b_up = (badge or "KAZEPLAY EDITORIAL SERIES").upper()[:34]
-        bb = d.textbbox((0, 0), b_up, font=load_font(18, bold=True, mono=True))
-        d.text((1008 - (bb[2] - bb[0]), 69), b_up, fill=(228, 228, 231), font=load_font(18, bold=True, mono=True))
+        # Authentic A24 wide-tracked top cinema billing
+        draw_kaze_mark(d, 72, 58, 28, (250, 248, 244))
+        bill = (badge or "A KAZE ATELIER EDITION").upper()[:36]
+        bw = measure_tracked(d, bill, load_font(15, bold=False, mono=True), tracking=3.4)
+        draw_tracked_text(d, (1008 - bw, 64), bill, (236, 232, 224), load_font(15, bold=False, mono=True), tracking=3.4)
 
-        # Sculptural oversized editorial serif title floating cleanly in the lower half
-        hf = load_font(78, bold=True, serif=True)
-        lines = wrap_lines(d, title, hf, 920, 2)
-        y = 586 if len(lines) == 2 else 646
-        for ln in lines:
-            d.text((72, y), ln, fill=(255, 255, 255), font=hf)
-            y += 88
+        # Colossal theatrical serif title floating cleanly in the lower third
+        hf_reg = load_font(104, serif=True, italic=False)
+        hf_ita = load_font(104, serif=True, italic=True)
+        lines = wrap_lines(d, title, hf_reg, 930, 2, tracking=-1.5)
+        y = 602 if len(lines) == 2 else 686
+        for idx, ln in enumerate(lines):
+            draw_tracked_text(d, (72, y), ln, (252, 250, 246), hf_ita if idx == 1 else hf_reg, tracking=-1.2)
+            y += 96
 
-        # Razor-thin 1px horizontal film rule
-        d.line([(72, y + 18), (1008, y + 18)], fill=(255, 255, 255), width=2)
-        y += 42
+        d.line([(72, y + 18), (1008, y + 18)], fill=(250, 248, 244), width=1)
+        y += 40
 
-        # Left subcopy + Right clean pill CTA
-        for ln in wrap_lines(d, subtitle, load_font(25, bold=False), 570, 2):
-            d.text((72, y), ln, fill=(212, 212, 216), font=load_font(25, bold=False))
-            y += 36
+        for ln in wrap_lines(d, subtitle, load_font(22, bold=False), 600, 2):
+            d.text((72, y), ln, fill=(216, 212, 206), font=load_font(22, bold=False))
+            y += 32
 
-        cta_t = (cta or "BUKA STUDIO")[:24]
-        cf = load_font(22, bold=True)
-        cb = d.textbbox((0, 0), cta_t, font=cf)
-        cw = min(340, (cb[2] - cb[0]) + 48)
-        d.rounded_rectangle([(1008 - cw, 822), (1008, 886)], radius=32, fill=(255, 255, 255))
-        d.text((1008 - cw + (cw - (cb[2] - cb[0])) // 2, 840), cta_t, fill=(10, 10, 11), font=cf)
+        cta_t = (cta or "BUKA STUDIO").upper()[:22]
+        cf = load_font(15, bold=True, mono=True)
+        cw = measure_tracked(d, cta_t, cf, tracking=2.4) + 46
+        d.rectangle([(1008 - cw, 858), (1008, 908)], outline=(250, 248, 244), width=1)
+        draw_tracked_text(d, (1008 - cw + 23, 874), cta_t, (250, 248, 244), cf, tracking=2.4)
 
-        # Authentic cinema bottom metadata credit bar
-        d.line([(72, 958), (1008, 958)], fill=(70, 70, 76), width=1)
-        d.text((72, 980), "KAZEPLAY STUDIO  •  EDITION 2027", fill=(161, 161, 170), font=load_font(17, bold=True, mono=True))
+        # Theatrical micro-credits bottom strip
+        d.line([(72, 962), (1008, 962)], fill=(90, 88, 86), width=1)
+        draw_tracked_text(d, (72, 982), "KAZE ATELIER  ·  35MM EDITORIAL ARCHIVE", (184, 180, 174), load_font(14, bold=False, mono=True), tracking=2.4)
         rt = "KAZEPLAY.VERCEL.APP"
-        rb = d.textbbox((0, 0), rt, font=load_font(17, bold=True, mono=True))
-        d.text((1008 - (rb[2] - rb[0]), 980), rt, fill=(228, 228, 231), font=load_font(17, bold=True, mono=True))
+        rw = measure_tracked(d, rt, load_font(14, bold=True, mono=True), tracking=2.4)
+        draw_tracked_text(d, (1008 - rw, 982), rt, (246, 244, 240), load_font(14, bold=True, mono=True), tracking=2.4)
+
         img = apply_subtle_grain(img, strength=10)
 
     # =========================================================================
-    # 4. KINFOLK_PAPER — Archival Unbleached Linen #F4F0E6, Crisp Upper Crop, Serene Editorial Type
+    # 4. KINFOLK_PAPER — Directly Modeled on Kinfolk Issue 62 (Linen #F5F1E8, Serene Margins, Monumental Photo)
     # =========================================================================
     elif mode == "KINFOLK_PAPER":
-        paper = (244, 240, 230)
-        ink = (24, 42, 33)
-        mut = (95, 107, 98)
-        gold = (168, 128, 66)
-        rule = (214, 206, 190)
+        paper = (245, 241, 232)
+        ink = (25, 34, 28)
+        mut = (108, 105, 96)
+        bronze = (154, 118, 64)
+        rule = (218, 211, 196)
         img = Image.new("RGB", (1080, 1080), paper)
         d = ImageDraw.Draw(img)
 
-        # Fine letterpress outer margin border (1px — museum book feel!)
-        d.rectangle([(42, 42), (1038, 1038)], outline=rule, width=2)
-        draw_kaze_mark(d, 80, 74, 30, ink)
-        b_up = (badge or "KINFOLK EDITION").upper()[:36]
-        bb = d.textbbox((0, 0), b_up, font=load_font(17, bold=True, mono=True))
-        d.text((1000 - (bb[2] - bb[0]), 78), b_up, fill=gold, font=load_font(17, bold=True, mono=True))
+        # Wide-tracked quiet Kinfolk masthead centered at top
+        draw_centered_tracked(d, 540, 56, "KAZE  ATELIER", ink, load_font(22, serif=True, italic=False), tracking=12.0)
+        draw_centered_tracked(d, 540, 96, (badge or "ARCHIVAL EDITION").upper()[:36], bronze, load_font(14, bold=False, mono=True), tracking=3.2)
 
-        # Top serene unframed editorial photographic window (sharp 0px corners like real magazine!)
-        photo = crop_cover(art_path or "", 920, 440)
+        # Monumental uncropped 35mm editorial photo inset cleanly with generous archival margins (0px print corners!)
+        hero_src = _pick_first_valid_path(art_path)
+        photo = crop_cover(hero_src or "", 840, 492)
         if photo is not None:
-            img.paste(photo, (80, 132))
+            img.paste(photo, (120, 140))
         else:
-            d.rectangle([(80, 132), (1000, 572)], fill=(230, 224, 212))
+            d.rectangle([(120, 140), (960, 632)], fill=(230, 224, 210))
 
-        # Generous whitespace + calm centered or asymmetric serif title below photo
-        y = 616
-        hf = load_font(60, bold=True, serif=True)
-        for ln in wrap_lines(d, title, hf, 900, 2):
-            lb = d.textbbox((0, 0), ln, font=hf)
-            d.text((540 - (lb[2] - lb[0]) // 2, y), ln, fill=ink, font=hf)
-            y += 72
+        # Refined centered Instrument Serif title below photo
+        hf_reg = load_font(78, serif=True, italic=False)
+        hf_ita = load_font(78, serif=True, italic=True)
+        lines = wrap_lines(d, title, hf_reg, 840, 2, tracking=-1.0)
+        y = 664
+        for idx, ln in enumerate(lines):
+            draw_centered_tracked(d, 540, y, ln, ink, hf_ita if idx == 1 else hf_reg, tracking=-0.8)
+            y += 82
 
-        d.line([(460, y + 12), (620, y + 12)], fill=gold, width=2)
-        y += 36
-        sf = load_font(25, bold=False)
-        for ln in wrap_lines(d, subtitle, sf, 780, 2):
-            lb = d.textbbox((0, 0), ln, font=sf)
-            d.text((540 - (lb[2] - lb[0]) // 2, y), ln, fill=mut, font=sf)
-            y += 36
+        d.line([(496, y + 26), (584, y + 26)], fill=bronze, width=1)
+        y += 46
+        sf = load_font(21, bold=False)
+        for ln in wrap_lines(d, subtitle, sf, 720, 2):
+            draw_centered_tracked(d, 540, y, ln, mut, sf, tracking=0.0)
+            y += 30
 
-        # Calm editorial solid forest CTA bar + crisp bottom credit
-        cta_t = (cta or "EDIT TEMPLATE SEKARANG")[:32]
-        cf = load_font(23, bold=True)
-        cb = d.textbbox((0, 0), cta_t, font=cf)
-        cw = min(560, (cb[2] - cb[0]) + 72)
-        d.rectangle([(540 - cw // 2, 878), (540 + cw // 2, 942)], fill=ink)
-        d.text((540 - (cb[2] - cb[0]) // 2, 896), cta_t, fill=paper, font=cf)
+        # Quiet gallery monograph link footer (zero bulky black button!)
+        d.line([(120, 964), (960, 964)], fill=rule, width=1)
+        ft = f"{(cta or 'EDIT DI STUDIO').upper()[:26]}   |   KAZEPLAY.VERCEL.APP"
+        draw_centered_tracked(d, 540, 986, ft, ink, load_font(15, bold=True, mono=True), tracking=2.6)
 
-        ft = "KAZEPLAY.VERCEL.APP  •  SIAP EDIT & CETAK A4"
-        fb = d.textbbox((0, 0), ft, font=load_font(16, bold=True, mono=True))
-        d.text((540 - (fb[2] - fb[0]) // 2, 976), ft, fill=mut, font=load_font(16, bold=True, mono=True))
         img = apply_subtle_grain(img, strength=7)
 
     # =========================================================================
-    # 5. TOKYO_CAFE — Specialty Roaster Paper Menu (Asymmetric Top Photo + Dotted Menu Table)
+    # 5. TOKYO_CAFE — Pentagram × Specialty Roaster Paper Menu Spread
     # =========================================================================
     elif mode == "TOKYO_CAFE":
-        cream = (246, 241, 231)
-        espresso = (35, 24, 18)
-        mut = (112, 92, 79)
-        terra = (186, 74, 38)
-        rule = (217, 206, 191)
+        cream = (246, 241, 232)
+        espresso = (28, 22, 18)
+        mut = (114, 98, 86)
+        terra = (182, 72, 38)
+        rule = (218, 208, 192)
         img = Image.new("RGB", (1080, 1080), cream)
         d = ImageDraw.Draw(img)
 
-        # Left column editorial title + Right square specialty coffee photo inset
-        draw_kaze_mark(d, 74, 72, 32, espresso)
-        d.text((120, 77), (badge or "ARTISAN ROASTERY").upper()[:24], fill=terra, font=load_font(17, bold=True, mono=True))
+        draw_kaze_mark(d, 72, 66, 26, espresso)
+        draw_tracked_text(d, (112, 71), (badge or "SLOW BAR · MENU SYSTEM").upper()[:26], terra, load_font(15, bold=True, mono=True), tracking=2.6)
 
-        y = 144
-        hf = load_font(56, bold=True, serif=True)
-        for ln in wrap_lines(d, title, hf, 480, 3):
-            d.text((74, y), ln, fill=espresso, font=hf)
-            y += 66
+        # Left oversized Instrument Serif + Italic title
+        hf_reg = load_font(76, serif=True, italic=False)
+        hf_ita = load_font(76, serif=True, italic=True)
+        lines = wrap_lines(d, title, hf_reg, 460, 3, tracking=-1.0)
+        y = 132
+        for idx, ln in enumerate(lines):
+            draw_tracked_text(d, (72, y), ln, espresso, hf_ita if idx == 1 else hf_reg, tracking=-0.8)
+            y += 74
 
-        y += 14
-        for ln in wrap_lines(d, subtitle, load_font(23, bold=False), 460, 3):
-            d.text((74, y), ln, fill=mut, font=load_font(23, bold=False))
-            y += 33
+        y += 16
+        for ln in wrap_lines(d, subtitle, load_font(21, bold=False), 440, 3):
+            d.text((72, y), ln, fill=mut, font=load_font(21, bold=False))
+            y += 30
 
-        # Crisp square photo on right
-        photo = crop_cover(art_path or "", 408, 408)
+        # Right dramatic square 35mm specialty coffee / matcha photo (sharp 0px print edge!)
+        hero_src = _pick_first_valid_path(art_path)
+        photo = crop_cover(hero_src or "", 430, 430)
         if photo is not None:
-            img.paste(photo, (598, 72))
-            d.rectangle([(598, 72), (1006, 480)], outline=rule, width=2)
+            img.paste(photo, (578, 66))
 
-        # Authentic physical café menu list with hairline dividers & prices
-        d.line([(74, 526), (1006, 526)], fill=espresso, width=3)
-        d.text((74, 544), "SIGNATURE MENU  /  EDITABLE PRICELIST", fill=terra, font=load_font(18, bold=True, mono=True))
+        # Authentic architectural menu ledger with hairline rules
+        d.line([(72, 536), (1008, 536)], fill=espresso, width=2)
+        draw_tracked_text(d, (72, 554), "SIGNATURE MENU  /  EDITABLE PRICELIST", terra, load_font(15, bold=True, mono=True), tracking=2.4)
         rows = [
-            ("Es Kopi Susu Gula Aren", "Signature house blend & aren", "18K"),
-            ("Ceremonial Matcha Latte", "Uji matcha & oat / fresh milk", "24K"),
-            ("Warm Butter Croissant", "Baked fresh every morning", "22K"),
-            ("Bundling Kopi + Pastry", "Hemat untuk dine-in & WA order", "35K"),
+            ("Es Kopi Susu Gula Aren", "House blend espresso, oat / fresh milk & aren", "18K"),
+            ("Ceremonial Uji Matcha", "First-harvest Uji matcha hand-whisked to order", "26K"),
+            ("Warm Butter Croissant", "French cultured butter laminated & baked daily", "24K"),
+            ("Morning Pairing Set", "Signature coffee + warm pastry untuk dine-in & WA", "38K"),
         ]
-        ry = 592
+        ry = 602
         for m_name, m_desc, m_pr in rows:
-            d.text((74, ry), m_name, fill=espresso, font=load_font(26, bold=True))
-            d.text((74, ry + 32), m_desc, fill=mut, font=load_font(18, bold=False))
-            pb = d.textbbox((0, 0), m_pr, font=load_font(28, bold=True, mono=True))
-            d.text((1006 - (pb[2] - pb[0]), ry + 6), m_pr, fill=terra, font=load_font(28, bold=True, mono=True))
-            d.line([(74, ry + 66), (1006, ry + 66)], fill=rule, width=1)
+            d.text((72, ry), m_name, fill=espresso, font=load_font(24, bold=True))
+            d.text((72, ry + 30), m_desc, fill=mut, font=load_font(17, bold=False))
+            pw = measure_tracked(d, m_pr, load_font(24, bold=True, mono=True), tracking=1.0)
+            draw_tracked_text(d, (1008 - pw, ry + 6), m_pr, terra, load_font(24, bold=True, mono=True), tracking=1.0)
+            d.line([(72, ry + 64), (1008, ry + 64)], fill=rule, width=1)
             ry += 78
 
-        # Clean espresso footer strip
-        d.rectangle([(74, 926), (640, 996)], fill=espresso)
-        cta_t = (cta or "EDIT MENU INI DI BROWSER")[:30]
-        cf = load_font(23, bold=True)
-        cb = d.textbbox((0, 0), cta_t, font=cf)
-        d.text((74 + (566 - (cb[2] - cb[0])) // 2, 946), cta_t, fill=cream, font=cf)
+        # Quiet espresso footer bar
+        d.rectangle([(72, 938), (560, 996)], fill=espresso)
+        cta_t = (cta or "EDIT MENU INI DI BROWSER").upper()[:28]
+        draw_centered_tracked(d, 316, 958, cta_t, cream, load_font(16, bold=True, mono=True), tracking=2.2)
 
-        d.text((674, 938), "kazeplay.vercel.app", fill=espresso, font=load_font(22, bold=True))
-        d.text((674, 968), "Siap Cetak A4 & IG Feed", fill=mut, font=load_font(18, bold=False))
+        draw_tracked_text(d, (604, 946), "KAZEPLAY.VERCEL.APP", espresso, load_font(17, bold=True, mono=True), tracking=2.0)
+        d.text((604, 974), "Siap cetak A4 & IG Feed — tanpa Canva Pro", fill=mut, font=load_font(17, bold=False))
         img = apply_subtle_grain(img, strength=7)
 
     # =========================================================================
-    # 6. VCT_BRUTALIST — Sharp 0px Corners, Matte Carbon #0C0C0E, Crimson Diagonal Slash, Data Grid
+    # 6. VCT_BRUTALIST — Pentagram H.E.R.E. × Swiss Editorial Grid (Syne ExtraBold + Vermilion Accent + 800T Photo)
     # =========================================================================
     else:
         carbon = (12, 12, 14)
-        ink = (250, 250, 250)
-        mut = (161, 161, 170)
-        crimson = (220, 38, 38)
-        rule = (45, 45, 52)
+        ink = (248, 248, 246)
+        mut = (154, 154, 160)
+        vermilion = (217, 45, 32)
+        rule = (44, 44, 50)
         img = Image.new("RGB", (1080, 1080), carbon)
         d = ImageDraw.Draw(img)
 
-        # Sharp diagonal structural crimson band top-right (zero soft bubbles!)
-        d.polygon([(760, 0), (1080, 0), (1080, 410), (930, 410)], fill=crimson)
-        # Artwork panel neatly framed on right side below slash
-        photo = crop_cover(art_path or "", 350, 350)
+        # Pentagram-style sharp vertical vermilion editorial spine on far left (0px corners!)
+        d.rectangle([(0, 0), (54, 1080)], fill=vermilion)
+        # Subtle vertical stacked issue mark inside spine
+        for li, ch in enumerate("KAZE"):
+            draw_centered_tracked(d, 27, 68 + li * 42, ch, ink, load_font(24, bold=True, display=True))
+        draw_centered_tracked(d, 27, 960, "27", ink, load_font(18, bold=True, mono=True))
+
+        # Top broadcast masthead
+        draw_kaze_mark(d, 96, 62, 28, ink)
+        draw_tracked_text(d, (138, 67), "KAZE ATELIER  //  BROADCAST SYSTEM", mut, load_font(15, bold=True, mono=True), tracking=2.6)
+        d.line([(96, 114), (1012, 114)], fill=rule, width=1)
+
+        # Monumental wide uncropped Leica 800T photograph across upper-middle canvas!
+        hero_src = _pick_first_valid_path(art_path)
+        photo = crop_cover(hero_src or "", 916, 408)
         if photo is not None:
-            img.paste(photo, (658, 120))
-            d.rectangle([(658, 120), (1008, 470)], outline=ink, width=2)
+            img.paste(photo, (96, 138))
+        else:
+            d.rectangle([(96, 138), (1012, 546)], fill=(24, 24, 28))
 
-        # Top broadcast header
-        draw_kaze_mark(d, 72, 68, 34, ink)
-        d.text((122, 74), "KAZEPLAY  //  BROADCAST KIT", fill=mut, font=load_font(19, bold=True, mono=True))
+        # Sharp brutalist vermilion category tag (0px)
+        tag_t = (badge or "MATCHDAY EDITION").upper()[:28]
+        tf = load_font(15, bold=True, mono=True)
+        tw = measure_tracked(d, tag_t, tf, tracking=2.4) + 32
+        d.rectangle([(96, 576), (96 + tw, 612)], fill=vermilion)
+        draw_tracked_text(d, (112, 586), tag_t, ink, tf, tracking=2.4)
 
-        # Brutalist tag block (0px radius!)
-        tag_t = (badge or "OPEN REGISTRATION").upper()[:28]
-        tf = load_font(20, bold=True, mono=True)
-        tb = d.textbbox((0, 0), tag_t, font=tf)
-        d.rectangle([(72, 152), (108 + (tb[2] - tb[0]), 198)], fill=crimson)
-        d.text((90, 163), tag_t, fill=ink, font=tf)
+        # Colossal Syne-ExtraBold tight-tracked display headline
+        hf = load_font(56, bold=True, display=True)
+        lines = wrap_lines(d, title.upper(), hf, 910, 2, tracking=-1.8)
+        y = 634
+        for ln in lines:
+            draw_tracked_text(d, (96, y), ln, ink, hf, tracking=-1.8)
+            y += 66
 
-        # Massive tight condensed uppercase display type
-        y = 224
-        hf = load_font(68, bold=True, serif=False)
-        for ln in wrap_lines(d, title.upper(), hf, 550, 3):
-            d.text((72, y), ln, fill=ink, font=hf)
-            y += 74
+        y += 10
+        for ln in wrap_lines(d, subtitle, load_font(21, bold=False), 860, 2):
+            d.text((96, y), ln, fill=mut, font=load_font(21, bold=False))
+            y += 30
 
-        y = max(y + 18, 496)
-        for ln in wrap_lines(d, subtitle, load_font(26, bold=False), 920, 2):
-            d.text((72, y), ln, fill=mut, font=load_font(26, bold=False))
-            y += 38
-
-        # Sharp 0px 3-column broadcast data bar
-        grid_y = 640
-        d.rectangle([(72, grid_y), (1008, grid_y + 150)], outline=rule, width=2)
-        cols = [("01 / FORMAT", "IG + STORY + PPT"), ("02 / EDITING", "INSTAN DI HP"), ("03 / PAYMENT", "QRIS 3 DETIK")]
-        cw = (1008 - 72) // 3
+        # Swiss razor-thin 3-column metadata strip
+        grid_y = 856
+        d.line([(96, grid_y), (1012, grid_y)], fill=rule, width=1)
+        d.line([(96, grid_y + 92), (1012, grid_y + 92)], fill=rule, width=1)
+        cols = [("01 / FORMAT", "IG · STORY · PPTX"), ("02 / STUDIO", "EDIT DI BROWSER"), ("03 / AKSES", "KAZEPLAY.VERCEL.APP")]
+        cw = (1012 - 96) // 3
         for idx, (k, v) in enumerate(cols):
-            cx1 = 72 + idx * cw
+            cx1 = 96 + idx * cw
             if idx > 0:
-                d.line([(cx1, grid_y), (cx1, grid_y + 150)], fill=rule, width=2)
-            d.text((cx1 + 26, grid_y + 28), k, fill=crimson if idx == 0 else mut, font=load_font(18, bold=True, mono=True))
-            d.text((cx1 + 26, grid_y + 72), v, fill=ink, font=load_font(28, bold=True))
+                d.line([(cx1, grid_y), (cx1, grid_y + 92)], fill=rule, width=1)
+            draw_tracked_text(d, (cx1 + 18, grid_y + 18), k, vermilion if idx == 0 else mut, load_font(13, bold=True, mono=True), tracking=2.0)
+            d.text((cx1 + 18, grid_y + 46), v, fill=ink, font=load_font(20, bold=True))
 
-        # Sharp full-width high-contrast footer CTA
-        d.rectangle([(72, 842), (1008, 932)], fill=ink)
+        # Quiet brutalist footer
         cta_t = (cta or "BUKA KAZEPLAY.VERCEL.APP").upper()[:36]
-        cf = load_font(30, bold=True)
-        cb = d.textbbox((0, 0), cta_t, font=cf)
-        d.text((540 - (cb[2] - cb[0]) // 2, 868), cta_t, fill=carbon, font=cf)
+        draw_tracked_text(d, (96, 982), cta_t, ink, load_font(17, bold=True, mono=True), tracking=2.8)
+        rt = "ANTI-AI  ·  35MM ARCHIVE"
+        rw = measure_tracked(d, rt, load_font(14, bold=False, mono=True), tracking=2.2)
+        draw_tracked_text(d, (1012 - rw, 984), rt, mut, load_font(14, bold=False, mono=True), tracking=2.2)
 
-        d.text((72, 976), "KAZEPLAY.VERCEL.APP", fill=ink, font=load_font(20, bold=True, mono=True))
-        rt = "ZERO CANVA PRO  •  HD READY"
-        rb = d.textbbox((0, 0), rt, font=load_font(18, bold=True, mono=True))
-        d.text((1008 - (rb[2] - rb[0]), 978), rt, fill=mut, font=load_font(18, bold=True, mono=True))
         img = apply_subtle_grain(img, strength=8)
 
     ext = os.path.splitext(out_path)[1].lower()
     if ext in (".jpg", ".jpeg"):
-        img.save(out_path, format="JPEG", quality=92, optimize=True)
+        img.save(out_path, format="JPEG", quality=93, optimize=True)
     else:
         img.save(out_path, format="PNG", compress_level=4)
     return out_path
@@ -580,49 +672,48 @@ def render_editorial_vertical(
     art_path: Optional[str],
     out_path: str,
 ) -> str:
-    """Render clean full-bleed A24 / Apple 1080x1920 vertical poster (NO bordered frosted glass box!)."""
-    photo = crop_cover(art_path or "", 1080, 1920)
+    """Render full-bleed A24 / Kinfolk 1080x1920 vertical poster with real studio serif typography."""
+    hero_src = _pick_first_valid_path(art_path)
+    photo = crop_cover(hero_src or "", 1080, 1920)
     if photo is None:
         photo = Image.new("RGB", (1080, 1920), (10, 10, 12))
     base = photo.convert("RGBA")
     scrim = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     sd = ImageDraw.Draw(scrim)
-    for row in range(420):
-        sd.line([(0, row), (1080, row)], fill=(8, 8, 10, int(170 * (1 - row / 420.0))))
+    for row in range(440):
+        sd.line([(0, row), (1080, row)], fill=(8, 8, 10, int(175 * (1 - row / 440.0))))
     for row in range(1060):
-        alpha = int(244 * ((row / 1060.0) ** 1.25))
+        alpha = int(242 * ((row / 1060.0) ** 1.3))
         sd.line([(0, 860 + row), (1080, 860 + row)], fill=(8, 8, 10, alpha))
     img = Image.alpha_composite(base, scrim).convert("RGB")
     d = ImageDraw.Draw(img)
 
-    # Top TikTok/Reels safe header (y >= 240)
-    draw_kaze_mark(d, 76, 250, 38, (255, 255, 255))
-    d.text((130, 257), "KAZEPLAY STUDIO", fill=(228, 228, 231), font=load_font(22, bold=True, mono=True))
+    # Top TikTok/Reels safe zone header (y >= 240)
+    draw_kaze_mark(d, 76, 250, 34, (250, 248, 244))
+    draw_tracked_text(d, (124, 257), "KAZE ATELIER", (236, 232, 224), load_font(19, bold=True, mono=True), tracking=4.5)
 
-    # Editorial lower-middle typography inside safe zone (x=76..940, y=940..1540)
-    d.text((76, 930), (badge or "EDITORIAL DROP").upper()[:34], fill=(212, 212, 216), font=load_font(22, bold=True, mono=True))
-    y = 978
-    hf = load_font(82, bold=True, serif=True)
-    for ln in wrap_lines(d, title, hf, 860, 3):
-        d.text((76, y), ln, fill=(255, 255, 255), font=hf)
-        y += 94
+    # Lower-middle editorial serif inside safe zone
+    draw_tracked_text(d, (76, 940), (badge or "EDITORIAL DROP").upper()[:34], (212, 184, 134), load_font(18, bold=True, mono=True), tracking=3.0)
+    hf_reg = load_font(104, serif=True, italic=False)
+    hf_ita = load_font(104, serif=True, italic=True)
+    lines = wrap_lines(d, title, hf_reg, 880, 3, tracking=-1.2)
+    y = 988
+    for idx, ln in enumerate(lines):
+        draw_tracked_text(d, (76, y), ln, (252, 250, 246), hf_ita if idx == 1 else hf_reg, tracking=-1.0)
+        y += 96
 
-    d.line([(76, y + 18), (940, y + 18)], fill=(255, 255, 255), width=2)
-    y += 46
-    for ln in wrap_lines(d, subtitle, load_font(30, bold=False), 850, 3):
-        d.text((76, y), ln, fill=(212, 212, 216), font=load_font(30, bold=False))
-        y += 44
+    d.line([(76, y + 18), (940, y + 18)], fill=(250, 248, 244), width=1)
+    y += 44
+    for ln in wrap_lines(d, subtitle, load_font(27, bold=False), 840, 3):
+        d.text((76, y), ln, fill=(216, 212, 206), font=load_font(27, bold=False))
+        y += 39
 
-    # Clean solid white Apple pill CTA inside bottom safe zone
-    cta_y = max(y + 44, 1410)
-    cta_y = min(cta_y, 1470)
-    cta_t = (cta or "COBA DI KAZEPLAY.VERCEL.APP")[:30]
-    cf = load_font(30, bold=True)
-    cb = d.textbbox((0, 0), cta_t, font=cf)
-    d.rounded_rectangle([(76, cta_y), (940, cta_y + 92)], radius=46, fill=(255, 255, 255))
-    d.text((76 + (864 - (cb[2] - cb[0])) // 2, cta_y + 26), cta_t, fill=(10, 10, 11), font=cf)
+    cta_y = min(max(y + 42, 1400), 1470)
+    cta_t = (cta or "KAZEPLAY.VERCEL.APP").upper()[:28]
+    d.rectangle([(76, cta_y), (940, cta_y + 78)], fill=(250, 248, 244))
+    draw_centered_tracked(d, 508, cta_y + 27, cta_t, (12, 12, 14), load_font(21, bold=True, mono=True), tracking=3.2)
 
-    d.text((76, cta_y + 114), "kazeplay.vercel.app  •  Edit Langsung di HP", fill=(161, 161, 170), font=load_font(22, bold=True, mono=True))
+    draw_tracked_text(d, (76, cta_y + 104), "EDIT DI BROWSER  ·  QRIS AUTO-LUNAS 3 DETIK", (184, 180, 174), load_font(17, bold=False, mono=True), tracking=2.4)
     img = apply_subtle_grain(img, strength=9)
     img.save(out_path, format="PNG", compress_level=4)
     return out_path

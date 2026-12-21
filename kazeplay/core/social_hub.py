@@ -88,7 +88,10 @@ class SocialHub:
             or os.environ.get("X_REFRESH_TOKEN", "").strip()
             or self.db.get_runtime_kv("x_access_token", "").strip()
         )
-        if has_x_oauth1 or has_x_oauth2:
+        has_x_buffer = bool(
+            self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_x_channel_id
+        )
+        if has_x_buffer or has_x_oauth1 or has_x_oauth2:
             active.append("twitter")
         if os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip():
             active.append("linkedin")
@@ -134,7 +137,7 @@ class SocialHub:
                 elif p == "pinterest":
                     res = self._post_pinterest(title, text, target_url, image_url)
                 elif p in ("twitter", "x"):
-                    res = self._post_x_twitter(title, text, target_url)
+                    res = self._post_x_twitter(title, text, target_url, image_path)
                 elif p == "linkedin":
                     res = self._post_linkedin(title, text, target_url)
                 elif p == "whatsapp":
@@ -498,7 +501,7 @@ class SocialHub:
 
         clean_title = self._plain_text(title)[:120]
         clean_text = self._plain_text(text)[:1400]
-        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba langsung di {target_url}" if target_url else "") + "\n\n#kazeplay #desaineditorial #umkmindonesia #templateig #fyp"
+        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba langsung di {target_url}" if target_url else "") + "\n\n#kazeatelier #desaineditorial #umkmindonesia #brandlokal #fyp"
         mutation = (
             "mutation CreateTikTok($input: CreatePostInput!) {"
             "  createPost(input: $input) {"
@@ -695,17 +698,58 @@ class SocialHub:
             self.db.set_runtime_kv("x_refresh_token", new_ref)
         return new_acc or None
 
-    def _post_x_twitter(self, title: str, text: str, target_url: str) -> Dict[str, Any]:
+    def _post_x_twitter(
+        self, title: str, text: str, target_url: str, image_path: Optional[str] = None
+    ) -> Dict[str, Any]:
+        tweet = self._plain_text(f"{title}\n\n{text}")
+        if target_url:
+            tweet = f"{self._smart_trim(tweet, 224)}\n\n{target_url}"
+        tweet_text = self._smart_trim(tweet, 276)
+
+        # Priority 1: Buffer Free Plan (Rp 0 forever — bypasses X API v2 402 paywall + attaches crisp editorial artwork!)
+        if self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_x_channel_id:
+            assets_payload: List[Dict[str, Any]] = []
+            if image_path and os.path.exists(image_path):
+                mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                aid = self._buffer_upload_asset(image_path, mime)
+                if aid:
+                    assets_payload.append({"image": {"id": aid}})
+            mutation = (
+                "mutation CreateX($input: CreatePostInput!) {"
+                "  createPost(input: $input) {"
+                "    ... on PostActionSuccess { post { id status } }"
+                "    ... on MutationError { message }"
+                "  }"
+                "}"
+            )
+            post_input: Dict[str, Any] = {
+                "channelId": self.settings.buffer_x_channel_id,
+                "text": tweet_text,
+                "schedulingType": "automatic",
+                "mode": "shareNow",
+                "needsApproval": False,
+            }
+            if assets_payload:
+                post_input["assets"] = assets_payload
+            resp_b = requests.post(
+                "https://api.buffer.com",
+                headers={"Authorization": f"Bearer {self.settings.buffer_api_key}", "Content-Type": "application/json"},
+                json={"query": mutation, "variables": {"input": post_input}},
+                timeout=30,
+            ).json()
+            cp = (resp_b.get("data") or {}).get("createPost") or {}
+            post_obj = cp.get("post") if isinstance(cp, dict) else None
+            if post_obj and post_obj.get("id"):
+                return {"ok": True, "status": "SENT", "external_id": f"buffer:twitter:{post_obj['id']}"}
+            return {"ok": False, "status": "FAILED", "error": str(cp.get("message") or resp_b)[:220]}
+
         api_key = os.environ.get("X_API_KEY", "").strip()
         api_secret = os.environ.get("X_API_SECRET", "").strip()
         acc_tok = os.environ.get("X_ACCESS_TOKEN", "").strip()
         acc_sec = os.environ.get("X_ACCESS_TOKEN_SECRET", "").strip()
 
         endpoint = "https://api.x.com/2/tweets"
-        tweet = self._plain_text(f"{title}\n\n{text}")
-        if target_url:
-            tweet = f"{self._smart_trim(tweet, 232)}\n\n{target_url}"
-        body = {"text": self._smart_trim(tweet, 278)}
+        body = {"text": tweet_text}
 
         if api_key and api_secret and acc_tok and acc_sec:
             auth_header = self._oauth1_header("POST", endpoint, api_key, api_secret, acc_tok, acc_sec)

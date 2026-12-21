@@ -581,21 +581,36 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 if paid:
                     bot.deliver_paid_order(paid)
                     order = db.get_order(order["order_id"]) or paid
+        sku_up = str(order.get("sku_or_pkg") or "").upper()
         res: Dict[str, Any] = {
             "ok": True,
             "order_id": order["order_id"],
             "order_type": order["order_type"],
+            "sku_or_pkg": sku_up,
             "item_name": order["item_name"],
             "amount_idr": order["amount_idr"],
             "status": order["status"],
             "provider": order["provider"],
             "payment_url": order["payment_url"],
+            "paid_at": int(order.get("paid_at") or 0),
+            "created_at": int(order.get("created_at") or 0),
         }
         if order["status"] in ("PAID", "DELIVERED") and order["order_type"] == "DIGITAL_PRODUCT":
             res["download_url"] = f"/api/download/{order['download_token']}"
             prod = db.get_product(order["sku_or_pkg"])
             if prod and prod.get("canva_url"):
                 res["canva_url"] = prod["canva_url"]
+            if sku_up == "PACK_SULTAN_ALL_ACCESS":
+                paid_ts = int(order.get("paid_at") or order.get("created_at") or time.time())
+                exp_ts = paid_ts + 30 * 86400
+                now_ts = int(time.time())
+                is_exp = now_ts > exp_ts
+                res["pass_duration_days"] = 30
+                res["expires_at"] = exp_ts
+                res["expired"] = is_exp
+                res["days_remaining"] = 0 if is_exp else max(1, int((exp_ts - now_ts + 86399) // 86400))
+                res["is_sultan"] = not is_exp
+                res["is_pro_pass"] = not is_exp
         return jsonify(res)
 
     @app.route("/api/download/<token>")

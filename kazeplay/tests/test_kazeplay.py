@@ -402,6 +402,60 @@ class TestKazePlayPlatform(unittest.TestCase):
         self.assertNotIn("<code>", tg)
         self.assertNotIn("PACK_", tg)
 
+    def test_pro_pass_30_day_expiry_and_buffer_x_channel(self):
+        import time as _time
+        from app import create_app
+        from core.config import Settings
+        from core.social_hub import SocialHub
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Settings(
+                db_path=os.path.join(tmp, "pass_test.db"),
+                payment_provider="MOCK_QRIS",
+                buffer_api_key="buf_test_key",
+                buffer_org_id="buf_org_1",
+                buffer_tiktok_channel_id="ch_tt",
+                buffer_x_channel_id="ch_x",
+            )
+            app = create_app(settings=cfg, start_background=False)
+            client = app.test_client()
+            db = app.config["KAZEPLAY_DB"]
+
+            # 1. Buffer X + TikTok both detected as active connected platforms
+            social = SocialHub(cfg, db)
+            plats = social.connected_platforms()
+            self.assertIn("tiktok", plats)
+            self.assertIn("twitter", plats)
+
+            # 2. Pro Pass price is Rp 49.000 / 30 days & enforces real 30-day window
+            prod = db.get_product("PACK_SULTAN_ALL_ACCESS")
+            self.assertEqual(int(prod["price_idr"]), 49000)
+
+            co = client.post(
+                "/api/orders/product",
+                json={"sku": "PACK_SULTAN_ALL_ACCESS", "buyer_name": "ProPass User"},
+            ).get_json()
+            self.assertTrue(co["ok"])
+            oid = co["order_id"]
+            client.post(f"/api/payments/mock-pay/{oid}")
+
+            # Active within 30 days
+            st_active = client.get(f"/api/orders/{oid}").get_json()
+            self.assertTrue(st_active["is_pro_pass"])
+            self.assertFalse(st_active["expired"])
+            self.assertEqual(st_active["pass_duration_days"], 30)
+            self.assertGreaterEqual(st_active["days_remaining"], 29)
+
+            # Backdate paid_at by 31 days -> strictly expired!
+            import contextlib as _cl
+            with _cl.closing(db.connect()) as conn:
+                conn.execute("UPDATE orders SET paid_at = ? WHERE order_id = ?", (int(_time.time()) - 31 * 86400, oid))
+                conn.commit()
+            st_exp = client.get(f"/api/orders/{oid}").get_json()
+            self.assertFalse(st_exp["is_pro_pass"])
+            self.assertTrue(st_exp["expired"])
+            self.assertEqual(st_exp["days_remaining"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

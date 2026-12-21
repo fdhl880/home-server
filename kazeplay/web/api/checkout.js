@@ -174,6 +174,36 @@ async function createQiosPayInvoice({ orderId, amountIdr, itemName, buyerName, b
   }
 }
 
+const PASS_DURATION_DAYS = 30;
+const PASS_DURATION_MS = PASS_DURATION_DAYS * 86400 * 1000;
+
+function computeProPassWindow(paidAtInput) {
+  let paidMs = 0;
+  if (typeof paidAtInput === 'number' && paidAtInput > 0) {
+    paidMs = paidAtInput > 1e12 ? paidAtInput : paidAtInput * 1000;
+  } else if (typeof paidAtInput === 'string' && paidAtInput.trim()) {
+    const parsed = Date.parse(paidAtInput);
+    if (!Number.isNaN(parsed)) paidMs = parsed;
+  }
+  if (!paidMs) paidMs = Date.now();
+  const expiresMs = paidMs + PASS_DURATION_MS;
+  const nowMs = Date.now();
+  const expired = nowMs > expiresMs;
+  const daysRemaining = expired ? 0 : Math.max(1, Math.ceil((expiresMs - nowMs) / 86400000));
+  return {
+    pass_duration_days: PASS_DURATION_DAYS,
+    paid_at: new Date(paidMs).toISOString(),
+    expires_at: new Date(expiresMs).toISOString(),
+    days_remaining: daysRemaining,
+    expired,
+  };
+}
+
+function isProPassOrder(skuUp, keterangan) {
+  if (skuUp) return skuUp === 'PACK_SULTAN_ALL_ACCESS';
+  return /PRO PASS|SULTAN|ALL-ACCESS/i.test(String(keterangan || ''));
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
@@ -184,7 +214,7 @@ module.exports = async (req, res) => {
   if (req.method === 'GET') {
     const oid = String((req.query && req.query.order_id) || '').trim().toUpperCase();
     if (!oid) return res.status(400).json({ ok: false, error: 'order_id wajib diisi' });
-    const isRestore = action === 'restore' || action === 'sultan-pass';
+    const isRestore = action === 'restore' || action === 'sultan-pass' || action === 'pro-pass';
     let termuxData = null;
     if (backend) {
       try {
@@ -195,8 +225,19 @@ module.exports = async (req, res) => {
         }
         if (r.ok && d && (d.status === 'PAID' || d.status === 'DELIVERED')) {
           const skuUp = String(d.sku_or_pkg || d.sku || '').toUpperCase();
-          const isSultan = skuUp === 'PACK_SULTAN_ALL_ACCESS' || Number(d.amount_idr || 0) >= 80000;
-          return res.status(200).json({ ...d, is_sultan: isSultan, unlocked_sku: skuUp || (isSultan ? 'PACK_SULTAN_ALL_ACCESS' : '') });
+          const isPass = isProPassOrder(skuUp, d.item_name || '');
+          const win = isPass ? computeProPassWindow(d.paid_at || d.created_at) : null;
+          const activePass = Boolean(isPass && win && !win.expired);
+          return res.status(200).json({
+            ...d,
+            ...(win || {}),
+            is_sultan: activePass,
+            is_pro_pass: activePass,
+            unlocked_sku: activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : skuUp),
+            ...(isPass && win && win.expired
+              ? { error: 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
+              : {}),
+          });
         }
         if (r.ok) termuxData = d;
       } catch (_) {}
@@ -216,18 +257,25 @@ module.exports = async (req, res) => {
             if (st === 'paid') {
               const metaSku = String((qd.metadata && qd.metadata.sku) || (termuxData && termuxData.sku_or_pkg) || '').toUpperCase();
               const paidAmt = Number(qd.total_amount || qd.amount || (termuxData && termuxData.amount_idr) || 0);
-              const isSultan = metaSku === 'PACK_SULTAN_ALL_ACCESS' || /SULTAN|ALL-ACCESS/i.test(String(qd.keterangan || '')) || paidAmt >= 80000;
+              const isPass = isProPassOrder(metaSku, qd.keterangan || (termuxData && termuxData.item_name) || '');
+              const win = isPass ? computeProPassWindow(qd.paid_at || qd.updated_at || qd.created_at) : null;
+              const activePass = Boolean(isPass && win && !win.expired);
               return res.status(200).json({
                 ...(termuxData || {}),
+                ...(win || {}),
                 ok: true,
                 order_id: oid,
                 status: 'PAID',
                 provider: 'QIOSPAY',
                 paid_by: qd.paid_by || '',
                 amount_idr: paidAmt,
-                sku_or_pkg: metaSku || (isSultan ? 'PACK_SULTAN_ALL_ACCESS' : ''),
-                unlocked_sku: metaSku || (isSultan ? 'PACK_SULTAN_ALL_ACCESS' : ''),
-                is_sultan: isSultan,
+                sku_or_pkg: metaSku || (isPass ? 'PACK_SULTAN_ALL_ACCESS' : ''),
+                unlocked_sku: activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : metaSku),
+                is_sultan: activePass,
+                is_pro_pass: activePass,
+                ...(isPass && win && win.expired
+                  ? { error: 'Masa aktif Kaze Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
+                  : {}),
               });
             }
             if (st === 'expired' || st === 'cancelled') {

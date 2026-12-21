@@ -10,11 +10,11 @@ window.KazeStudio = (function () {
     // === BUNDLE & FREE ===
     PACK_SULTAN_ALL_ACCESS: {
       archetype: 'sultan_bundle', defaultRatio: 'feed',
-      badge: 'ALL-ACCESS SULTAN • 37 PAKET LENGKAP',
-      title: 'SEMUA 37 TEMPLATE\n+ 4 WEBSITE LIVE',
-      sub: '17 Event Indonesia • Undangan & UMKM • CV ATS & Worksheet • Update Otomatis Tiap Bulan',
-      cta: 'CUMA Rp 99.000 • AKSES SELAMANYA', brand: 'KAZEPLAY STUDIO PRO', font: 'bold', accent: '#F59E0B',
-      items: ['17 Event Indonesia (12 Paket)', 'Undangan Nikah & Acara', 'UMKM, Shopee & Kreator', '4 Website + Auto Update Bulanan'],
+      badge: 'KAZE PRO PASS · 30 HARI PENUH',
+      title: 'SATU AKSES.\n30 HARI PENUH.',
+      sub: '37+ Koleksi Editorial 35mm • 4 Website Live • 4 Otomatisasi Pro • Drop Tren Harian',
+      cta: 'RP 49.000 / 30 HARI · TANPA AUTO-DEBIT', brand: 'KAZE ATELIER', font: 'serif', accent: '#D4B886',
+      items: ['37+ Koleksi 35mm (17 Event ID)', '4 Website Live Siap Online', '4 Otomatisasi Pro (Cert/Undangan/AI)', 'Drop Tren Film & Viral Harian'],
     },
     PACK_FREE_STARTER: {
       archetype: 'menu_pricelist', defaultRatio: 'feed',

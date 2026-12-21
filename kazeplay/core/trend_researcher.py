@@ -233,6 +233,13 @@ def _clean_headline(raw: str) -> str:
     return txt[:110]
 
 
+def _short_display_title(raw: str, max_words: int = 4, max_chars: int = 26) -> str:
+    words = (raw or "").strip().split()[:max_words]
+    while len(words) > 1 and words[-1].strip(":,-").lower() in ("&", "dan", "di", "ke", "yang", "dari", "untuk", "dengan", "pada"):
+        words.pop()
+    return " ".join(words).upper()[:max_chars].rstrip(" &:,-")
+
+
 def _fetch_rss_titles(url: str, timeout: int = 8, limit: int = 12) -> List[str]:
     req = urllib.request.Request(
         url,

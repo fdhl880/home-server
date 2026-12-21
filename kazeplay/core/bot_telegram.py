@@ -849,11 +849,11 @@ class KazePlayTelegramBot:
             )
         text = (
             f"Jujur, capek kan lihat feed atau poster event yang tampilannya kaku dan gampang ketebak pakai template biasa?\n\n"
-            f"Menjelang {ev['name']} ({ev['countdown_label']}), KazePlay sudah menyiapkan koleksi fotografi editorial 35mm dan layout bersih ala majalah — tinggal ganti teks, logo & harga langsung dari HP tanpa Canva Pro.\n\n"
-            f"• Paket pilihan: {hero['name']}\n"
-            f"• Harga promo: {_rp(hero['price_idr'])} (pakai kode {ev['promo_code']} diskon {ev['discount_pct']}%)\n"
-            f"• Coba edit gratis dulu di browser — bayar QRIS, file langsung terbuka 3 detik.\n\n"
-            f"Punya usaha, kedai kopi, atau turnamen yang mau dipromosikan otomatis ke jaringan media KazePlay? Mulai Rp 20rb saja langsung di kazeplay.vercel.app"
+            f"Menjelang {ev['name']} ({ev['countdown_label']}), Kaze Atelier merilis sistem visual fotografi 35mm dan tipografi editorial kelas majalah — edit langsung di browser HP tanpa Canva Pro.\n\n"
+            f"• Koleksi pilihan: {hero['name']}\n"
+            f"• Harga satuan: {_rp(hero['price_idr'])} (kode {ev['promo_code']} diskon {ev['discount_pct']}%) — atau Kaze Pro Pass Rp 49.000 / 30 Hari untuk buka semua 37+ kit, 4 website & 4 otomatisasi pro.\n"
+            f"• Coba Starter gratis dulu di browser — bayar QRIS auto-lunas 3 detik.\n\n"
+            f"Ingin promosikan brand lokal, kafe, atau acaramu otomatis ke 7 kanal media kami (termasuk video 9:16 TikTok & X)? Mulai Rp 25rb di kazeplay.vercel.app"
         )
         # Map hero SKU to our verified public HTTPS JPEG on Vercel (guaranteed HTTP 200 for Make.com IG/FB!)
         sku_u = str(hero.get("sku") or "").upper()
@@ -892,7 +892,7 @@ class KazePlayTelegramBot:
             image_path=img_path,
             image_url=public_img_url,
             video_path=vid_path,
-            cta_label="Buka KazePlay",
+            cta_label="Buka Kaze Atelier",
         )
         # Also send 1-Tap Ready visual + automated 9:16 MP4 Video package to Admin for backup!
         if img_path and self.settings.telegram_admin_chat_id:

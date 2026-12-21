@@ -21,26 +21,26 @@ _DB_LOCK = threading.RLock()
 DEFAULT_PRODUCTS: List[Dict[str, Any]] = [
     {
         "sku": "PACK_SULTAN_ALL_ACCESS",
-        "name": "🔥 ALL-ACCESS SULTAN BUNDLE (Semua 35+ Paket Desain & 4 Website + Update Tiap Bulan!)",
+        "name": "Kaze Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 4 Pro Tools)",
         "category": "BUNDLE_SULTAN",
         "event_id": "NEWYEAR_2027",
-        "price_idr": 99000,
-        "original_price_idr": 499000,
-        "format_label": "SEMUA 35+ Paket Template + 4 Website + Akses Update Bulanan Otomatis Selamanya",
-        "description": "Bayar sekali dapat SEMUA koleksi KazePlay Studio (17 Event Indonesia, Undangan, UMKM, Shopee/TikTok, CV ATS, Worksheet Anak, 4 Website Live) + semua rilis desain baru otomatis tiap bulan!",
-        "accent_color": "#F59E0B",
+        "price_idr": 49000,
+        "original_price_idr": 129000,
+        "format_label": "Pass 30 Hari • Semua 37+ Kit + 4 Website + 4 Pro Tools + Drop Tren Harian",
+        "description": "Satu pass bulanan tanpa perpanjangan otomatis — buka seluruh 37+ koleksi editorial 35mm, 4 website siap online, 4 otomatisasi pro, dan drop tren harian lintas HP & laptop selama 30 hari penuh.",
+        "accent_color": "#D4B886",
         "canva_url": "",
     },
     {
         "sku": "PACK_FREE_STARTER",
-        "name": "🎁 Starter Pack GRATIS (Sampel 3 Poster + Story Siap Edit di Web)",
+        "name": "Starter Edition Gratis (Sampel Editorial 35mm Siap Edit di Browser)",
         "category": "FREE_STARTER",
         "event_id": "NEWYEAR_2027",
         "price_idr": 0,
         "original_price_idr": 25000,
-        "format_label": "Rp 0 GRATIS • Coba Langsung Editor Web + Download HD Tanpa Bayar",
-        "description": "Buktikan kualitas KazePlay gratis 100%! Langsung edit teks, warna & logo di website dan download poster sampel HD tanpa login & tanpa bayar.",
-        "accent_color": "#10B981",
+        "format_label": "Rp 0 GRATIS • Uji Kualitas Studio Editor & Export HD Tanpa Login",
+        "description": "Buktikan kualitas Kaze Atelier tanpa biaya — edit teks, tipografi, warna & logo langsung di browser lalu export poster HD bebas watermark.",
+        "accent_color": "#0A0A0B",
         "canva_url": "",
     },
     {
@@ -518,32 +518,32 @@ DEFAULT_AD_PACKAGES: List[Dict[str, Any]] = [
     {
         "code": "AD_BASIC_TG",
         "name": "Starter Broadcast (Telegram + Discord + Bluesky)",
-        "price_idr": 20000,
+        "price_idr": 25000,
         "duration_hours": 24,
         "channels": ["telegram", "discord", "bluesky"],
         "pin_post": False,
         "web_banner": False,
-        "description": "1x Auto-Post poster & link terlacak ke Telegram, Discord Partner & Bluesky + laporan klik.",
+        "description": "1x Auto-Post poster editorial & link terlacak ke Telegram, Discord Partner & Bluesky + laporan klik.",
     },
     {
         "code": "AD_PRO_SOCIAL",
-        "name": "Pro All-Medsos (Telegram Pin 24j + TikTok Video + IG + FB + X + Discord + Bluesky)",
-        "price_idr": 50000,
+        "name": "All-Media Campaign (7 Kanal: TikTok Video 9:16 + X + IG + FB + Telegram Pin + Discord + Bluesky)",
+        "price_idr": 59000,
         "duration_hours": 24,
         "channels": ["telegram", "discord", "tiktok", "instagram", "threads", "facebook", "bluesky", "twitter", "whatsapp"],
         "pin_post": True,
         "web_banner": False,
-        "description": "Broadcast serentak ke seluruh jaringan media sosial KazePlay (termasuk Video 9:16 TikTok!) + PIN 24 jam Telegram + laporan klik real-time.",
+        "description": "Distribusi serentak ke seluruh jaringan media Kaze Atelier termasuk Video 9:16 TikTok & X + PIN 24 jam Telegram + laporan klik real-time.",
     },
     {
         "code": "AD_SULTAN_7D",
-        "name": "Sultan Full-Media (Semua Platform + TikTok Video 9:16 + Banner Web 7 Hari)",
-        "price_idr": 115000,
+        "name": "Editorial Spotlight 7 Hari (Semua Kanal + Video 9:16 + Banner Web 7 Hari)",
+        "price_idr": 129000,
         "duration_hours": 168,
         "channels": ["telegram", "discord", "tiktok", "instagram", "threads", "facebook", "bluesky", "twitter", "pinterest", "linkedin", "whatsapp"],
         "pin_post": True,
         "web_banner": True,
-        "description": "Eksposur maksimal seluruh platform media (termasuk auto-render video 9:16 TikTok!) + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website KazePlay.",
+        "description": "Eksposur maksimal di seluruh jaringan media + Video 9:16 TikTok + PIN Telegram + Banner Spotlight eksklusif 7 hari di Website Kaze Atelier.",
     },
 ]
 
@@ -699,8 +699,24 @@ class KazePlayDB:
                         now,
                     ),
                 )
+            # Sync Pro Pass 30-day pricing migration seamlessly on existing databases
+            pro_pass = DEFAULT_PRODUCTS[0]
+            conn.execute(
+                """
+                UPDATE products
+                SET name = ?, price_idr = ?, original_price_idr = ?, format_label = ?, description = ?, accent_color = ?
+                WHERE sku = 'PACK_SULTAN_ALL_ACCESS' AND price_idr = 99000
+                """,
+                (
+                    pro_pass["name"],
+                    int(pro_pass["price_idr"]),
+                    int(pro_pass["original_price_idr"]),
+                    pro_pass["format_label"],
+                    pro_pass["description"],
+                    pro_pass["accent_color"],
+                ),
+            )
             conn.commit()
-            # Safe idempotent migration for existing databases
             cols = {r[1] for r in conn.execute("PRAGMA table_info(ad_campaigns)").fetchall()}
             if "click_count" not in cols:
                 conn.execute("ALTER TABLE ad_campaigns ADD COLUMN click_count INTEGER DEFAULT 0")
