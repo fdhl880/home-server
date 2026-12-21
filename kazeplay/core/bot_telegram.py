@@ -208,21 +208,21 @@ class KazePlayTelegramBot:
                 if promo_png and os.path.exists(promo_png)
                 else ""
             )
-            ad_body = f"{safe_body}\n\n🔗 {tracked_url}" if camp.get("target_url") else safe_body
+            ad_body = f"{camp['body']}\n\nInfo lengkap: {tracked_url}" if camp.get("target_url") else camp["body"]
             ad_body += (
-                f"\n\n<i>📢 Iklan resmi via {html.escape(self.settings.brand_name)} Self-Serve Ads "
-                f"(Mau usahamu/turnamenmu tayang otomatis di sini mulai Rp 20rb? Kunjungi {self.settings.public_base_url})</i>"
+                f"\n\nIklan mitra resmi {self.settings.brand_name}. "
+                f"Mau usahamu atau eventmu tampil di seluruh jaringan media kami mulai Rp 20rb? Cek {self.settings.public_base_url}"
             )
             disp = self.social.broadcast(
                 post_type="PAID_PROMOTE_AD",
-                title=f"📢 [SPONSORED] {safe_title}",
+                title=f"[SPONSORED] {camp['title']}",
                 text=ad_body,
                 target_url=tracked_url,
                 image_path=promo_png,
                 image_url=public_img_url,
                 platforms=channels,
                 pin_telegram=bool(camp.get("pin_post")),
-                cta_label="🔗 Kunjungi Pengiklan",
+                cta_label="Kunjungi Mitra",
             )
             tg_msg_id = int((disp.get("telegram") or {}).get("message_id") or 0)
             self.db.mark_ad_published(
@@ -847,15 +847,13 @@ class KazePlayTelegramBot:
                 accent_hex=ev.get("theme_color") or "#B45309",
                 out_path=os.path.join(MEDIA_DIR, f"promo_{ev['event_id']}.png"),
             )
-        bot_u = f"@{self._bot_username}" if self._bot_username else "@KazePlay_bot"
         text = (
-            f"🔥 <b>{ev['name']} tinggal {ev['countdown_label']}!</b>\n"
-            f"{ev['tagline']}\n\n"
-            f"📦 <b>{hero['name']}</b>\n"
-            f"✨ Isi Paket: PPTX 5 Slide Editable + IG Feed/Story + Poster A4 + Editor Offline di HP!\n"
-            f"💰 Harga Promo: <b>{_rp(hero['price_idr'])}</b> (kode <code>{ev['promo_code']}</code> diskon {ev['discount_pct']}%)\n"
-            f"⚡ Order otomatis 24 jam di {bot_u} atau Web — bayar QRIS, file langsung masuk 3 detik!\n\n"
-            f"📢 <i>Punya usaha/turnamen/produk? Pasang iklan lintas medsos otomatis mulai Rp 20rb di {bot_u} (/iklan)!</i>"
+            f"Jujur, capek kan lihat feed atau poster event yang tampilannya kaku dan gampang ketebak pakai template biasa?\n\n"
+            f"Menjelang {ev['name']} ({ev['countdown_label']}), KazePlay sudah menyiapkan koleksi fotografi editorial 35mm dan layout bersih ala majalah — tinggal ganti teks, logo & harga langsung dari HP tanpa Canva Pro.\n\n"
+            f"• Paket pilihan: {hero['name']}\n"
+            f"• Harga promo: {_rp(hero['price_idr'])} (pakai kode {ev['promo_code']} diskon {ev['discount_pct']}%)\n"
+            f"• Coba edit gratis dulu di browser — bayar QRIS, file langsung terbuka 3 detik.\n\n"
+            f"Punya usaha, kedai kopi, atau turnamen yang mau dipromosikan otomatis ke jaringan media KazePlay? Mulai Rp 20rb saja langsung di kazeplay.vercel.app"
         )
         # Map hero SKU to our verified public HTTPS JPEG on Vercel (guaranteed HTTP 200 for Make.com IG/FB!)
         sku_u = str(hero.get("sku") or "").upper()

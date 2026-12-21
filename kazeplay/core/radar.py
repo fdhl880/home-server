@@ -78,15 +78,13 @@ def run_radar_cycle(settings: Settings, db: KazePlayDB, social: SocialHub, max_p
             if settings.affiliate_gaming_gear_url
             else ""
         )
-        title = f"🎮 GAME GRATIS: {item['title']} ({item['worth']} -> Rp 0!)"
+        title = f"Game Gratis Hari Ini: {item['title']} ({item['worth']} jadi Rp 0)"
         body = (
-            f"🕹️ Platform: {item['platforms']}\n"
-            f"⏳ Batas klaim: {item['end_date']}\n"
-            f"🔗 Klaim resmi: {item['open_giveaway_url']}\n"
-            f"<i>Sumber data: GamerPower.com</i>\n\n"
-            f"🎨 Butuh Poster Turnamen / Template IG / PPT {ev['name']} siap edit? "
-            f"Pakai kode <code>{ev['promo_code']}</code> (diskon {ev['discount_pct']}%) di {settings.brand_name}!\n"
-            f"📢 <i>Mau turnamen / toko / UMKM kamu dipromosikan otomatis di jaringan {settings.brand_name} mulai Rp 20rb? Klik /iklan!</i>"
+            f"Platform: {item['platforms']}\n"
+            f"Batas klaim: {item['end_date']}\n"
+            f"Klaim resmi: {item['open_giveaway_url']}\n\n"
+            f"Lagi butuh poster turnamen, menu kedai, CV ATS, atau template {ev['name']} yang bersih dan bukan gaya AI murahan? "
+            f"Edit langsung di kazeplay.vercel.app (pakai kode {ev['promo_code']} buat diskon {ev['discount_pct']}%)."
             f"{aff_line}"
         )
         social.broadcast(
@@ -95,7 +93,7 @@ def run_radar_cycle(settings: Settings, db: KazePlayDB, social: SocialHub, max_p
             text=body,
             target_url=settings.public_base_url,
             image_url=item.get("image") or "",
-            cta_label="🎨 Lihat Katalog & Tools KazePlay",
+            cta_label="Buka KazePlay Studio",
         )
         posted += 1
 

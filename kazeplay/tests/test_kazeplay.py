@@ -388,6 +388,20 @@ class TestKazePlayPlatform(unittest.TestCase):
         brief = format_telegram_trend_brief({"sources_ok": ["film", "gtrends"], "drops": [film_drop, cpns_drop]})
         self.assertIn("TREND RESEARCHER", brief)
 
+    def test_social_hub_strips_all_code_and_html_from_ads(self):
+        from core.social_hub import SocialHub
+
+        dirty = "<b>Promo</b> <code>PACK_NEWYEAR_2027</code> &amp; <i>Klik /iklan!</i> ```json {}```"
+        plain = SocialHub._plain_text(dirty)
+        disc = SocialHub._discord_markdown(dirty)
+        tg = SocialHub._telegram_clean_html(dirty)
+        for bad in ("<b>", "</b>", "<code>", "</code>", "<i>", "&amp;", "PACK_", "/iklan", "```", "`"):
+            self.assertNotIn(bad, plain)
+            self.assertNotIn(bad, disc)
+        self.assertIn("**Promo**", disc)
+        self.assertNotIn("<code>", tg)
+        self.assertNotIn("PACK_", tg)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

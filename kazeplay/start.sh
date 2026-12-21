@@ -33,8 +33,12 @@ if ! command -v ffmpeg >/dev/null 2>&1 && command -v pkg >/dev/null 2>&1; then
 fi
 
 # 2. Auto-isi .env dari Vercel Encrypted Vault (ZERO nano .env!)
-if ! grep -qE "^STATIC_QRIS_PAYLOAD=000201" "$APP_DIR/.env" 2>/dev/null || [ "${FORCE_SYNC:-0}" = "1" ]; then
-  python3 "$APP_DIR/auto_env.py" ${FORCE_SYNC:+--force} || true
+# Selalu auto-sync jika key terbaru (QiosPay / Make / Buffer) belum masuk ke .env atau FORCE_SYNC=1!
+if ! grep -qE "^QIOSPAY_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
+   || ! grep -qE "^MAKE_SOCIAL_WEBHOOK_URL=" "$APP_DIR/.env" 2>/dev/null \
+   || ! grep -qE "^BUFFER_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
+   || [ "${FORCE_SYNC:-0}" = "1" ]; then
+  SYNC_PIN="${SYNC_PIN:-KP8429X7M3}" python3 "$APP_DIR/auto_env.py" --force || true
 fi
 
 # 3. Hentikan instance KazePlay lama (jika sedang jalan) supaya tidak bentrok port 8090

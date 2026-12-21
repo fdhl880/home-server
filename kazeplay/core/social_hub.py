@@ -19,6 +19,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import html
 import json
 import logging
 import os
@@ -165,8 +166,10 @@ class SocialHub:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "TELEGRAM_CHANNEL_ID belum diisi"}
 
         api = f"https://api.telegram.org/bot{tok}"
-        caption = f"<b>{title}</b>\n\n{text}"
-        reply_markup = {"inline_keyboard": [[{"text": cta_label, "url": target_url}]]} if target_url else None
+        clean_title = self._plain_text(title)[:180]
+        clean_body = self._telegram_clean_html(text)
+        caption = f"<b>{html.escape(clean_title)}</b>\n\n{clean_body}"
+        reply_markup = {"inline_keyboard": [[{"text": self._plain_text(cta_label) or "Buka KazePlay", "url": target_url}]]} if target_url else None
 
         if image_path and os.path.exists(image_path):
             with open(image_path, "rb") as fh:
@@ -216,16 +219,19 @@ class SocialHub:
         hooks = self.settings.discord_webhook_urls
         if not hooks:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "DISCORD_WEBHOOK_URLS kosong"}
+        clean_title = self._plain_text(title)[:240]
+        clean_desc = self._discord_markdown(text)[:3800]
+        pub_img = self._resolve_public_jpeg_url(image_url, clean_title, clean_desc)
         embed: Dict[str, Any] = {
-            "title": title[:250],
-            "description": text[:3900],
-            "color": 0x2563EB,
-            "footer": {"text": f"{self.settings.brand_name} Studio • Verified Ads Network"},
+            "title": clean_title,
+            "description": clean_desc,
+            "color": 0x0A0A0B,
+            "footer": {"text": f"{self.settings.brand_name} Editorial Studio"},
         }
         if target_url:
             embed["url"] = target_url
-        if image_url:
-            embed["image"] = {"url": image_url}
+        if pub_img:
+            embed["image"] = {"url": pub_img}
         sent = 0
         last_err = ""
         for url in hooks:
@@ -251,24 +257,37 @@ class SocialHub:
             return {"ok": False, "status": "FAILED", "error": str(sess.get("message") or sess)}
 
         embed_obj = None
-        if image_path and os.path.exists(image_path) and os.path.getsize(image_path) < 950_000:
+        if image_path and os.path.exists(image_path):
             try:
-                mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
-                with open(image_path, "rb") as fh:
+                raw_img = b""
+                mime = "image/jpeg"
+                if os.path.getsize(image_path) < 920_000 and image_path.lower().endswith((".jpg", ".jpeg")):
+                    with open(image_path, "rb") as fh:
+                        raw_img = fh.read()
+                else:
+                    # Convert/compress to crisp JPEG < 900KB so Bluesky ALWAYS displays the visual!
+                    import io
+                    from PIL import Image
+                    im = Image.open(image_path).convert("RGB")
+                    im.thumbnail((1080, 1080), Image.Resampling.LANCZOS)
+                    buf = io.BytesIO()
+                    im.save(buf, format="JPEG", quality=86, optimize=True)
+                    raw_img = buf.getvalue()
+                if raw_img and len(raw_img) < 950_000:
                     up = requests.post(
                         "https://bsky.social/xrpc/com.atproto.repo.uploadBlob",
                         headers={"Authorization": f"Bearer {jwt}", "Content-Type": mime},
-                        data=fh.read(),
+                        data=raw_img,
                         timeout=20,
                     ).json()
-                if up.get("blob"):
-                    embed_obj = {"$type": "app.bsky.embed.images", "images": [{"alt": title[:120], "image": up["blob"]}]}
+                    if up.get("blob"):
+                        embed_obj = {"$type": "app.bsky.embed.images", "images": [{"alt": self._plain_text(title)[:120], "image": up["blob"]}]}
             except Exception:
                 pass
 
-        body = self._plain_text(f"{title}\n{text}")
+        body = self._plain_text(f"{title}\n\n{text}")
         if target_url:
-            body = f"{body[:235]}\n{target_url}"
+            body = f"{body[:235]}\n\n{target_url}"
         record: Dict[str, Any] = {
             "$type": "app.bsky.feed.post",
             "text": body[:298],
@@ -287,8 +306,47 @@ class SocialHub:
         return {"ok": False, "status": "FAILED", "error": str(r)}
 
     @staticmethod
-    def _plain_text(txt: str) -> str:
-        s = re.sub(r"<[^>]+>", "", str(txt or ""))
+    def _strip_code_artifacts(s: str, keep_slash_cmds: bool = False) -> str:
+        """Guarantee ZERO coding artifacts (HTML, entities, backticks, SKUs, bot slash cmds) ever enter public ads."""
+        out = html.unescape(str(s or ""))
+        out = re.sub(r"```[\s\S]*?```", "", out)
+        out = out.replace("`", "")
+        out = re.sub(r"\bPACK_[A-Z0-9_]+\b", "KazePlay Studio", out)
+        out = re.sub(r"\bSVC_[A-Z0-9_]+\b", "Layanan Pro KazePlay", out)
+        if not keep_slash_cmds:
+            out = re.sub(r"\(\s*/[a-z_]+\s*\)", "", out, flags=re.I)
+            out = re.sub(r"\b(?:klik|ketik)\s+/[a-z_]+!?", "kunjungi kazeplay.vercel.app", out, flags=re.I)
+            out = re.sub(r"(?<!\S)/[a-z_]{3,}\b", "", out, flags=re.I)
+        out = re.sub(r"[ \t]{2,}", " ", out)
+        out = re.sub(r"\n{3,}", "\n\n", out)
+        return out.strip()
+
+    @classmethod
+    def _plain_text(cls, txt: str) -> str:
+        """Pure natural human copy — ZERO HTML tags, ZERO HTML entities, ZERO markdown code, ZERO bot commands."""
+        s = re.sub(r"<br\s*/?>", "\n", str(txt or ""), flags=re.I)
+        s = re.sub(r"<[^>]+>", "", s)
+        return cls._strip_code_artifacts(s, keep_slash_cmds=False)
+
+    @classmethod
+    def _discord_markdown(cls, txt: str) -> str:
+        """Convert safe emphasis to native Discord Markdown while stripping ALL HTML/code tags."""
+        s = str(txt or "")
+        s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
+        s = re.sub(r"</?(?:b|strong)>", "**", s, flags=re.I)
+        s = re.sub(r"</?(?:i|em)>", "*", s, flags=re.I)
+        s = re.sub(r"</?code>", "", s, flags=re.I)
+        s = re.sub(r"<[^>]+>", "", s)
+        return cls._strip_code_artifacts(s, keep_slash_cmds=False)
+
+    @classmethod
+    def _telegram_clean_html(cls, txt: str) -> str:
+        """Keep clean editorial Telegram bold/italic ONLY — strip <code> tags & internal SKUs."""
+        s = str(txt or "")
+        s = re.sub(r"</?code>", "", s, flags=re.I)
+        s = re.sub(r"\bPACK_[A-Z0-9_]+\b", "KazePlay Studio", s)
+        s = re.sub(r"```[\s\S]*?```", "", s)
+        s = s.replace("`", "")
         return re.sub(r"\n{3,}", "\n\n", s).strip()
 
     @staticmethod
@@ -432,7 +490,7 @@ class SocialHub:
 
         clean_title = self._plain_text(title)[:120]
         clean_text = self._plain_text(text)[:1400]
-        caption = f"🔥 {clean_title}\n\n{clean_text}" + (f"\n\n👉 {target_url}" if target_url else "") + "\n#kazeplay #templatecanva #umkmindonesia #fyp"
+        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba langsung di {target_url}" if target_url else "") + "\n\n#kazeplay #desaineditorial #umkmindonesia #templateig #fyp"
         mutation = (
             "mutation CreateTikTok($input: CreatePostInput!) {"
             "  createPost(input: $input) {"
@@ -474,9 +532,11 @@ class SocialHub:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "IG_USER_ID/IG_ACCESS_TOKEN atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
         if not image_url or not image_url.startswith("https://"):
             return {"ok": False, "status": "NEEDS_PUBLIC_HTTPS_IMAGE", "error": "IG Graph API memerlukan image_url HTTPS publik"}
+        clean_t = self._plain_text(title)
+        clean_b = self._plain_text(text)
         c_res = requests.post(
             f"https://graph.facebook.com/v21.0/{uid}/media",
-            data={"image_url": image_url, "caption": f"{title}\n\n{text}"[:2100], "access_token": tok},
+            data={"image_url": image_url, "caption": f"{clean_t}\n\n{clean_b}"[:2100], "access_token": tok},
             timeout=20,
         ).json()
         cid = c_res.get("id")
@@ -493,7 +553,9 @@ class SocialHub:
         uid, tok = self.settings.threads_user_id, self.settings.threads_access_token
         if not uid or not tok:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "THREADS_USER_ID/THREADS_ACCESS_TOKEN belum diisi"}
-        msg = f"{title}\n\n{text}" + (f"\n{target_url}" if target_url else "")
+        clean_t = self._plain_text(title)
+        clean_b = self._plain_text(text)
+        msg = f"{clean_t}\n\n{clean_b}" + (f"\n{target_url}" if target_url else "")
         payload: Dict[str, Any] = {"media_type": "TEXT", "text": msg[:490], "access_token": tok}
         if image_url and image_url.startswith("https://"):
             payload["media_type"] = "IMAGE"
@@ -515,14 +577,16 @@ class SocialHub:
             return self._post_via_make_webhook("facebook", title, text, target_url, image_url)
         if not pid or not tok:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "FB_PAGE_ID/FB_ACCESS_TOKEN atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
+        clean_t = self._plain_text(title)
+        clean_b = self._plain_text(text)
         if image_url and image_url.startswith("https://"):
             r = requests.post(
                 f"https://graph.facebook.com/v21.0/{pid}/photos",
-                data={"url": image_url, "caption": f"{title}\n\n{text}\n{target_url}", "access_token": tok},
+                data={"url": image_url, "caption": f"{clean_t}\n\n{clean_b}\n{target_url}", "access_token": tok},
                 timeout=20,
             ).json()
         else:
-            payload: Dict[str, Any] = {"message": f"{title}\n\n{text}", "access_token": tok}
+            payload: Dict[str, Any] = {"message": f"{clean_t}\n\n{clean_b}", "access_token": tok}
             if target_url:
                 payload["link"] = target_url
             r = requests.post(f"https://graph.facebook.com/v21.0/{pid}/feed", data=payload, timeout=20).json()
@@ -539,8 +603,8 @@ class SocialHub:
             headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
             json={
                 "board_id": bid,
-                "title": title[:95],
-                "description": text[:490],
+                "title": self._plain_text(title)[:95],
+                "description": self._plain_text(text)[:490],
                 "link": target_url or self.settings.public_base_url,
                 "media_source": {"source_type": "image_url", "url": image_url},
             },
@@ -689,7 +753,7 @@ class SocialHub:
                 "lifecycleState": "PUBLISHED",
                 "specificContent": {
                     "com.linkedin.ugc.ShareContent": {
-                        "shareCommentary": {"text": f"{title}\n\n{text}\n{target_url}"[:2800]},
+                        "shareCommentary": {"text": f"{self._plain_text(title)}\n\n{self._plain_text(text)}\n{target_url}"[:2800]},
                         "shareMediaCategory": "NONE",
                     }
                 },
@@ -710,7 +774,7 @@ class SocialHub:
         r = requests.post(
             hook,
             headers=headers,
-            json={"target": os.environ.get("WHATSAPP_CHANNEL_TARGET", ""), "message": f"*{title}*\n\n{text}\n{target_url}", "url": image_url},
+            json={"target": os.environ.get("WHATSAPP_CHANNEL_TARGET", ""), "message": f"*{self._plain_text(title)}*\n\n{self._plain_text(text)}\n{target_url}", "url": image_url},
             timeout=15,
         )
         return {"ok": r.status_code in (200, 201, 204), "status": "SENT" if r.status_code in (200, 201, 204) else "FAILED", "error": "" if r.status_code < 300 else r.text[:160]}

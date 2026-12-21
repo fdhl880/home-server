@@ -82,20 +82,19 @@ def evolve_monthly_designs_if_due(
     broadcast_res = {}
     if social is not None and social.connected_platforms():
         msg = (
-            f"✨ <b>FRESH DROP {edition['month_name'].upper()}!</b> ({edition['edition_code']})\n\n"
-            f"Tema Baru Bulan Ini: <b>{edition['art_direction']}</b>\n"
-            f"🔥 <b>{len(paths)} Paket Template Desain & Website</b> telah diperbarui otomatis — "
-            f"langsung edit teks, warna & logo di website tanpa aplikasi!\n\n"
-            f"🎁 Ada juga <b>Starter Pack GRATIS (Rp 0)</b> & <b>All-Access Sultan Bundle Rp 99rb</b>!\n"
-            f"👉 Cek sekarang di https://kazeplay.vercel.app"
+            f"Koleksi baru edisi {edition['month_name']} sudah siap dipakai.\n\n"
+            f"Tema bulan ini: {edition['art_direction']} — seluruh {len(paths)} paket desain editorial 35mm & template website sudah diperbarui otomatis. "
+            f"Tinggal ganti teks, logo & harga langsung dari browser tanpa Canva Pro.\n\n"
+            f"Coba dulu paket Starter Gratis (Rp 0) atau buka semuanya sekaligus lewat Sultan Pass Rp 99rb di https://kazeplay.vercel.app"
         )
         try:
             broadcast_res = social.broadcast(
                 post_type="MONTHLY_DROP",
-                title=f"Fresh Drop KazePlay — {edition['drop_headline']}",
+                title=f"Koleksi Baru {edition['month_name']} — {edition['art_direction']}",
                 text=msg,
                 target_url="https://kazeplay.vercel.app",
-                cta_label="🎨 Coba Editor Web Gratis",
+                image_url="https://kazeplay.vercel.app/assets/social/promo_launch.jpg",
+                cta_label="Coba Studio Gratis",
             )
         except Exception as exc:
             logger.warning("Monthly drop broadcast skipped: %s", exc)
