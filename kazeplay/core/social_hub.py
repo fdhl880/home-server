@@ -287,10 +287,10 @@ class SocialHub:
 
         body = self._plain_text(f"{title}\n\n{text}")
         if target_url:
-            body = f"{body[:235]}\n\n{target_url}"
+            body = f"{self._smart_trim(body, 232)}\n\n{target_url}"
         record: Dict[str, Any] = {
             "$type": "app.bsky.feed.post",
-            "text": body[:298],
+            "text": self._smart_trim(body, 298),
             "createdAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         }
         if embed_obj:
@@ -304,6 +304,14 @@ class SocialHub:
         if r.get("uri"):
             return {"ok": True, "status": "SENT", "external_id": r["uri"]}
         return {"ok": False, "status": "FAILED", "error": str(r)}
+
+    @staticmethod
+    def _smart_trim(txt: str, max_len: int) -> str:
+        s = str(txt or "").strip()
+        if len(s) <= max_len:
+            return s
+        cut = s[: max(10, max_len - 1)].rsplit(" ", 1)[0].rstrip(" ,;:-•\n")
+        return (cut or s[: max_len - 1]) + "…"
 
     @staticmethod
     def _strip_code_artifacts(s: str, keep_slash_cmds: bool = False) -> str:
@@ -694,10 +702,10 @@ class SocialHub:
         acc_sec = os.environ.get("X_ACCESS_TOKEN_SECRET", "").strip()
 
         endpoint = "https://api.x.com/2/tweets"
-        tweet = self._plain_text(f"{title}\n{text}")
+        tweet = self._plain_text(f"{title}\n\n{text}")
         if target_url:
-            tweet = f"{tweet[:235]}\n{target_url}"
-        body = {"text": tweet[:278]}
+            tweet = f"{self._smart_trim(tweet, 232)}\n\n{target_url}"
+        body = {"text": self._smart_trim(tweet, 278)}
 
         if api_key and api_secret and acc_tok and acc_sec:
             auth_header = self._oauth1_header("POST", endpoint, api_key, api_secret, acc_tok, acc_sec)

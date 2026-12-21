@@ -126,8 +126,8 @@ function renderAll() {
   if (!BOOTSTRAP) return;
   const ev = BOOTSTRAP.active_event || {};
   const ed = BOOTSTRAP.design_edition || {};
-  const edTag = ed.edition_code ? ` • ✨ Auto-Drop ${esc(ed.edition_code)}` : '';
-  document.getElementById('promoBarText').innerHTML = `🔥 Event Terdekat: <strong>${esc(ev.name || 'Tahun Baru 2027')} (${esc(ev.countdown_label || 'LIVE')})</strong> — Diskon <strong>${ev.discount_pct || 15}%</strong> semua desain${edTag}!`;
+  const edTag = ed.month_name ? ` • Koleksi ${esc(ed.month_name)}` : '';
+  document.getElementById('promoBarText').innerHTML = `Event Terdekat: <strong>${esc(ev.name || 'Tahun Baru 2027')} (${esc(ev.countdown_label || 'LIVE')})</strong> — Diskon <strong>${ev.discount_pct || 15}%</strong> semua desain${edTag}`;
   document.getElementById('promoCopyBtn').textContent = `${ev.promo_code || 'NEWYEAR27'} • Salin`;
 
   // 17-Event Indonesian Calendar Rail
