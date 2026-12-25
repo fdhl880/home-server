@@ -3934,28 +3934,6 @@ window.KazeStudio = (function () {
     else if (arch === 'sultan_bundle') drawSultanBundle(ctx, W, H, merged, s);
     else drawEditorialEvent(ctx, W, H, merged, s, logoImg, bgImg);
 
-    // Optional Canva Pro Color-Grading Filter on Base Composition (keeps user layers & watermark crisp!)
-    const filterCss = merged.canvasFilterCss || (window.KazeCanvaPro && merged.canvasFilter && merged.canvasFilter !== 'none' ? window.KazeCanvaPro.getFilterCss() : 'none');
-    if (filterCss && filterCss !== 'none') {
-      try {
-        const tmp = document.createElement('canvas');
-        tmp.width = W; tmp.height = H;
-        tmp.getContext('2d').drawImage(canvas, 0, 0);
-        ctx.save();
-        ctx.clearRect(0, 0, W, H);
-        ctx.filter = filterCss;
-        ctx.drawImage(tmp, 0, 0);
-        ctx.filter = 'none';
-        ctx.restore();
-      } catch (_) {}
-    }
-
-    // Draw Canva Pro Interactive Freeform User Layers (Text Boxes, Stickers, Shapes, Extra Photos)
-    // Painted BEFORE the anti-rip preview watermark so preview stays protected & licensed export is 100% clean!
-    if (window.KazeCanvaPro && Array.isArray(merged.freeLayers) && merged.freeLayers.length) {
-      window.KazeCanvaPro.drawFreeLayers(ctx, W, H, merged.freeLayers);
-    }
-
     applyCanvasExportLock(canvas, !isUnlocked);
 
     // Multi-layer Cryptographic Anti-Rip Preview Watermark Mesh (vanishes ONLY upon verified license!)
@@ -3979,9 +3957,6 @@ window.KazeStudio = (function () {
         }
       }
       ctx.restore();
-    }
-    if (window.KazeCanvaPro && canvas && canvas.id === 'studioCanvas') {
-      window.KazeCanvaPro.drawOverlay();
     }
   }
 
