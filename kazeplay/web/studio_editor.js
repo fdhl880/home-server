@@ -111,10 +111,38 @@ window.KazeStudio = (function () {
     },
     PACK_NATAL_YEAREND: {
       archetype: 'editorial_event', defaultRatio: 'feed',
-      badge: 'SEASON OF LIGHT · SOLSTICE ARCHIVE · 25 · 12 · 2027',
-      title: 'Winter Gala\n& Clearance',
-      sub: 'POLARIS · CAHAYA PENGHUJUNG TAHUN · Hampers Natal & Cuci Gudang Akhir Tahun',
-      cta: 'HAMPERS NATAL · YEAR-END SALE · CORPORATE GREETING', brand: 'KAZEPLAY', font: 'serif', accent: '#E0C382',
+      badge: 'MERRY CHRISTMAS · SELAMAT HARI NATAL · 25 · 12',
+      title: 'Merry Christmas\n& Year-End',
+      sub: 'BINTANG POLARIS · DAMAI NATAL & CUCI GUDANG AKHIR TAHUN',
+      cta: 'UCAPAN NATAL · HAMPERS · YEAR-END SALE', brand: 'KAZEPLAY', font: 'serif', accent: '#E0C382',
+    },
+    PACK_DEEPAVALI_DIWALI: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'FESTIVAL OF LIGHTS · SHUBH DEEPAVALI',
+      title: 'Happy Deepavali\n& Diwali.',
+      sub: 'MANDALA RANGOLI & PELITA DIYA EMAS — KEMENANGAN CAHAYA ATAS KEGELAPAN',
+      cta: 'UCAPAN DEEPAVALI · HAMPERS · CANVA PPTX', brand: 'KAZEPLAY · HERITAGE', font: 'serif', accent: '#F2B738',
+    },
+    PACK_NYEPI_GALUNGAN: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'RAHAJENG RAHINA NYEPI 1949 SAKA · GALUNGAN',
+      title: 'Hari Raya\nNyepi & Galungan',
+      sub: 'CAKRA SURYA & POLENG BALI — SIMBOL TRI HITA KARANA & HARMONI HENING',
+      cta: 'UCAPAN NYEPI · GALUNGAN · INFO LIBUR', brand: 'KAZEPLAY · BALI ARCHIVE', font: 'serif', accent: '#C9A45C',
+    },
+    PACK_WAISAK_VESAK: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'TRI SUCI WAISAK · 2571 BE · BOROBUDUR',
+      title: 'Selamat Hari\nRaya Waisak',
+      sub: 'SABBE SATTA BHAVANTU SUKHITATTA · STUPA & TERATAI PADMA PENCERAHAN',
+      cta: 'UCAPAN WAISAK · POSTER LAMPION · PPTX', brand: 'KAZEPLAY · HERITAGE', font: 'serif', accent: '#E5C675',
+    },
+    PACK_PASKAH_EASTER: {
+      archetype: 'editorial_event', defaultRatio: 'feed',
+      badge: 'HAPPY EASTER · SELAMAT HARI PASKAH',
+      title: 'Hari Raya\nPaskah & Damai.',
+      sub: 'FAJAR EMAS & BUNGA BAKUNG GARIS TUNGGAL — SIMBOL PEMBARUAN & PENGHARAPAN',
+      cta: 'POSTER IBADAH · UCAPAN · HAMPERS PASKAH', brand: 'KAZEPLAY · FINE ART', font: 'serif', accent: '#C8A45C',
     },
 
     // === UNDANGAN DIGITAL & ACARA KELUARGA ===

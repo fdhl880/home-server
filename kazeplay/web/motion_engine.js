@@ -419,39 +419,38 @@ window.KazeMotionEngine = (function () {
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
 
-    const wordmark = D.isSelf ? 'kazeplay' : D.brandLower.slice(0, 12);
-    const drawWordmarkAndArc = (x0, y0, fsz, arcP, alpha = 1) => {
+    const wordmark = D.isSelf ? 'KAZEPLAY' : D.brandLower.toUpperCase().slice(0, 12);
+    // 100% Original KazePlay Architectural Lockup: Canonical [K] Emblem + Tracked Wordmark + Precision Brass Rule & Diamond Cursor (ZERO Amazon smile!)
+    const drawWordmarkAndArc = (x0, y0, fsz, ruleP, alpha = 1) => {
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = `800 ${Math.round(fsz)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = INK;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(wordmark, x0, y0);
+      const markSz = fsz * 0.92;
+      ctx.font = `800 ${Math.round(fsz * 0.72)}px "Plus Jakarta Sans", sans-serif`;
       const tw = ctx.measureText(wordmark).width;
-      if (arcP > 0.02) {
-        const ax0 = x0 - tw * 0.34, ax1 = x0 + tw * 0.36;
-        const ay = y0 + fsz * 0.56;
+      const gap = fsz * 0.24;
+      const totalW = markSz + gap + tw;
+      const startX = x0 - totalW / 2;
+
+      drawKazeMark(ctx, startX + markSz / 2, y0, markSz, INK, '#FAF9F6', GOLD);
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(wordmark, startX + markSz + gap, y0 + fsz * 0.03);
+
+      // Precision Architectural Brass Hairline + Sliding Diamond Point underneath (100% original KazePlay DNA!)
+      if (ruleP > 0.02) {
+        const rx0 = startX;
+        const rx1 = startX + totalW * clamp01(ruleP);
+        const ry = y0 + markSz * 0.68;
         ctx.strokeStyle = BRONZE;
-        ctx.lineWidth = Math.max(4, fsz * 0.088);
-        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(3, fsz * 0.032);
+        ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.moveTo(rx0, ry); ctx.lineTo(rx1, ry); ctx.stroke();
+        // Faceted architectural diamond pin at the leading tip
+        const ds = Math.max(6, fsz * 0.072);
+        ctx.fillStyle = BRONZE;
         ctx.beginPath();
-        const steps = 28;
-        for (let i = 0; i <= Math.floor(steps * clamp01(arcP)); i++) {
-          const u = i / steps;
-          const px = lerp(ax0, ax1, u);
-          const py = ay + Math.sin(u * Math.PI) * fsz * 0.24;
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-        if (arcP > 0.85) {
-          const headA = clamp01((arcP - 0.85) / 0.15);
-          ctx.globalAlpha = alpha * headA;
-          ctx.beginPath();
-          ctx.moveTo(ax1 - fsz * 0.12, ay - fsz * 0.02);
-          ctx.lineTo(ax1 + fsz * 0.02, ay + fsz * 0.01);
-          ctx.lineTo(ax1 - fsz * 0.04, ay + fsz * 0.14);
-          ctx.stroke();
-        }
+        ctx.moveTo(rx1 + ds, ry); ctx.lineTo(rx1, ry - ds); ctx.lineTo(rx1 - ds, ry); ctx.lineTo(rx1, ry + ds);
+        ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     };
@@ -482,47 +481,41 @@ window.KazeMotionEngine = (function () {
       ctx.restore();
     };
 
-    // --- SCENE 1 (0.00–2.40s): Liquid Glossy Pebble -> Beads Split -> Wordmark + Gold Smile Arc ---
+    // --- SCENE 1 (0.00–2.40s): Architectural Obsidian Monolith Block -> Geometric Bars Split -> Original [K] KAZEPLAY Lockup ---
     if (L < 2.40) {
       if (L < 0.55) {
         const p = easeOutBack(L / 0.45, 1.4);
         ctx.save();
         ctx.translate(cx, cy - (1 - clamp01(p)) * 180 * S);
         ctx.shadowColor = 'rgba(14,14,16,0.22)'; ctx.shadowBlur = 42 * S; ctx.shadowOffsetY = 18 * S;
-        const g = ctx.createRadialGradient(-24 * S, -36 * S, 10 * S, 0, 0, 115 * S);
-        g.addColorStop(0, '#44444A'); g.addColorStop(0.45, '#18181B'); g.addColorStop(1, '#09090B');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.ellipse(0, 0, 68 * S * p, 92 * S * p, 0, 0, Math.PI * 2); ctx.fill();
+        drawKazeMark(ctx, 0, 0, 152 * S * p, INK, '#FAF9F6', GOLD);
         ctx.restore();
       } else if (L < 1.15) {
         const p = easeOutCubic((L - 0.55) / 0.52);
-        const chars = wordmark.length;
-        const span = Math.min(W * 0.62, chars * 84 * S);
-        for (let i = 0; i < chars; i++) {
-          const tx = cx - span / 2 + (i / Math.max(1, chars - 1)) * span;
-          const bx = lerp(cx, tx, p);
-          const by = cy + Math.sin(p * Math.PI + i * 0.6) * 28 * S * (1 - p);
-          const r = (32 - (i % 2) * 5) * S;
+        // Sculptural Bauhaus Geometric Tiles fanning outward into the wordmark stage!
+        const tiles = [
+          { col: INK, dx: -300 }, { col: BRONZE, dx: -180 }, { col: '#0F3124', dx: -60 },
+          { col: '#B54A28', dx: 60 }, { col: GOLD, dx: 180 }, { col: INK, dx: 300 },
+        ];
+        tiles.forEach((tl, idx) => {
+          const tx = lerp(cx, cx + tl.dx * S, p);
+          const ty = cy + Math.sin(p * Math.PI + idx * 0.7) * 24 * S * (1 - p);
+          const sz = (56 - (idx % 2) * 10) * S;
           ctx.save();
-          ctx.shadowColor = 'rgba(14,14,16,0.18)'; ctx.shadowBlur = 22 * S; ctx.shadowOffsetY = 10 * S;
-          const g = ctx.createRadialGradient(bx - r * 0.3, by - r * 0.3, 2, bx, by, r * 1.1);
-          g.addColorStop(0, '#52525B'); g.addColorStop(1, '#0E0E10');
-          ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowColor = 'rgba(14,14,16,0.14)'; ctx.shadowBlur = 18 * S; ctx.shadowOffsetY = 8 * S;
+          ctx.fillStyle = tl.col;
+          ctx.beginPath(); ctx.roundRect(tx - sz / 2, ty - sz / 2, sz, sz, 10 * S); ctx.fill();
           ctx.restore();
-        }
-        // Small antique gold seed bouncing underneath
-        ctx.fillStyle = BRONZE;
-        ctx.beginPath(); ctx.arc(lerp(cx - span * 0.32, cx - span * 0.25, p), cy + 108 * S, 14 * S * p, 0, Math.PI * 2); ctx.fill();
+        });
       } else {
         const p = (L - 1.15) / 1.25;
         const pop = easeOutBack(p / 0.35, 1.3);
-        const arcP = easeOutExpo((p - 0.14) / 0.52);
+        const ruleP = easeOutExpo((p - 0.14) / 0.52);
         const exitA = 1 - clamp01((p - 0.82) / 0.18);
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
-        drawWordmarkAndArc(0, -14 * S, (isWide ? 164 : 118) * S, arcP, exitA);
+        drawWordmarkAndArc(0, -14 * S, (isWide ? 148 : 104) * S, ruleP, exitA);
         ctx.restore();
       }
       return;

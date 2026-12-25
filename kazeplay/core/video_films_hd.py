@@ -266,25 +266,38 @@ def render_keynote_commerce_frame(
     is_wide = W >= H
     S = min(W, H) / 1080.0
     is_self = clean_brand.upper() == "KAZEPLAY"
-    wordmark = "kazeplay" if is_self else clean_brand.lower()[:12]
+    wordmark = "KAZEPLAY" if is_self else clean_brand.upper()[:12]
 
     im = Image.new("RGB", (W, H), IVORY)
     dr = ImageDraw.Draw(im)
 
-    def draw_wordmark(x0: int, y0: int, fsz: int, arc_p: float):
-        f_w = load_font(max(24, fsz), bold=True)
+    def draw_kaze_emblem_pil(x0: int, y0: int, sz: int):
+        r = sz // 2
+        dr.rounded_rectangle([(x0 - r, y0 - r), (x0 + r, y0 + r)], radius=max(6, int(sz * 0.24)), fill=INK, outline=(212, 184, 134), width=max(2, int(sz * 0.032)))
+        u = sz * 0.56
+        px = lambda nx: int(x0 - u / 2 + u * (nx - 22.5) / 55.0)
+        py = lambda ny: int(y0 - u / 2 + u * (ny - 22.0) / 56.0)
+        dr.polygon([(px(22.5), py(22)), (px(35), py(22)), (px(35), py(78)), (px(22.5), py(78))], fill=IVORY)
+        dr.polygon([(px(62), py(22)), (px(77.5), py(22)), (px(56.8), py(50)), (px(77.5), py(78)), (px(62), py(78)), (px(41.3), py(50))], fill=IVORY)
+        dr.polygon([(px(66.8), py(41.2)), (px(77.5), py(50)), (px(66.8), py(58.8))], fill=IVORY)
+
+    def draw_wordmark(x0: int, y0: int, fsz: int, rule_p: float):
+        # 100% Original KazePlay Architectural Lockup: Canonical [K] Emblem + KAZEPLAY + Brass Rule + Diamond Pin (ZERO Amazon smile!)
+        mark_sz = int(fsz * 0.90)
+        f_w = load_font(max(24, int(fsz * 0.72)), bold=True)
         tw = dr.textlength(wordmark, font=f_w)
-        dr.text((int(x0 - tw / 2), int(y0 - fsz * 0.55)), wordmark, fill=INK, font=f_w)
-        if arc_p > 0.03:
-            ax0, ax1 = x0 - tw * 0.34, x0 + tw * 0.36
-            ay = y0 + fsz * 0.52
-            pts = []
-            steps = max(4, int(24 * _clamp01(arc_p)))
-            for si in range(steps + 1):
-                u = si / 24.0
-                pts.append((int(_lerp(ax0, ax1, u)), int(ay + math.sin(u * math.pi) * fsz * 0.22)))
-            if len(pts) >= 2:
-                dr.line(pts, fill=BRONZE, width=max(4, int(fsz * 0.085)), joint="curve")
+        gap = int(fsz * 0.24)
+        total_w = mark_sz + gap + int(tw)
+        sx = x0 - total_w // 2
+        draw_kaze_emblem_pil(sx + mark_sz // 2, y0, mark_sz)
+        dr.text((sx + mark_sz + gap, int(y0 - f_w.size * 0.56)), wordmark, fill=INK, font=f_w)
+        if rule_p > 0.03:
+            rx0 = sx
+            rx1 = sx + int(total_w * _clamp01(rule_p))
+            ry = y0 + int(mark_sz * 0.68)
+            dr.line([(rx0, ry), (rx1, ry)], fill=BRONZE, width=max(3, int(fsz * 0.032)))
+            ds = max(6, int(fsz * 0.072))
+            dr.polygon([(rx1 + ds, ry), (rx1, ry - ds), (rx1 - ds, ry), (rx1, ry + ds)], fill=BRONZE)
 
     def draw_phone(px: int, py: int, pw: int, ph: int, art_idx: int = 0, show_check: bool = False, typed: str = ""):
         dr.rounded_rectangle([(px, py), (px + pw, py + ph)], radius=int(50 * S), fill=(18, 18, 21), outline=(63, 63, 70), width=max(2, int(3 * S)))
@@ -312,24 +325,22 @@ def render_keynote_commerce_frame(
                 bt = "Export Canva .PPTX"
                 dr.text((sx + sw // 2 - int(dr.textlength(bt, font=f_b) / 2), sy + sh - int(66 * S)), bt, fill=IVORY, font=f_b)
 
-    # Scene 1 (0–2.4s): Pebble -> Dots -> Wordmark + Gold Smile
+    # Scene 1 (0–2.4s): Canonical [K] Monolith -> Bauhaus Geometric Tiles -> Original [K] KAZEPLAY Lockup
     if L < 2.4:
         if L < 0.55:
             p = _ease_out_back(L / 0.45)
-            rx, ry = int(68 * S * p), int(92 * S * p)
-            dr.ellipse([(cx - rx, cy - ry), (cx + rx, cy + ry)], fill=(20, 20, 24))
+            draw_kaze_emblem_pil(cx, cy, max(24, int(152 * S * p)))
         elif L < 1.15:
             p = _ease_out_cubic((L - 0.55) / 0.52)
-            span = int(min(W * 0.62, len(wordmark) * 82 * S))
-            for i in range(len(wordmark)):
-                tx = int(_lerp(cx, cx - span // 2 + (i / max(1, len(wordmark) - 1)) * span, p))
-                ty = int(cy + math.sin(p * math.pi + i * 0.6) * 26 * S * (1 - p))
-                r = int(30 * S)
-                dr.ellipse([(tx - r, ty - r), (tx + r, ty + r)], fill=(20, 20, 24))
-            dr.ellipse([(cx - int(span * 0.28) - int(14 * S), cy + int(94 * S)), (cx - int(span * 0.28) + int(14 * S), cy + int(122 * S))], fill=BRONZE)
+            tiles = [(INK, -300), (BRONZE, -180), ((15, 49, 36), -60), ((181, 74, 40), 60), ((212, 184, 134), 180), (INK, 300)]
+            for idx, (col, dx) in enumerate(tiles):
+                tx = int(_lerp(cx, cx + dx * S, p))
+                ty = int(cy + math.sin(p * math.pi + idx * 0.7) * 24 * S * (1 - p))
+                sz = int((56 - (idx % 2) * 10) * S)
+                dr.rounded_rectangle([(tx - sz // 2, ty - sz // 2), (tx + sz // 2, ty + sz // 2)], radius=int(10 * S), fill=col)
         else:
             p = (L - 1.15) / 1.25
-            draw_wordmark(cx, cy - int(12 * S), int((156 if is_wide else 112) * S), _ease_out_expo((p - 0.14) / 0.52))
+            draw_wordmark(cx, cy - int(12 * S), int((144 if is_wide else 102) * S), _ease_out_expo((p - 0.14) / 0.52))
         return im
 
     pw, ph = int(385 * S), int(770 * S)

@@ -41,8 +41,9 @@ class TestKazePlayPlatform(unittest.TestCase):
         ev_feb = get_active_event(date(2027, 2, 1))
         self.assertEqual(ev_feb["event_id"], "IMLEK_2027")
 
-        all_ev = get_upcoming_events(date(2026, 12, 20), limit=20)
+        all_ev = get_upcoming_events(date(2026, 12, 20), limit=25)
         self.assertEqual(len(all_ev), len(INDONESIAN_EVENTS))
+        self.assertGreaterEqual(len(INDONESIAN_EVENTS), 21)
 
     def test_ad_moderation_blocks_judol_and_passes_legit_ads(self):
         from core.moderation import moderate_ad_submission

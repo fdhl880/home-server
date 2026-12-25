@@ -705,26 +705,30 @@
       if (artOnly) return;
 
       ctx.textBaseline = 'middle'; ctx.font = `700 13px ${MONO}`; ctx.fillStyle = '#E2C88E';
-      FA.drawTracked(ctx, 'SEASON OF LIGHT · SWISS OP-ART PRINT', 70, 74, 2.2, 'left');
+      FA.drawTracked(ctx, 'MERRY CHRISTMAS · SELAMAT HARI NATAL', 70, 74, 2.2, 'left');
       FA.drawTracked(ctx, '25 · 12 · 2027', 1010, 74, 2.2, 'right');
 
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillStyle = '#E2C88E'; ctx.font = `700 12.5px ${MONO}`;
-      FA.drawTracked(ctx, 'POLARIS · CAHAYA PENGHUJUNG TAHUN', 540, 818, 2.6, 'center');
+      FA.drawTracked(ctx, 'BINTANG POLARIS · DAMAI NATAL & AKHIR TAHUN', 540, 818, 2.4, 'center');
 
-      const title = String(cfg.title || 'Winter Gala & Clearance').replace(/\n/g, ' ').trim();
+      const title = String(cfg.title || 'Merry Christmas & Year-End').replace(/\n/g, ' ').trim();
       const idxAmp = title.indexOf('&');
       if (idxAmp > 0) {
         const left = title.slice(0, idxAmp).trim() + ' ';
         const right = title.slice(idxAmp).trim();
-        ctx.font = `400 88px ${SERIF}`;
-        const wL = ctx.measureText(left).width;
-        ctx.font = `italic 400 88px ${SERIF}`;
-        const wR = ctx.measureText(right).width;
+        let sz = 84;
+        let wL = 0, wR = 0;
+        while (sz > 44) {
+          ctx.font = `400 ${sz}px ${SERIF}`; wL = ctx.measureText(left).width;
+          ctx.font = `italic 400 ${sz}px ${SERIF}`; wR = ctx.measureText(right).width;
+          if (wL + wR <= 860) break;
+          sz -= 2;
+        }
         const sx = 540 - (wL + wR) / 2;
         ctx.textAlign = 'left';
-        ctx.font = `400 88px ${SERIF}`; ctx.fillStyle = '#FAF4E4'; ctx.fillText(left, sx, 854);
-        ctx.font = `italic 400 88px ${SERIF}`; ctx.fillStyle = '#E2C88E'; ctx.fillText(right, sx + wL, 854);
+        ctx.font = `400 ${sz}px ${SERIF}`; ctx.fillStyle = '#FAF4E4'; ctx.fillText(left, sx, 858);
+        ctx.font = `italic 400 ${sz}px ${SERIF}`; ctx.fillStyle = '#E2C88E'; ctx.fillText(right, sx + wL, 858);
       } else {
         FA.fitFont(ctx, title, 880, 92, 54, SERIF, 400, 'normal');
         ctx.fillStyle = '#FAF4E4'; ctx.fillText(title, 540, 854);
@@ -1077,6 +1081,263 @@
       subBox: { x: 0.06, y: 0.41, w: 0.40, h: 0.15, align: 'left' },
       ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
       brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 15B. PACK_DEEPAVALI_DIWALI — Sacred 16-Petal Rangoli Mandala & Golden Diya
+  // Symbolism: Mathematical Kolam/Rangoli lotus geometry & sculptural saffron
+  // oil-lamp flame = triumph of light over darkness & wisdom over ignorance.
+  // =========================================================================
+  FA.register('PACK_DEEPAVALI_DIWALI', {
+    bgBase: '#1C0814',
+    meaning: 'Mandala Rangoli 16 kelopak & pelita Diya emas 24K — simbol kemenangan cahaya, kebijaksanaan, dan keberkahan Deepavali.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) {
+        const g = ctx.createRadialGradient(540, 410, 30, 540, 440, 740);
+        g.addColorStop(0, '#3C1028'); g.addColorStop(0.62, '#1C0814'); g.addColorStop(1, '#0D0309');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      ctx.strokeStyle = 'rgba(242,183,56,0.44)'; ctx.lineWidth = 1.6; ctx.strokeRect(42, 42, 996, 996);
+      const cx = 540, cy = 415;
+      // 16-Petal Mathematical Rangoli / Kolam Sacred Mandala
+      ctx.save();
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI * 2) / 16;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+        ctx.strokeStyle = i % 2 === 0 ? '#F2B738' : 'rgba(232,74,127,0.68)';
+        ctx.lineWidth = i % 2 === 0 ? 2.2 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -108); ctx.quadraticCurveTo(44, -190, 0, -268); ctx.quadraticCurveTo(-44, -190, 0, -108);
+        ctx.stroke();
+        ctx.fillStyle = i % 2 === 0 ? '#F2B738' : '#E84A7F';
+        ctx.beginPath(); ctx.arc(0, -280, i % 2 === 0 ? 6 : 4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(242,183,56,0.42)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 296, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#1C0814'; ctx.beginPath(); ctx.arc(cx, cy, 128, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#F2B738'; ctx.lineWidth = 2.2; ctx.stroke();
+      // Minimalist Sculptural Golden Diya Oil-Lamp Bowl + Luminous Flame
+      ctx.fillStyle = '#F2B738';
+      ctx.beginPath(); ctx.arc(cx, cy + 28, 76, 0, Math.PI); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#E84A7F'; ctx.fillRect(cx - 56, cy + 36, 112, 10);
+      ctx.fillStyle = '#F2B738';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 92); ctx.bezierCurveTo(cx + 42, cy - 34, cx + 36, cy + 22, cx, cy + 26);
+      ctx.bezierCurveTo(cx - 36, cy + 22, cx - 42, cy - 34, cx, cy - 92); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FAF4E4';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 52); ctx.bezierCurveTo(cx + 18, cy - 20, cx + 16, cy + 16, cx, cy + 18);
+      ctx.bezierCurveTo(cx - 16, cy + 16, cx - 18, cy - 20, cx, cy - 52); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      if (artOnly) return;
+
+      drawEditorialMeta(ctx, 'FESTIVAL OF LIGHTS · SHUBH DEEPAVALI', 'RANGOLI MANDALA',
+        String(cfg.brand || 'KAZEPLAY · HERITAGE').toUpperCase(), String(cfg.cta || 'UCAPAN DEEPAVALI · HAMPERS · PPTX').toUpperCase().slice(0, 36),
+        '#FAF4E4', '#F2B738', 'rgba(242,183,56,0.38)', 76, 1000);
+
+      const title = String(cfg.title || 'Happy Deepavali & Diwali.').replace(/\n/g, ' ').trim();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 880, 92, 50, SERIF, 400, 'italic');
+      ctx.fillStyle = '#FAF4E4'; ctx.fillText(title, 540, 742);
+      ctx.fillStyle = '#F2B738'; ctx.font = `600 14px ${MONO}`;
+      FA.drawTracked(ctx, 'MAY THE LIGHT OF WISDOM ILLUMINATE EVERY HOME', 540, 864, 2.0, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 990, 114, 58);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF4E4', accCol: 'F2B738', mutCol: 'F2B738',
+      badgeBox: { x: 0.06, y: 0.055, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.08, y: 0.685, w: 0.84, h: 0.11, align: 'center' }, titlePt: 50, titleItalic: true,
+      ctaBox: { x: 0.44, y: 0.91, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.91, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 15C. PACK_NYEPI_GALUNGAN — Bali Cakra Surya Majapahit & Poleng Harmony
+  // Symbolism: Sacred black-white Poleng balance (Rwa Bhineda) meeting golden
+  // 8-ray Cakra Surya sun wheel = Tri Hita Karana & stillness of Nyepi.
+  // =========================================================================
+  FA.register('PACK_NYEPI_GALUNGAN', {
+    bgBase: '#F4EFE4',
+    meaning: 'Cakra Surya Majapahit & anyaman Poleng Bali (Rwa Bhineda) — simbol keheningan Nyepi & harmoni Tri Hita Karana.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F4EFE4'; ctx.fillRect(0, 0, W, H); }
+      // Left Sculptural Bali Poleng (Rwa Bhineda) Sacred Checkerboard Spine
+      const sq = 48;
+      for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 3; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#111214' : '#FAF8F3';
+          ctx.fillRect(68 + c * sq, 128 + r * sq, sq, sq);
+        }
+      }
+      ctx.strokeStyle = '#C9A45C'; ctx.lineWidth = 2.4; ctx.strokeRect(68, 128, sq * 3, sq * 15);
+      // Right Monumental Cakra Surya Majapahit 8-Ray Sun Wheel
+      const cx = 638, cy = 415;
+      ctx.save();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI * 2) / 8;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+        ctx.fillStyle = i % 2 === 0 ? '#111214' : '#C9A45C';
+        ctx.beginPath(); ctx.moveTo(-26, -118); ctx.lineTo(0, -258); ctx.lineTo(26, -118); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#C9A45C'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 274, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#111214'; ctx.beginPath(); ctx.arc(cx, cy, 118, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#C9A45C'; ctx.beginPath(); ctx.arc(cx, cy, 78, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#F4EFE4'; ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      if (artOnly) return;
+
+      drawEditorialMeta(ctx, 'RAHAJENG RAHINA NYEPI 1949 SAKA · GALUNGAN', 'BALI SACRED GEOMETRY',
+        String(cfg.brand || 'KAZEPLAY · BALI ARCHIVE').toUpperCase(), String(cfg.cta || 'UCAPAN NYEPI · GALUNGAN · KUNINGAN').toUpperCase().slice(0, 36),
+        '#111214', '#9A7640', '#111214', 66, 1004);
+
+      const title = String(cfg.title || 'Nyepi & Galungan.').replace(/\n/g, ' ').trim();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 740, 88, 48, SERIF, 400, 'normal');
+      ctx.fillStyle = '#111214'; ctx.fillText(title, 260, 742);
+      ctx.fillStyle = '#9A7640'; ctx.font = `italic 400 32px ${SERIF}`;
+      ctx.fillText('Rahajeng Rahina Nyepi · Catur Brata Penyepian', 260, 846);
+      FA.drawOptionalLogo(ctx, logoImg, 995, 118, 58);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '111214', accCol: '9A7640', mutCol: '57534E',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.24, y: 0.685, w: 0.70, h: 0.10, align: 'left' }, titlePt: 48,
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 15D. PACK_WAISAK_VESAK — Borobudur Stupa Silhouette & Padma Lotus Lanterns
+  // Symbolism: Minimalist geometric Borobudur bell-stupa rising from an 8-petal
+  // golden Padma lotus beneath floating Waisak sky lanterns = peace & awakening.
+  // =========================================================================
+  FA.register('PACK_WAISAK_VESAK', {
+    bgBase: '#0C1422',
+    meaning: 'Stupa Borobudur, teratai Padma 8 kelopak & lampion langit malam — simbol pencerahan, kebijaksanaan, dan kedamaian Waisak.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) {
+        const g = ctx.createRadialGradient(540, 390, 30, 540, 440, 740);
+        g.addColorStop(0, '#1B2A44'); g.addColorStop(0.62, '#0C1422'); g.addColorStop(1, '#060A12');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      ctx.strokeStyle = 'rgba(229,198,117,0.38)'; ctx.lineWidth = 1.5; ctx.strokeRect(42, 42, 996, 996);
+      const cx = 540;
+      // Full Moon Halo Behind Borobudur Stupa
+      ctx.fillStyle = '#E5C675'; ctx.beginPath(); ctx.arc(cx, 356, 178, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(250,244,228,0.34)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, 356, 224, 0, Math.PI * 2); ctx.stroke();
+      // Floating Waisak Sky Lanterns ascending in serenity
+      [[240, 260, 18], [305, 195, 12], [820, 235, 18], [765, 175, 11], [210, 415, 10], [870, 385, 13]].forEach(([lx, ly, lr]) => {
+        ctx.fillStyle = 'rgba(229,198,117,0.85)';
+        ctx.beginPath(); ctx.roundRect(lx - lr * 0.7, ly - lr, lr * 1.4, lr * 1.9, lr * 0.5); ctx.fill();
+      });
+      // Geometric Borobudur Bell Stupa Silhouette (Obsidian over Full Moon!)
+      ctx.fillStyle = '#0C1422';
+      ctx.fillRect(cx - 10, 172, 20, 62); // Pinnacle spire
+      ctx.fillRect(cx - 38, 234, 76, 28); // Harmika
+      ctx.beginPath(); ctx.moveTo(cx - 126, 488); ctx.bezierCurveTo(cx - 126, 315, cx - 72, 262, cx, 262);
+      ctx.bezierCurveTo(cx + 72, 262, cx + 126, 315, cx + 126, 488); ctx.closePath(); ctx.fill();
+      // Perforated Golden Diamond Lattice Windows on Bell Stupa
+      for (let wx = -58; wx <= 58; wx += 58) {
+        ctx.fillStyle = '#E5C675';
+        ctx.beginPath(); ctx.moveTo(cx + wx, 345); ctx.lineTo(cx + wx + 18, 372); ctx.lineTo(cx + wx, 399); ctx.lineTo(cx + wx - 18, 372); ctx.closePath(); ctx.fill();
+      }
+      // 8-Petal Geometric Padma Lotus Base beneath Stupa
+      for (let i = -3; i <= 3; i++) {
+        ctx.strokeStyle = '#E5C675'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(cx + i * 52, 526, 44, 24, i * 0.14, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#E5C675'; ctx.fillRect(220, 560, 640, 2.5);
+      if (artOnly) return;
+
+      drawEditorialMeta(ctx, 'TRI SUCI WAISAK · 2571 BE · BOROBUDUR', 'PADMA & STUPA ART',
+        String(cfg.brand || 'KAZEPLAY · HERITAGE').toUpperCase(), String(cfg.cta || 'UCAPAN WAISAK · LAMPION · PPTX').toUpperCase().slice(0, 34),
+        '#FAF4E4', '#E5C675', 'rgba(229,198,117,0.34)', 76, 1000);
+
+      const title = String(cfg.title || 'Selamat Hari\nRaya Waisak').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 92px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#E5C675' : '#FAF4E4';
+        ctx.fillText(ln, 540, 622 + idx * 88);
+      });
+      ctx.fillStyle = '#C8C4B8'; ctx.font = `600 13.5px ${MONO}`;
+      FA.drawTracked(ctx, 'SABBE SATTA BHAVANTU SUKHITATTA · SEMOGA SEMUA MAKHLUK BERBAHAGIA', 540, 846, 1.4, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 990, 114, 58);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF4E4', accCol: 'E5C675', mutCol: 'C8C4B8',
+      badgeBox: { x: 0.06, y: 0.055, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.08, y: 0.575, w: 0.84, h: 0.17, align: 'center' }, titlePt: 50,
+      ctaBox: { x: 0.44, y: 0.91, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.91, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 15E. PACK_PASKAH_EASTER — Dawn Horizon Negative-Space Cross & Picasso Lily
+  // Symbolism: Golden morning sun rising behind a serene architectural cross
+  // with a Picasso single-line Easter lily stem = hope, renewal & grace.
+  // =========================================================================
+  FA.register('PACK_PASKAH_EASTER', {
+    bgBase: '#F6F2E9',
+    meaning: 'Fajar keemasan, salib ruang negatif arsitektural & bunga bakung satu garis Picasso — simbol pembaruan dan pengharapan Paskah.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F6F2E9'; ctx.fillRect(0, 0, W, H); }
+      ctx.strokeStyle = '#143326'; ctx.lineWidth = 1.6; ctx.strokeRect(46, 46, 988, 988);
+      const cx = 540, cy = 410;
+      // Rising Dawn Sun Disc in Antique Champagne Gold
+      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(cx, cy, 204, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,51,38,0.34)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 246, 0, Math.PI * 2); ctx.stroke();
+      // Deep Forest Architectural Negative-Space Cross Monolith
+      ctx.fillStyle = '#143326';
+      ctx.fillRect(cx - 22, cy - 230, 44, 430);
+      ctx.fillRect(cx - 148, cy - 92, 296, 44);
+      // Inner Luminous Ivory Hairline Cross
+      ctx.fillStyle = '#F6F2E9';
+      ctx.fillRect(cx - 3, cy - 208, 6, 386);
+      ctx.fillRect(cx - 126, cy - 73, 252, 6);
+      // Picasso Single-Continuous-Line Botanical Easter Lily Curving Gracefully Right
+      ctx.strokeStyle = '#143326'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + 88, 610); ctx.bezierCurveTo(cx + 96, 480, cx + 195, 420, cx + 178, 305);
+      ctx.moveTo(cx + 178, 305); ctx.bezierCurveTo(cx + 140, 265, cx + 150, 215, cx + 192, 224);
+      ctx.bezierCurveTo(cx + 236, 232, cx + 225, 292, cx + 178, 305);
+      ctx.stroke();
+      if (artOnly) return;
+
+      drawEditorialMeta(ctx, 'HAPPY EASTER · SELAMAT HARI PASKAH', 'DAWN RENEWAL SERIES',
+        String(cfg.brand || 'KAZEPLAY · FINE ART').toUpperCase(), String(cfg.cta || 'IBADAH PASKAH · UCAPAN · HAMPERS').toUpperCase().slice(0, 34),
+        '#143326', '#9A7640', 'rgba(20,51,38,0.34)', 78, 998);
+
+      const title = String(cfg.title || 'Hari Raya\nPaskah & Damai.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 92px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#9A7640' : '#143326';
+        ctx.fillText(ln, 540, 656 + idx * 86);
+      });
+      ctx.fillStyle = '#4A4944'; ctx.font = `600 13.5px ${MONO}`;
+      FA.drawTracked(ctx, 'CAHAYA PENGHARAPAN · KASIH & PEMBARUAN BAGI SEMUA', 540, 876, 1.8, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 985, 114, 58);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '143326', accCol: '9A7640', mutCol: '4A4944',
+      badgeBox: { x: 0.06, y: 0.055, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.08, y: 0.605, w: 0.84, h: 0.17, align: 'center' }, titlePt: 50,
+      ctaBox: { x: 0.44, y: 0.91, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.91, w: 0.40, h: 0.04, align: 'left' },
     }),
   });
 })(typeof window !== 'undefined' ? window : globalThis);

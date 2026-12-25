@@ -136,6 +136,30 @@
       "name": "Natal & Year-End Sale",
       "date": "12-25",
       "sku": "PACK_NATAL_YEAREND"
+    },
+    {
+      "id": "NYEPI_2027",
+      "name": "Hari Raya Nyepi & Galungan",
+      "date": "03-09",
+      "sku": "PACK_NYEPI_GALUNGAN"
+    },
+    {
+      "id": "PASKAH_2027",
+      "name": "Hari Raya Paskah & Kenaikan",
+      "date": "03-28",
+      "sku": "PACK_PASKAH_EASTER"
+    },
+    {
+      "id": "WAISAK_2027",
+      "name": "Hari Raya Tri Suci Waisak",
+      "date": "05-20",
+      "sku": "PACK_WAISAK_VESAK"
+    },
+    {
+      "id": "DEEPAVALI_2027",
+      "name": "Deepavali / Diwali (Festival of Lights)",
+      "date": "10-29",
+      "sku": "PACK_DEEPAVALI_DIWALI"
     }
   ],
   "products": [
@@ -337,17 +361,73 @@
     },
     {
       "sku": "PACK_NATAL_YEAREND",
-      "name": "Natal & Year-End Clearance Sale (Evergreen Pine & Gold)",
+      "name": "Selamat Hari Natal & Year-End Clearance Sale (Polaris Op-Art Gold)",
       "category": "EVENT_SEASONAL",
       "event_id": "NATAL_YEAREND_2027",
-      "is_event_hero": false,
+      "is_event_hero": true,
       "price_idr": 22000,
       "original_price_idr": 45000,
       "artwork": "/assets/templates/art_solstice_candle.webp",
       "light": false,
       "accent_color": "#E0C382",
-      "format_label": "Katalog Hampers Natal + Year-End Sale + Ucapan Liburan",
-      "description": "Nuansa hijau pinus elegan & kilau emas hangat untuk hampers Natal, promo cuci gudang akhir tahun & ucapan korporat."
+      "format_label": "Ucapan Selamat Natal + Katalog Hampers + Year-End Sale + PPTX",
+      "description": "Seni 72-garis Bintang Polaris Swiss Op-Art di atas hijau pinus & emas untuk ucapan Natal resmi, hampers & promo akhir tahun."
+    },
+    {
+      "sku": "PACK_DEEPAVALI_DIWALI",
+      "name": "Happy Deepavali / Diwali — Festival of Lights (Rangoli Mandala & Diya)",
+      "category": "EVENT_SEASONAL",
+      "event_id": "DEEPAVALI_2027",
+      "is_event_hero": false,
+      "price_idr": 19000,
+      "original_price_idr": 39000,
+      "artwork": "/assets/templates/art_solstice_candle.webp",
+      "light": false,
+      "accent_color": "#F2B738",
+      "format_label": "Ucapan Deepavali + Promo Hampers + Poster Acara + Canva PPTX",
+      "description": "Mandala geometri Rangoli 16 kelopak & pelita Diya emas 24K di atas royal maroon — simbol kemenangan cahaya atas kegelapan."
+    },
+    {
+      "sku": "PACK_NYEPI_GALUNGAN",
+      "name": "Hari Raya Nyepi 1949 Saka, Galungan & Kuningan (Cakra Surya & Poleng)",
+      "category": "EVENT_SEASONAL",
+      "event_id": "NYEPI_2027",
+      "is_event_hero": false,
+      "price_idr": 19000,
+      "original_price_idr": 39000,
+      "artwork": "/assets/templates/art_alabaster_arch.webp",
+      "light": true,
+      "accent_color": "#C9A45C",
+      "format_label": "Ucapan Nyepi + Galungan Kuningan + Info Tutup Toko + Story",
+      "description": "Geometri suci Cakra Surya Majapahit, lengkung Penjor & anyaman Poleng Bali — simbol Tri Hita Karana & harmoni hening."
+    },
+    {
+      "sku": "PACK_WAISAK_VESAK",
+      "name": "Hari Raya Tri Suci Waisak 2571 BE (Borobudur Stupa & Padma Lotus)",
+      "category": "EVENT_SEASONAL",
+      "event_id": "WAISAK_2027",
+      "is_event_hero": false,
+      "price_idr": 19000,
+      "original_price_idr": 39000,
+      "artwork": "/assets/templates/art_solstice_candle.webp",
+      "light": false,
+      "accent_color": "#E5C675",
+      "format_label": "Ucapan Waisak + Poster Lampion + Slide Vihara + Canva PPTX",
+      "description": "Siluet geometris Stupa Borobudur, teratai Padma 8 kelopak & lampion emas langit malam — simbol pencerahan & kedamaian."
+    },
+    {
+      "sku": "PACK_PASKAH_EASTER",
+      "name": "Hari Raya Paskah & Kenaikan (Dawn Cross & Picasso Botanical Lily)",
+      "category": "EVENT_SEASONAL",
+      "event_id": "PASKAH_2027",
+      "is_event_hero": false,
+      "price_idr": 19000,
+      "original_price_idr": 39000,
+      "artwork": "/assets/templates/art_olive_limestone.webp",
+      "light": true,
+      "accent_color": "#C8A45C",
+      "format_label": "Poster Ibadah Paskah + Ucapan Gereja + Hampers + Story",
+      "description": "Fajar emas & salib ruang negatif arsitektural berpadu bunga bakung garis tunggal Picasso — simbol pembaruan & pengharapan."
     },
     {
       "sku": "PACK_UMKM_CAFE",
