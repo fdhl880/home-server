@@ -8,11 +8,13 @@ let CURRENT_STUDIO_RATIO = 'feed';
 let CURRENT_STUDIO_ACCENT = '#D4AF37';
 let CURRENT_STUDIO_ACCENT_TOUCHED = false;
 let CURRENT_STUDIO_LOGO = '';
+let CURRENT_STUDIO_LOGO_ASPECT = 1;
 let CURRENT_STUDIO_PRODUCT_PHOTO = '';
 let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
+const ASSET_VER = '20261226b';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -392,7 +394,7 @@ function renderProducts() {
     const isFree = Number(p.price_idr) === 0;
     const isProPassSku = p.sku === 'PACK_SULTAN_ALL_ACCESS';
     const isUnlocked = isSkuUnlocked(p.sku, p.price_idr);
-    const bespokeCatalogImg = `/assets/catalog/${p.sku}.webp`;
+    const bespokeCatalogImg = `/assets/catalog/${p.sku}.webp?v=${ASSET_VER}`;
     const meaningTxt = DESIGN_MEANINGS[p.sku] || '';
 
     const metaBadge = isProPassSku ? 'PRO PASS · 30 HARI' : (isFree ? 'STARTER GRATIS' : esc(archTag));
@@ -446,9 +448,48 @@ function openStudioEditor(sku) {
   const unlocked = isSkuUnlocked(sku, prod.price_idr);
 
   document.getElementById('stTitleTop').textContent = prod.name;
-  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZEPLAY — LIVE EDITORIAL STUDIO';
+  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZEPLAY — CANVA PRO STUDIO WORKSPACE';
   document.getElementById('stGraphicWrap').style.display = isWeb ? 'none' : 'grid';
   document.getElementById('stWebWrap').style.display = isWeb ? 'grid' : 'none';
+
+  // Populate Canva Pro Visual Template Browser (ONLY 38 Graphic Packs — ZERO Layanan Pro / SVC_* leaks!)
+  if (!isWeb) {
+    renderStudioTemplateGrid('');
+    const ts = document.getElementById('cpTemplateSearch');
+    if (ts) ts.value = '';
+  } else {
+    renderWebTemplateGrid();
+    setWebStudioTab('brand');
+  }
+  if (!isWeb && window.KazeCanvaPro) {
+    window.KazeCanvaPro.init({
+      onChange: () => rerenderStudioCanvas(),
+      getLogoInfo: () => ({
+        hasLogo: Boolean(CURRENT_STUDIO_LOGO),
+        aspect: CURRENT_STUDIO_LOGO_ASPECT || 1,
+        logoPos: document.getElementById('edLogoPos')?.value || 'top-right',
+        logoBadge: document.getElementById('edLogoBadge')?.value || 'none',
+        logoSize: Number(document.getElementById('edLogoSize')?.value || 84),
+        logoOffsetX: Number(document.getElementById('edLogoOffX')?.value || 0),
+        logoOffsetY: Number(document.getElementById('edLogoOffY')?.value || 0),
+      }),
+      updateLogo: (patch) => {
+        if (patch.logoSize != null) {
+          const el = document.getElementById('edLogoSize'); if (el) el.value = patch.logoSize;
+          const v = document.getElementById('edLogoSizeVal'); if (v) v.textContent = String(patch.logoSize);
+        }
+        if (patch.logoOffsetX != null) {
+          const el = document.getElementById('edLogoOffX'); if (el) el.value = patch.logoOffsetX;
+          const v = document.getElementById('edLogoOffXVal'); if (v) v.textContent = String(patch.logoOffsetX);
+        }
+        if (patch.logoOffsetY != null) {
+          const el = document.getElementById('edLogoOffY'); if (el) el.value = patch.logoOffsetY;
+          const v = document.getElementById('edLogoOffYVal'); if (v) v.textContent = String(patch.logoOffsetY);
+        }
+        rerenderStudioCanvas();
+      },
+    });
+  }
 
   const topBtn = document.getElementById('stUnlockOrDownloadBtn');
   topBtn.textContent = unlocked
@@ -529,6 +570,12 @@ function openStudioEditor(sku) {
     setVal('edLogoBadge', 'none');
     setVal('edLogoSize', 84);
     const lsv = document.getElementById('edLogoSizeVal'); if (lsv) lsv.textContent = '84';
+    setVal('edLogoOffX', 0);
+    setVal('edLogoOffY', 0);
+    const oxv0 = document.getElementById('edLogoOffXVal'); if (oxv0) oxv0.textContent = '0';
+    const oyv0 = document.getElementById('edLogoOffYVal'); if (oyv0) oyv0.textContent = '0';
+    const qrChk0 = document.getElementById('edShowQr'); if (qrChk0) qrChk0.checked = false;
+    setVal('edQrUrl', '');
     setVal('edPhotoMode', 'frame');
     setVal('edFont', def.font || 'serif');
     const initSz = arch === 'cv_ats' || arch === 'budget_planner' ? 68 : 72;
@@ -542,6 +589,7 @@ function openStudioEditor(sku) {
     document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
       (c) => `<span class="swatch" style="background:${c};" onclick="pickStudioAccent('${c}')"></span>`
     ).join('');
+    if (window.KazeCanvaPro) window.KazeCanvaPro.selectLayer(null);
     rerenderStudioCanvas();
   }
 
@@ -549,12 +597,80 @@ function openStudioEditor(sku) {
 }
 
 function setStudioTab(tabKey) {
-  document.querySelectorAll('.studio-tabs .st-tab').forEach((b) => b.classList.toggle('active', b.dataset.sttab === tabKey));
-  const map = { text: 'stTabText', brand: 'stTabBrand', style: 'stTabStyle' };
+  document.querySelectorAll('#stGraphicWrap .cp-rail .cp-rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.sttab === tabKey));
+  const map = {
+    text: 'stTabText',
+    elements: 'stTabElements',
+    brand: 'stTabBrand',
+    photo: 'stTabPhoto',
+    layers: 'stTabLayers',
+    style: 'stTabStyle',
+  };
   Object.entries(map).forEach(([k, id]) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', k === tabKey);
   });
+}
+
+function handleStudioExtraImage(input) {
+  const f = input.files && input.files[0];
+  if (!f || !window.KazeCanvaPro) return;
+  const mask = document.getElementById('cpExtraImgMask')?.value || 'rounded';
+  const r = new FileReader();
+  r.onload = (e) => {
+    window.KazeCanvaPro.addImageLayer(e.target.result, f.name, mask);
+    input.value = '';
+  };
+  r.readAsDataURL(f);
+}
+
+function renderStudioTemplateGrid(query) {
+  const mount = document.getElementById('cpTemplateGrid');
+  if (!mount) return;
+  const q = String(query || '').trim().toLowerCase();
+  const list = (BOOTSTRAP?.products || []).filter((p) => {
+    if (!String(p.sku || '').startsWith('PACK_')) return false;
+    if (p.category === 'WEBSITE_TEMPLATE' || p.category === 'PRO_SERVICE') return false;
+    if (q && !`${p.name} ${p.description} ${p.sku}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  mount.innerHTML = list.map((p) => `
+    <button type="button" class="cp-tmpl-card ${p.sku === CURRENT_STUDIO_SKU ? 'active' : ''}" onclick="switchStudioTemplate('${esc(p.sku)}')">
+      <img src="/assets/catalog/${esc(p.sku)}.webp?v=${ASSET_VER}" alt="${esc(p.name)}" loading="lazy" draggable="false" />
+      <span>${esc(p.name.split('—')[0].trim())}</span>
+    </button>
+  `).join('') || '<div class="cp-empty-note" style="grid-column:1/-1;">Tidak ada template cocok.</div>';
+}
+
+function filterStudioTemplates(q) {
+  renderStudioTemplateGrid(q);
+}
+
+function renderWebTemplateGrid() {
+  const mount = document.getElementById('wbTemplateGrid');
+  if (!mount) return;
+  const list = (BOOTSTRAP?.products || []).filter((p) => p.category === 'WEBSITE_TEMPLATE' && String(p.sku || '').startsWith('PACK_'));
+  mount.innerHTML = list.map((p) => `
+    <button type="button" class="cp-tmpl-card ${p.sku === CURRENT_STUDIO_SKU ? 'active' : ''}" onclick="openStudioEditor('${esc(p.sku)}')">
+      <img src="/assets/catalog/${esc(p.sku)}.webp?v=${ASSET_VER}" alt="${esc(p.name)}" loading="lazy" draggable="false" />
+      <span>${esc(p.name.split('—')[0].trim())}</span>
+    </button>
+  `).join('');
+}
+
+function setWebStudioTab(tabKey) {
+  document.querySelectorAll('#stWebWrap .cp-rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.wbtab === tabKey));
+  const map = { brand: 'wbTabBrand', items: 'wbTabItems', templates: 'wbTabTemplates' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('active', k === tabKey);
+  });
+}
+
+function switchStudioTemplate(newSku) {
+  if (!newSku || newSku === CURRENT_STUDIO_SKU) return;
+  openStudioEditor(newSku);
+  setStudioTab('style');
 }
 
 function setStudioRatio(ratio) {
@@ -577,6 +693,12 @@ function handleStudioLogo(input) {
   const r = new FileReader();
   r.onload = (e) => {
     CURRENT_STUDIO_LOGO = e.target.result;
+    const probe = new Image();
+    probe.onload = () => {
+      CURRENT_STUDIO_LOGO_ASPECT = (probe.naturalWidth || 1) / (probe.naturalHeight || 1);
+      rerenderStudioCanvas();
+    };
+    probe.src = CURRENT_STUDIO_LOGO;
     const th = document.getElementById('edLogoThumb');
     if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
     const st = document.getElementById('edLogoStatus');
@@ -669,6 +791,9 @@ function applyStudioBrandProfile() {
     setVal('edQrUrl', p.qrUrl || '');
     if (p.logoDataUrl) {
       CURRENT_STUDIO_LOGO = p.logoDataUrl;
+      const probe = new Image();
+      probe.onload = () => { CURRENT_STUDIO_LOGO_ASPECT = (probe.naturalWidth || 1) / (probe.naturalHeight || 1); rerenderStudioCanvas(); };
+      probe.src = CURRENT_STUDIO_LOGO;
       const th = document.getElementById('edLogoThumb'); if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
       const st = document.getElementById('edLogoStatus'); if (st) { st.textContent = 'Logo profil aktif'; st.style.color = '#d4b886'; }
     }
@@ -724,6 +849,9 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     logoOffsetY: Number(document.getElementById('edLogoOffY')?.value || 0),
     showQr: Boolean(document.getElementById('edShowQr')?.checked),
     qrUrl: (document.getElementById('edQrUrl')?.value || '').trim(),
+    freeLayers: window.KazeCanvaPro ? window.KazeCanvaPro.getLayers() : [],
+    canvasFilter: window.KazeCanvaPro ? window.KazeCanvaPro.getFilterKey() : 'none',
+    canvasFilterCss: window.KazeCanvaPro ? window.KazeCanvaPro.getFilterCss() : 'none',
     unlocked: isUnlocked,
   });
 }
@@ -775,8 +903,9 @@ function rerenderWebBuilder() {
 
 function setWebPreviewWidth(w) {
   document.getElementById('wbLiveFrame').style.width = w;
-  document.getElementById('wbDeskBtn').classList.toggle('active', w === '100%');
-  document.getElementById('wbMobBtn').classList.toggle('active', w !== '100%');
+  document.getElementById('wbDeskBtn')?.classList.toggle('active', w === '100%');
+  document.getElementById('wbTabBtn')?.classList.toggle('active', w === '680px');
+  document.getElementById('wbMobBtn')?.classList.toggle('active', w !== '100%' && w !== '680px');
 }
 
 async function proceedFromEditorToPay() {
@@ -1373,8 +1502,9 @@ function renderLiveTrends() {
     const cleanHead = (t.design_title || t.topic || '').replace(/\n/g, ' ').replace(/\s*[&|/-]\s*$/, '');
     return `
     <button type="button" class="trend-card" onclick="openTrendDropInStudio('${esc(t.id)}')">
-      <div class="trend-thumb">
-        <img src="${esc(t.artwork_url || '/assets/trends/trend_indie_film_dusk.webp')}" alt="${esc(t.topic || '')}" loading="lazy" />
+      <div class="trend-thumb" oncontextmenu="return false;">
+        <img src="${esc(t.artwork_url || '/assets/trends/trend_indie_film_dusk.webp')}" alt="${esc(t.topic || '')}" loading="lazy" draggable="false" />
+        <div class="trend-wm-mesh" aria-hidden="true"></div>
       </div>
       <div class="trend-body">
         <div>
