@@ -99,11 +99,9 @@
       ctx.fillStyle = '#B54A28'; ctx.font = `700 13px ${MONO}`;
       FA.drawTracked(ctx, badge.slice(0, 36), 72, 104, 2.0, 'left');
 
-      const tLines = FA.wrapLines(ctx, title, 405, 2);
-      ctx.font = `400 92px ${SERIF}`;
       const tl = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 405, 2);
       tl.forEach((ln, idx) => {
-        ctx.font = `${idx === 1 ? 'italic ' : ''}400 92px ${SERIF}`;
+        FA.fitFont(ctx, ln, 405, 88, 44, SERIF, 400, idx === 1 ? 'italic' : 'normal');
         ctx.fillStyle = idx === 1 ? '#B54A28' : '#0F3124';
         ctx.fillText(ln, 72, 148 + idx * 88);
       });
@@ -717,21 +715,24 @@
       if (idxAmp > 0) {
         const left = title.slice(0, idxAmp).trim() + ' ';
         const right = title.slice(idxAmp).trim();
-        let sz = 84;
+        const rfL = FA.resolveUserFont(SERIF, 400, 'normal');
+        const rfR = FA.resolveUserFont(SERIF, 400, 'italic');
+        const scaleMul = cfg.titleSize ? Math.max(0.7, Math.min(1.25, Number(cfg.titleSize) / 72)) : 1;
+        let sz = Math.round(78 * scaleMul);
         let wL = 0, wR = 0;
-        while (sz > 44) {
-          ctx.font = `400 ${sz}px ${SERIF}`; wL = ctx.measureText(left).width;
-          ctx.font = `italic 400 ${sz}px ${SERIF}`; wR = ctx.measureText(right).width;
-          if (wL + wR <= 860) break;
+        while (sz > 38) {
+          ctx.font = `${rfL.st} ${rfL.w} ${sz}px ${rfL.fam}`; wL = ctx.measureText(left).width;
+          ctx.font = `${rfR.st} ${rfR.w} ${sz}px ${rfR.fam}`; wR = ctx.measureText(right).width;
+          if (wL + wR <= 780) break;
           sz -= 2;
         }
         const sx = 540 - (wL + wR) / 2;
         ctx.textAlign = 'left';
-        ctx.font = `400 ${sz}px ${SERIF}`; ctx.fillStyle = '#FAF4E4'; ctx.fillText(left, sx, 858);
-        ctx.font = `italic 400 ${sz}px ${SERIF}`; ctx.fillStyle = '#E2C88E'; ctx.fillText(right, sx + wL, 858);
+        ctx.font = `${rfL.st} ${rfL.w} ${sz}px ${rfL.fam}`; ctx.fillStyle = '#FAF4E4'; ctx.fillText(left, sx, 850);
+        ctx.font = `${rfR.st} ${rfR.w} ${sz}px ${rfR.fam}`; ctx.fillStyle = '#E2C88E'; ctx.fillText(right, sx + wL, 850);
       } else {
-        FA.fitFont(ctx, title, 880, 92, 54, SERIF, 400, 'normal');
-        ctx.fillStyle = '#FAF4E4'; ctx.fillText(title, 540, 854);
+        FA.fitFont(ctx, title, 800, 86, 46, SERIF, 400, 'normal');
+        ctx.fillStyle = '#FAF4E4'; ctx.fillText(title, 540, 848);
       }
       ctx.fillStyle = 'rgba(226,200,142,0.45)'; ctx.fillRect(400, 962, 280, 1.4);
       ctx.fillStyle = '#C8BFA8'; ctx.font = `600 12.5px ${MONO}`;

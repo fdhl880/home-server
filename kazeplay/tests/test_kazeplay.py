@@ -503,9 +503,9 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertEqual(pid, "123456789")
             self.assertEqual(ptok, "PAGE_TOK_LIVE")
 
-        # 4. 7 Corporate & Signature Motion Graphics Presets (including Keynote Ref 2 & Picasso Gallery HD) + prime WIB schedule
+        # 4. 9 Corporate & Signature Motion Graphics Presets (all 5 Full HD showcase films!) + prime WIB schedule
         self.assertTrue(
-            {"keynote_commerce", "kazeplay_kinetic", "picasso_gallery", "apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"}.issubset(
+            {"keynote_commerce", "kazeplay_kinetic", "picasso_gallery", "bhinneka_heritage", "agency_monolith", "apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"}.issubset(
                 set(MOTION_PRESETS.keys())
             )
         )

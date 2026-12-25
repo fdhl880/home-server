@@ -1302,15 +1302,36 @@ function drawMotion(ctx, W, H, t, preset) {
     get lastCue() { return MOTION.lastBeatCue; },
     set lastCue(v) { MOTION.lastBeatCue = v; },
   };
+  const D = motionData();
   if (preset === 'keynote_commerce' && window.KazeMotionEngine) {
-    window.KazeMotionEngine.drawKeynoteCommerce(ctx, W, H, t, motionData(), cueState);
+    window.KazeMotionEngine.drawKeynoteCommerce(ctx, W, H, t, D, cueState);
+    const L1 = t % 16.0;
+    if (L1 >= 2.4 && L1 < 13.6 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
+      window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, false);
+    }
     return;
   }
   if (preset === 'picasso_gallery' && window.KazeMotionEngine) {
-    window.KazeMotionEngine.drawPicassoGalleryReel(ctx, W, H, t, motionData(), cueState);
+    window.KazeMotionEngine.drawPicassoGalleryReel(ctx, W, H, t, D, cueState);
+    const L3 = t % 14.0;
+    if (L3 < 11.8 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
+      window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, !(L3 >= 3.2 && L3 < 6.4));
+    }
+    return;
+  }
+  if (preset === 'bhinneka_heritage' && window.KazeMotionExtra) {
+    window.KazeMotionExtra.drawBhinnekaHeritageFilm(ctx, W, H, t, D, cueState);
+    return;
+  }
+  if (preset === 'agency_monolith' && window.KazeMotionExtra) {
+    window.KazeMotionExtra.drawAgencyMonolithFilm(ctx, W, H, t, D, cueState);
     return;
   }
   drawKazePlayAfterEffectsShowcase(ctx, W, H, t);
+  const L2 = t % 14.0;
+  if (L2 >= 1.5 && L2 < 12.1 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
+    window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, L2 < 4.5);
+  }
 }
 
 function motionLoop(now) {

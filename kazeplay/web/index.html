@@ -568,36 +568,129 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
       <div class="modal-body">
         <div id="stGraphicWrap" class="studio-grid">
           <div class="studio-panel">
-            <div class="field"><label id="lblBadge">Label / Kicker Atas</label><input id="edBadge" class="input" oninput="rerenderStudioCanvas()" /></div>
-            <div class="field"><label id="lblTitle">Judul Utama (Enter untuk baris baru)</label><textarea id="edTitle" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
-            <div class="field"><label id="lblSub">Sub-Judul / Detail</label><textarea id="edSub" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
-            <div class="field"><label id="lblCta">CTA / Harga / Jadwal</label><input id="edCta" class="input" oninput="rerenderStudioCanvas()" /></div>
-            <div class="field"><label id="lblBrand">Nama Brand / IG / Kontak</label><input id="edBrand" class="input" oninput="rerenderStudioCanvas()" /></div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div class="field">
-                <label>Tipografi</label>
-                <select id="edFont" onchange="rerenderStudioCanvas()">
-                  <option value="serif">Instrument Editorial Serif</option>
-                  <option value="bold">Modern Grotesque Bold</option>
-                  <option value="impact">Swiss Display Impact</option>
-                  <option value="clean">Minimalis Clean</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Ukuran Judul</label>
-                <input id="edSize" type="range" min="48" max="96" value="72" oninput="rerenderStudioCanvas()" />
-              </div>
+            <!-- 3 Clean Architectural Tabs (Effortless on Mobile & Desktop!) -->
+            <div class="studio-tabs" role="tablist">
+              <button type="button" class="st-tab active" data-sttab="text" onclick="setStudioTab('text')">01 · Teks</button>
+              <button type="button" class="st-tab" data-sttab="brand" onclick="setStudioTab('brand')">02 · Logo &amp; Lokasi</button>
+              <button type="button" class="st-tab" data-sttab="style" onclick="setStudioTab('style')">03 · Foto &amp; Gaya</button>
             </div>
 
-            <div class="field">
-              <label>Warna Aksen</label>
-              <div class="swatch-row" id="edSwatches"></div>
+            <!-- TAB 01: TEKS & KONTEN -->
+            <div class="st-sec active" id="stTabText">
+              <div class="field"><label id="lblBadge">Label / Kicker Atas</label><input id="edBadge" class="input" oninput="rerenderStudioCanvas()" /></div>
+              <div class="field"><label id="lblTitle">Judul Utama (Enter untuk baris baru)</label><textarea id="edTitle" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
+              <div class="field"><label id="lblSub">Sub-Judul / Daftar Menu / Detail</label><textarea id="edSub" rows="2" oninput="rerenderStudioCanvas()"></textarea></div>
+              <div class="field"><label id="lblCta">CTA / Harga / Promo</label><input id="edCta" class="input" oninput="rerenderStudioCanvas()" /></div>
+              <div class="field"><label>Tanggal / Jam / Periode Acara (Opsional)</label><input id="edDateTime" class="input" placeholder="Contoh: 25 Des 2027 · 09.00 WIB" oninput="rerenderStudioCanvas()" /></div>
             </div>
 
-            <div class="field">
-              <label>Upload Logo / Foto Produk (Opsional)</label>
-              <input id="edLogoFile" type="file" accept="image/*" class="input" onchange="handleStudioLogo(this)" />
+            <!-- TAB 02: LOGO PERUSAHAAN, NAMA BRAND, LOKASI & KONTAK -->
+            <div class="st-sec" id="stTabBrand">
+              <div class="st-upload-card">
+                <label style="margin-bottom:6px;color:#d4b886;">Logo Perusahaan / Instansi (PNG / JPG / WEBP)</label>
+                <div class="st-upload-row">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <img id="edLogoThumb" class="st-mini-thumb" alt="Logo" />
+                    <span id="edLogoStatus" style="font-size:11px;color:#9e9b95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Belum ada logo</span>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-shrink:0;">
+                    <label for="edLogoFile" class="st-mini-btn accent" style="margin:0;color:#faf9f6;">Upload</label>
+                    <button type="button" class="st-mini-btn" onclick="clearStudioLogo()">Hapus</button>
+                  </div>
+                </div>
+                <input id="edLogoFile" type="file" accept="image/*" style="display:none;" onchange="handleStudioLogo(this)" />
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+                  <div>
+                    <label>Posisi Logo</label>
+                    <select id="edLogoPos" class="input" onchange="rerenderStudioCanvas()">
+                      <option value="top-right">Kanan Atas</option>
+                      <option value="top-left">Kiri Atas</option>
+                      <option value="top-center">Tengah Atas</option>
+                      <option value="bottom-right">Kanan Bawah</option>
+                      <option value="bottom-left">Kiri Bawah</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>Bingkai Latar Logo</label>
+                    <select id="edLogoBadge" class="input" onchange="rerenderStudioCanvas()">
+                      <option value="none">Transparan Asli</option>
+                      <option value="light">Badge Putih (Logo Gelap)</option>
+                      <option value="dark">Badge Hitam (Logo Terang)</option>
+                      <option value="gold">Bingkai Emas</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="margin-top:8px;">
+                  <label>Ukuran Logo (<span id="edLogoSizeVal">84</span>px)</label>
+                  <input id="edLogoSize" type="range" min="44" max="168" value="84" style="width:100%;" oninput="document.getElementById('edLogoSizeVal').textContent=this.value; rerenderStudioCanvas();" />
+                </div>
+              </div>
+
+              <div class="field"><label id="lblBrand">Nama Perusahaan / Brand / Instansi</label><input id="edBrand" class="input" placeholder="Contoh: PT Karya Nusantara / Kopi Senja" oninput="rerenderStudioCanvas()" /></div>
+              <div class="field"><label>Alamat / Lokasi Kantor / Toko</label><input id="edLocation" class="input" placeholder="Contoh: Jl. Sudirman No. 88, Medan" oninput="rerenderStudioCanvas()" /></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="field"><label>No. WhatsApp / Telp</label><input id="edPhone" class="input" placeholder="0812-3456-7890" oninput="rerenderStudioCanvas()" /></div>
+                <div class="field"><label>Instagram / Website</label><input id="edSocial" class="input" placeholder="@brandkamu.id" oninput="rerenderStudioCanvas()" /></div>
+              </div>
+
+              <div class="st-profile-bar">
+                <button type="button" class="st-mini-btn accent" onclick="saveStudioBrandProfile()">💾 Simpan Profil Brand</button>
+                <button type="button" class="st-mini-btn" onclick="applyStudioBrandProfile()">⚡ Pakai Profil Tersimpan</button>
+              </div>
+              <div id="edProfileMsg" class="mono" style="font-size:10px;color:#d4b886;margin-top:6px;"></div>
+            </div>
+
+            <!-- TAB 03: FOTO PRODUK, WARNA AKSEN & TIPOGRAFI -->
+            <div class="st-sec" id="stTabStyle">
+              <div class="st-upload-card">
+                <label style="margin-bottom:6px;color:#d4b886;">Ganti Foto Produk / Pembicara / Tempat (Opsional)</label>
+                <div class="st-upload-row">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <img id="edProdThumb" class="st-mini-thumb" alt="Foto Produk" />
+                    <span id="edProdStatus" style="font-size:11px;color:#9e9b95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pakai visual bawaan</span>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-shrink:0;">
+                    <label for="edProdFile" class="st-mini-btn accent" style="margin:0;color:#faf9f6;">Pilih Foto</label>
+                    <button type="button" class="st-mini-btn" onclick="clearStudioProductPhoto()">Reset</button>
+                  </div>
+                </div>
+                <input id="edProdFile" type="file" accept="image/*" style="display:none;" onchange="handleStudioProductPhoto(this)" />
+                <div style="margin-top:8px;">
+                  <label>Mode Foto (untuk desain non-slot)</label>
+                  <select id="edPhotoMode" class="input" onchange="rerenderStudioCanvas()">
+                    <option value="frame">Otomatis di Bingkai / Sisipan Galeri</option>
+                    <option value="backdrop">Latar Atmosfer Halus (18%)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="field">
+                  <label>Gaya Tipografi</label>
+                  <select id="edFont" onchange="rerenderStudioCanvas()">
+                    <option value="serif">Instrument Editorial Serif</option>
+                    <option value="impact">Syne Brutalist Display</option>
+                    <option value="bold">Plus Jakarta Bold</option>
+                    <option value="clean">Minimalis Clean</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Skala Judul (<span id="edSizeVal">100</span>%)</label>
+                  <input id="edSize" type="range" min="48" max="96" value="72" oninput="document.getElementById('edSizeVal').textContent=Math.round((this.value/72)*100); rerenderStudioCanvas();" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Warna Aksen Brand &amp; Custom Picker</label>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div class="swatch-row" id="edSwatches" style="margin:0;"></div>
+                  <input id="edAccentPicker" type="color" value="#D4B886" title="Pilih Warna Bebas" style="width:28px;height:26px;padding:1px;border:1px solid #444;background:#0b0b0d;cursor:pointer;" oninput="pickStudioAccent(this.value)" />
+                </div>
+              </div>
+
+              <div class="st-profile-bar">
+                <button type="button" class="st-mini-btn" onclick="resetStudioToDefault()">↺ Reset Desain ke Bawaan</button>
+              </div>
             </div>
           </div>
 
@@ -613,17 +706,23 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
               <div class="canvas-shield" aria-hidden="true"></div>
             </div>
             <div id="stStatusNote" style="font-size:12px;color:#9e9b95;margin-top:10px;text-align:center;">
-              Semua 37 desain bisa langsung diedit di sini atau di-export ke <strong>Canva Editable (.PPTX)</strong> &amp; <strong>Vector Multi-Layer (.SVG)</strong> — upload ke canva.com untuk edit bebas setiap teks, warna, bentuk &amp; foto tanpa Canva Pro.
+              Edit teks, upload logo perusahaan, isi alamat &amp; kontak, ganti foto produk langsung di sini — lalu export ke <strong>Canva Editable (.PPTX)</strong>, <strong>Vector (.SVG)</strong>, <strong>PNG HD</strong>, atau <strong>PDF A4</strong>.
             </div>
           </div>
         </div>
 
         <div id="stWebWrap" class="studio-grid" style="display:none;">
           <div class="studio-panel">
-            <div class="field"><label>Nama Brand / Kedai / Acara</label><input id="wbName" class="input" value="Kedai Kopi Nusantara" oninput="rerenderWebBuilder()" /></div>
+            <div class="field"><label>Nama Perusahaan / Kedai / Acara</label><input id="wbName" class="input" value="Kedai Kopi Nusantara" oninput="rerenderWebBuilder()" /></div>
             <div class="field"><label>Tagline Utama</label><textarea id="wbTag" rows="2" oninput="rerenderWebBuilder()">Seduhan kopi gula aren &amp; pastry hangat setiap hari — pesan langsung via WhatsApp.</textarea></div>
-            <div class="field"><label>Nomor WhatsApp Order (628...)</label><input id="wbWa" class="input" value="6281234567890" oninput="rerenderWebBuilder()" /></div>
-            <div class="field"><label>Warna Aksen Website</label><input id="wbAccent" type="color" value="#0F766E" style="height:40px;padding:4px;" oninput="rerenderWebBuilder()" /></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label>Alamat / Lokasi</label><input id="wbLocation" class="input" value="Jl. Sudirman No. 88, Medan" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Jam Buka / Info</label><input id="wbHours" class="input" value="Setiap Hari · 08.00–22.00" oninput="rerenderWebBuilder()" /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label>Nomor WhatsApp Order (628...)</label><input id="wbWa" class="input" value="6281234567890" oninput="rerenderWebBuilder()" /></div>
+              <div class="field"><label>Warna Aksen Website</label><input id="wbAccent" type="color" value="#0F766E" style="height:38px;padding:3px;" oninput="rerenderWebBuilder()" /></div>
+            </div>
             <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:6px;">
               <div class="field"><label>Menu / Paket 1</label><input id="wbItem1" class="input" value="Kopi Susu Gula Aren" oninput="rerenderWebBuilder()" /></div>
               <div class="field"><label>Harga 1</label><input id="wbPrice1" class="input" value="Rp 18.000" oninput="rerenderWebBuilder()" /></div>

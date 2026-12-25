@@ -6,10 +6,13 @@ let ACTIVE_CAT = 'ALL';
 let CURRENT_STUDIO_SKU = null;
 let CURRENT_STUDIO_RATIO = 'feed';
 let CURRENT_STUDIO_ACCENT = '#D4AF37';
+let CURRENT_STUDIO_ACCENT_TOUCHED = false;
 let CURRENT_STUDIO_LOGO = '';
+let CURRENT_STUDIO_PRODUCT_PHOTO = '';
 let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
+const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -431,9 +434,12 @@ function openStudioEditor(sku) {
   CURRENT_STUDIO_SKU = sku;
   CURRENT_STUDIO_RATIO = 'feed';
   CURRENT_STUDIO_LOGO = '';
+  CURRENT_STUDIO_PRODUCT_PHOTO = '';
+  CURRENT_STUDIO_ACCENT_TOUCHED = false;
   CURRENT_STUDIO_CUSTOM_ARTWORK = '';
   CURRENT_STUDIO_CUSTOM_LIGHT = null;
   CURRENT_STUDIO_LAYOUT_MODE = 'auto';
+  setStudioTab('text');
   const isWeb = prod.category === 'WEBSITE_TEMPLATE';
   const unlocked = isSkuUnlocked(sku, prod.price_idr);
 
@@ -512,17 +518,41 @@ function openStudioEditor(sku) {
     document.getElementById('edSub').value = def.sub;
     document.getElementById('edCta').value = def.cta;
     document.getElementById('edBrand').value = def.brand;
-    document.getElementById('edFont').value = def.font || 'serif';
-    document.getElementById('edSize').value = arch === 'cv_ats' || arch === 'budget_planner' ? 58 : 72;
-    document.getElementById('edLogoFile').value = '';
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('edDateTime', '');
+    setVal('edLocation', '');
+    setVal('edPhone', '');
+    setVal('edSocial', '');
+    setVal('edLogoPos', 'top-right');
+    setVal('edLogoBadge', 'none');
+    setVal('edLogoSize', 84);
+    const lsv = document.getElementById('edLogoSizeVal'); if (lsv) lsv.textContent = '84';
+    setVal('edPhotoMode', 'frame');
+    setVal('edFont', def.font || 'serif');
+    const initSz = arch === 'cv_ats' || arch === 'budget_planner' ? 68 : 72;
+    setVal('edSize', initSz);
+    const sv = document.getElementById('edSizeVal'); if (sv) sv.textContent = String(Math.round((initSz / 72) * 100));
+    clearStudioLogo(true);
+    clearStudioProductPhoto(true);
     CURRENT_STUDIO_ACCENT = def.accent || prod.accent_color || '#D4AF37';
+    setVal('edAccentPicker', CURRENT_STUDIO_ACCENT);
+    const pm = document.getElementById('edProfileMsg'); if (pm) pm.textContent = localStorage.getItem(BRAND_PROFILE_KEY) ? 'Profil brand tersimpan siap dipakai (klik Pakai Profil).' : '';
     document.getElementById('edSwatches').innerHTML = ACCENT_SWATCHES.map(
-      (c) => `<span class="swatch" style="background:${c};" onclick="CURRENT_STUDIO_ACCENT='${c}'; rerenderStudioCanvas();"></span>`
+      (c) => `<span class="swatch" style="background:${c};" onclick="pickStudioAccent('${c}')"></span>`
     ).join('');
     rerenderStudioCanvas();
   }
 
   document.getElementById('studioModal').classList.add('open');
+}
+
+function setStudioTab(tabKey) {
+  document.querySelectorAll('.studio-tabs .st-tab').forEach((b) => b.classList.toggle('active', b.dataset.sttab === tabKey));
+  const map = { text: 'stTabText', brand: 'stTabBrand', style: 'stTabStyle' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('active', k === tabKey);
+  });
 }
 
 function setStudioRatio(ratio) {
@@ -531,12 +561,113 @@ function setStudioRatio(ratio) {
   rerenderStudioCanvas();
 }
 
+function pickStudioAccent(hex) {
+  CURRENT_STUDIO_ACCENT = hex;
+  CURRENT_STUDIO_ACCENT_TOUCHED = true;
+  const pk = document.getElementById('edAccentPicker');
+  if (pk && /^#[0-9A-Fa-f]{6}$/.test(hex)) pk.value = hex;
+  rerenderStudioCanvas();
+}
+
 function handleStudioLogo(input) {
   const f = input.files && input.files[0];
   if (!f) return;
   const r = new FileReader();
-  r.onload = (e) => { CURRENT_STUDIO_LOGO = e.target.result; rerenderStudioCanvas(); };
+  r.onload = (e) => {
+    CURRENT_STUDIO_LOGO = e.target.result;
+    const th = document.getElementById('edLogoThumb');
+    if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
+    const st = document.getElementById('edLogoStatus');
+    if (st) { st.textContent = f.name; st.style.color = '#d4b886'; }
+    rerenderStudioCanvas();
+  };
   r.readAsDataURL(f);
+}
+
+function clearStudioLogo(silent) {
+  CURRENT_STUDIO_LOGO = '';
+  const f = document.getElementById('edLogoFile'); if (f) f.value = '';
+  const th = document.getElementById('edLogoThumb'); if (th) { th.src = ''; th.style.display = 'none'; }
+  const st = document.getElementById('edLogoStatus'); if (st) { st.textContent = 'Belum ada logo'; st.style.color = '#9e9b95'; }
+  if (!silent) rerenderStudioCanvas();
+}
+
+function handleStudioProductPhoto(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = (e) => {
+    CURRENT_STUDIO_PRODUCT_PHOTO = e.target.result;
+    const th = document.getElementById('edProdThumb');
+    if (th) { th.src = CURRENT_STUDIO_PRODUCT_PHOTO; th.style.display = 'block'; }
+    const st = document.getElementById('edProdStatus');
+    if (st) { st.textContent = f.name; st.style.color = '#d4b886'; }
+    rerenderStudioCanvas();
+  };
+  r.readAsDataURL(f);
+}
+
+function clearStudioProductPhoto(silent) {
+  CURRENT_STUDIO_PRODUCT_PHOTO = '';
+  const f = document.getElementById('edProdFile'); if (f) f.value = '';
+  const th = document.getElementById('edProdThumb'); if (th) { th.src = ''; th.style.display = 'none'; }
+  const st = document.getElementById('edProdStatus'); if (st) { st.textContent = 'Pakai visual bawaan'; st.style.color = '#9e9b95'; }
+  if (!silent) rerenderStudioCanvas();
+}
+
+function saveStudioBrandProfile() {
+  const profile = {
+    brand: (document.getElementById('edBrand')?.value || '').trim(),
+    location: (document.getElementById('edLocation')?.value || '').trim(),
+    phone: (document.getElementById('edPhone')?.value || '').trim(),
+    social: (document.getElementById('edSocial')?.value || '').trim(),
+    logoPos: document.getElementById('edLogoPos')?.value || 'top-right',
+    logoBadge: document.getElementById('edLogoBadge')?.value || 'none',
+    logoSize: Number(document.getElementById('edLogoSize')?.value || 84),
+    accent: CURRENT_STUDIO_ACCENT,
+    logoDataUrl: CURRENT_STUDIO_LOGO && CURRENT_STUDIO_LOGO.length < 350000 ? CURRENT_STUDIO_LOGO : '',
+  };
+  try {
+    localStorage.setItem(BRAND_PROFILE_KEY, JSON.stringify(profile));
+    const m = document.getElementById('edProfileMsg');
+    if (m) m.textContent = '✓ Profil perusahaan & logo tersimpan! Bisa dipakai 1-klik di semua 41+ koleksi.';
+  } catch (_) {
+    const m = document.getElementById('edProfileMsg');
+    if (m) m.textContent = 'Profil tersimpan (logo terlalu besar untuk cache browser).';
+  }
+}
+
+function applyStudioBrandProfile() {
+  try {
+    const raw = localStorage.getItem(BRAND_PROFILE_KEY);
+    if (!raw) {
+      const m = document.getElementById('edProfileMsg');
+      if (m) m.textContent = 'Belum ada profil tersimpan — isi data lalu klik Simpan Profil dulu.';
+      return;
+    }
+    const p = JSON.parse(raw);
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
+    if (p.brand) setVal('edBrand', p.brand);
+    setVal('edLocation', p.location || '');
+    setVal('edPhone', p.phone || '');
+    setVal('edSocial', p.social || '');
+    setVal('edLogoPos', p.logoPos || 'top-right');
+    setVal('edLogoBadge', p.logoBadge || 'none');
+    setVal('edLogoSize', p.logoSize || 84);
+    const lsv = document.getElementById('edLogoSizeVal'); if (lsv) lsv.textContent = String(p.logoSize || 84);
+    if (p.logoDataUrl) {
+      CURRENT_STUDIO_LOGO = p.logoDataUrl;
+      const th = document.getElementById('edLogoThumb'); if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
+      const st = document.getElementById('edLogoStatus'); if (st) { st.textContent = 'Logo profil aktif'; st.style.color = '#d4b886'; }
+    }
+    const m = document.getElementById('edProfileMsg');
+    if (m) m.textContent = '⚡ Profil perusahaan & logo berhasil diterapkan ke desain ini!';
+    rerenderStudioCanvas();
+  } catch (_) {}
+}
+
+function resetStudioToDefault() {
+  if (CURRENT_STUDIO_SKU) openStudioEditor(CURRENT_STUDIO_SKU);
 }
 
 function rerenderStudioCanvas(forceUnlockedOverride) {
@@ -546,7 +677,7 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
   const isUnlocked = typeof forceUnlockedOverride === 'boolean'
     ? forceUnlockedOverride
     : isSkuUnlocked(CURRENT_STUDIO_SKU, prod.price_idr);
-  const chosenArtwork = CURRENT_STUDIO_CUSTOM_ARTWORK || prod.artwork;
+  const chosenArtwork = CURRENT_STUDIO_PRODUCT_PHOTO || CURRENT_STUDIO_CUSTOM_ARTWORK || prod.artwork;
   const chosenLight = CURRENT_STUDIO_CUSTOM_LIGHT !== null ? Boolean(CURRENT_STUDIO_CUSTOM_LIGHT) : Boolean(prod.light);
   return window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
     sku: CURRENT_STUDIO_SKU,
@@ -554,6 +685,9 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     layoutMode: CURRENT_STUDIO_LAYOUT_MODE || 'auto',
     monogram: def.monogram || '',
     artwork: chosenArtwork,
+    productPhotoDataUrl: CURRENT_STUDIO_PRODUCT_PHOTO,
+    hasCustomProductPhoto: Boolean(CURRENT_STUDIO_PRODUCT_PHOTO),
+    photoMode: document.getElementById('edPhotoMode')?.value || 'frame',
     light: chosenLight,
     ratio: CURRENT_STUDIO_RATIO,
     badge: document.getElementById('edBadge').value,
@@ -561,11 +695,19 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     sub: document.getElementById('edSub').value,
     cta: document.getElementById('edCta').value,
     brand: document.getElementById('edBrand').value,
+    location: document.getElementById('edLocation')?.value || '',
+    phone: document.getElementById('edPhone')?.value || '',
+    social: document.getElementById('edSocial')?.value || '',
+    dateTime: document.getElementById('edDateTime')?.value || '',
     font: document.getElementById('edFont').value,
     titleSize: Number(document.getElementById('edSize').value || 72),
     glassOpacity: 0.88,
     accent: CURRENT_STUDIO_ACCENT,
+    accentTouched: CURRENT_STUDIO_ACCENT_TOUCHED,
     logoDataUrl: CURRENT_STUDIO_LOGO,
+    logoPos: document.getElementById('edLogoPos')?.value || 'top-right',
+    logoBadge: document.getElementById('edLogoBadge')?.value || 'none',
+    logoSize: Number(document.getElementById('edLogoSize')?.value || 84),
     unlocked: isUnlocked,
   });
 }
@@ -574,6 +716,8 @@ function getWebBuilderConfig() {
   return {
     siteName: document.getElementById('wbName').value,
     tagline: document.getElementById('wbTag').value,
+    location: document.getElementById('wbLocation')?.value || '',
+    hours: document.getElementById('wbHours')?.value || '',
     whatsapp: document.getElementById('wbWa').value,
     accent: document.getElementById('wbAccent').value,
     item1: document.getElementById('wbItem1').value, price1: document.getElementById('wbPrice1').value,

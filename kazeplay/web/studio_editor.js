@@ -3908,7 +3908,7 @@ window.KazeStudio = (function () {
     const ctx = canvas.getContext('2d');
     const s = Math.min(W, H) / 1080;
 
-    const [bgImg, logoImg] = await Promise.all([loadImg(cfg.artwork), loadImg(cfg.logoDataUrl)]);
+    const [bgImg, logoImg] = await Promise.all([loadImg(cfg.productPhotoDataUrl || cfg.artwork), loadImg(cfg.logoDataUrl)]);
     drawCoverBg(ctx, bgImg, W, H, Boolean(cfg.light));
 
     const def = DEFAULTS[cfg.sku] || {};
@@ -3966,6 +3966,8 @@ window.KazeStudio = (function () {
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const name = esc(wcfg.siteName || 'Kedai Kopi Nusantara');
     const tag = esc(wcfg.tagline || 'Produk berkualitas tinggi — langsung pesan cepat via WhatsApp.');
+    const loc = esc(wcfg.location || '');
+    const hrs = esc(wcfg.hours || '');
     const wa = String(wcfg.whatsapp || '6281234567890').replace(/[^0-9]/g, '') || '6281234567890';
     const acc = esc(wcfg.accent || '#9A7640');
     const items = [
@@ -3997,7 +3999,7 @@ window.KazeStudio = (function () {
 <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:${bg};color:${fg};line-height:1.58}.mono{font-family:'JetBrains Mono',monospace}.nav{position:sticky;top:0;background:${dark ? 'rgba(11,11,13,.92)' : 'rgba(250,249,246,.94)'};backdrop-filter:blur(10px);border-bottom:1px solid ${bdr};padding:16px 24px;display:flex;justify-content:space-between;align-items:center}.wrap{max-width:980px;margin:0 auto;padding:34px 20px 72px}.hero{border:1px solid ${bdr};background:${card};padding:44px 36px;margin-bottom:24px;border-left:4px solid ${acc}}.hero h1{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:clamp(38px,5.5vw,58px);line-height:.98;margin:12px 0 14px}.bento{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid ${bdr};background:${card};margin-bottom:24px}@media(max-width:600px){.bento{grid-template-columns:1fr}}.stat{padding:18px 20px;border-right:1px solid ${bdr}}.stat:last-child{border-right:none}.stat b{display:block;font-family:'Instrument Serif',Georgia,serif;font-size:26px;font-weight:400;color:${fg}}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}.card{background:${card};border:1px solid ${bdr};padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}.tag{display:inline-block;font-family:'JetBrains Mono',monospace;color:${acc};font-size:10px;letter-spacing:.14em;margin-bottom:8px}.price{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:${fg}}.btn{display:inline-block;background:${fg};color:${bg};text-decoration:none;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:12px 18px;text-align:center}${previewGuardCss}</style></head>
 <body>${previewGuardHtml}<div class="nav"><strong class="mono" style="letter-spacing:.14em;font-size:12px;text-transform:uppercase;">${name}</strong><a class="mono" style="color:${acc};font-weight:700;text-decoration:none;font-size:11.5px;letter-spacing:.1em;" href="https://wa.me/${wa}" target="_blank">WHATSAPP ↗</a></div>
 <div class="wrap"><div class="hero"><div class="mono" style="font-size:10.5px;letter-spacing:.18em;color:${acc};">OFFICIAL DIGITAL STOREFRONT</div><h1>${name}</h1><p style="color:${mut};margin-bottom:22px;max-width:580px;font-size:14.5px;">${tag}</p><a class="btn" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya tertarik info & pemesanan!')}" target="_blank">Pesan via WhatsApp ↗</a></div>
-<div class="bento"><div class="stat"><b>4.9 / 5.0</b><small class="mono" style="font-size:10px;color:${mut};letter-spacing:.1em;">CURATED RATING</small></div><div class="stat"><b>Direct WA</b><small class="mono" style="font-size:10px;color:${mut};letter-spacing:.1em;">INSTANT ORDER</small></div><div class="stat"><b>100% Resmi</b><small class="mono" style="font-size:10px;color:${mut};letter-spacing:.1em;">READY DAILY</small></div></div>
+<div class="bento"><div class="stat"><b>${loc || '4.9 / 5.0'}</b><small class="mono" style="font-size:10px;color:${mut};letter-spacing:.1em;">${loc ? 'LOKASI RESMI' : 'CURATED RATING'}</small></div><div class="stat"><b>${hrs || 'Direct WA'}</b><small class="mono" style="font-size:10px;color:${mut};letter-spacing:.1em;">${hrs ? 'JAM OPERASIONAL' : 'INSTANT ORDER'}</small></div><div class="stat"><b>100% Resmi</b><small class="mono" style="font-size:10px;color:${mut};letter-spacing:.1em;">ORDER VIA WHATSAPP</small></div></div>
 <div class="grid">${items.map((it) => `<div class="card"><div><span class="tag">${it.b}</span><h3 style="font-family:'Instrument Serif',Georgia,serif;font-size:26px;font-weight:400;margin-bottom:6px;">${it.n}</h3><p style="font-size:13px;color:${mut};">Kualitas kurasi studio — pesan langsung tanpa antre via WhatsApp.</p></div><div><div class="price" style="margin-bottom:12px;">${it.p}</div><a class="btn" style="display:block;" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + wcfg.siteName + ', saya mau pesan ' + it.n)}" target="_blank">Order Sekarang ↗</a></div></div>`).join('')}</div></div></body></html>`;
   }
 

@@ -999,8 +999,11 @@
         ctx.fillText(v || '24K', 524, iy);
         if (idx < items.length - 1) { ctx.fillStyle = '#302822'; ctx.fillRect(92, iy + 34, 432, 1.2); }
       });
+      const archPill = cfg.hasCustomProductPhoto
+        ? String(cfg.brand || 'SIGNATURE HOUSE MENU').toUpperCase().slice(0, 24)
+        : 'SWAP FOTO PRODUKMU DI SINI';
       ctx.fillStyle = '#FAF9F6'; ctx.font = `700 11.5px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      FA.drawTracked(ctx, 'SWAP FOTO PRODUKMU DI SINI', 594 + 210, 838, 1.6, 'center');
+      FA.drawTracked(ctx, archPill, 594 + 210, 838, 1.6, 'center');
       FA.drawOptionalLogo(ctx, logoImg, 540, 118, 56);
     },
     textLayers: (cfg) => stdTexts(cfg, {

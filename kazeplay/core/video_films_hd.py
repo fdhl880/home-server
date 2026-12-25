@@ -71,6 +71,16 @@ def synth_studio_mastered_wav(
         key_ts = [6.45 * scale, 10.10 * scale]
         whoosh_ts = [3.10 * scale, 6.30 * scale, 9.50 * scale]
         chime_t = 12.10 * scale
+    elif preset == "bhinneka_heritage":
+        pop_ts = [0.18 * scale, 3.30 * scale, 6.50 * scale, 9.50 * scale]
+        key_ts = [9.75 * scale, 10.20 * scale, 10.65 * scale]
+        whoosh_ts = [3.12 * scale, 6.32 * scale, 9.32 * scale]
+        chime_t = 11.85 * scale
+    elif preset == "agency_monolith":
+        pop_ts = [0.20 * scale, 3.10 * scale, 6.35 * scale, 9.55 * scale]
+        key_ts = [3.45 * scale, 3.95 * scale, 4.45 * scale, 4.95 * scale, 7.00 * scale]
+        whoosh_ts = [2.92 * scale, 6.12 * scale, 9.32 * scale]
+        chime_t = 11.85 * scale
     else:
         pop_ts = [0.15 * scale, 0.42 * scale, 0.68 * scale, 0.94 * scale]
         key_ts = [2.25 * scale, 8.15 * scale, 9.15 * scale]
@@ -357,6 +367,7 @@ def render_keynote_commerce_frame(
         cur_pw = max(24, int(pw * max(0.14, abs(math.cos(_ease_in_out_cubic(p / 0.72) * math.pi * 2)))))
         cur_cx = int(_lerp(cx, phone_x + pw // 2, dock))
         dr.rounded_rectangle([(cur_cx - cur_pw // 2, phone_y), (cur_cx + cur_pw // 2, phone_y + ph)], radius=int(48 * S), fill=(24, 24, 28), outline=(140, 140, 148), width=max(2, int(3 * S)))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
         return im
 
     # Scene 3 (4.2–6.6s): "Temukan gayamu." + 6 Floating Art Cards
@@ -371,6 +382,7 @@ def render_keynote_commerce_frame(
             sn = int(sz * S * ap)
             if sn > 16:
                 _draw_mini_art_pil(dr, right_cx + int(ox * S * ap) - sn // 2, head_y + int(oy * S * ap) - sn // 2, sn, sn, idx)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
         return im
 
     # Scene 4 (6.6–8.8s): "Ketik & Edit."
@@ -386,6 +398,7 @@ def render_keynote_commerce_frame(
         sz = int(340 * S * _ease_out_cubic(p / 0.5))
         if sz > 20:
             _draw_mini_art_pil(dr, right_cx - sz // 2, head_y + int(330 * S) - sz // 2, sz, sz, 0)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
         return im
 
     # Scene 5 (8.8–11.4s): "Setiap palet."
@@ -397,6 +410,7 @@ def render_keynote_commerce_frame(
         dr.text((right_cx - int(dr.textlength(lbl, font=f_head) / 2), head_y - int(40 * S)), lbl, fill=INK, font=f_head)
         big = int((450 if is_wide else 360) * S)
         _draw_mini_art_pil(dr, right_cx - big // 2, head_y + int((295 if is_wide else 255) * S) - big // 2, big, big, aidx)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
         return im
 
     # Scene 6 (11.4–13.6s): "Satu klik." + Notification Stack
@@ -421,6 +435,7 @@ def render_keynote_commerce_frame(
                 dr.rounded_rectangle([(right_cx - nw // 2 + int(22 * S), ny + int(24 * S)), (right_cx - nw // 2 + int(84 * S), ny + int(86 * S))], radius=int(14 * S), fill=INK)
                 dr.text((right_cx - nw // 2 + int(104 * S), ny + int(26 * S)), nt, fill=INK, font=f_nt)
                 dr.text((right_cx - nw // 2 + int(104 * S), ny + int(62 * S)), ns, fill=MUT, font=f_ns)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
         return im
 
     # Scene 7 (13.6–16.0s): Bento Collage -> Clean Closer
@@ -493,6 +508,7 @@ def render_picasso_gallery_frame(
         ht = "Seni Mahal. Bukan Template." if is_self else clean_title[:30]
         f_h = load_font(max(32, int((88 if is_wide else 68) * S)), serif=True)
         dr.text((cx - int(dr.textlength(ht, font=f_h) / 2), H - int(190 * S)), ht, fill=(250, 244, 228), font=f_h)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
     if L < 6.4:
@@ -506,6 +522,7 @@ def render_picasso_gallery_frame(
         dr.text((tx, ty), "02 / IKKO TANAKA x PENTAGRAM", fill=(181, 74, 40), font=load_font(max(14, int(22 * S)), bold=True, mono=True))
         dr.text((tx, ty + int(48 * S)), "Setiap garis", fill=(15, 49, 36), font=load_font(max(36, int((104 if is_wide else 76) * S)), serif=True))
         dr.text((tx, ty + int((154 if is_wide else 124) * S)), "punya makna.", fill=(181, 74, 40), font=load_font(max(36, int((104 if is_wide else 76) * S)), serif=True, italic=True))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
         return im
 
     if L < 9.6:
@@ -516,6 +533,7 @@ def render_picasso_gallery_frame(
         f_k = load_font(max(44, int((154 if is_wide else 112) * S)), bold=True, display=True)
         dr.text((int(80 * S), cy - int(96 * S)), "KINETIC", fill=(11, 11, 13), font=f_k)
         dr.text((int(80 * S), cy + int(95 * S)), "DESIGN.", fill=(244, 240, 230), font=f_k)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
     if L < 11.8:
@@ -526,14 +544,318 @@ def render_picasso_gallery_frame(
         tx, ty = int(80 * S), int(H * (0.34 if is_wide else 0.66))
         dr.text((tx, ty), "100% Editable", fill=(250, 249, 246), font=load_font(max(36, int((88 if is_wide else 64) * S)), serif=True))
         dr.text((tx, ty + int(98 * S)), "di Browser & Canva.", fill=(212, 184, 134), font=load_font(max(36, int((88 if is_wide else 64) * S)), serif=True, italic=True))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
     im = Image.new("RGB", (W, H), (250, 249, 246))
     dr = ImageDraw.Draw(im)
-    f_b = load_font(max(20, int(38 * S)), bold=True, mono=True)
-    f_u = load_font(max(14, int(24 * S)), bold=True, mono=True)
-    sb = " ".join(list(clean_brand.upper()))
-    su = clean_cta.lower()
-    dr.text((cx - int(dr.textlength(sb, font=f_b) / 2), cy + int(24 * S)), sb, fill=(14, 14, 16), font=f_b)
-    dr.text((cx - int(dr.textlength(su, font=f_u) / 2), cy + int(86 * S)), su, fill=(154, 118, 64), font=f_u)
+    _draw_original_closer_pil(im, dr, W, H, (L - 11.8) / 2.2, clean_brand, clean_cta, dark=False)
+    return im
+
+
+def _draw_kaze_emblem_pil(dr, x0: int, y0: int, sz: int, dark_bg: bool = False):
+    """Canonical 100% original KazePlay [K] monogram inside rounded obsidian-brass frame."""
+    r = sz // 2
+    box_fill = (22, 22, 26) if dark_bg else (14, 14, 16)
+    ink_fill = (250, 249, 246)
+    dr.rounded_rectangle([(x0 - r, y0 - r), (x0 + r, y0 + r)], radius=max(5, int(sz * 0.24)), fill=box_fill, outline=(212, 184, 134), width=max(2, int(sz * 0.036)))
+    u = sz * 0.56
+    px = lambda nx: int(x0 - u / 2 + u * (nx - 22.5) / 55.0)
+    py = lambda ny: int(y0 - u / 2 + u * (ny - 22.0) / 56.0)
+    dr.polygon([(px(22.5), py(22)), (px(35), py(22)), (px(35), py(78)), (px(22.5), py(78))], fill=ink_fill)
+    dr.polygon([(px(62), py(22)), (px(77.5), py(22)), (px(56.8), py(50)), (px(77.5), py(78)), (px(62), py(78)), (px(41.3), py(50))], fill=ink_fill)
+    dr.polygon([(px(66.8), py(41.2)), (px(77.5), py(50)), (px(66.8), py(58.8))], fill=ink_fill)
+
+
+def _draw_corner_brand_pil(dr, W: int, H: int, clean_brand: str, clean_cta: str, dark: bool = True):
+    """Persistent subtle luxury corner brand stamp ([K] KAZEPLAY · STUDIO + URL)."""
+    from core.editorial_renderer import load_font
+    S = min(W, H) / 1080.0
+    pad = int(42 * S)
+    _draw_kaze_emblem_pil(dr, pad + int(18 * S), pad + int(18 * S), int(36 * S), dark_bg=dark)
+    f_b = load_font(max(13, int(16 * S)), bold=True, mono=True)
+    word = ("KAZEPLAY" if clean_brand.upper() == "KAZEPLAY" else clean_brand.upper()[:12]) + " · STUDIO"
+    dr.text((pad + int(48 * S), pad + int(9 * S)), word, fill=(250, 249, 246) if dark else (14, 14, 16), font=f_b)
+    url = clean_cta.upper()[:28]
+    uw = int(dr.textlength(url, font=f_b))
+    dr.text((W - pad - uw, pad + int(9 * S)), url, fill=(212, 184, 134) if dark else (154, 118, 64), font=f_b)
+
+
+def _draw_original_closer_pil(im, dr, W: int, H: int, p: float, clean_brand: str, clean_cta: str, dark: bool = False):
+    """100% Original [K] KAZEPLAY + Horizontal Brass Hairline + Diamond Pin Closer (Zero Amazon smile!)."""
+    from core.editorial_renderer import load_font
+    cx, cy = W // 2, H // 2
+    is_wide = W >= H
+    S = min(W, H) / 1080.0
+    BG = (9, 9, 11) if dark else (250, 249, 246)
+    INK = (250, 249, 246) if dark else (14, 14, 16)
+    ACC = (212, 184, 134) if dark else (154, 118, 64)
+    dr.rectangle([(0, 0), (W, H)], fill=BG)
+    word = "KAZEPLAY" if clean_brand.upper() == "KAZEPLAY" else clean_brand.upper()[:12]
+    fsz = int((144 if is_wide else 100) * S)
+    mark_sz = int(fsz * 0.90)
+    f_w = load_font(max(24, int(fsz * 0.72)), bold=True)
+    tw = int(dr.textlength(word, font=f_w))
+    gap = int(fsz * 0.24)
+    total_w = mark_sz + gap + tw
+    sx = cx - total_w // 2
+    y0 = cy - int(48 * S)
+    _draw_kaze_emblem_pil(dr, sx + mark_sz // 2, y0, mark_sz, dark_bg=dark)
+    dr.text((sx + mark_sz + gap, int(y0 - f_w.size * 0.56)), word, fill=INK, font=f_w)
+    rule_p = _ease_out_expo((p - 0.12) / 0.45)
+    if rule_p > 0.03:
+        rx1 = sx + int(total_w * _clamp01(rule_p))
+        ry = y0 + int(mark_sz * 0.68)
+        dr.line([(sx, ry), (rx1, ry)], fill=ACC, width=max(3, int(fsz * 0.032)))
+        ds = max(6, int(fsz * 0.072))
+        dr.polygon([(rx1 + ds, ry), (rx1, ry - ds), (rx1 - ds, ry), (rx1, ry + ds)], fill=ACC)
+    f_sub = load_font(max(18, int((40 if is_wide else 28) * S)), serif=True)
+    f_url = load_font(max(14, int(23 * S)), bold=True, mono=True)
+    st = "Satu Studio. 41+ Karya Seni Dunia & 21 Event Indonesia."
+    ut = clean_cta.lower()
+    dr.text((cx - int(dr.textlength(st, font=f_sub) / 2), cy + int(112 * S)), st, fill=INK, font=f_sub)
+    dr.text((cx - int(dr.textlength(ut, font=f_url) / 2), cy + int(182 * S)), ut, fill=ACC, font=f_url)
+
+
+def render_bhinneka_heritage_frame(
+    fi: int,
+    total_frames: int,
+    W: int,
+    H: int,
+    *,
+    clean_brand: str,
+    clean_title: str,
+    clean_cta: str,
+):
+    """Render 1 frame of Film 04: Nusantara 21-Event Multicultural Heritage Cinema (14s Full HD)."""
+    from PIL import Image, ImageDraw
+    from core.editorial_renderer import load_font
+
+    L = (fi / float(max(1, total_frames))) * 14.0
+    cx, cy = W // 2, H // 2
+    is_wide = W >= H
+    S = min(W, H) / 1080.0
+
+    if L < 3.2:
+        p = L / 3.2
+        im = Image.new("RGB", (W, H), (28, 8, 20))
+        dr = ImageDraw.Draw(im)
+        grow = _ease_out_expo(p / 0.5)
+        mx, my = (int(W * 0.69) if is_wide else cx), (cy if is_wide else int(H * 0.36))
+        for i in range(16):
+            a = (i * math.pi * 2) / 16.0 + p * 0.42
+            col = (242, 183, 56) if i % 2 == 0 else (232, 74, 127)
+            r_in = 105 * S * grow
+            r_out = 305 * S * grow
+            r_mid = 215 * S * grow
+            pts = [
+                (mx + int(math.cos(a) * r_in), my + int(math.sin(a) * r_in)),
+                (mx + int(math.cos(a + 0.14) * r_mid), my + int(math.sin(a + 0.14) * r_mid)),
+                (mx + int(math.cos(a) * r_out), my + int(math.sin(a) * r_out)),
+                (mx + int(math.cos(a - 0.14) * r_mid), my + int(math.sin(a - 0.14) * r_mid)),
+            ]
+            dr.polygon(pts, outline=col, width=max(2, int((3 if i % 2 == 0 else 2) * S)))
+        dr.pieslice([(mx - int(84 * S * grow), my - int(58 * S * grow)), (mx + int(84 * S * grow), my + int(110 * S * grow))], 0, 180, fill=(242, 183, 56))
+        dr.polygon([(mx, my - int(92 * S * grow)), (mx + int(34 * S * grow), my + int(12 * S * grow)), (mx, my + int(22 * S * grow)), (mx - int(34 * S * grow), my + int(12 * S * grow))], fill=(250, 244, 228))
+        tx, ty = int(86 * S), int(H * (0.31 if is_wide else 0.66))
+        dr.text((tx, ty), "01 / FESTIVAL OF LIGHTS · DEEPAVALI", fill=(242, 183, 56), font=load_font(max(14, int(20 * S)), bold=True, mono=True))
+        dr.text((tx, ty + int(44 * S)), "Setiap budaya,", fill=(250, 244, 228), font=load_font(max(36, int((98 if is_wide else 68) * S)), serif=True))
+        dr.text((tx, ty + int(146 * S)), "dirayakan berkelas.", fill=(242, 183, 56), font=load_font(max(36, int((98 if is_wide else 68) * S)), serif=True, italic=True))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
+        return im
+
+    if L < 6.4:
+        p = (L - 3.2) / 3.2
+        im = Image.new("RGB", (W, H), (244, 239, 228))
+        dr = ImageDraw.Draw(im)
+        slide = _ease_out_expo(p / 0.45)
+        sq = int(54 * S)
+        y_off = int((1.0 - slide) * H)
+        for r in range(20):
+            for c in range(3):
+                dr.rectangle([(int(72 * S) + c * sq, y_off + r * sq), (int(72 * S) + (c + 1) * sq, y_off + (r + 1) * sq)], fill=(17, 18, 20) if (r + c) % 2 == 0 else (250, 248, 243))
+        sx, sy = (int(W * 0.74) if is_wide else cx), (cy if is_wide else int(H * 0.36))
+        for i in range(8):
+            a = (i * math.pi * 2) / 8.0 + p * 0.50
+            col = (17, 18, 20) if i % 2 == 0 else (201, 164, 92)
+            dr.polygon([(sx + int(math.cos(a) * 270 * S * slide), sy + int(math.sin(a) * 270 * S * slide)), (sx + int(math.cos(a + 0.28) * 112 * S), sy + int(math.sin(a + 0.28) * 112 * S)), (sx + int(math.cos(a - 0.28) * 112 * S), sy + int(math.sin(a - 0.28) * 112 * S))], fill=col)
+        dr.ellipse([(sx - int(116 * S), sy - int(116 * S)), (sx + int(116 * S), sy + int(116 * S))], fill=(17, 18, 20))
+        dr.ellipse([(sx - int(72 * S), sy - int(72 * S)), (sx + int(72 * S), sy + int(72 * S))], fill=(201, 164, 92))
+        dr.ellipse([(sx - int(30 * S), sy - int(30 * S)), (sx + int(30 * S), sy + int(30 * S))], fill=(244, 239, 228))
+        tx, ty = int(286 * S), int(H * (0.31 if is_wide else 0.66))
+        dr.text((tx, ty), "02 / NYEPI · GALUNGAN · WAISAK · NATAL", fill=(154, 118, 64), font=load_font(max(14, int(20 * S)), bold=True, mono=True))
+        dr.text((tx, ty + int(44 * S)), "Geometri Nusantara,", fill=(17, 18, 20), font=load_font(max(36, int((92 if is_wide else 64) * S)), serif=True))
+        dr.text((tx, ty + int(140 * S)), "standar museum.", fill=(154, 118, 64), font=load_font(max(36, int((92 if is_wide else 64) * S)), serif=True, italic=True))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
+        return im
+
+    if L < 9.4:
+        p = (L - 6.4) / 3.0
+        im = Image.new("RGB", (W, H), (12, 20, 34))
+        dr = ImageDraw.Draw(im)
+        rise = _ease_out_expo(p / 0.45)
+        for idx, (fx, fy) in enumerate([(0.16, 0.28), (0.24, 0.48), (0.78, 0.30), (0.86, 0.54), (0.34, 0.22), (0.68, 0.22)]):
+            ly = int(H * fy - p * (55 + idx * 14) * S)
+            dr.rounded_rectangle([(int(W * fx - 14 * S), ly), (int(W * fx + 14 * S), ly + int(38 * S))], radius=int(10 * S), fill=(229, 198, 117))
+        mr = int(210 * S * rise)
+        dr.ellipse([(cx - mr, cy - int(60 * S) - mr), (cx + mr, cy - int(60 * S) + mr)], fill=(229, 198, 117))
+        dr.pieslice([(cx - int(145 * S), cy - int(185 * S)), (cx + int(145 * S), cy + int(220 * S))], 180, 360, fill=(12, 20, 34))
+        dr.rectangle([(cx - int(12 * S), cy - int(258 * S)), (cx + int(12 * S), cy - int(175 * S))], fill=(12, 20, 34))
+        f_m = load_font(max(13, int(19 * S)), bold=True, mono=True)
+        mt = "RAMADHAN · LEBARAN · NATAL · PASKAH · IMLEK · WAISAK · DEEPAVALI · NYEPI"
+        dr.text((cx - int(dr.textlength(mt, font=f_m) / 2), H - int(234 * S)), mt, fill=(229, 198, 117), font=f_m)
+        ht = "21 Hari Besar Indonesia — Siap Pakai."
+        f_h = load_font(max(32, int((80 if is_wide else 56) * S)), serif=True)
+        dr.text((cx - int(dr.textlength(ht, font=f_h) / 2), H - int(174 * S)), ht, fill=(250, 244, 228), font=f_h)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
+        return im
+
+    if L < 11.8:
+        p = (L - 9.4) / 2.4
+        im = Image.new("RGB", (W, H), (14, 14, 16))
+        dr = ImageDraw.Draw(im)
+        cards = [
+            ("21", "EVENT MULTIKULTURAL", "Islam · Kristen · Hindu · Buddha · Imlek"),
+            ("41+", "KARYA SENI VECTOR", "100% Editable di Browser & Canva PPTX/SVG"),
+            ("49K", "PRO PASS 30 HARI", "Buka semua koleksi, 4 Web & 9 Pro Tools"),
+        ]
+        cw = (W - int(180 * S)) // 3
+        for idx, (num, k, sub) in enumerate(cards):
+            sp = _clamp01(_ease_out_back((p - idx * 0.12) / 0.36, 1.25))
+            bx = int(64 * S) + idx * (cw + int(26 * S))
+            by = cy - int(175 * S) + int((1 - sp) * 44 * S)
+            dr.rectangle([(bx, by), (bx + cw, by + int(350 * S))], fill=(154, 118, 64) if idx == 2 else (22, 22, 26), outline=(212, 184, 134) if idx == 2 else (44, 44, 52), width=2)
+            dr.text((bx + int(32 * S), by + int(34 * S)), num, fill=(250, 249, 246) if idx == 2 else (212, 184, 134), font=load_font(max(36, int(92 * S)), bold=True, display=True))
+            dr.text((bx + int(32 * S), by + int(166 * S)), k, fill=(250, 249, 246), font=load_font(max(14, int(19 * S)), bold=True, mono=True))
+            dr.text((bx + int(32 * S), by + int(210 * S)), sub, fill=(250, 244, 228) if idx == 2 else (161, 161, 170), font=load_font(max(14, int(19 * S)), bold=False))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
+        return im
+
+    im = Image.new("RGB", (W, H), (250, 249, 246))
+    dr = ImageDraw.Draw(im)
+    _draw_original_closer_pil(im, dr, W, H, (L - 11.8) / 2.2, clean_brand, clean_cta, dark=False)
+    return im
+
+
+def render_agency_monolith_frame(
+    fi: int,
+    total_frames: int,
+    W: int,
+    H: int,
+    *,
+    clean_brand: str,
+    clean_title: str,
+    clean_cta: str,
+):
+    """Render 1 frame of Film 05: Corporate Luxury & Live Studio Architecture Film (14s Full HD)."""
+    from PIL import Image, ImageDraw
+    from core.editorial_renderer import load_font
+
+    L = (fi / float(max(1, total_frames))) * 14.0
+    cx, cy = W // 2, H // 2
+    is_wide = W >= H
+    S = min(W, H) / 1080.0
+
+    # Act 1 (0.0-3.0s): Golden Ratio Fibonacci Architecture
+    if L < 3.0:
+        p = L / 3.0
+        draw_p = _ease_out_expo(p / 0.65)
+        im = Image.new("RGB", (W, H), (9, 9, 11))
+        dr = ImageDraw.Draw(im)
+        gw = int((760 if is_wide else 660) * S)
+        gh = int(gw / 1.618)
+        gx, gy = (int(W * 0.48) if is_wide else cx - gw // 2), (cy - gh // 2 if is_wide else int(H * 0.18))
+        dr.rectangle([(gx, gy), (gx + max(8, int(gw * draw_p)), gy + gh)], outline=(145, 126, 92), width=2)
+        dr.rectangle([(gx, gy), (gx + max(8, int(gh * draw_p)), gy + gh)], outline=(145, 126, 92), width=2)
+        dr.arc([(gx, gy), (gx + gh * 2, gy + gh * 2)], 180, 180 + int(90 * draw_p), fill=(212, 184, 134), width=max(3, int(4 * S)))
+        dr.ellipse([(gx + gh - int(8 * S), gy + gh - int(8 * S)), (gx + gh + int(8 * S), gy + gh + int(8 * S))], fill=(249, 87, 42))
+        tx, ty = int(84 * S), int(H * (0.31 if is_wide else 0.62))
+        dr.text((tx, ty), "GOLDEN RATIO ARCHITECTURE · φ 1.618", fill=(212, 184, 134), font=load_font(max(14, int(20 * S)), bold=True, mono=True))
+        dr.text((tx, ty + int(48 * S)), "Dirancang layaknya", fill=(250, 249, 246), font=load_font(max(36, int((92 if is_wide else 64) * S)), serif=True))
+        dr.text((tx, ty + int(146 * S)), "agensi Rp 50 juta.", fill=(212, 184, 134), font=load_font(max(36, int((92 if is_wide else 64) * S)), serif=True, italic=True))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
+        return im
+
+    # Act 2 (3.0-6.2s): Live Browser Studio Editor Mockup (Logo + Nama Perusahaan + Lokasi + WA!)
+    if L < 6.2:
+        p = (L - 3.0) / 3.2
+        im = Image.new("RGB", (W, H), (11, 11, 14))
+        dr = ImageDraw.Draw(im)
+        win_w, win_h = int(1420 * S), int(720 * S)
+        wx, wy = cx - win_w // 2, cy - win_h // 2 + int(28 * S)
+        sb_w = int(450 * S)
+        dr.rounded_rectangle([(wx, wy), (wx + win_w, wy + win_h)], radius=int(16 * S), fill=(20, 20, 24), outline=(46, 46, 56), width=2)
+        dr.rectangle([(wx + 2, wy + int(52 * S)), (wx + sb_w, wy + win_h - 2)], fill=(15, 15, 19))
+        dr.text((wx + int(32 * S), wy + int(17 * S)), "KAZEPLAY BROWSER STUDIO · LIVE EDITOR", fill=(212, 184, 134), font=load_font(max(13, int(16 * S)), bold=True, mono=True))
+        fields = [
+            ("LOGO PERUSAHAAN", "✓ logo-perusahaan.png (Kanan Atas)"),
+            ("NAMA PERUSAHAAN", "PT Nusantara Karya Kreatif" if clean_brand.upper() == "KAZEPLAY" else clean_brand),
+            ("ALAMAT / LOKASI", "Jl. Sudirman No. 88, Medan"),
+            ("WHATSAPP / IG", "0812-3456-7890 · @brandkamu.id"),
+        ]
+        f_lbl = load_font(max(12, int(14 * S)), bold=True, mono=True)
+        f_val = load_font(max(15, int(19 * S)), bold=True)
+        for idx, (lbl, val) in enumerate(fields):
+            fy = wy + int(84 * S) + idx * int(124 * S)
+            active = int(p * 4) == idx
+            dr.text((wx + int(32 * S), fy), lbl, fill=(156, 156, 166), font=f_lbl)
+            dr.rounded_rectangle([(wx + int(32 * S), fy + int(26 * S)), (wx + sb_w - int(32 * S), fy + int(88 * S))], radius=int(8 * S), fill=(9, 9, 11), outline=(212, 184, 134) if active else (44, 44, 52), width=2)
+            dr.text((wx + int(48 * S), fy + int(45 * S)), val, fill=(250, 249, 246), font=f_val)
+        art_sz = int(550 * S)
+        ax = wx + sb_w + (win_w - sb_w - art_sz) // 2
+        ay = wy + int(86 * S)
+        _draw_mini_art_pil(dr, ax, ay, art_sz, art_sz - int(48 * S), 0)
+        if p > 0.30:
+            dr.rectangle([(ax, ay + art_sz - int(48 * S)), (ax + art_sz, ay + art_sz)], fill=(14, 14, 16))
+            dr.rectangle([(ax, ay + art_sz - int(48 * S)), (ax + art_sz, ay + art_sz - int(45 * S))], fill=(212, 184, 134))
+            f_bar = load_font(max(11, int(12 * S)), bold=True, mono=True)
+            bt = "JL. SUDIRMAN NO. 88, MEDAN  ·  WA 0812-3456-7890"
+            dr.text((ax + art_sz // 2 - int(dr.textlength(bt, font=f_bar) / 2), ay + art_sz - int(30 * S)), bt, fill=(250, 249, 246), font=f_bar)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
+        return im
+
+    # Act 3 (6.2-9.4s): Exploded 3-Layer Format Stack (.PPTX / .SVG / .PDF)
+    if L < 9.4:
+        p = (L - 6.2) / 3.2
+        im = Image.new("RGB", (W, H), (9, 9, 11))
+        dr = ImageDraw.Draw(im)
+        layers = [
+            ("03 / PRINT READY A4 (.PDF)", (20, 20, 24), (82, 82, 91), 155),
+            ("02 / MULTI-LAYER VECTOR (.SVG)", (29, 28, 25), (154, 118, 64), 0),
+            ("01 / CANVA EDITABLE (.PPTX)", (212, 184, 134), (250, 249, 246), -155),
+        ]
+        sz = int(245 * S)
+        sx, sy = int(W * 0.65), cy + int(20 * S)
+        f_ly = load_font(max(16, int(20 * S)), bold=True, mono=True)
+        for idx, (lbl, col, st, dz) in enumerate(layers):
+            sp = _clamp01(_ease_out_back((p - idx * 0.14) / 0.42, 1.25))
+            yy = sy + int(dz * S * sp)
+            pts = [(sx, yy - int(sz * 0.48)), (sx + sz, yy), (sx, yy + int(sz * 0.48)), (sx - sz, yy)]
+            dr.polygon(pts, fill=col, outline=st)
+            dr.text((int(84 * S), int(H * 0.32 + (2 - idx) * 124 * S)), lbl, fill=(212, 184, 134) if idx == 2 else (250, 249, 246), font=f_ly)
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
+        return im
+
+    # Act 4 (9.4-11.8s): High-Contrast Swiss Pricing Clarity Flash
+    if L < 11.8:
+        im = Image.new("RGB", (W, H), (250, 249, 246))
+        dr = ImageDraw.Draw(im)
+        cw, ch = int(720 * S), int(530 * S)
+        x1, x2, y0 = cx - cw - int(24 * S), cx + int(24 * S), cy - ch // 2 + int(20 * S)
+        dr.rectangle([(x1, y0), (x1 + cw, y0 + ch)], fill=(14, 14, 16))
+        dr.text((x1 + int(44 * S), y0 + int(48 * S)), "01 / KAZEPLAY PRO PASS · 30 HARI", fill=(212, 184, 134), font=load_font(max(14, int(18 * S)), bold=True, mono=True))
+        dr.text((x1 + int(44 * S), y0 + int(108 * S)), "Rp 49.000", fill=(250, 249, 246), font=load_font(max(44, int(108 * S)), serif=True))
+        dr.text((x1 + int(44 * S), y0 + int(260 * S)), "Semua 41+ Karya Seni · 4 Web Live · 9 Pro Tools", fill=(200, 196, 186), font=load_font(max(16, int(23 * S)), bold=False))
+        dr.text((x1 + int(44 * S), y0 + int(308 * S)), "Tanpa auto-debit · 50% lebih hemat dari Canva Pro", fill=(212, 184, 134), font=load_font(max(16, int(23 * S)), bold=False))
+        dr.rectangle([(x2, y0), (x2 + cw, y0 + ch)], fill=(255, 255, 255), outline=(14, 14, 16), width=3)
+        dr.text((x2 + int(44 * S), y0 + int(48 * S)), "02 / AGENCY WHITE-LABEL B2B", fill=(154, 118, 64), font=load_font(max(14, int(18 * S)), bold=True, mono=True))
+        dr.text((x2 + int(44 * S), y0 + int(108 * S)), "Rp 149.000", fill=(14, 14, 16), font=load_font(max(44, int(108 * S)), serif=True))
+        dr.text((x2 + int(44 * S), y0 + int(260 * S)), "0% Watermark & 0% Branding KazePlay di file klien", fill=(74, 72, 67), font=load_font(max(16, int(23 * S)), bold=False))
+        dr.text((x2 + int(44 * S), y0 + int(308 * S)), "Khusus agensi kreatif, percetakan & freelancer", fill=(154, 118, 64), font=load_font(max(16, int(23 * S)), bold=False))
+        _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=False)
+        return im
+
+    im = Image.new("RGB", (W, H), (9, 9, 11))
+    dr = ImageDraw.Draw(im)
+    _draw_original_closer_pil(im, dr, W, H, (L - 11.8) / 2.2, clean_brand, clean_cta, dark=True)
     return im

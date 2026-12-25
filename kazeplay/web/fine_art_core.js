@@ -40,14 +40,35 @@
     return maxLines ? out.slice(0, maxLines) : out;
   }
 
+  let ACTIVE_CFG = null;
+  let LOGO_DRAWN_THIS_PASS = false;
+
+  function isHexDark(hex) {
+    const h = String(hex || '#0E0E10').replace('#', '').trim();
+    if (h.length !== 6) return true;
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 138;
+  }
+
+  function resolveUserFont(defaultFam, defaultWeight, defaultStyle) {
+    const f = ACTIVE_CFG && ACTIVE_CFG.font;
+    if (!f || f === 'serif') return { fam: defaultFam, w: defaultWeight || 400, st: defaultStyle || 'normal' };
+    if (f === 'impact') return { fam: '"Syne", "Plus Jakarta Sans", sans-serif', w: 800, st: 'normal' };
+    if (f === 'bold') return { fam: '"Plus Jakarta Sans", sans-serif', w: 800, st: 'normal' };
+    if (f === 'clean') return { fam: '"Plus Jakarta Sans", sans-serif', w: 500, st: 'normal' };
+    return { fam: defaultFam, w: defaultWeight || 400, st: defaultStyle || 'normal' };
+  }
+
   function fitFont(ctx, text, maxW, startPx, minPx, family, weight, style) {
-    let sz = startPx;
+    const scaleMul = ACTIVE_CFG && ACTIVE_CFG.titleSize ? Math.max(0.66, Math.min(1.32, Number(ACTIVE_CFG.titleSize) / 72)) : 1;
+    const rf = resolveUserFont(family, weight, style);
+    let sz = Math.round(startPx * scaleMul);
     while (sz > minPx) {
-      ctx.font = `${style || 'normal'} ${weight || 400} ${Math.round(sz)}px ${family}`;
+      ctx.font = `${rf.st} ${rf.w} ${Math.round(sz)}px ${rf.fam}`;
       if (ctx.measureText(text).width <= maxW) break;
       sz -= 2;
     }
-    ctx.font = `${style || 'normal'} ${weight || 400} ${Math.round(sz)}px ${family}`;
+    ctx.font = `${rf.st} ${rf.w} ${Math.round(sz)}px ${rf.fam}`;
     return sz;
   }
 
@@ -279,25 +300,158 @@
     return out.length ? out : (fallbackList || []);
   }
 
-  // Clean Logo corner badge (optional buyer brand upload)
-  function drawOptionalLogo(ctx, logoImg, x, y, maxSz) {
+  // Smart Position-Aware Company Logo Renderer (obeys user's Position, Size Slider & Contrast Badge!)
+  function drawOptionalLogo(ctx, logoImg, fallbackX, fallbackY, fallbackSz) {
     if (!logoImg || !logoImg.naturalWidth || !logoImg.naturalHeight) return;
+    if (LOGO_DRAWN_THIS_PASS) return;
+    LOGO_DRAWN_THIS_PASS = true;
+
+    const cfg = ACTIVE_CFG || {};
+    const pos = String(cfg.logoPos || 'top-right');
+    const isBottom = pos.startsWith('bottom');
+    const maxSz = Math.max(40, Math.min(isBottom ? 64 : 180, Number(cfg.logoSize || fallbackSz || 84)));
+    const badge = String(cfg.logoBadge || 'none');
+
     const r = logoImg.naturalWidth / logoImg.naturalHeight;
     const lw = r >= 1 ? maxSz : maxSz * r;
     const lh = r >= 1 ? maxSz / r : maxSz;
+    const pad = badge !== 'none' ? (isBottom ? 10 : 14) : 0;
+    const boxW = lw + pad * 2;
+    const boxH = lh + pad * 2;
+
+    let bx = fallbackX - boxW;
+    let by = fallbackY;
+    if (pos === 'top-right') { bx = 1016 - boxW; by = 102; }
+    else if (pos === 'top-left') { bx = 64; by = 102; }
+    else if (pos === 'top-center') { bx = (1080 - boxW) / 2; by = 96; }
+    else if (pos === 'bottom-right') { bx = 1016 - boxW; by = 994 - boxH; }
+    else if (pos === 'bottom-left') { bx = 64; by = 994 - boxH; }
+
     ctx.save();
-    ctx.drawImage(logoImg, x - lw, y, lw, lh);
+    if (badge === 'light' || badge === 'dark' || badge === 'gold') {
+      ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+      ctx.fillStyle = badge === 'light' ? 'rgba(250,249,246,0.96)' : (badge === 'dark' ? 'rgba(14,14,16,0.92)' : 'rgba(14,14,16,0.88)');
+      ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 12); ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = badge === 'gold' ? '#D4B886' : (badge === 'light' ? 'rgba(14,14,16,0.16)' : 'rgba(212,184,134,0.52)');
+      ctx.lineWidth = badge === 'gold' ? 2.4 : 1.5;
+      ctx.stroke();
+    }
+    ctx.drawImage(logoImg, bx + pad, by + pad, lw, lh);
+    ctx.restore();
+  }
+
+  // Build clean Corporate Info items from Brand (if custom), Date/Time, Location, Phone & Social
+  function buildCorporateInfoLine(cfg) {
+    const parts = [];
+    const loc = String((cfg && cfg.location) || '').trim();
+    const ph = String((cfg && cfg.phone) || '').trim();
+    const soc = String((cfg && cfg.social) || '').trim();
+    const dt = String((cfg && cfg.dateTime) || '').trim();
+    if (!loc && !ph && !soc && !dt) return '';
+    const br = String((cfg && cfg.brand) || '').trim();
+    if (br && br.toUpperCase() !== 'KAZEPLAY' && !br.toUpperCase().startsWith('KAZEPLAY')) {
+      parts.push(br);
+    }
+    if (dt) parts.push(`◈ ${dt}`);
+    if (loc) parts.push(`⌖ ${loc}`);
+    if (ph) parts.push(`☎ ${ph}`);
+    if (soc) parts.push(`◎ ${soc}`);
+    return parts.join('   ·   ');
+  }
+
+  // Architectural Corporate Footer Bar (Zero overlap — frames artwork cleanly above y=1012!)
+  function drawCorporateFooterBand(ctx, cfg, spec) {
+    const infoLine = buildCorporateInfoLine(cfg);
+    if (!infoLine) return;
+    const darkBg = isHexDark(spec.bgBase);
+    const accent = (cfg.accentTouched && cfg.accent) ? cfg.accent : (darkBg ? '#D4B886' : '#9A7640');
+    ctx.save();
+    ctx.fillStyle = darkBg ? '#070709' : '#0E0E10';
+    ctx.fillRect(0, 1012, 1080, 68);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 1012, 1080, 3);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let sz = 16.5;
+    while (sz > 10.5) {
+      ctx.font = `700 ${sz}px "JetBrains Mono", monospace`;
+      if (ctx.measureText(infoLine.toUpperCase()).width <= 996) break;
+      sz -= 0.5;
+    }
+    ctx.fillStyle = '#FAF9F6';
+    ctx.fillText(infoLine.toUpperCase(), 540, 1048);
+    ctx.restore();
+  }
+
+  // Optional Custom Gallery Photo Inset when user uploads a product/venue photo on a pure-vector poster!
+  function drawCustomGalleryPhoto(ctx, bgImg, cfg, spec) {
+    if (!cfg || !cfg.hasCustomProductPhoto || !bgImg || !bgImg.naturalWidth || spec.photoSlot) return;
+    const mode = String(cfg.photoMode || 'frame');
+    if (mode === 'backdrop') {
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      drawCoverPhoto(ctx, bgImg, 0, 0, 1080, 1080);
+      ctx.restore();
+      return;
+    }
+    // Framed architectural brass gallery inset cleanly anchored upper-right (ZERO overlap with bottom headlines!)
+    const hasTopRightLogo = Boolean(cfg.logoDataUrl) && String(cfg.logoPos || 'top-right') === 'top-right';
+    const fw = 196, fh = 196, fx = 1012 - fw, fy = hasTopRightLogo ? 264 : 114;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.34)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+    ctx.fillStyle = '#0E0E10';
+    ctx.fillRect(fx - 8, fy - 8, fw + 16, fh + 16);
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip();
+    drawCoverPhoto(ctx, bgImg, fx, fy, fw, fh);
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = (cfg.accentTouched && cfg.accent) ? cfg.accent : '#D4B886';
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(fx - 8, fy - 8, fw + 16, fh + 16);
     ctx.restore();
   }
 
   // Execute registered SKU fine-art renderer cleanly across ANY ratio (1:1, 9:16, 3:4, 16:9)
-  // Renders inside a square-faithful focal stage centered smoothly on non-square ratios while extending gallery background full-bleed!
+  // Supports live Corporate Logo positioning/badge, Location/Contact bar, Custom Product Photo & Accent Override!
   function renderFineArt(ctx, W, H, cfg, bgImg, logoImg, opts) {
     const sku = String((cfg && cfg.sku) || '').toUpperCase();
     const spec = REGISTRY[sku];
     if (!spec) return false;
     const o = opts || {};
     const artOnly = Boolean(o.artOnly);
+    const hasCorpBar = !artOnly && Boolean(buildCorporateInfoLine(cfg));
+
+    ACTIVE_CFG = cfg || {};
+    LOGO_DRAWN_THIS_PASS = false;
+
+    const renderStage = () => {
+      if (hasCorpBar) {
+        // Gently frame 1080x1080 artwork inside y:0..1012 so Corporate Location/Contact bar NEVER overlaps artwork!
+        ctx.save();
+        ctx.translate(34, 0);
+        ctx.scale(1012 / 1080, 1012 / 1080);
+        spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
+        if (!artOnly) {
+          drawCustomGalleryPhoto(ctx, bgImg, cfg, spec);
+          drawOptionalLogo(ctx, logoImg, 995, 108, 84);
+        }
+        ctx.restore();
+        drawCorporateFooterBand(ctx, cfg, spec);
+      } else {
+        spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
+        if (!artOnly) {
+          drawCustomGalleryPhoto(ctx, bgImg, cfg, spec);
+          drawOptionalLogo(ctx, logoImg, 995, 108, 84);
+        }
+      }
+      // Subtle top 5px Brand Accent signature stripe when user explicitly picks a custom brand accent color!
+      if (!artOnly && cfg && cfg.accentTouched && cfg.accent) {
+        ctx.fillStyle = cfg.accent;
+        ctx.fillRect(0, 0, 1080, 7);
+      }
+    };
 
     ctx.save();
     if (!artOnly) {
@@ -307,12 +461,9 @@
       ctx.clearRect(0, 0, W, H);
     }
 
-    // Responsive stage mapping:
-    // On 1:1 (1080x1080), stage fills 100% edge-to-edge.
-    // On 9:16, 3:4, or 16:9, background fills full-bleed & gallery artwork scales cleanly into safe focal frame with generous breathing room!
     if (Math.abs(W - H) < 4) {
       ctx.scale(W / 1080, H / 1080);
-      spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
+      renderStage();
     } else {
       const scale = Math.min(W / 1080, H / 1080);
       const ox = (W - 1080 * scale) / 2;
@@ -320,9 +471,10 @@
       if (!artOnly && spec.bgExt) spec.bgExt(ctx, W, H, cfg);
       ctx.translate(ox, oy);
       ctx.scale(scale, scale);
-      spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
+      renderStage();
     }
     ctx.restore();
+    ACTIVE_CFG = null;
     return true;
   }
 
@@ -342,18 +494,29 @@
   function getCanvaSpec(sku, cfg) {
     const spec = REGISTRY[String(sku || '').toUpperCase()];
     if (!spec) return null;
+    const textLayers = typeof spec.textLayers === 'function' ? [...spec.textLayers(cfg)] : [];
+    const corpLine = buildCorporateInfoLine(cfg);
+    if (corpLine) {
+      textLayers.push({
+        x: 0.04, y: 0.945, w: 0.92, h: 0.045,
+        text: corpLine.toUpperCase(),
+        font: 'Space Mono', bold: true, sizePt: 11,
+        color: isHexDark(spec.bgBase) ? 'FAF9F6' : '0E0E10',
+        align: 'center', valign: 'ctr',
+      });
+    }
     return {
       bgBase: spec.bgBase || '#FAF9F6',
       meaning: spec.meaning || '',
       hasPhotoSlot: Boolean(spec.photoSlot),
       photoSlot: spec.photoSlot || null,
-      textLayers: typeof spec.textLayers === 'function' ? spec.textLayers(cfg) : [],
+      textLayers,
     };
   }
 
   const API = {
     register, has, get, renderFineArt, renderArtOnlyPngDataUrl, getCanvaSpec,
-    wrapLines, fitFont, drawTracked, drawSwissGrid, drawBarcode, drawCoverPhoto,
+    wrapLines, fitFont, resolveUserFont, drawTracked, drawSwissGrid, drawBarcode, drawCoverPhoto,
     drawArchPhoto, drawOvalPhoto, drawRubElHizb, drawOpArtPolaris, drawIsometricStack,
     parseMenuItems, drawOptionalLogo,
     listSkus: () => Object.keys(REGISTRY),

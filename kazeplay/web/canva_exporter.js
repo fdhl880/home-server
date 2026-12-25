@@ -996,9 +996,14 @@
       if (logoBytes) {
         const rIdLogo = `rId${nextRel++}`;
         slideRels.push(`<Relationship Id="${rIdLogo}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/>`);
-        const lw = Math.round(CX * 0.15);
+        const szFrac = Math.max(0.06, Math.min(0.20, Number(cfg.logoSize || 84) / 1080));
+        const lw = Math.round(CX * szFrac);
         const lh = Math.round(lw * ((logoImg && logoImg.height ? logoImg.height : 1) / (logoImg && logoImg.width ? logoImg.width : 1)));
-        spTreeItems.push(makePptxPicXml(shapeId++, 'Brand Logo', rIdLogo, Math.round(CX * 0.79), Math.round(CY * 0.05), lw, Math.min(lh, Math.round(CY * 0.15)), 'rect', 1));
+        const clampedH = Math.min(lh, Math.round(CY * 0.18));
+        const lp = String(cfg.logoPos || 'top-right');
+        const lx = lp.endsWith('left') ? Math.round(CX * 0.06) : (lp === 'top-center' ? Math.round((CX - lw) / 2) : Math.round(CX * 0.94 - lw));
+        const ly = lp.startsWith('bottom') ? Math.round(CY * 0.88 - clampedH) : Math.round(CY * 0.09);
+        spTreeItems.push(makePptxPicXml(shapeId++, 'Company Logo (Pindah/Resize di Canva)', rIdLogo, lx, ly, lw, clampedH, 'rect', 1));
       }
 
       const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1246,9 +1251,17 @@ ${slideOverrides.join('\n')}
         }
       });
 
-      const logoTag = logoDataUrl
-        ? `<image href="${logoDataUrl}" x="${Math.round(W * 0.79)}" y="${Math.round(H * 0.05)}" width="${Math.round(W * 0.15)}" height="${Math.round(W * 0.15)}" preserveAspectRatio="xMidYMid meet"/>`
-        : '';
+      let logoTag = '';
+      if (logoDataUrl) {
+        const szFrac = Math.max(0.06, Math.min(0.20, Number(cfg.logoSize || 84) / 1080));
+        const lw = Math.round(W * szFrac);
+        const lh = Math.round(lw * ((logoImg && logoImg.height ? logoImg.height : 1) / (logoImg && logoImg.width ? logoImg.width : 1)));
+        const clampedH = Math.min(lh, Math.round(H * 0.18));
+        const lp = String(cfg.logoPos || 'top-right');
+        const lx = lp.endsWith('left') ? Math.round(W * 0.06) : (lp === 'top-center' ? Math.round((W - lw) / 2) : Math.round(W * 0.94 - lw));
+        const ly = lp.startsWith('bottom') ? Math.round(H * 0.88 - clampedH) : Math.round(H * 0.09);
+        logoTag = `<image href="${logoDataUrl}" x="${lx}" y="${ly}" width="${lw}" height="${clampedH}" preserveAspectRatio="xMidYMid meet"/>`;
+      }
 
       const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- KazePlay Verified Commercial License: ${xmlEsc(exportSeal || 'KP-VERIFIED')} | Multi-Layer Editable Vector -->

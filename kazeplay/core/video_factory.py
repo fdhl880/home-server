@@ -433,6 +433,18 @@ MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
         "bg_b": (243, 238, 226), "fg_b": (15, 49, 36),
         "accent": (212, 184, 134),
     },
+    "bhinneka_heritage": {
+        "name": "Nusantara 21-Event Heritage Cinema (14s HD)",
+        "bg_a": (28, 8, 20), "fg_a": (250, 244, 228),
+        "bg_b": (244, 239, 228), "fg_b": (17, 18, 20),
+        "accent": (242, 183, 56),
+    },
+    "agency_monolith": {
+        "name": "Corporate Luxury & Studio Architecture Film (14s HD)",
+        "bg_a": (9, 9, 11), "fg_a": (250, 249, 246),
+        "bg_b": (250, 249, 246), "fg_b": (14, 14, 16),
+        "accent": (212, 184, 134),
+    },
     "apple_kinetic": {
         "name": "Apple Kinetic Type ('Don't Blink')",
         "bg_a": (11, 11, 13), "fg_a": (250, 249, 246),
@@ -1264,7 +1276,12 @@ def generate_motion_graphic_ad_video(
 
     tmp_dir = tempfile.mkdtemp(prefix="kp_mg_")
     try:
-        from core.video_films_hd import render_keynote_commerce_frame, render_picasso_gallery_frame
+        from core.video_films_hd import (
+            render_agency_monolith_frame,
+            render_bhinneka_heritage_frame,
+            render_keynote_commerce_frame,
+            render_picasso_gallery_frame,
+        )
         wav_path = _synth_kinetic_sfx_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec, preset=style_preset)
         err_path = os.path.join(tmp_dir, "ffmpeg.err")
         cmd = [
@@ -1296,6 +1313,20 @@ def generate_motion_graphic_ad_video(
                     )
                     proc.stdin.write(im.tobytes())
                     continue
+                if style_preset == "bhinneka_heritage":
+                    im = render_bhinneka_heritage_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
+                if style_preset == "agency_monolith":
+                    im = render_agency_monolith_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
                 if style_preset == "kazeplay_kinetic":
                     im = _render_kazeplay_kinetic_frame(
                         fi, total_frames, W, H,
@@ -1303,6 +1334,10 @@ def generate_motion_graphic_ad_video(
                         clean_sub=clean_sub, clean_cta=clean_cta,
                         words=words, fonts=fonts_pack,
                     )
+                    t_kin = (fi / float(max(1, total_frames))) * 14.0
+                    if 1.5 <= t_kin < 12.1:
+                        from core.video_films_hd import _draw_corner_brand_pil
+                        _draw_corner_brand_pil(ImageDraw.Draw(im), W, H, clean_brand, clean_cta, dark=(t_kin < 4.5))
                     proc.stdin.write(im.tobytes())
                     continue
                 t = fi / float(FPS)
