@@ -618,7 +618,7 @@ function motionData() {
       searchTyping: 'Cari desain brand & Canva...',
       listItems: [
         { title: 'Menu & Brand Kit 35mm', sub: 'Kopi, Kuliner, Skincare & Flagship UMKM' },
-        { title: '17 Event Nasional & Kampanye', sub: 'Ramadhan, Lebaran, Merdeka 82 & Pensi' },
+        { title: '21 Event Nasional & Multikultural', sub: 'Ramadhan, Natal, Deepavali, Nyepi, Waisak & Merdeka' },
         { title: 'Canva Editable (.PPTX Layer)', sub: 'Semua teks, foto & bentuk bebas diedit 1:1' },
         { title: 'QR Menu /m & 9 Otomatisasi Pro', sub: 'Sertifikat Massal, Undangan /u & CV ATS' },
       ],

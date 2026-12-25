@@ -932,7 +932,7 @@
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       ctx.fillStyle = '#D4B886'; ctx.font = `700 13px ${MONO}`;
       FA.drawTracked(ctx, 'MASTER KEY // VAULT-37', 68, 178, 2.2, 'left');
-      ['01 / 37+ SENI GRAFIS VECTOR', '02 / 4 WEBSITE LIVE HTML5', '03 / 9 OTOMATISASI PRO', '04 / CANVA .PPTX + SVG'].forEach((it, idx) => {
+      ['01 / 41+ SENI GRAFIS VECTOR', '02 / 4 WEBSITE LIVE HTML5', '03 / 9 OTOMATISASI PRO', '04 / CANVA .PPTX + SVG'].forEach((it, idx) => {
         const yy = 232 + idx * 54;
         ctx.fillStyle = idx === 0 ? '#1D7455' : '#D4B886'; ctx.fillRect(68, yy, 3.5, 28);
         ctx.fillStyle = '#F4F0E6'; ctx.font = `600 14.5px ${MONO}`;

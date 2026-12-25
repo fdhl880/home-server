@@ -1021,7 +1021,7 @@ def _render_kazeplay_kinetic_frame(
         items = (
             [
                 ("Menu & Brand Kit 35mm", "Kopi, Kuliner, Skincare & Flagship UMKM"),
-                ("17 Event Nasional & Kampanye", "Ramadhan, Lebaran, Merdeka 82 & Pensi"),
+                ("21 Event Nasional & Multikultural", "Ramadhan, Natal, Deepavali, Nyepi, Waisak & Merdeka"),
                 ("Canva Editable (.PPTX Layer)", "Semua teks, foto & bentuk bebas diedit 1:1"),
                 ("QR Menu /m & 9 Otomatisasi Pro", "Sertifikat Massal, Undangan /u & CV ATS"),
             ]
@@ -1192,15 +1192,19 @@ def _render_kazeplay_kinetic_frame(
     if p > 0.32:
         ta = 1.0 - ((1.0 - min(1.0, (p - 0.32) / 0.28)) ** 3)
         dr = ImageDraw.Draw(base)
-        f_bn = load_font(max(14, int(18 * S)), bold=True, mono=True)
-        f_ur = load_font(max(10, int(12 * S)), bold=True, mono=True)
+        f_bn = load_font(max(16, int(22 * S)), bold=True, mono=True)
+        f_tg = load_font(max(14, int(20 * S)), serif=True)
+        f_ur = load_font(max(12, int(15 * S)), bold=True, mono=True)
         spaced_brand = " ".join(list(brand_lower.upper()))
+        tag_str = "41+ Karya Seni Dunia · 21 Event Indonesia"
         wb = dr.textlength(spaced_brand, font=f_bn)
+        wt = dr.textlength(tag_str, font=f_tg)
         url_str = clean_cta.lower()
         wu = dr.textlength(url_str, font=f_ur)
         y_off = int((1.0 - ta) * 10 * S)
-        dr.text((int(cx - wb / 2), int(cy + 34 * S + y_off)), spaced_brand, fill=(*INK, int(255 * ta)), font=f_bn)
-        dr.text((int(cx - wu / 2), int(cy + 64 * S + y_off)), url_str, fill=(*BRONZE, int(255 * ta)), font=f_ur)
+        dr.text((int(cx - wb / 2), int(cy + 36 * S + y_off)), spaced_brand, fill=(*INK, int(255 * ta)), font=f_bn)
+        dr.text((int(cx - wt / 2), int(cy + 72 * S + y_off)), tag_str, fill=(*MUT, int(255 * ta)), font=f_tg)
+        dr.text((int(cx - wu / 2), int(cy + 104 * S + y_off)), url_str, fill=(*BRONZE, int(255 * ta)), font=f_ur)
 
     return base.convert("RGB")
 

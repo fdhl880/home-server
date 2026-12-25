@@ -788,7 +788,7 @@ window.KazeMotionEngine = (function () {
       const notifs = [
         { t: 'Export HD 1080p Selesai', s: 'Canva Editable .PPTX & Vector .SVG siap edit.', delay: 0.22 },
         { t: 'Lisensi Komersial Aktif', s: 'Bebas watermark · siap cetak & posting 7 kanal.', delay: 0.44 },
-        { t: 'KazePlay Pro Pass · 30 Hari', s: 'Buka semua 37+ seni grafis & 9 otomatisasi pro.', delay: 0.64 },
+        { t: 'KazePlay Pro Pass · 30 Hari', s: 'Buka semua 41+ karya seni, 21 event & 9 pro tools.', delay: 0.64 },
       ];
       const nw = (isWide ? 640 : 540) * S, nh = 114 * S;
       notifs.forEach((nf, idx) => {

@@ -7,21 +7,32 @@
   const easeOutCubic = (x) => { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); };
   const easeOutBack = (x, o = 1.45) => { const t = clamp01(x); const c3 = o + 1; return 1 + c3 * Math.pow(t - 1, 3) + o * Math.pow(t - 1, 2); };
 
-  // Subtle persistent luxury brand corner stamp (imprints KAZEPLAY identity on every scroll frame!)
+  // Prominent luxury brand corner stamp (crisp & readable even on mobile TikTok/Reels!)
   function drawCornerBrandStamp(ctx, W, H, D, dark) {
     const S = Math.min(W, H) / 1080;
     const M = root.KazeMotionEngine;
     ctx.save();
-    ctx.globalAlpha = 0.86;
-    const pad = 42 * S;
-    if (M && M.drawKazeMark) M.drawKazeMark(ctx, pad + 18 * S, pad + 18 * S, 36 * S, dark ? '#FAF9F6' : '#0E0E10', dark ? '#0E0E10' : '#FAF9F6', '#D4B886');
+    const pad = 36 * S;
+    const pillH = 54 * S;
+    const brandTxt = (D.isSelf ? 'KAZEPLAY' : D.brandLower.toUpperCase()) + ' · STUDIO';
+    ctx.font = `700 ${Math.round(20 * S)}px "JetBrains Mono", monospace`;
+    const bw = ctx.measureText(brandTxt).width + 82 * S;
+    ctx.fillStyle = dark ? 'rgba(9,9,11,0.72)' : 'rgba(250,249,246,0.88)';
+    ctx.strokeStyle = dark ? 'rgba(212,184,134,0.45)' : 'rgba(154,118,64,0.38)';
+    ctx.lineWidth = 1.6 * S;
+    ctx.beginPath(); ctx.roundRect(pad, pad, bw, pillH, 12 * S); ctx.fill(); ctx.stroke();
+    if (M && M.drawKazeMark) M.drawKazeMark(ctx, pad + 29 * S, pad + pillH / 2, 38 * S, dark ? '#FAF9F6' : '#0E0E10', dark ? '#0E0E10' : '#FAF9F6', '#D4B886');
     ctx.fillStyle = dark ? '#FAF9F6' : '#0E0E10';
-    ctx.font = `700 ${Math.round(16 * S)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText((D.isSelf ? 'KAZEPLAY' : D.brandLower.toUpperCase()) + ' · STUDIO', pad + 48 * S, pad + 18 * S);
+    ctx.fillText(brandTxt, pad + 58 * S, pad + pillH / 2);
+
+    const urlTxt = D.url.toUpperCase();
+    const uw = ctx.measureText(urlTxt).width + 36 * S;
+    ctx.fillStyle = dark ? 'rgba(9,9,11,0.72)' : 'rgba(250,249,246,0.88)';
+    ctx.beginPath(); ctx.roundRect(W - pad - uw, pad, uw, pillH, 12 * S); ctx.fill(); ctx.stroke();
     ctx.fillStyle = dark ? '#D4B886' : '#9A7640';
     ctx.textAlign = 'right';
-    ctx.fillText(D.url.toUpperCase(), W - pad, pad + 18 * S);
+    ctx.fillText(urlTxt, W - pad - 18 * S, pad + pillH / 2);
     ctx.restore();
   }
 

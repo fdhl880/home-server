@@ -326,6 +326,10 @@
     else if (pos === 'top-center') { bx = (1080 - boxW) / 2; by = 96; }
     else if (pos === 'bottom-right') { bx = 1016 - boxW; by = 994 - boxH; }
     else if (pos === 'bottom-left') { bx = 64; by = 994 - boxH; }
+    const ox = Math.max(-220, Math.min(220, Number(cfg.logoOffsetX || 0)));
+    const oy = Math.max(-220, Math.min(220, Number(cfg.logoOffsetY || 0)));
+    bx = Math.max(16, Math.min(1064 - boxW, bx + ox));
+    by = Math.max(16, Math.min(1064 - boxH, by + oy));
 
     ctx.save();
     if (badge === 'light' || badge === 'dark' || badge === 'gold') {
@@ -360,13 +364,84 @@
     return parts.join('   ·   ');
   }
 
-  // Architectural Corporate Footer Bar (Zero overlap — frames artwork cleanly above y=1012!)
-  function drawCorporateFooterBand(ctx, cfg, spec) {
+  // Architectural Corporate Footer Bar (Zero overlap — docks optional Scannable QR cleanly inside the footer band!)
+  function resolveQrTarget(cfg) {
+    let target = String((cfg && cfg.qrUrl) || '').trim();
+    if (!target) {
+      const digits = String((cfg && cfg.phone) || '').replace(/[^0-9]/g, '');
+      if (digits.length >= 9) {
+        const wa = digits.startsWith('0') ? ('62' + digits.slice(1)) : digits;
+        target = `https://wa.me/${wa}`;
+      } else if (cfg && cfg.social) {
+        const s = String(cfg.social).trim();
+        if (s.startsWith('http')) target = s;
+        else if (s.startsWith('@')) target = `https://instagram.com/${s.slice(1)}`;
+        else target = `https://${s}`;
+      } else {
+        target = 'https://kazeplay.vercel.app';
+      }
+    }
+    return target;
+  }
+
+  function drawCorporateFooterBand(ctx, cfg, spec, hasQr) {
     const infoLine = buildCorporateInfoLine(cfg);
-    if (!infoLine) return;
+    if (!infoLine && !hasQr) return;
     const darkBg = isHexDark(spec.bgBase);
     const accent = (cfg.accentTouched && cfg.accent) ? cfg.accent : (darkBg ? '#D4B886' : '#9A7640');
+    const qrApi = (hasQr && typeof window !== 'undefined' && window.KazePro2 && window.KazePro2._drawQr) ? window.KazePro2 : null;
+
     ctx.save();
+    if (qrApi) {
+      // Dedicated 124px Architectural Footer Band with Left-Docked Scannable QR (ZERO overlap on all 38 posters!)
+      const barY = 956, barH = 124;
+      ctx.fillStyle = darkBg ? '#070709' : '#0E0E10';
+      ctx.fillRect(0, barY, 1080, barH);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, barY, 1080, 3);
+
+      const target = resolveQrTarget(cfg);
+      const qBox = 94;
+      const qx = 34, qy = barY + 16;
+      try {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(qx - 3, qy - 3, qBox + 6, qBox + 6);
+        qrApi._drawQr(ctx, target, qx, qy, qBox, '#0E0E10');
+      } catch (_) {}
+
+      const tx = 156;
+      const maxTw = 890;
+      const brandLabel = String((cfg && cfg.brand) || 'KAZEPLAY').trim().toUpperCase();
+      const qrHint = target.includes('wa.me') ? 'SCAN QR · WHATSAPP LANGSUNG' : 'SCAN QR · INFO & LOKASI RESMI';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = accent;
+      ctx.font = '700 13.5px "JetBrains Mono", monospace';
+      ctx.fillText(`${brandLabel}   ·   ${qrHint}`, tx, barY + 34);
+
+      const line1Parts = [];
+      if (cfg.dateTime && String(cfg.dateTime).trim()) line1Parts.push(`◈ ${String(cfg.dateTime).trim()}`);
+      if (cfg.location && String(cfg.location).trim()) line1Parts.push(`⌖ ${String(cfg.location).trim()}`);
+      const line2Parts = [];
+      if (cfg.phone && String(cfg.phone).trim()) line2Parts.push(`☎ ${String(cfg.phone).trim()}`);
+      if (cfg.social && String(cfg.social).trim()) line2Parts.push(`◎ ${String(cfg.social).trim()}`);
+      const l1 = line1Parts.join('   ·   ').toUpperCase() || target.replace(/^https?:\/\//i, '').toUpperCase();
+      const l2 = line2Parts.join('   ·   ').toUpperCase();
+
+      let s1 = 16;
+      while (s1 > 11) { ctx.font = `700 ${s1}px "JetBrains Mono", monospace`; if (ctx.measureText(l1).width <= maxTw) break; s1 -= 0.5; }
+      ctx.fillStyle = '#FAF9F6';
+      ctx.fillText(l1, tx, barY + (l2 ? 64 : 76));
+
+      if (l2) {
+        let s2 = 14.5;
+        while (s2 > 10.5) { ctx.font = `600 ${s2}px "JetBrains Mono", monospace`; if (ctx.measureText(l2).width <= maxTw) break; s2 -= 0.5; }
+        ctx.fillStyle = '#C8C4BA';
+        ctx.fillText(l2, tx, barY + 94);
+      }
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = darkBg ? '#070709' : '#0E0E10';
     ctx.fillRect(0, 1012, 1080, 68);
     ctx.fillStyle = accent;
@@ -414,31 +489,35 @@
   }
 
   // Execute registered SKU fine-art renderer cleanly across ANY ratio (1:1, 9:16, 3:4, 16:9)
-  // Supports live Corporate Logo positioning/badge, Location/Contact bar, Custom Product Photo & Accent Override!
+  // Supports live Corporate Logo positioning/badge/offset, Location/Contact bar, Docked Scannable QR, Custom Product Photo & Accent Override!
   function renderFineArt(ctx, W, H, cfg, bgImg, logoImg, opts) {
     const sku = String((cfg && cfg.sku) || '').toUpperCase();
     const spec = REGISTRY[sku];
     if (!spec) return false;
     const o = opts || {};
     const artOnly = Boolean(o.artOnly);
-    const hasCorpBar = !artOnly && Boolean(buildCorporateInfoLine(cfg));
+    const hasQr = !artOnly && Boolean(cfg && cfg.showQr) && typeof window !== 'undefined' && Boolean(window.KazePro2 && window.KazePro2._drawQr);
+    const hasCorpBar = !artOnly && (hasQr || Boolean(buildCorporateInfoLine(cfg)));
 
     ACTIVE_CFG = cfg || {};
     LOGO_DRAWN_THIS_PASS = false;
 
     const renderStage = () => {
       if (hasCorpBar) {
-        // Gently frame 1080x1080 artwork inside y:0..1012 so Corporate Location/Contact bar NEVER overlaps artwork!
+        // Gently frame 1080x1080 artwork cleanly above Corporate Footer Bar (y:0..956 with QR, or y:0..1012 without QR) — ZERO overlap!
+        const stageH = hasQr ? 956 : 1012;
+        const sc = stageH / 1080;
+        const ox = (1080 - 1080 * sc) / 2;
         ctx.save();
-        ctx.translate(34, 0);
-        ctx.scale(1012 / 1080, 1012 / 1080);
+        ctx.translate(ox, 0);
+        ctx.scale(sc, sc);
         spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
         if (!artOnly) {
           drawCustomGalleryPhoto(ctx, bgImg, cfg, spec);
           drawOptionalLogo(ctx, logoImg, 995, 108, 84);
         }
         ctx.restore();
-        drawCorporateFooterBand(ctx, cfg, spec);
+        drawCorporateFooterBand(ctx, cfg, spec, hasQr);
       } else {
         spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
         if (!artOnly) {

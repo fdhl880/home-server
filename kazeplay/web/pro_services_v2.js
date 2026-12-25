@@ -385,7 +385,7 @@
     dl(zip(files), 'KazePlay_Carousel_7Slide.zip');
   }
 
-  const api = { umkmPreview, umkmQrisPicked, umkmLogoPicked, umkmGenerate, qmGenerate, epGenerate, cvGenerate, crPreview, crGenerate, _qr: QR, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild };
+  const api = { umkmPreview, umkmQrisPicked, umkmLogoPicked, umkmGenerate, qmGenerate, epGenerate, cvGenerate, crPreview, crGenerate, _qr: QR, _drawQr: drawQr, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild };
   if (typeof window !== 'undefined') window.KazePro2 = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

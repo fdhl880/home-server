@@ -624,6 +624,16 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
                   <label>Ukuran Logo (<span id="edLogoSizeVal">84</span>px)</label>
                   <input id="edLogoSize" type="range" min="44" max="168" value="84" style="width:100%;" oninput="document.getElementById('edLogoSizeVal').textContent=this.value; rerenderStudioCanvas();" />
                 </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+                  <div>
+                    <label>Geser Kiri/Kanan (<span id="edLogoOffXVal">0</span>)</label>
+                    <input id="edLogoOffX" type="range" min="-180" max="180" value="0" style="width:100%;" oninput="document.getElementById('edLogoOffXVal').textContent=this.value; rerenderStudioCanvas();" />
+                  </div>
+                  <div>
+                    <label>Geser Atas/Bawah (<span id="edLogoOffYVal">0</span>)</label>
+                    <input id="edLogoOffY" type="range" min="-180" max="180" value="0" style="width:100%;" oninput="document.getElementById('edLogoOffYVal').textContent=this.value; rerenderStudioCanvas();" />
+                  </div>
+                </div>
               </div>
 
               <div class="field"><label id="lblBrand">Nama Perusahaan / Brand / Instansi</label><input id="edBrand" class="input" placeholder="Contoh: PT Karya Nusantara / Kopi Senja" oninput="rerenderStudioCanvas()" /></div>
@@ -631,6 +641,14 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <div class="field"><label>No. WhatsApp / Telp</label><input id="edPhone" class="input" placeholder="0812-3456-7890" oninput="rerenderStudioCanvas()" /></div>
                 <div class="field"><label>Instagram / Website</label><input id="edSocial" class="input" placeholder="@brandkamu.id" oninput="rerenderStudioCanvas()" /></div>
+              </div>
+
+              <div class="st-upload-card" style="margin-bottom:10px;">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#faf9f6;margin-bottom:6px;text-transform:none;letter-spacing:0;font-size:12px;">
+                  <input id="edShowQr" type="checkbox" style="width:auto;margin:0;" onchange="rerenderStudioCanvas()" />
+                  <span><strong>Tempel QR Code Scan Otomatis</strong> (WA / Maps / Web)</span>
+                </label>
+                <input id="edQrUrl" class="input" placeholder="Opsional: Link Maps / Website (kosong = otomatis QR WhatsApp)" oninput="rerenderStudioCanvas()" />
               </div>
 
               <div class="st-profile-bar">
@@ -713,6 +731,20 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
 
         <div id="stWebWrap" class="studio-grid" style="display:none;">
           <div class="studio-panel">
+            <div class="st-upload-card">
+              <label style="margin-bottom:6px;color:#d4b886;">Logo Perusahaan / Toko Website (PNG / SVG)</label>
+              <div class="st-upload-row">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <img id="wbLogoThumb" class="st-mini-thumb" alt="Logo Website" />
+                  <span id="wbLogoStatus" style="font-size:11px;color:#9e9b95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pakai inisial otomatis</span>
+                </div>
+                <div style="display:flex;gap:5px;flex-shrink:0;">
+                  <label for="wbLogoFile" class="st-mini-btn accent" style="margin:0;color:#faf9f6;">Upload</label>
+                  <button type="button" class="st-mini-btn" onclick="clearWebBuilderLogo()">Hapus</button>
+                </div>
+              </div>
+              <input id="wbLogoFile" type="file" accept="image/*" style="display:none;" onchange="handleWebBuilderLogo(this)" />
+            </div>
             <div class="field"><label>Nama Perusahaan / Kedai / Acara</label><input id="wbName" class="input" value="Kedai Kopi Nusantara" oninput="rerenderWebBuilder()" /></div>
             <div class="field"><label>Tagline Utama</label><textarea id="wbTag" rows="2" oninput="rerenderWebBuilder()">Seduhan kopi gula aren &amp; pastry hangat setiap hari — pesan langsung via WhatsApp.</textarea></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -808,7 +840,7 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
         <div style="background:#0e0e10;color:#faf9f6;padding:18px;margin-bottom:16px;font-size:12.5px;line-height:1.65;">
           <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#d4b886;margin-bottom:4px;">RP 49.000 / 30 HARI · TANPA AUTO-DEBIT</div>
           <strong style="display:block;font-size:15px;margin-bottom:8px;">Akses Penuh Seluruh KAZEPLAY Selama 30 Hari:</strong>
-          — Buka <strong>SEMUA 37+ Sistem Visual 35mm</strong> &amp; <strong>4 Website Live</strong> tanpa watermark.<br>
+          — Buka <strong>SEMUA 41+ Karya Seni Dunia (21 Event ID)</strong> &amp; <strong>4 Website Live</strong> tanpa watermark.<br>
           — Buka <strong>SEMUA 9 Otomatisasi Pro</strong> (E-Sertifikat Massal, Undangan /u, AI Kalender, Bingkai Shopee).<br>
           — Akses seluruh <strong>Drop Tren Film &amp; Viral Harian</strong> selama masa aktif.<br>
           — Berlaku di <strong>HP &amp; Laptop mana pun</strong> menggunakan Kode Order Lunas.

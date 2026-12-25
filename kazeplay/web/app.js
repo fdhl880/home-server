@@ -624,6 +624,10 @@ function saveStudioBrandProfile() {
     logoPos: document.getElementById('edLogoPos')?.value || 'top-right',
     logoBadge: document.getElementById('edLogoBadge')?.value || 'none',
     logoSize: Number(document.getElementById('edLogoSize')?.value || 84),
+    logoOffsetX: Number(document.getElementById('edLogoOffX')?.value || 0),
+    logoOffsetY: Number(document.getElementById('edLogoOffY')?.value || 0),
+    showQr: Boolean(document.getElementById('edShowQr')?.checked),
+    qrUrl: (document.getElementById('edQrUrl')?.value || '').trim(),
     accent: CURRENT_STUDIO_ACCENT,
     logoDataUrl: CURRENT_STUDIO_LOGO && CURRENT_STUDIO_LOGO.length < 350000 ? CURRENT_STUDIO_LOGO : '',
   };
@@ -655,6 +659,12 @@ function applyStudioBrandProfile() {
     setVal('edLogoBadge', p.logoBadge || 'none');
     setVal('edLogoSize', p.logoSize || 84);
     const lsv = document.getElementById('edLogoSizeVal'); if (lsv) lsv.textContent = String(p.logoSize || 84);
+    setVal('edLogoOffX', p.logoOffsetX || 0);
+    setVal('edLogoOffY', p.logoOffsetY || 0);
+    const oxv = document.getElementById('edLogoOffXVal'); if (oxv) oxv.textContent = String(p.logoOffsetX || 0);
+    const oyv = document.getElementById('edLogoOffYVal'); if (oyv) oyv.textContent = String(p.logoOffsetY || 0);
+    const qrChk = document.getElementById('edShowQr'); if (qrChk) qrChk.checked = Boolean(p.showQr);
+    setVal('edQrUrl', p.qrUrl || '');
     if (p.logoDataUrl) {
       CURRENT_STUDIO_LOGO = p.logoDataUrl;
       const th = document.getElementById('edLogoThumb'); if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
@@ -708,12 +718,40 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     logoPos: document.getElementById('edLogoPos')?.value || 'top-right',
     logoBadge: document.getElementById('edLogoBadge')?.value || 'none',
     logoSize: Number(document.getElementById('edLogoSize')?.value || 84),
+    logoOffsetX: Number(document.getElementById('edLogoOffX')?.value || 0),
+    logoOffsetY: Number(document.getElementById('edLogoOffY')?.value || 0),
+    showQr: Boolean(document.getElementById('edShowQr')?.checked),
+    qrUrl: (document.getElementById('edQrUrl')?.value || '').trim(),
     unlocked: isUnlocked,
   });
 }
 
+let CURRENT_WEB_LOGO = '';
+
+function handleWebBuilderLogo(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = (e) => {
+    CURRENT_WEB_LOGO = e.target.result;
+    const th = document.getElementById('wbLogoThumb'); if (th) { th.src = CURRENT_WEB_LOGO; th.style.display = 'block'; }
+    const st = document.getElementById('wbLogoStatus'); if (st) { st.textContent = f.name; st.style.color = '#d4b886'; }
+    rerenderWebBuilder();
+  };
+  r.readAsDataURL(f);
+}
+
+function clearWebBuilderLogo() {
+  CURRENT_WEB_LOGO = '';
+  const f = document.getElementById('wbLogoFile'); if (f) f.value = '';
+  const th = document.getElementById('wbLogoThumb'); if (th) { th.src = ''; th.style.display = 'none'; }
+  const st = document.getElementById('wbLogoStatus'); if (st) { st.textContent = 'Pakai inisial otomatis'; st.style.color = '#9e9b95'; }
+  rerenderWebBuilder();
+}
+
 function getWebBuilderConfig() {
   return {
+    logoDataUrl: CURRENT_WEB_LOGO,
     siteName: document.getElementById('wbName').value,
     tagline: document.getElementById('wbTag').value,
     location: document.getElementById('wbLocation')?.value || '',

@@ -422,7 +422,7 @@ def render_keynote_commerce_frame(
         notifs = [
             ("Export HD 1080p Selesai", "Canva Editable .PPTX & Vector .SVG siap edit.", 0.20),
             ("Lisensi Komersial Aktif", "Bebas watermark · siap cetak & posting 7 kanal.", 0.42),
-            ("KazePlay Pro Pass · 30 Hari", "Buka semua 37+ seni grafis & 9 otomatisasi pro.", 0.62),
+            ("KazePlay Pro Pass · 30 Hari", "Buka semua 41+ karya seni, 21 event & 9 pro tools.", 0.62),
         ]
         nw, nh = int((620 if is_wide else 520) * S), int(110 * S)
         f_nt = load_font(max(16, int(22 * S)), bold=True)
@@ -529,10 +529,23 @@ def render_picasso_gallery_frame(
         p = (L - 6.4) / 3.2
         im = Image.new("RGB", (W, H), (11, 11, 13))
         dr = ImageDraw.Draw(im)
-        dr.rectangle([(0, cy - int(110 * S)), (int(W * 0.68 * _ease_out_expo(p / 0.35)), cy + int(85 * S))], fill=(230, 50, 34))
+        # Subtle Swiss precision grid
+        step = max(60, int(160 * S))
+        for gx in range(0, W, step):
+            dr.line([(gx, 0), (gx, H)], fill=(24, 24, 28), width=1)
+        for gy in range(0, H, step):
+            dr.line([(0, gy), (W, gy)], fill=(24, 24, 28), width=1)
+        dr.rectangle([(0, cy - int(110 * S)), (int(W * 0.64 * _ease_out_expo(p / 0.35)), cy + int(85 * S))], fill=(230, 50, 34))
         f_k = load_font(max(44, int((154 if is_wide else 112) * S)), bold=True, display=True)
         dr.text((int(80 * S), cy - int(96 * S)), "KINETIC", fill=(11, 11, 13), font=f_k)
         dr.text((int(80 * S), cy + int(95 * S)), "DESIGN.", fill=(244, 240, 230), font=f_k)
+        # Framed Museum Fine-Art Specimen Card on right side (fills right half cleanly!)
+        c_sz = int((390 if is_wide else 280) * S * _clamp01(_ease_out_back((p - 0.14) / 0.36, 1.2)))
+        if c_sz > 30:
+            fx = int(W * 0.78) - c_sz // 2 if is_wide else cx - c_sz // 2
+            fy = cy - c_sz // 2 if is_wide else int(H * 0.18)
+            dr.rectangle([(fx - int(12 * S), fy - int(12 * S)), (fx + c_sz + int(12 * S), fy + c_sz + int(12 * S))], fill=(20, 20, 24), outline=(212, 184, 134), width=2)
+            _draw_mini_art_pil(dr, fx, fy, c_sz, c_sz, 3)
         _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
@@ -568,17 +581,23 @@ def _draw_kaze_emblem_pil(dr, x0: int, y0: int, sz: int, dark_bg: bool = False):
 
 
 def _draw_corner_brand_pil(dr, W: int, H: int, clean_brand: str, clean_cta: str, dark: bool = True):
-    """Persistent subtle luxury corner brand stamp ([K] KAZEPLAY · STUDIO + URL)."""
+    """Prominent luxury pill corner brand stamp ([K] KAZEPLAY · STUDIO + URL — readable even on mobile!)."""
     from core.editorial_renderer import load_font
     S = min(W, H) / 1080.0
-    pad = int(42 * S)
-    _draw_kaze_emblem_pil(dr, pad + int(18 * S), pad + int(18 * S), int(36 * S), dark_bg=dark)
-    f_b = load_font(max(13, int(16 * S)), bold=True, mono=True)
+    pad = int(34 * S)
+    pill_h = int(54 * S)
+    f_b = load_font(max(15, int(20 * S)), bold=True, mono=True)
     word = ("KAZEPLAY" if clean_brand.upper() == "KAZEPLAY" else clean_brand.upper()[:12]) + " · STUDIO"
-    dr.text((pad + int(48 * S), pad + int(9 * S)), word, fill=(250, 249, 246) if dark else (14, 14, 16), font=f_b)
+    bw = int(dr.textlength(word, font=f_b)) + int(82 * S)
+    pill_bg = (14, 14, 18) if dark else (246, 243, 236)
+    pill_bd = (176, 148, 98) if dark else (196, 174, 136)
+    dr.rounded_rectangle([(pad, pad), (pad + bw, pad + pill_h)], radius=int(12 * S), fill=pill_bg, outline=pill_bd, width=max(1, int(2 * S)))
+    _draw_kaze_emblem_pil(dr, pad + int(29 * S), pad + pill_h // 2, int(38 * S), dark_bg=dark)
+    dr.text((pad + int(58 * S), pad + int(15 * S)), word, fill=(250, 249, 246) if dark else (14, 14, 16), font=f_b)
     url = clean_cta.upper()[:28]
-    uw = int(dr.textlength(url, font=f_b))
-    dr.text((W - pad - uw, pad + int(9 * S)), url, fill=(212, 184, 134) if dark else (154, 118, 64), font=f_b)
+    uw = int(dr.textlength(url, font=f_b)) + int(36 * S)
+    dr.rounded_rectangle([(W - pad - uw, pad), (W - pad, pad + pill_h)], radius=int(12 * S), fill=pill_bg, outline=pill_bd, width=max(1, int(2 * S)))
+    dr.text((W - pad - uw + int(18 * S), pad + int(15 * S)), url, fill=(212, 184, 134) if dark else (154, 118, 64), font=f_b)
 
 
 def _draw_original_closer_pil(im, dr, W: int, H: int, p: float, clean_brand: str, clean_cta: str, dark: bool = False):
@@ -776,41 +795,41 @@ def render_agency_monolith_frame(
         _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
-    # Act 2 (3.0-6.2s): Live Browser Studio Editor Mockup (Logo + Nama Perusahaan + Lokasi + WA!)
+    # Act 2 (3.0-6.2s): Live Browser Studio Editor Mockup (Logo + Nama Perusahaan + Lokasi + WA + QR!)
     if L < 6.2:
         p = (L - 3.0) / 3.2
         im = Image.new("RGB", (W, H), (11, 11, 14))
         dr = ImageDraw.Draw(im)
-        win_w, win_h = int(1420 * S), int(720 * S)
-        wx, wy = cx - win_w // 2, cy - win_h // 2 + int(28 * S)
-        sb_w = int(450 * S)
+        win_w, win_h = int(1460 * S), int(730 * S)
+        wx, wy = cx - win_w // 2, cy - win_h // 2 + int(34 * S)
+        sb_w = int(520 * S)
         dr.rounded_rectangle([(wx, wy), (wx + win_w, wy + win_h)], radius=int(16 * S), fill=(20, 20, 24), outline=(46, 46, 56), width=2)
-        dr.rectangle([(wx + 2, wy + int(52 * S)), (wx + sb_w, wy + win_h - 2)], fill=(15, 15, 19))
-        dr.text((wx + int(32 * S), wy + int(17 * S)), "KAZEPLAY BROWSER STUDIO · LIVE EDITOR", fill=(212, 184, 134), font=load_font(max(13, int(16 * S)), bold=True, mono=True))
+        dr.rectangle([(wx + 2, wy + int(54 * S)), (wx + sb_w, wy + win_h - 2)], fill=(15, 15, 19))
+        dr.text((wx + int(30 * S), wy + int(17 * S)), "KAZEPLAY BROWSER STUDIO · LIVE EDITOR", fill=(212, 184, 134), font=load_font(max(14, int(17 * S)), bold=True, mono=True))
         fields = [
-            ("LOGO PERUSAHAAN", "✓ logo-perusahaan.png (Kanan Atas)"),
+            ("LOGO PERUSAHAAN", "✓ logo-pt.png (Kanan Atas + Offset X/Y)"),
             ("NAMA PERUSAHAAN", "PT Nusantara Karya Kreatif" if clean_brand.upper() == "KAZEPLAY" else clean_brand),
             ("ALAMAT / LOKASI", "Jl. Sudirman No. 88, Medan"),
-            ("WHATSAPP / IG", "0812-3456-7890 · @brandkamu.id"),
+            ("WHATSAPP · IG · QR", "0812-3456-7890 · ✓ Auto QR Scan WA"),
         ]
-        f_lbl = load_font(max(12, int(14 * S)), bold=True, mono=True)
-        f_val = load_font(max(15, int(19 * S)), bold=True)
+        f_lbl = load_font(max(13, int(14 * S)), bold=True, mono=True)
+        f_val = load_font(max(15, int(17 * S)), bold=True)
         for idx, (lbl, val) in enumerate(fields):
-            fy = wy + int(84 * S) + idx * int(124 * S)
+            fy = wy + int(86 * S) + idx * int(126 * S)
             active = int(p * 4) == idx
-            dr.text((wx + int(32 * S), fy), lbl, fill=(156, 156, 166), font=f_lbl)
-            dr.rounded_rectangle([(wx + int(32 * S), fy + int(26 * S)), (wx + sb_w - int(32 * S), fy + int(88 * S))], radius=int(8 * S), fill=(9, 9, 11), outline=(212, 184, 134) if active else (44, 44, 52), width=2)
-            dr.text((wx + int(48 * S), fy + int(45 * S)), val, fill=(250, 249, 246), font=f_val)
-        art_sz = int(550 * S)
+            dr.text((wx + int(30 * S), fy), lbl, fill=(166, 166, 176), font=f_lbl)
+            dr.rounded_rectangle([(wx + int(30 * S), fy + int(26 * S)), (wx + sb_w - int(30 * S), fy + int(88 * S))], radius=int(8 * S), fill=(9, 9, 11), outline=(212, 184, 134) if active else (44, 44, 52), width=2)
+            dr.text((wx + int(46 * S), fy + int(46 * S)), val, fill=(250, 249, 246), font=f_val)
+        art_sz = int(560 * S)
         ax = wx + sb_w + (win_w - sb_w - art_sz) // 2
         ay = wy + int(86 * S)
-        _draw_mini_art_pil(dr, ax, ay, art_sz, art_sz - int(48 * S), 0)
-        if p > 0.30:
-            dr.rectangle([(ax, ay + art_sz - int(48 * S)), (ax + art_sz, ay + art_sz)], fill=(14, 14, 16))
-            dr.rectangle([(ax, ay + art_sz - int(48 * S)), (ax + art_sz, ay + art_sz - int(45 * S))], fill=(212, 184, 134))
-            f_bar = load_font(max(11, int(12 * S)), bold=True, mono=True)
-            bt = "JL. SUDIRMAN NO. 88, MEDAN  ·  WA 0812-3456-7890"
-            dr.text((ax + art_sz // 2 - int(dr.textlength(bt, font=f_bar) / 2), ay + art_sz - int(30 * S)), bt, fill=(250, 249, 246), font=f_bar)
+        _draw_mini_art_pil(dr, ax, ay, art_sz, art_sz - int(52 * S), 0)
+        if p > 0.25:
+            dr.rectangle([(ax, ay + art_sz - int(52 * S)), (ax + art_sz, ay + art_sz)], fill=(14, 14, 16))
+            dr.rectangle([(ax, ay + art_sz - int(52 * S)), (ax + art_sz, ay + art_sz - int(49 * S))], fill=(212, 184, 134))
+            f_bar = load_font(max(12, int(14 * S)), bold=True, mono=True)
+            bt = "JL. SUDIRMAN NO. 88, MEDAN · WA 0812-3456-7890"
+            dr.text((ax + art_sz // 2 - int(dr.textlength(bt, font=f_bar) / 2), ay + art_sz - int(34 * S)), bt, fill=(250, 249, 246), font=f_bar)
         _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
@@ -824,15 +843,17 @@ def render_agency_monolith_frame(
             ("02 / MULTI-LAYER VECTOR (.SVG)", (29, 28, 25), (154, 118, 64), 0),
             ("01 / CANVA EDITABLE (.PPTX)", (212, 184, 134), (250, 249, 246), -155),
         ]
-        sz = int(245 * S)
-        sx, sy = int(W * 0.65), cy + int(20 * S)
-        f_ly = load_font(max(16, int(20 * S)), bold=True, mono=True)
+        sz = int(250 * S)
+        sx, sy = int(W * 0.67), cy + int(24 * S)
+        f_ly = load_font(max(18, int(24 * S)), bold=True, mono=True)
         for idx, (lbl, col, st, dz) in enumerate(layers):
             sp = _clamp01(_ease_out_back((p - idx * 0.14) / 0.42, 1.25))
             yy = sy + int(dz * S * sp)
             pts = [(sx, yy - int(sz * 0.48)), (sx + sz, yy), (sx, yy + int(sz * 0.48)), (sx - sz, yy)]
             dr.polygon(pts, fill=col, outline=st)
-            dr.text((int(84 * S), int(H * 0.32 + (2 - idx) * 124 * S)), lbl, fill=(212, 184, 134) if idx == 2 else (250, 249, 246), font=f_ly)
+            ly_txt = int(H * 0.30 + (2 - idx) * 136 * S)
+            dr.text((int(84 * S), ly_txt), lbl, fill=(212, 184, 134) if idx == 2 else (250, 249, 246), font=f_ly)
+            dr.line([(int(84 * S), ly_txt + int(42 * S)), (int(660 * S), ly_txt + int(42 * S))], fill=(44, 44, 52), width=1)
         _draw_corner_brand_pil(dr, W, H, clean_brand, clean_cta, dark=True)
         return im
 
