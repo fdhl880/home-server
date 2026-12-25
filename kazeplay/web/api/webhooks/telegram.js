@@ -41,15 +41,30 @@ module.exports = async (req, res) => {
   const cq = upd.callback_query;
   if (!cq) return res.status(200).json({ ok: true, ignored: true });
 
-  const fromId = String((cq.from && cq.from.id) || '');
-  const adminId = String(process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
-  const chatId = String((cq.message && cq.message.chat && cq.message.chat.id) || fromId);
+  const fromId = String((cq.from && cq.from.id) || '').trim();
+  const adminList = String(process.env.TELEGRAM_ADMIN_CHAT_ID || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const chatId = String((cq.message && cq.message.chat && cq.message.chat.id) || fromId).trim();
+  const messageId = Number((cq.message && cq.message.message_id) || 0);
   const data = String(cq.data || '');
 
-  if (adminId && fromId !== adminId) {
+  if (data === 'NOOP') {
+    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: 'Order ini sudah diproses.' });
+    return res.status(200).json({ ok: true, noop: true });
+  }
+
+  if (adminList.length && !adminList.includes(fromId) && !adminList.includes(chatId)) {
     await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: 'Akses ditolak (khusus Admin).', show_alert: true });
     return res.status(200).json({ ok: true, unauthorized: true });
   }
+
+  const lockButton = async (label) => {
+    if (!chatId || !messageId) return;
+    await tgCall('editMessageReplyMarkup', {
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: { inline_keyboard: [[{ text: label, callback_data: 'NOOP' }]] },
+    });
+  };
 
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const adminKey = (process.env.ADMIN_API_KEY || '').trim();
@@ -59,7 +74,8 @@ module.exports = async (req, res) => {
     const parts = data.split(':');
     const oid = String(parts[1] || '').toUpperCase();
     const sku = String(parts[2] || 'PACK_SULTAN_ALL_ACCESS').toUpperCase();
-    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: `Order ${oid} di-ACC! Menerbitkan lisensi...` });
+    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: `✅ Order ${oid} di-ACC! Menerbitkan lisensi...` });
+    await lockButton(`✅ SUDAH DI-ACC (${oid})`);
 
     // Notify Termux backend if reachable so SQLite + Sold-Out Vault + Motion Ad Broadcast run!
     if (backend && adminKey) {
@@ -81,7 +97,7 @@ module.exports = async (req, res) => {
       chat_id: chatId,
       parse_mode: 'HTML',
       text:
-        `✅ <b>ORDER ${oid} DISUTUJUI (ACC)!</b>\n` +
+        `✅ <b>ORDER ${oid} DISETUJUI (ACC)!</b>\n` +
         `📦 Item: <code>${sku}</code>\n` +
         `🔐 Seal: <code>${seal}</code>\n\n` +
         `🎟️ <b>Kode Aktivasi / Lisensi Kriptografi (cadangan kirim ke email/WA pembeli jika dibutuhkan):</b>\n` +
@@ -92,7 +108,18 @@ module.exports = async (req, res) => {
 
   if (data.startsWith('KPREJ:') || data.startsWith('ADMINREJ:')) {
     const oid = String(data.split(':')[1] || '').toUpperCase();
-    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: `Bukti order ${oid} ditolak.` });
+    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: `❌ Bukti order ${oid} ditolak.` });
+    await lockButton(`❌ BUKTI DITOLAK (${oid})`);
+    if (backend && adminKey) {
+      try {
+        await fetch(`${backend}/api/hq/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+          body: JSON.stringify({ action: 'reject_order', order_id: oid }),
+          signal: AbortSignal.timeout(7000),
+        });
+      } catch (_) {}
+    }
     await tgCall('sendMessage', {
       chat_id: chatId,
       parse_mode: 'HTML',

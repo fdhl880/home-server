@@ -285,6 +285,10 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 return jsonify({"ok": False, "error": f"Order {oid} tidak ditemukan atau sudah lunas."}), 404
             ful = bot.deliver_paid_order(paid)
             return jsonify({"ok": True, "action": action, "order_id": oid, "fulfillment": ful})
+        if action == "reject_order":
+            oid = str(body.get("order_id") or "").strip().upper()
+            db.mark_order_rejected(oid)
+            return jsonify({"ok": True, "action": action, "order_id": oid, "status": "REJECTED"})
         return jsonify({"ok": False, "error": "Action tidak dikenal"}), 400
 
     @app.route("/robots.txt")
@@ -977,6 +981,14 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
 
 
 if __name__ == "__main__":
+    import shutil as _shutil
+    import subprocess as _subprocess
+    if _shutil.which("termux-wake-lock"):
+        try:
+            _subprocess.run(["termux-wake-lock"], check=False, timeout=5)
+            logger.info("termux-wake-lock otomatis aktif!")
+        except Exception:
+            pass
     settings = get_settings()
     flask_app = create_app(settings=settings, start_background=True)
     logger.info("KazePlay starting on http://0.0.0.0:%d (provider=%s)", settings.port, settings.payment_provider)

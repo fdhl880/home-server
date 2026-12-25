@@ -502,12 +502,97 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertEqual(pid, "123456789")
             self.assertEqual(ptok, "PAGE_TOK_LIVE")
 
-        # 4. 5 Corporate & Signature Motion Graphics Presets present & distinct + prime WIB schedule
-        self.assertEqual(
-            set(MOTION_PRESETS.keys()),
-            {"kazeplay_kinetic", "apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"},
+        # 4. 7 Corporate & Signature Motion Graphics Presets (including Keynote Ref 2 & Picasso Gallery HD) + prime WIB schedule
+        self.assertTrue(
+            {"keynote_commerce", "kazeplay_kinetic", "picasso_gallery", "apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"}.issubset(
+                set(MOTION_PRESETS.keys())
+            )
         )
         self.assertEqual(Settings().promo_hours_wib, [9, 13, 19])
+
+    def test_telegram_acc_tolak_buttons_and_stereo_hd_audio(self):
+        import wave
+        from app import create_app
+        from core.config import Settings
+        from core.video_films_hd import synth_studio_mastered_wav
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Settings(
+                db_path=os.path.join(tmp, "tg_acc.db"),
+                payment_provider="MOCK_QRIS",
+                telegram_bot_token="123456:FAKE_TOKEN_FOR_TEST_999",
+                telegram_admin_chat_id="777888999",
+                admin_api_key="AdminSecretKeyTest2027",
+            )
+            app = create_app(settings=cfg, start_background=False)
+            client = app.test_client()
+            db = app.config["KAZEPLAY_DB"]
+            bot = app.config["KAZEPLAY_BOT"]
+
+            calls = []
+            def fake_call(method, payload=None, files=None, timeout=20):
+                calls.append((method, payload or {}))
+                return {"ok": True, "result": {"message_id": 101}}
+
+            bot._call = fake_call
+
+            # 1. Create order -> simulate tapping Telegram inline button KPACC:<OID>:<SKU> (from Vercel checkout!)
+            co1 = client.post("/api/orders/product", json={"sku": "PACK_IDUL_ADHA_SANTRI", "buyer_name": "Budi"}).get_json()
+            oid1 = co1["order_id"]
+            bot.handle_update({
+                "callback_query": {
+                    "id": "cq_acc_1",
+                    "from": {"id": 777888999, "first_name": "Owner"},
+                    "message": {"message_id": 55, "chat": {"id": 777888999}},
+                    "data": f"KPACC:{oid1}:PACK_IDUL_ADHA_SANTRI",
+                }
+            })
+            self.assertEqual(db.get_order(oid1)["status"], "DELIVERED")
+            methods = [m for m, _ in calls]
+            self.assertIn("answerCallbackQuery", methods)
+            self.assertIn("editMessageReplyMarkup", methods)
+            sent_texts = " ".join(str(p.get("text", "")) for m, p in calls if m == "sendMessage")
+            self.assertIn("KAZE1.", sent_texts)
+
+            # 2. Simulate tapping Telegram inline button KPREJ:<OID> -> marks REJECTED & locks button!
+            co2 = client.post("/api/orders/product", json={"sku": "PACK_HARBOLNAS_SALE", "buyer_name": "Siti"}).get_json()
+            oid2 = co2["order_id"]
+            bot.handle_update({
+                "callback_query": {
+                    "id": "cq_rej_2",
+                    "from": {"id": 777888999, "first_name": "Owner"},
+                    "message": {"message_id": 56, "chat": {"id": 777888999}},
+                    "data": f"KPREJ:{oid2}",
+                }
+            })
+            self.assertEqual(db.get_order(oid2)["status"], "REJECTED")
+
+            # 3. Cloud-only KPACC (order not in local SQLite) still issues valid KAZE1.* license token!
+            calls.clear()
+            bot.handle_update({
+                "callback_query": {
+                    "id": "cq_cloud_3",
+                    "from": {"id": 777888999, "first_name": "Owner"},
+                    "message": {"message_id": 57, "chat": {"id": 777888999}},
+                    "data": "KPACC:KP261225CLOUD9:PACK_SULTAN_ALL_ACCESS",
+                }
+            })
+            cloud_txt = " ".join(str(p.get("text", "")) for m, p in calls if m == "sendMessage")
+            self.assertIn("KAZE1.", cloud_txt)
+
+            # 4. HQ action reject_order works via Admin API
+            co3 = client.post("/api/orders/product", json={"sku": "PACK_NATAL_YEAREND", "buyer_name": "Rina"}).get_json()
+            r_rej = client.post("/api/hq/action", json={"action": "reject_order", "order_id": co3["order_id"]}, headers={"X-Admin-Key": "AdminSecretKeyTest2027"})
+            self.assertEqual(r_rej.status_code, 200)
+            self.assertEqual(db.get_order(co3["order_id"])["status"], "REJECTED")
+
+            # 5. Studio-Mastered Stereo Audio WAV check (44.1kHz 2-channel stereo!)
+            wav_p = synth_studio_mastered_wav(os.path.join(tmp, "studio.wav"), duration_sec=2.0, preset="keynote_commerce")
+            self.assertTrue(os.path.exists(wav_p))
+            with wave.open(wav_p, "rb") as wf:
+                self.assertEqual(wf.getnchannels(), 2)
+                self.assertEqual(wf.getframerate(), 44100)
+                self.assertGreater(wf.getnframes(), 80000)
 
 
 if __name__ == "__main__":

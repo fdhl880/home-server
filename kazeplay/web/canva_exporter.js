@@ -145,6 +145,36 @@
     // =========================================================================
     function buildSemanticLayers(cfg) {
       const sku = String(cfg.sku || '').toUpperCase();
+      // 1-to-1 sync with KazeFineArt Picasso-grade Symbolic Museum Engine (30 graphic SKUs!)
+      const faEngine = root.KazeFineArt || (typeof require === 'function' ? (() => { try { return require('./fine_art_core'); } catch (_) { return null; } })() : null);
+      if (faEngine && faEngine.has(sku)) {
+        const spec = faEngine.getCanvaSpec(sku, cfg);
+        const faLayers = [];
+        if (spec.photoSlot) {
+          faLayers.push({
+            kind: 'photo',
+            x: spec.photoSlot.x, y: spec.photoSlot.y, w: spec.photoSlot.w, h: spec.photoSlot.h,
+            geom: spec.photoSlot.geom || 'rect', alpha: 1,
+          });
+        }
+        faLayers.push({ kind: 'fine_art', x: 0, y: 0, w: 1, h: 1, sku });
+        (spec.textLayers || []).forEach((tl) => {
+          faLayers.push({
+            kind: 'text',
+            x: tl.x, y: tl.y, w: tl.w, h: tl.h,
+            text: String(tl.text || ''),
+            color: cleanHex(tl.color, '141416'),
+            sizePt: tl.sizePt || 20,
+            font: tl.font || 'Playfair Display',
+            bold: Boolean(tl.bold),
+            italic: Boolean(tl.italic),
+            align: tl.align || 'left',
+            valign: tl.valign || 't',
+            rotDeg: tl.rotDeg || 0,
+          });
+        });
+        return { bgBase: cleanHex(spec.bgBase, 'FAF9F6'), layers: faLayers, isFineArt: true };
+      }
       const arch = cfg.archetype || 'editorial_event';
       const isLight = Boolean(cfg.light);
       const acc = cleanHex(cfg.accent, 'B5945B');
@@ -917,9 +947,16 @@
       const bgBytes = dataUrlToBytes(bgDataUrl);
       const logoDataUrl = (logoImg && useImg !== logoImg) ? rasterizeLogoPngDataUrl(logoImg) : '';
       const logoBytes = dataUrlToBytes(logoDataUrl);
+      const hasFineArt = built.layers.some((l) => l.kind === 'fine_art');
+      const artDataUrl = (hasFineArt && root.KazeFineArt)
+        ? root.KazeFineArt.renderArtOnlyPngDataUrl(cfg.sku, W, H, cfg, useImg, logoImg)
+        : '';
+      const artBytes = dataUrlToBytes(artDataUrl);
 
       let shapeId = 2;
+      let nextRel = 2;
       let bgUsed = false;
+      let artUsed = false;
       const spTreeItems = [];
       const slideRels = [
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>',
@@ -930,13 +967,24 @@
         const w = Math.round(ly.w * CX), h = Math.round(ly.h * CY);
         if (ly.kind === 'photo') {
           if (bgBytes) {
+            const rid = `rId${nextRel++}`;
             if (!bgUsed) {
-              slideRels.push('<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/bg.jpg"/>');
-              bgUsed = true;
+              slideRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/bg.jpg"/>`);
+              bgUsed = rid;
             }
-            spTreeItems.push(makePptxPicXml(shapeId++, 'Featured Photo (Ganti di Canva)', 'rId2', x, y, w, h, ly.geom, ly.alpha));
+            spTreeItems.push(makePptxPicXml(shapeId++, 'Featured Photo (Ganti di Canva)', bgUsed, x, y, w, h, ly.geom, ly.alpha));
           } else {
             spTreeItems.push(makePptxShapeXml(shapeId++, 'Photo Placeholder', x, y, w, h, '1D1D22', 1, '', 0, ly.geom));
+          }
+        } else if (ly.kind === 'fine_art') {
+          if (artBytes) {
+            const rid = `rId${nextRel++}`;
+            slideRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/art.png"/>`);
+            artUsed = true;
+            spTreeItems.push(makePptxPicXml(shapeId++, 'Fine-Art Vector Layer (Pindah/Resize di Canva)', rid, 0, 0, CX, CY, 'rect', 1));
+          } else {
+            // Headless Node fallback: crisp editorial frame border
+            spTreeItems.push(makePptxShapeXml(shapeId++, 'Editorial Art Frame', Math.round(0.04 * CX), Math.round(0.04 * CY), Math.round(0.92 * CX), Math.round(0.92 * CY), '', 0, 'D4B886', 1.4, 'rect'));
           }
         } else if (ly.kind === 'rect') {
           spTreeItems.push(makePptxShapeXml(shapeId++, `Shape ${idx + 1}`, x, y, w, h, ly.fill, ly.alpha, ly.stroke, ly.strokeW, ly.geom, ly.rotDeg));
@@ -946,7 +994,7 @@
       });
 
       if (logoBytes) {
-        const rIdLogo = bgUsed ? 'rId3' : 'rId2';
+        const rIdLogo = `rId${nextRel++}`;
         slideRels.push(`<Relationship Id="${rIdLogo}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/>`);
         const lw = Math.round(CX * 0.15);
         const lh = Math.round(lw * ((logoImg && logoImg.height ? logoImg.height : 1) / (logoImg && logoImg.width ? logoImg.width : 1)));
@@ -1034,6 +1082,7 @@
         { name: 'ppt/slides/_rels/slide1.xml.rels', bytes: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${slideRels.join('')}</Relationships>` },
       ];
       if (bgUsed && bgBytes) files.push({ name: 'ppt/media/bg.jpg', bytes: bgBytes });
+      if (artUsed && artBytes) files.push({ name: 'ppt/media/art.png', bytes: artBytes });
       if (logoBytes) files.push({ name: 'ppt/media/logo.png', bytes: logoBytes });
 
       return buildZipBlob(files);
@@ -1146,6 +1195,10 @@ ${slideOverrides.join('\n')}
         ? rasterizeCoverJpegDataUrl(useImg, photoLayer.w * W, photoLayer.h * H, Boolean(cfg.light))
         : '';
       const logoDataUrl = (logoImg && useImg !== logoImg) ? rasterizeLogoPngDataUrl(logoImg) : '';
+      const hasFineArt = built.layers.some((l) => l.kind === 'fine_art');
+      const artDataUrl = (hasFineArt && root.KazeFineArt)
+        ? root.KazeFineArt.renderArtOnlyPngDataUrl(cfg.sku, W, H, cfg, useImg, logoImg)
+        : '';
 
       const defs = [];
       const nodes = [];
@@ -1153,7 +1206,13 @@ ${slideOverrides.join('\n')}
         const x = Math.round(ly.x * W), y = Math.round(ly.y * H);
         const w = Math.max(1, Math.round(ly.w * W)), h = Math.max(1, Math.round(ly.h * H));
         const rot = ly.rotDeg ? ` transform="rotate(${ly.rotDeg} ${x + w / 2} ${y + h / 2})"` : '';
-        if (ly.kind === 'photo') {
+        if (ly.kind === 'fine_art') {
+          if (artDataUrl) {
+            nodes.push(`<g id="layer-fine-art"><image href="${artDataUrl}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet"/></g>`);
+          } else {
+            nodes.push(`<rect x="${Math.round(0.04 * W)}" y="${Math.round(0.04 * H)}" width="${Math.round(0.92 * W)}" height="${Math.round(0.92 * H)}" fill="none" stroke="#D4B886" stroke-width="1.5"/>`);
+          }
+        } else if (ly.kind === 'photo') {
           if (!bgDataUrl) return;
           if (ly.geom === 'ellipse') {
             defs.push(`<clipPath id="cp${idx}"><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/></clipPath>`);

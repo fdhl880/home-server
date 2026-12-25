@@ -1,0 +1,528 @@
+"""
+KAZEPLAY Full HD (1920x1080 & 1080x1920) Motion Films & Studio-Mastered Stereo Foley Engine.
+Provides:
+  1. `synth_studio_mastered_wav`: 44.1kHz STEREO warm felt-Rhodes chord bed + filtered pink-noise
+     air whooshes + damped woody mechanical clicks + warm pentatonic kalimba pops (ZERO harsh beeps!)
+  2. `render_keynote_commerce_frame`: 16s Apple x Amazon Keynote Showcase (Ref 2 @alianimator6)
+     adapted 1-to-1 to KazePlay #FAF9F6 / #0E0E10 / #9A7640 luxury aesthetic.
+  3. `render_picasso_gallery_frame`: 14s Picasso x Ikko Tanaka x Studio Dumbar x Swiss Op-Art Reel.
+"""
+from __future__ import annotations
+
+import math
+import random
+import struct
+import wave
+from typing import Any, Dict, List, Tuple
+
+
+def _clamp01(x: float) -> float:
+    return 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
+
+
+def _ease_out_expo(x: float) -> float:
+    t = _clamp01(x)
+    return 1.0 if t >= 1.0 else 1.0 - (2.0 ** (-10.0 * t))
+
+
+def _ease_out_cubic(x: float) -> float:
+    t = _clamp01(x)
+    return 1.0 - ((1.0 - t) ** 3)
+
+
+def _ease_in_out_cubic(x: float) -> float:
+    t = _clamp01(x)
+    return 4.0 * t * t * t if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 3) / 2.0
+
+
+def _ease_out_back(x: float, o: float = 1.5) -> float:
+    t = _clamp01(x)
+    c3 = o + 1.0
+    return 1.0 + c3 * ((t - 1.0) ** 3) + o * ((t - 1.0) ** 2)
+
+
+def _lerp(a: float, b: float, t: float) -> float:
+    return a + (b - a) * _clamp01(t)
+
+
+def synth_studio_mastered_wav(
+    out_wav: str,
+    duration_sec: float = 14.0,
+    preset: str = "keynote_commerce",
+    sample_rate: int = 44100,
+) -> str:
+    """
+    Generate warm 44.1kHz STEREO studio-mastered commercial audio:
+      - Lush felt-piano / warm Rhodes Dm9 -> G13 -> Cmaj9 -> A7sus4 stereo chord bed
+      - Filtered pink-noise silky air whooshes (zero sine sirens!)
+      - Damped woody mechanical clicks & warm pentatonic kalimba marimba notes
+      - Gentle soft-clipped warmth + clean fade-in / fade-out
+    """
+    total = int(duration_sec * sample_rate)
+    scale = duration_sec / (16.0 if preset == "keynote_commerce" else 14.0)
+
+    if preset == "keynote_commerce":
+        pop_ts = [0.22 * scale, 0.72 * scale, 4.35 * scale, 13.70 * scale]
+        key_ts = [6.85 * scale, 7.12 * scale, 7.36 * scale, 7.62 * scale, 7.90 * scale, 9.60 * scale, 11.85 * scale]
+        whoosh_ts = [2.42 * scale, 8.80 * scale, 14.70 * scale]
+        chime_t = 14.85 * scale
+    elif preset == "picasso_gallery":
+        pop_ts = [0.20 * scale, 3.25 * scale, 9.65 * scale]
+        key_ts = [6.45 * scale, 10.10 * scale]
+        whoosh_ts = [3.10 * scale, 6.30 * scale, 9.50 * scale]
+        chime_t = 12.10 * scale
+    else:
+        pop_ts = [0.15 * scale, 0.42 * scale, 0.68 * scale, 0.94 * scale]
+        key_ts = [2.25 * scale, 8.15 * scale, 9.15 * scale]
+        whoosh_ts = [4.25 * scale, 6.00 * scale]
+        chime_t = 11.40 * scale
+
+    chords = [
+        (146.83, 220.00, 261.63, 329.63, 392.00),
+        (196.00, 246.94, 329.63, 392.00, 440.00),
+        (130.81, 196.00, 246.94, 293.66, 329.63),
+        (110.00, 164.81, 220.00, 293.66, 329.63),
+    ]
+    kalimba_notes = (523.25, 587.33, 659.25, 783.99, 880.00)
+    beat_sec = 0.50  # silky 120 BPM editorial groove
+
+    # Precompute smooth pink-noise state for silky air whooshes & brushed off-beat shaker
+    rng = random.Random(2027)
+    lp_n1 = 0.0
+    lp_n2 = 0.0
+    lp_l = 0.0
+    lp_r = 0.0
+    buf = bytearray(total * 4)  # 16-bit stereo (2ch * 2 bytes)
+    two_pi = 2.0 * math.pi
+
+    for i in range(total):
+        t = i / sample_rate
+        bar_pos = t % (beat_sec * 4.0)
+        beat_idx = int(t / beat_sec)
+        beat_pos = (t % beat_sec) / beat_sec
+        chord = chords[int(t / (beat_sec * 4.0)) % len(chords)]
+
+        # 1. Warm Stereo Felt-Rhodes Chord Bed (gentle attack, natural exponential piano decay, stereo detune)
+        chord_env = min(1.0, bar_pos / 0.035) * math.exp(-bar_pos * 0.85)
+        pad_l = 0.0
+        pad_r = 0.0
+        for fi, freq in enumerate(chord):
+            ph = two_pi * freq * t
+            # Warm fundamental + subtle 2nd harmonic
+            v_l = math.sin(ph + fi * 0.12) + 0.16 * math.sin(ph * 2.0) * math.exp(-bar_pos * 2.4)
+            v_r = math.sin(ph * 1.0014 - fi * 0.12) + 0.16 * math.sin(ph * 2.002) * math.exp(-bar_pos * 2.4)
+            pad_l += v_l
+            pad_r += v_r
+        pad_l *= 0.038 * chord_env
+        pad_r *= 0.038 * chord_env
+
+        # 2. Soft Deep Studio Heartbeat Sub-Pulse on beats 0 & 2
+        kick = 0.0
+        if beat_idx % 2 == 0:
+            bt = t % beat_sec
+            if bt < 0.16:
+                kf = 42.0 + 48.0 * math.exp(-bt * 30.0)
+                kick = math.sin(two_pi * kf * bt) * math.exp(-bt * 18.0) * (0.14 if beat_idx % 4 == 0 else 0.085)
+
+        # Pink-weighted noise sample for organic foley & subtle brushed off-beat texture
+        w = rng.uniform(-1.0, 1.0)
+        lp_n1 = 0.82 * lp_n1 + 0.18 * w
+        lp_n2 = 0.94 * lp_n2 + 0.06 * lp_n1
+        band_n = lp_n1 - lp_n2
+
+        # Soft brushed hi-hat whisper on off-beats
+        shaker = 0.0
+        if beat_idx % 2 == 1:
+            bt = t % beat_sec
+            if bt < 0.055:
+                shaker = (w - lp_n1) * math.exp(-bt * 55.0) * 0.032
+
+        sig_l = pad_l + kick + shaker * 0.85
+        sig_r = pad_r + kick + shaker * 1.15
+
+        # 3. Warm Kalimba / Felt-Marimba Melodic Pops (musical & clean!)
+        for pidx, pt in enumerate(pop_ts):
+            dt = t - pt
+            if 0.0 <= dt < 0.28:
+                nf = kalimba_notes[pidx % len(kalimba_notes)]
+                env_p = min(1.0, dt / 0.006) * math.exp(-dt * 11.5)
+                kal = (math.sin(two_pi * nf * dt) + 0.22 * math.sin(two_pi * nf * 2.0 * dt) * math.exp(-dt * 24.0)) * env_p * 0.14
+                pan = 0.42 if pidx % 2 == 0 else 0.58
+                sig_l += kal * (1.0 - pan * 0.35)
+                sig_r += kal * (0.65 + pan * 0.35)
+
+        # 4. Damped Woody Mechanical Key / Tactile Tap Foley
+        for kt in key_ts:
+            dt = t - kt
+            if 0.0 <= dt < 0.032:
+                env_k = math.exp(-dt * 110.0)
+                wood = (math.sin(two_pi * 360.0 * dt) * 0.55 + band_n * 1.45) * env_k * 0.18
+                sig_l += wood
+                sig_r += wood * 0.95
+
+        # 5. Silky Filtered Air-Whoosh (band-limited pink noise swell — ZERO sine siren!)
+        for wt in whoosh_ts:
+            dt = t - wt
+            if 0.0 <= dt < 0.38:
+                wh_env = math.sin(math.pi * dt / 0.38) ** 1.6
+                whoosh = band_n * wh_env * 0.36
+                sig_l += whoosh * (1.15 - 0.3 * (dt / 0.38))
+                sig_r += whoosh * (0.85 + 0.3 * (dt / 0.38))
+
+        # 6. Lush Felt-Piano Cmaj9 Shimmer Finale
+        dt_c = t - chime_t
+        if 0.0 <= dt_c < 1.35:
+            for ci, cf in enumerate((261.63, 329.63, 392.00, 493.88, 587.33, 783.99)):
+                d2 = dt_c - ci * 0.052
+                if d2 >= 0.0:
+                    ev = min(1.0, d2 / 0.012) * math.exp(-d2 * 2.6)
+                    note = (math.sin(two_pi * cf * d2) + 0.14 * math.sin(two_pi * cf * 2.0 * d2) * math.exp(-d2 * 8.0)) * ev * 0.075
+                    sig_l += note * (1.05 if ci % 2 == 0 else 0.92)
+                    sig_r += note * (0.92 if ci % 2 == 0 else 1.05)
+
+        # Gentle 1-pole warmth smoothing + fade-in/out + soft saturation
+        lp_l = 0.32 * lp_l + 0.68 * sig_l
+        lp_r = 0.32 * lp_r + 0.68 * sig_r
+        m_env = 1.0
+        if t < 0.18:
+            m_env = t / 0.18
+        elif t > duration_sec - 0.55:
+            m_env = max(0.0, (duration_sec - t) / 0.55)
+
+        out_l = math.tanh(lp_l * m_env * 1.15) * 0.90
+        out_r = math.tanh(lp_r * m_env * 1.15) * 0.90
+        struct.pack_into("<hh", buf, i * 4, int(out_l * 32767), int(out_r * 32767))
+
+    with wave.open(out_wav, "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(bytes(buf))
+    return out_wav
+
+
+def _draw_mini_art_pil(dr, x: int, y: int, w: int, h: int, kind: int):
+    """Crisp miniature museum fine-art poster tile painted cleanly in Pillow."""
+    if kind == 0:
+        dr.rectangle([(x, y), (x + w, y + h)], fill=(243, 238, 226))
+        bx, bw, bh = x + int(w * 0.48), int(w * 0.24), int(h * 0.28)
+        dr.rectangle([(bx, y + int(h * 0.08)), (bx + bw, y + int(h * 0.08) + bh)], fill=(15, 49, 36))
+        dr.pieslice([(bx, y + int(h * 0.08) + bh - bw // 2), (bx + bw, y + int(h * 0.08) + bh + bw // 2)], 180, 360, fill=(201, 164, 92))
+        dr.rectangle([(bx + bw, y + int(h * 0.08)), (bx + bw * 2, y + int(h * 0.08) + bh)], fill=(181, 74, 40))
+        dr.rectangle([(bx, y + int(h * 0.36)), (bx + bw, y + int(h * 0.36) + bh)], fill=(20, 20, 22))
+        dr.rectangle([(bx + bw, y + int(h * 0.36)), (bx + bw * 2, y + int(h * 0.36) + bh)], fill=(15, 49, 36))
+        dr.ellipse([(bx + bw + int(bw * 0.2), y + int(h * 0.36) + int(bh * 0.2)), (bx + bw * 2 - int(bw * 0.2), y + int(h * 0.36) + bh - int(bh * 0.2))], fill=(243, 238, 226))
+        dr.rectangle([(bx, y + int(h * 0.64)), (bx + bw, y + int(h * 0.64) + bh)], fill=(201, 164, 92))
+        dr.rectangle([(bx + bw, y + int(h * 0.64)), (bx + bw * 2, y + int(h * 0.64) + bh)], fill=(181, 74, 40))
+    elif kind == 1:
+        dr.rectangle([(x, y), (x + w, y + h)], fill=(8, 25, 19))
+        cx0, cy0 = x + w // 2, y + int(h * 0.45)
+        for i in range(32):
+            a = (i * math.pi * 2) / 32.0
+            pk = abs(math.cos(a * 2)) ** 2.6
+            ro = int(w * (0.16 + pk * 0.24))
+            dr.line([(cx0 + int(math.cos(a) * w * 0.05), cy0 + int(math.sin(a) * w * 0.05)), (cx0 + int(math.cos(a) * ro), cy0 + int(math.sin(a) * ro))], fill=(212, 184, 134), width=max(1, w // 140))
+        pts = [(cx0 + int(math.cos(i * math.pi / 4) * (w * 0.14 if i % 2 == 0 else w * 0.03)), cy0 + int(math.sin(i * math.pi / 4) * (w * 0.14 if i % 2 == 0 else w * 0.03))) for i in range(8)]
+        dr.polygon(pts, fill=(250, 244, 228))
+    elif kind == 2:
+        dr.rectangle([(x, y), (x + w, y + h)], fill=(11, 11, 13))
+        dr.rectangle([(x + int(w * 0.06), y + int(h * 0.34)), (x + int(w * 0.68), y + int(h * 0.56))], fill=(230, 50, 34))
+        dr.rectangle([(x + int(w * 0.72), y + int(h * 0.22)), (x + int(w * 0.94), y + int(h * 0.68))], fill=(244, 240, 230))
+        dr.rectangle([(x + int(w * 0.72), y + int(h * 0.22)), (x + int(w * 0.94), y + int(h * 0.27))], fill=(230, 50, 34))
+    elif kind == 3:
+        dr.rectangle([(x, y), (x + w, y + h)], fill=(242, 239, 231))
+        dr.polygon([(x + int(w * 0.56), y + int(h * 0.08)), (x + int(w * 0.92), y + int(h * 0.08)), (x + int(w * 0.66), y + int(h * 0.60)), (x + int(w * 0.58), y + int(h * 0.60))], fill=(10, 10, 11))
+        dr.polygon([(x + int(w * 0.76), y + int(h * 0.08)), (x + int(w * 0.82), y + int(h * 0.08)), (x + int(w * 0.52), y + int(h * 0.60)), (x + int(w * 0.46), y + int(h * 0.60))], fill=(217, 43, 43))
+    else:
+        dr.rectangle([(x, y), (x + w, y + h)], fill=(11, 11, 13))
+        cx0, cy0, sz = x + w // 2, y + h // 2, int(w * 0.28)
+        for dy, col, st in [(int(sz * 0.5), (21, 21, 26), (82, 82, 91)), (0, (30, 29, 26), (154, 118, 64)), (-int(sz * 0.5), (212, 184, 134), (250, 249, 246))]:
+            pts = [(cx0, cy0 + dy - int(sz * 0.52)), (cx0 + sz, cy0 + dy), (cx0, cy0 + dy + int(sz * 0.52)), (cx0 - sz, cy0 + dy)]
+            dr.polygon(pts, fill=col, outline=st)
+
+
+def render_keynote_commerce_frame(
+    fi: int,
+    total_frames: int,
+    W: int,
+    H: int,
+    *,
+    clean_brand: str,
+    clean_title: str,
+    clean_cta: str,
+):
+    """Render 1 frame of Film 01: Apple x Amazon Keynote Showcase (16s Full HD 1920x1080 or 1080x1920)."""
+    from PIL import Image, ImageDraw
+    from core.editorial_renderer import load_font
+
+    IVORY = (250, 249, 246)
+    INK = (14, 14, 16)
+    BRONZE = (154, 118, 64)
+    MUT = (110, 108, 104)
+    LINE = (228, 224, 216)
+
+    L = (fi / float(max(1, total_frames))) * 16.0
+    cx, cy = W // 2, H // 2
+    is_wide = W >= H
+    S = min(W, H) / 1080.0
+    is_self = clean_brand.upper() == "KAZEPLAY"
+    wordmark = "kazeplay" if is_self else clean_brand.lower()[:12]
+
+    im = Image.new("RGB", (W, H), IVORY)
+    dr = ImageDraw.Draw(im)
+
+    def draw_wordmark(x0: int, y0: int, fsz: int, arc_p: float):
+        f_w = load_font(max(24, fsz), bold=True)
+        tw = dr.textlength(wordmark, font=f_w)
+        dr.text((int(x0 - tw / 2), int(y0 - fsz * 0.55)), wordmark, fill=INK, font=f_w)
+        if arc_p > 0.03:
+            ax0, ax1 = x0 - tw * 0.34, x0 + tw * 0.36
+            ay = y0 + fsz * 0.52
+            pts = []
+            steps = max(4, int(24 * _clamp01(arc_p)))
+            for si in range(steps + 1):
+                u = si / 24.0
+                pts.append((int(_lerp(ax0, ax1, u)), int(ay + math.sin(u * math.pi) * fsz * 0.22)))
+            if len(pts) >= 2:
+                dr.line(pts, fill=BRONZE, width=max(4, int(fsz * 0.085)), joint="curve")
+
+    def draw_phone(px: int, py: int, pw: int, ph: int, art_idx: int = 0, show_check: bool = False, typed: str = ""):
+        dr.rounded_rectangle([(px, py), (px + pw, py + ph)], radius=int(50 * S), fill=(18, 18, 21), outline=(63, 63, 70), width=max(2, int(3 * S)))
+        pad = int(14 * S)
+        sx, sy, sw, sh = px + pad, py + pad, pw - pad * 2, ph - pad * 2
+        dr.rounded_rectangle([(sx, sy), (sx + sw, sy + sh)], radius=int(40 * S), fill=(255, 255, 255))
+        dr.rounded_rectangle([(px + pw // 2 - int(46 * S), sy + int(14 * S)), (px + pw // 2 + int(46 * S), sy + int(36 * S))], radius=int(11 * S), fill=INK)
+        if typed:
+            dr.rounded_rectangle([(sx + int(18 * S), sy + int(64 * S)), (sx + sw - int(18 * S), sy + int(112 * S))], radius=int(24 * S), fill=(242, 239, 233), outline=BRONZE, width=max(2, int(2 * S)))
+            dr.text((sx + int(34 * S), sy + int(76 * S)), typed, fill=INK, font=load_font(max(14, int(18 * S)), bold=True))
+            dr.rectangle([(sx, sy + sh - int(220 * S)), (sx + sw, sy + sh)], fill=(232, 229, 222))
+        else:
+            art_h = int(sw * 0.85) if not show_check else int(sw * 0.55)
+            _draw_mini_art_pil(dr, sx + int(22 * S), sy + int(64 * S), sw - int(44 * S), art_h, art_idx)
+            if show_check:
+                cxc, cyc = sx + sw // 2, sy + int(sh * 0.62)
+                dr.ellipse([(cxc - int(40 * S), cyc - int(40 * S)), (cxc + int(40 * S), cyc + int(40 * S))], fill=BRONZE)
+                dr.line([(cxc - int(14 * S), cyc + int(2 * S)), (cxc - int(3 * S), cyc + int(14 * S)), (cxc + int(18 * S), cyc - int(12 * S))], fill=IVORY, width=max(3, int(6 * S)))
+                f_ok = load_font(max(16, int(22 * S)), bold=True)
+                ok_t = "Export Berhasil"
+                dr.text((cxc - int(dr.textlength(ok_t, font=f_ok) / 2), cyc + int(56 * S)), ok_t, fill=INK, font=f_ok)
+            else:
+                dr.rounded_rectangle([(sx + int(22 * S), sy + sh - int(84 * S)), (sx + sw - int(22 * S), sy + sh - int(28 * S))], radius=int(26 * S), fill=INK)
+                f_b = load_font(max(14, int(18 * S)), bold=True)
+                bt = "Export Canva .PPTX"
+                dr.text((sx + sw // 2 - int(dr.textlength(bt, font=f_b) / 2), sy + sh - int(66 * S)), bt, fill=IVORY, font=f_b)
+
+    # Scene 1 (0–2.4s): Pebble -> Dots -> Wordmark + Gold Smile
+    if L < 2.4:
+        if L < 0.55:
+            p = _ease_out_back(L / 0.45)
+            rx, ry = int(68 * S * p), int(92 * S * p)
+            dr.ellipse([(cx - rx, cy - ry), (cx + rx, cy + ry)], fill=(20, 20, 24))
+        elif L < 1.15:
+            p = _ease_out_cubic((L - 0.55) / 0.52)
+            span = int(min(W * 0.62, len(wordmark) * 82 * S))
+            for i in range(len(wordmark)):
+                tx = int(_lerp(cx, cx - span // 2 + (i / max(1, len(wordmark) - 1)) * span, p))
+                ty = int(cy + math.sin(p * math.pi + i * 0.6) * 26 * S * (1 - p))
+                r = int(30 * S)
+                dr.ellipse([(tx - r, ty - r), (tx + r, ty + r)], fill=(20, 20, 24))
+            dr.ellipse([(cx - int(span * 0.28) - int(14 * S), cy + int(94 * S)), (cx - int(span * 0.28) + int(14 * S), cy + int(122 * S))], fill=BRONZE)
+        else:
+            p = (L - 1.15) / 1.25
+            draw_wordmark(cx, cy - int(12 * S), int((156 if is_wide else 112) * S), _ease_out_expo((p - 0.14) / 0.52))
+        return im
+
+    pw, ph = int(385 * S), int(770 * S)
+    phone_x = int(W * 0.10) if is_wide else cx - pw // 2
+    phone_y = cy - ph // 2 if is_wide else int(H * 0.07)
+    right_cx = int(W * 0.66) if is_wide else cx
+    head_y = int(H * 0.165) if is_wide else int(H * 0.54)
+    f_head = load_font(max(30, int((78 if is_wide else 58) * S)), bold=True)
+
+    # Scene 2 (2.4–4.2s): Phone Spin Dock
+    if L < 4.2:
+        p = (L - 2.4) / 1.8
+        dock = _ease_out_expo((p - 0.55) / 0.45)
+        cur_pw = max(24, int(pw * max(0.14, abs(math.cos(_ease_in_out_cubic(p / 0.72) * math.pi * 2)))))
+        cur_cx = int(_lerp(cx, phone_x + pw // 2, dock))
+        dr.rounded_rectangle([(cur_cx - cur_pw // 2, phone_y), (cur_cx + cur_pw // 2, phone_y + ph)], radius=int(48 * S), fill=(24, 24, 28), outline=(140, 140, 148), width=max(2, int(3 * S)))
+        return im
+
+    # Scene 3 (4.2–6.6s): "Temukan gayamu." + 6 Floating Art Cards
+    if L < 6.6:
+        p = (L - 4.2) / 2.4
+        draw_phone(phone_x, phone_y, pw, ph, art_idx=0)
+        ht = "Temukan gayamu." if is_self else "Tampil berkelas."
+        dr.text((right_cx - int(dr.textlength(ht, font=f_head) / 2), head_y - int(40 * S)), ht, fill=INK, font=f_head)
+        offs = [(-275, 210, 162), (0, 185, 174), (275, 215, 162), (-210, 440, 168), (45, 465, 180), (290, 430, 160)]
+        for idx, (ox, oy, sz) in enumerate(offs):
+            ap = _clamp01(_ease_out_back((p - idx * 0.05) / 0.35))
+            sn = int(sz * S * ap)
+            if sn > 16:
+                _draw_mini_art_pil(dr, right_cx + int(ox * S * ap) - sn // 2, head_y + int(oy * S * ap) - sn // 2, sn, sn, idx)
+        return im
+
+    # Scene 4 (6.6–8.8s): "Ketik & Edit."
+    if L < 8.8:
+        p = (L - 6.6) / 2.2
+        q = "poster seni idul adha" if is_self else f"promo {wordmark}"
+        typed = q[:max(1, int(_clamp01(p / 0.65) * len(q)))]
+        draw_phone(phone_x, phone_y, pw, ph, typed=typed)
+        ht = "Ketik & Edit."[:max(1, int(_clamp01(p / 0.45) * 13))]
+        hw = dr.textlength(ht, font=f_head)
+        dr.text((right_cx - int(hw / 2), head_y - int(40 * S)), ht, fill=INK, font=f_head)
+        dr.rectangle([(right_cx + int(hw / 2) + int(10 * S), head_y - int(44 * S)), (right_cx + int(hw / 2) + int(16 * S), head_y + int(42 * S))], fill=BRONZE)
+        sz = int(340 * S * _ease_out_cubic(p / 0.5))
+        if sz > 20:
+            _draw_mini_art_pil(dr, right_cx - sz // 2, head_y + int(330 * S) - sz // 2, sz, sz, 0)
+        return im
+
+    # Scene 5 (8.8–11.4s): "Setiap palet."
+    if L < 11.4:
+        p = (L - 8.8) / 2.6
+        aidx = min(3, int(p * 4))
+        lbl = ["Setiap sudut.", "Setiap palet.", "100% Vector.", "Siap Canva."][aidx]
+        draw_phone(phone_x, phone_y, pw, ph, art_idx=aidx)
+        dr.text((right_cx - int(dr.textlength(lbl, font=f_head) / 2), head_y - int(40 * S)), lbl, fill=INK, font=f_head)
+        big = int((450 if is_wide else 360) * S)
+        _draw_mini_art_pil(dr, right_cx - big // 2, head_y + int((295 if is_wide else 255) * S) - big // 2, big, big, aidx)
+        return im
+
+    # Scene 6 (11.4–13.6s): "Satu klik." + Notification Stack
+    if L < 13.6:
+        p = (L - 11.4) / 2.2
+        draw_phone(phone_x, phone_y, pw, ph, art_idx=0, show_check=(p > 0.24))
+        ht = "Satu klik."
+        dr.text((right_cx - int(dr.textlength(ht, font=f_head) / 2), head_y - int(40 * S)), ht, fill=INK, font=f_head)
+        notifs = [
+            ("Export HD 1080p Selesai", "Canva Editable .PPTX & Vector .SVG siap edit.", 0.20),
+            ("Lisensi Komersial Aktif", "Bebas watermark · siap cetak & posting 7 kanal.", 0.42),
+            ("KazePlay Pro Pass · 30 Hari", "Buka semua 37+ seni grafis & 9 otomatisasi pro.", 0.62),
+        ]
+        nw, nh = int((620 if is_wide else 520) * S), int(110 * S)
+        f_nt = load_font(max(16, int(22 * S)), bold=True)
+        f_ns = load_font(max(13, int(16 * S)), bold=False)
+        for ni, (nt, ns, dl) in enumerate(notifs):
+            np = _clamp01(_ease_out_back((p - dl) / 0.28))
+            if np > 0.05:
+                ny = head_y + int(120 * S) + ni * (nh + int(20 * S)) + int((1 - np) * 40 * S)
+                dr.rounded_rectangle([(right_cx - nw // 2, ny), (right_cx + nw // 2, ny + nh)], radius=int(22 * S), fill=(255, 255, 255), outline=LINE, width=max(1, int(2 * S)))
+                dr.rounded_rectangle([(right_cx - nw // 2 + int(22 * S), ny + int(24 * S)), (right_cx - nw // 2 + int(84 * S), ny + int(86 * S))], radius=int(14 * S), fill=INK)
+                dr.text((right_cx - nw // 2 + int(104 * S), ny + int(26 * S)), nt, fill=INK, font=f_nt)
+                dr.text((right_cx - nw // 2 + int(104 * S), ny + int(62 * S)), ns, fill=MUT, font=f_ns)
+        return im
+
+    # Scene 7 (13.6–16.0s): Bento Collage -> Clean Closer
+    p = (L - 13.6) / 2.4
+    if p < 0.56:
+        m = int(60 * S)
+        gw, gh, gap = W - m * 2, H - m * 2, int(22 * S)
+        top_h = int(gh * 0.68)
+        bot_h = gh - top_h - gap
+        c1 = int(gw * 0.34)
+        c2 = int(gw * 0.34)
+        c3 = gw - c1 - c2 - gap * 2
+        dr.rounded_rectangle([(m, m), (m + c1, m + top_h)], radius=int(24 * S), fill=(255, 255, 255), outline=LINE, width=2)
+        _draw_mini_art_pil(dr, m + int(24 * S), m + int(66 * S), c1 - int(48 * S), top_h - int(110 * S), 0)
+        mid_h = (top_h - gap) // 2
+        dr.rounded_rectangle([(m + c1 + gap, m), (m + c1 + gap + c2, m + mid_h)], radius=int(24 * S), fill=(255, 255, 255), outline=LINE, width=2)
+        _draw_mini_art_pil(dr, m + c1 + gap + int(20 * S), m + int(20 * S), c2 - int(40 * S), mid_h - int(40 * S), 1)
+        dr.rounded_rectangle([(m + c1 + gap, m + mid_h + gap), (m + c1 + gap + c2, m + top_h)], radius=int(24 * S), fill=(255, 255, 255), outline=LINE, width=2)
+        dr.text((m + c1 + gap + int(32 * S), m + mid_h + gap + int(56 * S)), "4.9", fill=INK, font=load_font(max(32, int(82 * S)), bold=True))
+        dr.text((m + c1 + gap + int(32 * S), m + mid_h + gap + int(156 * S)), "STANDAR STUDIO DUNIA", fill=BRONZE, font=load_font(max(12, int(16 * S)), bold=True, mono=True))
+        dr.rounded_rectangle([(m + c1 + c2 + gap * 2, m), (m + gw, m + top_h)], radius=int(24 * S), fill=(255, 255, 255), outline=LINE, width=2)
+        _draw_mini_art_pil(dr, m + c1 + c2 + gap * 2 + int(24 * S), m + int(24 * S), c3 - int(48 * S), top_h - int(48 * S), 4)
+        dr.rounded_rectangle([(m, m + top_h + gap), (m + gw, m + gh)], radius=int(24 * S), fill=BRONZE)
+        dr.text((m + int(42 * S), m + top_h + gap + int(bot_h * 0.34)), "Semua dalam satu studio.", fill=IVORY, font=load_font(max(24, int((52 if is_wide else 36) * S)), bold=True))
+    else:
+        fp = (p - 0.56) / 0.44
+        draw_wordmark(cx, cy - int(36 * S), int((148 if is_wide else 108) * S), _ease_out_expo((fp - 0.1) / 0.45))
+        f_sub = load_font(max(18, int((34 if is_wide else 26) * S)), bold=False)
+        f_url = load_font(max(14, int(22 * S)), bold=True, mono=True)
+        st = "Dari ide hingga karya kelas dunia."
+        ut = clean_cta.lower()
+        dr.text((cx - int(dr.textlength(st, font=f_sub) / 2), cy + int(145 * S)), st, fill=INK, font=f_sub)
+        dr.text((cx - int(dr.textlength(ut, font=f_url) / 2), cy + int(202 * S)), ut, fill=BRONZE, font=f_url)
+    return im
+
+
+def render_picasso_gallery_frame(
+    fi: int,
+    total_frames: int,
+    W: int,
+    H: int,
+    *,
+    clean_brand: str,
+    clean_title: str,
+    clean_cta: str,
+):
+    """Render 1 frame of Film 03: Picasso x Ikko Tanaka x Studio Dumbar x Swiss Op-Art Museum Reel (14s HD)."""
+    from PIL import Image, ImageDraw
+    from core.editorial_renderer import load_font
+
+    L = (fi / float(max(1, total_frames))) * 14.0
+    cx, cy = W // 2, H // 2
+    is_wide = W >= H
+    S = min(W, H) / 1080.0
+    is_self = clean_brand.upper() == "KAZEPLAY"
+
+    if L < 3.2:
+        p = L / 3.2
+        im = Image.new("RGB", (W, H), (8, 25, 19))
+        dr = ImageDraw.Draw(im)
+        grow = _ease_out_expo(p / 0.55)
+        for i in range(72):
+            a = (i * math.pi * 2) / 72.0 + p * 0.3
+            pk = abs(math.cos(a * 2)) ** 3.0
+            r_in, r_out = 46 * S, (160 + pk * 250) * S * grow
+            col = (245, 226, 176) if i % 9 == 0 else ((212, 184, 134) if i % 3 == 0 else (72, 92, 76))
+            dr.line([(cx + int(math.cos(a) * r_in), cy - int(60 * S) + int(math.sin(a) * r_in)), (cx + int(math.cos(a) * r_out), cy - int(60 * S) + int(math.sin(a) * r_out))], fill=col, width=max(1, int((3 if i % 9 == 0 else 1.3) * S)))
+        pts = [(cx + int(math.cos(i * math.pi / 4) * ((115 if i % 2 == 0 else 22) * S * grow)), cy - int(60 * S) + int(math.sin(i * math.pi / 4) * ((115 if i % 2 == 0 else 22) * S * grow))) for i in range(8)]
+        dr.polygon(pts, fill=(250, 244, 228))
+        ht = "Seni Mahal. Bukan Template." if is_self else clean_title[:30]
+        f_h = load_font(max(32, int((88 if is_wide else 68) * S)), serif=True)
+        dr.text((cx - int(dr.textlength(ht, font=f_h) / 2), H - int(190 * S)), ht, fill=(250, 244, 228), font=f_h)
+        return im
+
+    if L < 6.4:
+        im = Image.new("RGB", (W, H), (243, 238, 226))
+        dr = ImageDraw.Draw(im)
+        sz = int((740 if is_wide else 700) * S)
+        ax = int(W * 0.54) if is_wide else cx - sz // 2
+        ay = cy - sz // 2 if is_wide else int(H * 0.38)
+        _draw_mini_art_pil(dr, ax, ay, sz, sz, 0)
+        tx, ty = int(W * 0.08), int(H * (0.28 if is_wide else 0.12))
+        dr.text((tx, ty), "02 / IKKO TANAKA x PENTAGRAM", fill=(181, 74, 40), font=load_font(max(14, int(22 * S)), bold=True, mono=True))
+        dr.text((tx, ty + int(48 * S)), "Setiap garis", fill=(15, 49, 36), font=load_font(max(36, int((104 if is_wide else 76) * S)), serif=True))
+        dr.text((tx, ty + int((154 if is_wide else 124) * S)), "punya makna.", fill=(181, 74, 40), font=load_font(max(36, int((104 if is_wide else 76) * S)), serif=True, italic=True))
+        return im
+
+    if L < 9.6:
+        p = (L - 6.4) / 3.2
+        im = Image.new("RGB", (W, H), (11, 11, 13))
+        dr = ImageDraw.Draw(im)
+        dr.rectangle([(0, cy - int(110 * S)), (int(W * 0.68 * _ease_out_expo(p / 0.35)), cy + int(85 * S))], fill=(230, 50, 34))
+        f_k = load_font(max(44, int((154 if is_wide else 112) * S)), bold=True, display=True)
+        dr.text((int(80 * S), cy - int(96 * S)), "KINETIC", fill=(11, 11, 13), font=f_k)
+        dr.text((int(80 * S), cy + int(95 * S)), "DESIGN.", fill=(244, 240, 230), font=f_k)
+        return im
+
+    if L < 11.8:
+        im = Image.new("RGB", (W, H), (11, 11, 13))
+        dr = ImageDraw.Draw(im)
+        sz = int((460 if is_wide else 380) * S)
+        _draw_mini_art_pil(dr, (int(W * 0.56) if is_wide else cx - sz // 2), (cy - sz // 2 if is_wide else int(H * 0.16)), sz, sz, 4)
+        tx, ty = int(80 * S), int(H * (0.34 if is_wide else 0.66))
+        dr.text((tx, ty), "100% Editable", fill=(250, 249, 246), font=load_font(max(36, int((88 if is_wide else 64) * S)), serif=True))
+        dr.text((tx, ty + int(98 * S)), "di Browser & Canva.", fill=(212, 184, 134), font=load_font(max(36, int((88 if is_wide else 64) * S)), serif=True, italic=True))
+        return im
+
+    im = Image.new("RGB", (W, H), (250, 249, 246))
+    dr = ImageDraw.Draw(im)
+    f_b = load_font(max(20, int(38 * S)), bold=True, mono=True)
+    f_u = load_font(max(14, int(24 * S)), bold=True, mono=True)
+    sb = " ".join(list(clean_brand.upper()))
+    su = clean_cta.lower()
+    dr.text((cx - int(dr.textlength(sb, font=f_b) / 2), cy + int(24 * S)), sb, fill=(14, 14, 16), font=f_b)
+    dr.text((cx - int(dr.textlength(su, font=f_u) / 2), cy + int(86 * S)), su, fill=(154, 118, 64), font=f_u)
+    return im

@@ -447,7 +447,7 @@ function showInvoiceStep(inv) {
 // AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
 // =====================================================================================
 const MOTION = {
-  preset: 'kazeplay_kinetic',
+  preset: 'keynote_commerce',
   mode: 'kazeplay',
   aspect: '16:9',
   playing: true,
@@ -487,47 +487,9 @@ function lerpColor(rgbA, rgbB, t) {
 
 function playMotionSfx(kind) {
   if (!MOTION.sound) return;
-  try {
-    if (!MOTION.audioCtx) MOTION.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const ac = MOTION.audioCtx;
-    if (ac.state === 'suspended') ac.resume();
-    const now = ac.currentTime;
-    const osc = ac.createOscillator(), gain = ac.createGain();
-    osc.connect(gain); gain.connect(ac.destination);
-    if (kind === 'pop') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(360, now);
-      osc.frequency.exponentialRampToValueAtTime(740, now + 0.06);
-      gain.gain.setValueAtTime(0.075, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.start(now); osc.stop(now + 0.085);
-    } else if (kind === 'click') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1040, now);
-      osc.frequency.exponentialRampToValueAtTime(260, now + 0.042);
-      gain.gain.setValueAtTime(0.11, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-      osc.start(now); osc.stop(now + 0.055);
-    } else if (kind === 'whoosh') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(150, now);
-      osc.frequency.exponentialRampToValueAtTime(440, now + 0.15);
-      osc.frequency.exponentialRampToValueAtTime(120, now + 0.34);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.08, now + 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      osc.start(now); osc.stop(now + 0.36);
-    } else if (kind === 'chime') {
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-        const o2 = ac.createOscillator(), g2 = ac.createGain();
-        o2.type = 'sine'; o2.frequency.setValueAtTime(freq, now + idx * 0.05);
-        g2.gain.setValueAtTime(0.05, now + idx * 0.05);
-        g2.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.44);
-        o2.connect(g2); g2.connect(ac.destination);
-        o2.start(now + idx * 0.05); o2.stop(now + idx * 0.05 + 0.46);
-      });
-    }
-  } catch (_) {}
+  if (window.KazeMotionEngine && window.KazeMotionEngine.AudioStudio) {
+    window.KazeMotionEngine.AudioStudio.sfx(kind);
+  }
 }
 
 // Crisp KazePlay Canonical Obsidian & Champagne-Gold Emblem (1-to-1 with favicon.svg!)
@@ -1335,65 +1297,20 @@ function mWrap(ctx, text, maxW) {
 }
 
 function drawMotion(ctx, W, H, t, preset) {
-  if (preset === 'kazeplay_kinetic') {
-    drawKazePlayAfterEffectsShowcase(ctx, W, H, t);
+  const cueState = {
+    get playing() { return MOTION.playing; },
+    get lastCue() { return MOTION.lastBeatCue; },
+    set lastCue(v) { MOTION.lastBeatCue = v; },
+  };
+  if (preset === 'keynote_commerce' && window.KazeMotionEngine) {
+    window.KazeMotionEngine.drawKeynoteCommerce(ctx, W, H, t, motionData(), cueState);
     return;
   }
-  const T = motionData();
-  const L = t % 6;
-  ctx.filter = 'none';
-  ctx.clearRect(0, 0, W, H); ctx.textBaseline = 'top';
-  const S = Math.min(W, H) / 540;
-  if (preset === 'apple_kinetic') {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    const words = T.title.split(/\s+/);
-    words.forEach((w, i) => {
-      const p = easeOutExpo((L - 0.25 - i * 0.24) / 0.65);
-      const out = clamp01((L - 5) / 0.8);
-      ctx.globalAlpha = p * (1 - out);
-      ctx.font = `800 ${Math.round(52 * S)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = i % 3 === 2 ? '#d4b886' : '#f5f5f7';
-      ctx.textAlign = 'left'; ctx.save();
-      ctx.translate(W * 0.1, H * 0.16 + i * (58 * S));
-      ctx.scale(0.9 + 0.1 * p, 0.9 + 0.1 * p);
-      ctx.fillText(w, 0, (1 - p) * 20); ctx.restore();
-    });
-    ctx.globalAlpha = easeOutExpo((L - 2.6) / 0.6) * (1 - clamp01((L - 5) / 0.8));
-    ctx.fillStyle = '#f5f5f7'; ctx.font = `700 ${Math.round(14 * S)}px "JetBrains Mono", monospace`;
-    ctx.fillText(T.brandLower.toUpperCase(), W * 0.1, H * 0.85); ctx.globalAlpha = 1;
-  } else if (preset === 'dumbar_grid') {
-    ctx.fillStyle = '#0c0c0e'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,.08)';
-    for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo((W / 6) * i, 0); ctx.lineTo((W / 6) * i, H); ctx.stroke(); }
-    const bar = easeOutExpo(L / 0.8); ctx.fillStyle = '#df3c24'; ctx.fillRect(0, H * 0.28, W * bar, H * 0.12);
-    ctx.fillStyle = '#faf8f3'; ctx.textAlign = 'left';
-    const sl = easeOutExpo((L - 0.4) / 0.8);
-    ctx.font = `800 ${Math.round(44 * S)}px "Plus Jakarta Sans", sans-serif`;
-    mWrap(ctx, T.title.toUpperCase(), W * 0.84).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W * 0.08, H * 0.45 + i * (48 * S) + (1 - sl) * 60));
-    for (let y = H * 0.28; y < H * 0.40; y += 8) { ctx.fillStyle = `rgba(12,12,14,${0.6 + 0.4 * Math.sin(L * 6 + y)})`; ctx.fillRect(0, y, W, 2); }
-    ctx.fillStyle = '#8e8b85'; ctx.font = `700 ${Math.round(12 * S)}px "JetBrains Mono", monospace`; ctx.fillText(T.brandLower.toUpperCase() + ' · SWISS KINETIC', W * 0.08, H * 0.08);
-  } else if (preset === 'linear_3d') {
-    const g = ctx.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, Math.max(W, H)); g.addColorStop(0, '#1b1b22'); g.addColorStop(1, '#09090b'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(W / 2, H * 0.38);
-    for (let i = 4; i >= 0; i--) {
-      const a = L * 0.6 + i * 0.5; const sc = 0.55 + 0.1 * i; ctx.save();
-      ctx.transform(Math.cos(a) * sc, Math.sin(a) * 0.35 * sc, -Math.sin(a) * 0.35 * sc, Math.cos(a) * sc, 0, i * 14 * S);
-      ctx.strokeStyle = `rgba(212,184,134,${0.15 + i * 0.12})`; ctx.lineWidth = 1.5; ctx.strokeRect(-140 * S, -140 * S, 280 * S, 280 * S); ctx.restore();
-    }
-    ctx.restore();
-    ctx.fillStyle = '#fafafa'; ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(34 * S)}px "Plus Jakarta Sans", sans-serif`;
-    const p = easeOutExpo((L - 0.5) / 0.9); ctx.globalAlpha = p;
-    mWrap(ctx, T.title, W * 0.8).slice(0, 2).forEach((ln, i) => ctx.fillText(ln, W / 2, H * 0.66 + i * (38 * S) + (1 - p) * 18)); ctx.globalAlpha = 1;
-  } else {
-    ctx.fillStyle = '#f4efe4'; ctx.fillRect(0, 0, W, H);
-    const bars = H * 0.09 * easeOutExpo(L / 0.8); ctx.fillStyle = '#0e0e10'; ctx.fillRect(0, 0, W, bars); ctx.fillRect(0, H - bars, W, bars);
-    ctx.fillStyle = '#9a7640'; ctx.font = `700 ${Math.round(12 * S)}px "JetBrains Mono", monospace`; ctx.textAlign = 'center';
-    ctx.globalAlpha = easeOutExpo((L - 0.6) / 0.6); ctx.fillText(T.brandLower.toUpperCase() + ' PRESENTS', W / 2, H * 0.28); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#141416';
-    ctx.font = `italic 400 ${Math.round(48 * S)}px "Instrument Serif", Georgia, serif`;
-    mWrap(ctx, T.title, W * 0.82).slice(0, 2).forEach((ln, i) => { ctx.globalAlpha = easeOutExpo((L - 0.9 - i * 0.2) / 1); ctx.fillText(ln, W / 2, H * 0.40 + i * (54 * S)); });
-    ctx.globalAlpha = 1;
+  if (preset === 'picasso_gallery' && window.KazeMotionEngine) {
+    window.KazeMotionEngine.drawPicassoGalleryReel(ctx, W, H, t, motionData(), cueState);
+    return;
   }
+  drawKazePlayAfterEffectsShowcase(ctx, W, H, t);
 }
 
 function motionLoop(now) {
@@ -1409,19 +1326,21 @@ function setMotionAspect(aspect, btn) {
   const c = document.getElementById('motionCanvas');
   if (c) {
     if (aspect === '9:16') {
-      c.width = 540; c.height = 960;
-      c.style.maxWidth = '300px';
+      c.width = 1080; c.height = 1920;
+      c.style.maxWidth = '320px';
     } else {
-      c.width = 960; c.height = 540;
-      c.style.maxWidth = '560px';
+      c.width = 1920; c.height = 1080;
+      c.style.maxWidth = '600px';
     }
   }
   MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
+  if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
   document.querySelectorAll('#motionAspectTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
 }
 
 function setMotionPreset(p, btn) {
   MOTION.preset = p; MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
+  if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
   document.querySelectorAll('#motionPresets .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
   const lbl = document.getElementById('motionSel'); if (lbl) lbl.textContent = btn ? btn.textContent : p;
 }
@@ -1433,12 +1352,15 @@ function setMotionMode(mode, btn) {
 
 function restartMotion() {
   MOTION.t0 = performance.now(); MOTION.frozen = 0; MOTION.playing = true; MOTION.lastBeatCue = -1;
+  if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
 }
 
 function toggleMotionSound(btn) {
   MOTION.sound = !MOTION.sound;
-  if (btn) btn.textContent = MOTION.sound ? 'Suara UI: ON' : 'Suara UI: OFF';
-  if (MOTION.sound) playMotionSfx('pop');
+  if (window.KazeMotionEngine && window.KazeMotionEngine.AudioStudio) {
+    window.KazeMotionEngine.AudioStudio.setEnabled(MOTION.sound);
+  }
+  if (btn) btn.textContent = MOTION.sound ? 'Suara Studio: ON' : 'Suara Studio: OFF';
 }
 
 function toggleMotion() {
@@ -1449,26 +1371,37 @@ function toggleMotion() {
 function accMotionPreset() {
   localStorage.setItem('kp_motion_preset', MOTION.preset);
   const m = document.getElementById('motionAccMsg');
-  if (m) m.textContent = `Gaya "${MOTION.preset}" (${MOTION.aspect}) dipilih untuk kampanye kamu.`;
+  if (m) m.textContent = `Film "${MOTION.preset}" (${MOTION.aspect} 1080p HD) dipilih untuk kampanye kamu.`;
 }
 
 function recordMotion() {
   const c = document.getElementById('motionCanvas');
   if (!c || !c.captureStream || !window.MediaRecorder) { alert('Browser tidak mendukung perekaman video.'); return; }
   const chunks = [];
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' });
-  const durMs = MOTION.preset === 'kazeplay_kinetic' ? 14000 : 6000;
+  const videoStream = c.captureStream(30);
+  const tracks = [...videoStream.getVideoTracks()];
+  if (MOTION.sound && window.KazeMotionEngine && window.KazeMotionEngine.AudioStudio) {
+    const aStream = window.KazeMotionEngine.AudioStudio.getAudioStream();
+    if (aStream) aStream.getAudioTracks().forEach((tr) => tracks.push(tr));
+  }
+  const combined = new MediaStream(tracks);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+    ? 'video/webm;codecs=vp9,opus'
+    : (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm');
+  const rec = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 10000000 });
+  const durMs = MOTION.preset === 'keynote_commerce' ? 16000 : 14000;
   const m = document.getElementById('motionAccMsg');
-  if (m) m.textContent = `Merekam video motion graphics HD (${Math.round(durMs / 1000)} detik)...`;
+  if (m) m.textContent = `Merekam 1080p Full HD (${c.width}×${c.height}${MOTION.sound ? ' + Studio Audio' : ''}, ${Math.round(durMs / 1000)} dtk)...`;
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
-    a.download = `kazeplay_motion_${MOTION.preset}_${MOTION.aspect.replace(':', 'x')}.webm`;
+    a.download = `kazeplay_${MOTION.preset}_${c.width}x${c.height}_HD.webm`;
     a.click();
-    if (m) m.textContent = 'Video HD .webm berhasil diunduh!';
+    if (m) m.textContent = `Video Full HD ${c.width}×${c.height} (.webm) berhasil diunduh!`;
   };
   MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
+  if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
   rec.start();
   setTimeout(() => rec.stop(), durMs);
 }

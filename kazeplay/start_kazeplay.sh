@@ -30,6 +30,9 @@ fi
 
 BACKOFF=3
 while true; do
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock || true
+  fi
   # Rotate log if > 5 MB
   if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE")" -gt 5242880 ]; then
     mv "$LOG_FILE" "${LOG_FILE}.prev"

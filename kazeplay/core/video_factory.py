@@ -421,6 +421,18 @@ MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
         "bg_b": (18, 60, 45), "fg_b": (250, 249, 246),
         "accent": (200, 164, 100),
     },
+    "keynote_commerce": {
+        "name": "Keynote Showcase (Apple x Amazon Ref 2 · 16s HD)",
+        "bg_a": (250, 249, 246), "fg_a": (14, 14, 16),
+        "bg_b": (14, 14, 16), "fg_b": (250, 249, 246),
+        "accent": (154, 118, 64),
+    },
+    "picasso_gallery": {
+        "name": "Picasso x Ikko Tanaka x Swiss Museum Reel (14s HD)",
+        "bg_a": (8, 25, 19), "fg_a": (250, 244, 228),
+        "bg_b": (243, 238, 226), "fg_b": (15, 49, 36),
+        "accent": (212, 184, 134),
+    },
     "apple_kinetic": {
         "name": "Apple Kinetic Type ('Don't Blink')",
         "bg_a": (11, 11, 13), "fg_a": (250, 249, 246),
@@ -465,71 +477,10 @@ def _ease_in_out_cubic(x: float) -> float:
     return 4.0 * x * x * x if x < 0.5 else 1.0 - ((-2.0 * x + 2.0) ** 3) / 2.0
 
 
-def _synth_kinetic_sfx_wav(out_wav: str, duration_sec: float = 12.0, sample_rate: int = 44100) -> str:
-    """Synthesize warm minimal editorial lounge bed + crisp UI pops, whooshes, click tap & final chime."""
-    total_samples = int(duration_sec * sample_rate)
-    scale = duration_sec / 14.0
-    # Cue timestamps scaled to duration_sec
-    pop_ts = [0.15 * scale, 0.57 * scale, 1.0 * scale, 1.42 * scale]
-    click_ts = [2.25 * scale, 9.2 * scale, 10.65 * scale]
-    whoosh_ts = [4.25 * scale, 6.55 * scale]
-    chime_t = 12.45 * scale
-    chords = [
-        (146.83, 220.00, 261.63, 329.63),
-        (196.00, 246.94, 329.63, 349.23),
-        (130.81, 196.00, 246.94, 293.66),
-        (110.00, 164.81, 220.00, 293.66),
-    ]
-    beat_sec = 60.0 / 118.0
-    buf = bytearray(total_samples * 2)
-    for i in range(total_samples):
-        t = i / sample_rate
-        freqs = chords[int(t / (beat_sec * 4)) % len(chords)]
-        beat_pos = (t % beat_sec) / beat_sec
-        duck = 0.65 + 0.35 * min(1.0, beat_pos * 3.0)
-        sig = sum(math.sin(2.0 * math.pi * f * t) for f in freqs) * 0.055 * duck
-        sig += math.sin(2.0 * math.pi * (46.0 + 44.0 * math.exp(-beat_pos * 24.0)) * t) * math.exp(-beat_pos * 16.0) * 0.16
-
-        # Crisp bubble pops on Beat 1 words
-        for pt in pop_ts:
-            dt = t - pt
-            if 0.0 <= dt < 0.09:
-                f = 340.0 + (dt / 0.09) * 340.0
-                sig += math.sin(2.0 * math.pi * f * dt) * math.exp(-dt * 34.0) * 0.24
-        # Crisp tactile UI clicks on emblem snap & cursor tap!
-        for ct in click_ts:
-            dt = t - ct
-            if 0.0 <= dt < 0.06:
-                f = 920.0 * math.exp(-dt * 22.0)
-                sig += math.sin(2.0 * math.pi * f * dt) * math.exp(-dt * 48.0) * 0.28
-        # Smooth air whoosh on phone rise & ribbon sweep
-        for wt in whoosh_ts:
-            dt = t - wt
-            if 0.0 <= dt < 0.34:
-                f = 150.0 + 260.0 * math.sin(math.pi * dt / 0.34)
-                sig += math.sin(2.0 * math.pi * f * dt) * math.sin(math.pi * dt / 0.34) * 0.15
-        # Clean harmonic sparkle chime on final emblem reveal
-        dt_c = t - chime_t
-        if 0.0 <= dt_c < 0.8:
-            for ci, cf in enumerate((523.25, 659.25, 783.99)):
-                d2 = dt_c - ci * 0.055
-                if d2 >= 0.0:
-                    sig += math.sin(2.0 * math.pi * cf * d2) * math.exp(-d2 * 6.5) * 0.11
-
-        env = 1.0
-        if t < 0.18:
-            env = t / 0.18
-        elif t > duration_sec - 0.55:
-            env = max(0.0, (duration_sec - t) / 0.55)
-        sample = max(-0.92, min(0.92, sig * env))
-        struct.pack_into("<h", buf, i * 2, int(sample * 32767))
-
-    with wave.open(out_wav, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(bytes(buf))
-    return out_wav
+def _synth_kinetic_sfx_wav(out_wav: str, duration_sec: float = 14.0, sample_rate: int = 44100, preset: str = "kazeplay_kinetic") -> str:
+    """Delegate to Studio-Mastered 44.1kHz Stereo Foley + Warm Felt-Rhodes Synthesizer (zero harsh beeps!)."""
+    from core.video_films_hd import synth_studio_mastered_wav
+    return synth_studio_mastered_wav(out_wav, duration_sec=duration_sec, preset=preset, sample_rate=sample_rate)
 
 
 _RADIAL_AURA_CACHE: Dict[Tuple[int, int, str], Any] = {}
@@ -579,6 +530,18 @@ def _get_radial_aura_rgba(
     up = im.resize((W, H), Image.Resampling.BICUBIC)
     _RADIAL_AURA_CACHE[ck] = up
     return up
+
+
+def _fast_blur(im, radius: float):
+    """4x faster smooth optical GaussianBlur (downsample 2x -> blur -> bilinear upscale) for crisp 1080p HD on Termux."""
+    from PIL import Image, ImageFilter
+    if radius <= 0.35:
+        return im
+    if im.width >= 960 and radius >= 1.8:
+        small = im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.Resampling.BILINEAR)
+        small = small.filter(ImageFilter.GaussianBlur(radius=radius * 0.5))
+        return small.resize((im.width, im.height), Image.Resampling.BILINEAR)
+    return im.filter(ImageFilter.GaussianBlur(radius=radius))
 
 
 def _paste_rgba_scaled_alpha(base_rgba, overlay_rgba, alpha_mul: float) -> None:
@@ -793,7 +756,7 @@ def _render_kazeplay_kinetic_frame(
                     wd.text((int(cur_x), int(cy - wf.size * 0.56 + y_off)), word, fill=(*col, int(255 * alpha)), font=wf)
                     blur_r = max(0.0, (1.0 - min(1.0, age / 0.15)) * 3.5 + exit_p * 3.2) * S
                     if blur_r > 0.35:
-                        w_layer = w_layer.filter(ImageFilter.GaussianBlur(radius=blur_r))
+                        w_layer = _fast_blur(w_layer, blur_r)
                     base.alpha_composite(w_layer)
             cur_x += ww + space_w
         return base.convert("RGB")
@@ -843,7 +806,7 @@ def _render_kazeplay_kinetic_frame(
             a_br = int(255 * max(0.0, min(1.0, ((p - 0.46) / 0.25) * fade_out)))
             txd.text((int(brand_cx - w_brand / 2), int(cy - fsz * 0.56)), brand_lower, fill=(*INK, a_br), font=f_lock)
         if text_blur > 0.4:
-            txt_layer = txt_layer.filter(ImageFilter.GaussianBlur(radius=text_blur))
+            txt_layer = _fast_blur(txt_layer, text_blur)
         base.alpha_composite(txt_layer)
 
         if p > 0.44:
@@ -858,7 +821,7 @@ def _render_kazeplay_kinetic_frame(
             ic_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             ic_layer.paste(emb, (int(icon_cx - emb.width / 2), int(cy - emb.height / 2)), emb)
             if emblem_blur > 0.4:
-                ic_layer = ic_layer.filter(ImageFilter.GaussianBlur(radius=emblem_blur))
+                ic_layer = _fast_blur(ic_layer, emblem_blur)
             base.alpha_composite(ic_layer)
         return base.convert("RGB")
 
@@ -897,7 +860,7 @@ def _render_kazeplay_kinetic_frame(
         # Soft obsidian phone shadow
         sh_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(sh_layer).rounded_rectangle([(px - 4, py + 10), (px + pw + 4, py + ph + 14)], radius=int(32 * S), fill=(14, 14, 16, 94))
-        sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(radius=14 * S))
+        sh_layer = _fast_blur(sh_layer, 14 * S)
         base.alpha_composite(sh_layer)
         dr = ImageDraw.Draw(base)
 
@@ -957,7 +920,7 @@ def _render_kazeplay_kinetic_frame(
             ImageDraw.Draw(bk_p2).rounded_rectangle([(2, 4), (int(42 * S), int(20 * S))], radius=int(8 * S), fill=(212, 184, 134, 224))
             bk_p2 = bk_p2.rotate(-32, resample=Image.Resampling.BICUBIC, expand=True)
             bokeh.paste(bk_p2, (int(px - 18 * S - (p - 0.34) * 28 * S), int(target_py + 122 * S - (p - 0.34) * 34 * S)), bk_p2)
-        bokeh = bokeh.filter(ImageFilter.GaussianBlur(radius=2.6 * S))
+        bokeh = _fast_blur(bokeh, 2.6 * S)
         base.alpha_composite(bokeh)
         return base.convert("RGB")
 
@@ -1112,7 +1075,7 @@ def _render_kazeplay_kinetic_frame(
 
         blur_dof = focus_p * 6.5 * S
         if blur_dof > 0.35:
-            bg_ui = bg_ui.filter(ImageFilter.GaussianBlur(radius=blur_dof))
+            bg_ui = _fast_blur(bg_ui, blur_dof)
         _paste_rgba_scaled_alpha(base, bg_ui, 1.0 - focus_p * 0.22)
 
         hero_cy = int(base_top_y + 68 * S + 2 * (row_h + gap_y) + row_h // 2)
@@ -1125,7 +1088,7 @@ def _render_kazeplay_kinetic_frame(
                 radius=int(12 * S),
                 fill=(14, 14, 16, int(58 * focus_p)),
             )
-            h_sh = h_sh.filter(ImageFilter.GaussianBlur(radius=14 * S))
+            h_sh = _fast_blur(h_sh, 14 * S)
             base.alpha_composite(h_sh)
         target_cy = _paint_row(base, 2, True)
 
@@ -1267,14 +1230,14 @@ def generate_motion_graphic_ad_video(
     from core.editorial_renderer import draw_centered_tracked, draw_kaze_mark, draw_tracked_text, load_font, wrap_lines
 
     os.makedirs(MEDIA_DIR, exist_ok=True)
-    preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["kazeplay_kinetic"])
+    preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["keynote_commerce"])
     accent = _hex_to_rgb_tuple(accent_hex, preset["accent"])
     if aspect == "9:16":
-        W, H, FPS = 540, 960, 30
+        W, H, FPS = 1080, 1920, 24
     else:
-        W, H, FPS = 960, 540, 30
+        W, H, FPS = 1920, 1080, 24
     total_frames = int(duration_sec * FPS)
-    target_mp4 = out_path or os.path.join(MEDIA_DIR, f"motion_ad_{style_preset}_{aspect.replace(':', 'x')}.mp4")
+    target_mp4 = out_path or os.path.join(MEDIA_DIR, f"motion_ad_{style_preset}_{aspect.replace(':', 'x')}_HD.mp4")
 
     f_mono_sm = load_font(15, bold=True, mono=True)
     f_mono_md = load_font(20, bold=True, mono=True)
@@ -1301,18 +1264,16 @@ def generate_motion_graphic_ad_video(
 
     tmp_dir = tempfile.mkdtemp(prefix="kp_mg_")
     try:
-        if style_preset == "kazeplay_kinetic":
-            wav_path = _synth_kinetic_sfx_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec)
-        else:
-            wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec)
+        from core.video_films_hd import render_keynote_commerce_frame, render_picasso_gallery_frame
+        wav_path = _synth_kinetic_sfx_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec, preset=style_preset)
         err_path = os.path.join(tmp_dir, "ffmpeg.err")
         cmd = [
             ffmpeg_bin, "-y", "-loglevel", "error",
             "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
             "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
             "-i", wav_path,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-shortest", "-movflags", "+faststart",
             target_mp4,
         ]
@@ -1321,6 +1282,20 @@ def generate_motion_graphic_ad_video(
             assert proc.stdin is not None
 
             for fi in range(total_frames):
+                if style_preset == "keynote_commerce":
+                    im = render_keynote_commerce_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
+                if style_preset == "picasso_gallery":
+                    im = render_picasso_gallery_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
                 if style_preset == "kazeplay_kinetic":
                     im = _render_kazeplay_kinetic_frame(
                         fi, total_frames, W, H,

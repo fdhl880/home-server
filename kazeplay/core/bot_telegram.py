@@ -5,10 +5,14 @@ Uses resilient long-polling with automatic backoff (zero external bot library bl
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import html
 import json
 import logging
 import os
+import secrets
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -29,6 +33,66 @@ logger = logging.getLogger("kazeplay.bot")
 
 def _rp(val: int) -> str:
     return f"Rp {int(val):,}".replace(",", ".")
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def _hkdf_sha256_32(ikm: bytes, info: bytes) -> bytes:
+    salt = b"kaze-atelier-crypto-salt-v1-2027"
+    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
+    return hmac.new(prk, info + b"\x01", hashlib.sha256).digest()
+
+
+def _resolve_license_master_secret(settings: Settings) -> str:
+    candidates = [
+        os.environ.get("LICENSE_SIGNING_SECRET", ""),
+        os.environ.get("ADMIN_QA_CODE", ""),
+        os.environ.get("ADMIN_API_KEY", "") or settings.admin_api_key,
+        os.environ.get("ENV_SYNC_PIN", ""),
+        os.environ.get("QIOSPAY_PRIVATE_KEY", "") or settings.qiospay_private_key,
+        os.environ.get("TELEGRAM_BOT_TOKEN", "") or settings.telegram_bot_token,
+    ]
+    for c in candidates:
+        v = str(c or "").strip()
+        if len(v) >= 12:
+            return v
+    return ""
+
+
+def issue_kaze_license_token(settings: Settings, order_id: str, sku: str) -> tuple[str, str]:
+    """Issue RFC 5869 HKDF-SHA256 KAZE1.* license token + export seal (100% compatible with web/api/_crypto_license.js)."""
+    master = _resolve_license_master_secret(settings)
+    oid = str(order_id or "").strip().upper()
+    sku_clean = str(sku or "PACK_SULTAN_ALL_ACCESS").strip().upper()
+    if not master or not oid:
+        return "", ""
+    ikm = master.encode("utf-8")
+    lic_key = _hkdf_sha256_32(ikm, b"kaze-atelier/license-hmac-v1")
+    seal_key = _hkdf_sha256_32(ikm, b"kaze-atelier/export-seal-v1")
+
+    is_wl = sku_clean == "PACK_AGENCY_WHITELABEL"
+    is_pass = is_wl or sku_clean == "PACK_SULTAN_ALL_ACCESS"
+    scope = "ALL" if is_pass else sku_clean
+    now_ms = int(time.time() * 1000)
+    exp_ms = now_ms + (30 * 86400 * 1000 if scope == "ALL" else 365 * 86400 * 1000)
+    payload = {
+        "v": 1,
+        "iss": "kazeplay",
+        "oid": oid,
+        "sku": sku_clean,
+        "scope": scope,
+        "wl": 1 if is_wl else 0,
+        "qa": 0,
+        "iat": now_ms,
+        "exp": exp_ms,
+        "jti": secrets.token_hex(10),
+    }
+    body = _b64url(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    sig = _b64url(hmac.new(lic_key, f"KAZE1.{body}".encode("utf-8"), hashlib.sha256).digest())
+    seal = "KP-" + hmac.new(seal_key, f"{oid}|{sku_clean}".encode("utf-8"), hashlib.sha256).hexdigest()[:16].upper()
+    return f"KAZE1.{body}.{sig}", seal
 
 
 class KazePlayTelegramBot:
@@ -385,15 +449,18 @@ class KazePlayTelegramBot:
     def handle_update(self, upd: Dict[str, Any]) -> None:
         if "callback_query" in upd:
             cq = upd["callback_query"]
-            cq_id = cq.get("id")
-            if cq_id:
-                self._call("answerCallbackQuery", {"callback_query_id": cq_id})
+            cq_id = str(cq.get("id") or "")
             msg = cq.get("message") or {}
             chat_id = str((msg.get("chat") or {}).get("id") or "")
+            message_id = int(msg.get("message_id") or 0)
             user = cq.get("from") or {}
             data = str(cq.get("data") or "")
+            if not chat_id:
+                chat_id = str(user.get("id") or "")
             if chat_id:
-                self._handle_callback(chat_id, user, data)
+                self._handle_callback(chat_id, user, data, cq_id=cq_id, message_id=message_id)
+            elif cq_id:
+                self._call("answerCallbackQuery", {"callback_query_id": cq_id})
             return
 
         msg = upd.get("message") or {}
@@ -546,8 +613,34 @@ class KazePlayTelegramBot:
         else:
             self.send_message(chat_id, "Pilih menu utama KazePlay:", reply_markup=self._main_menu_markup())
 
-    def _is_admin(self, chat_id: str) -> bool:
-        return bool(self.settings.telegram_admin_chat_id and str(chat_id) == str(self.settings.telegram_admin_chat_id))
+    def _is_admin(self, chat_id: str, user_id: str = "") -> bool:
+        raw = str(self.settings.telegram_admin_chat_id or "").strip()
+        if not raw:
+            return False
+        allowed = {x.strip() for x in raw.split(",") if x.strip()}
+        return str(chat_id or "").strip() in allowed or (bool(user_id) and str(user_id).strip() in allowed)
+
+    def _answer_cq(self, cq_id: str, text: str = "", show_alert: bool = False) -> None:
+        if not cq_id:
+            return
+        payload: Dict[str, Any] = {"callback_query_id": cq_id}
+        if text:
+            payload["text"] = text[:190]
+            if show_alert:
+                payload["show_alert"] = True
+        self._call("answerCallbackQuery", payload)
+
+    def _lock_inline_button(self, chat_id: str, message_id: int, label: str) -> None:
+        if not chat_id or not message_id:
+            return
+        self._call(
+            "editMessageReplyMarkup",
+            {
+                "chat_id": str(chat_id),
+                "message_id": int(message_id),
+                "reply_markup": {"inline_keyboard": [[{"text": label, "callback_data": "NOOP"}]]},
+            },
+        )
 
     @staticmethod
     def _persist_env_key(key: str, value: str) -> None:
@@ -572,9 +665,71 @@ class KazePlayTelegramBot:
         with open(env_p, "w", encoding="utf-8") as f:
             f.write("\n".join(out) + "\n")
 
-    def _handle_callback(self, chat_id: str, user: Dict[str, Any], data: str) -> None:
+    def _handle_callback(
+        self,
+        chat_id: str,
+        user: Dict[str, Any],
+        data: str,
+        cq_id: str = "",
+        message_id: int = 0,
+    ) -> None:
         full_name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() or "Customer"
         username = str(user.get("username") or "")
+        user_id = str(user.get("id") or "")
+
+        if data == "NOOP":
+            self._answer_cq(cq_id, "Sudah diproses.")
+            return
+
+        if data.startswith(("ADMINACC:", "KPACC:")):
+            if not self._is_admin(chat_id, user_id):
+                self._answer_cq(cq_id, "Akses ditolak (khusus Admin). Ketik /claimadmin jika belum terdaftar.", show_alert=True)
+                return
+            parts = data.split(":")
+            oid = str(parts[1] if len(parts) > 1 else "").strip().upper()
+            sku_hint = str(parts[2] if len(parts) > 2 else "").strip().upper()
+            self._answer_cq(cq_id, f"✅ ACC Order {oid} diproses...")
+            self._lock_inline_button(chat_id, message_id, f"✅ SUDAH DI-ACC ({oid})")
+
+            paid = self.db.mark_order_paid(oid)
+            sku_final = sku_hint or (str(paid.get("sku_or_pkg") or "") if paid else "PACK_SULTAN_ALL_ACCESS")
+            token, seal = issue_kaze_license_token(self.settings, oid, sku_final)
+            if paid:
+                self.deliver_paid_order(paid)
+                tok_block = f"\n🔐 Seal: <code>{seal}</code>\n🎟️ Token Cadangan:\n<code>{token}</code>" if token else ""
+                self.send_message(
+                    chat_id,
+                    f"✅ <b>ORDER <code>{oid}</code> DI-ACC &amp; LUNAS!</b>\n"
+                    f"📦 Item: <code>{html.escape(sku_final)}</code>\n"
+                    f"⚡ Akses, lisensi &amp; struk 3D otomatis aktif.{tok_block}",
+                )
+            else:
+                # Order originated on Vercel serverless while Termux was asleep -> still issue valid HMAC KAZE1.* license!
+                if token:
+                    self.send_message(
+                        chat_id,
+                        f"✅ <b>ORDER <code>{oid}</code> DI-ACC (MODE CLOUD)!</b>\n"
+                        f"📦 Item: <code>{html.escape(sku_final)}</code>\n"
+                        f"🔐 Seal: <code>{seal}</code>\n\n"
+                        f"🎟️ <b>Kode Aktivasi Lisensi Kriptografi (kirim ke pembeli untuk langsung aktif di web):</b>\n"
+                        f"<code>{token}</code>",
+                    )
+                else:
+                    self.send_message(chat_id, f"ℹ️ Order <code>{oid}</code> sudah diproses sebelumnya atau tidak ditemukan di DB lokal.")
+            return
+
+        if data.startswith(("ADMINREJ:", "KPREJ:")):
+            if not self._is_admin(chat_id, user_id):
+                self._answer_cq(cq_id, "Akses ditolak (khusus Admin).", show_alert=True)
+                return
+            oid = str(data.split(":")[1] if ":" in data else "").strip().upper()
+            self._answer_cq(cq_id, f"❌ Bukti order {oid} ditolak.")
+            self._lock_inline_button(chat_id, message_id, f"❌ BUKTI DITOLAK ({oid})")
+            self.db.mark_order_rejected(oid)
+            self.send_message(chat_id, f"❌ <b>BUKTI TRANSFER ORDER <code>{oid}</code> DITOLAK</b> (status: <code>REJECTED</code>).")
+            return
+
+        self._answer_cq(cq_id)
         if data == "MENU_KATALOG":
             self._send_catalog(chat_id)
         elif data == "MENU_IKLAN":
@@ -606,19 +761,6 @@ class KazePlayTelegramBot:
         elif data.startswith("MOCKPAY:"):
             oid = data.split(":", 1)[1]
             self._handle_mock_pay(chat_id, oid)
-        elif data.startswith("ADMINACC:") and self._is_admin(chat_id):
-            oid = data.split(":", 1)[1]
-            paid = self.db.mark_order_paid(oid)
-            if paid:
-                self.deliver_paid_order(paid)
-                self.send_message(chat_id, f"✅ Pembayaran order <code>{oid}</code> ACC → lisensi & struk 3D otomatis aktif!")
-            else:
-                self.send_message(chat_id, f"ℹ️ Order <code>{oid}</code> sudah diproses sebelumnya.")
-        elif data.startswith("ADMINREJ:") and self._is_admin(chat_id):
-            oid = data.split(":", 1)[1]
-            with self.db._conn() as conn:
-                conn.execute("UPDATE orders SET status='REJECTED' WHERE order_id=? AND status='PENDING'", (oid,))
-            self.send_message(chat_id, f"❌ Bukti transfer order <code>{oid}</code> ditolak (status: REJECTED).")
 
     def _send_catalog(self, chat_id: str) -> None:
         ev = get_active_event()
@@ -928,18 +1070,20 @@ class KazePlayTelegramBot:
             pub_jpg = "promo_launch.jpg"
         public_img_url = f"{self.settings.public_base_url.rstrip('/')}/assets/social/{pub_jpg}"
 
-        # Always render KazePlay's signature 7-beat interactive 9:16 Motion Graphics MP4 for ALL 7 channels!
+        # Rotate across all 3 Full HD Motion Graphics commercial films at 09:00, 13:00, 19:00 WIB!
         vid_path = None
         vid_caption = ""
         try:
             from core.video_factory import generate_motion_graphic_ad_video
+            prime_preset = "keynote_commerce" if hr < 12 else ("picasso_gallery" if hr < 17 else "kazeplay_kinetic")
+            prime_dur = 16.0 if prime_preset == "keynote_commerce" else 14.0
             vres = generate_motion_graphic_ad_video(
                 title=mg_title,
                 subtitle=f"{hero['name']} — Edit di browser atau Canva .PPTX",
                 brand="KAZEPLAY",
                 cta="KAZEPLAY.VERCEL.APP",
-                style_preset="kazeplay_kinetic",
-                duration_sec=14.0,
+                style_preset=prime_preset,
+                duration_sec=prime_dur,
                 aspect="16:9",
             )
             if vres.get("ok") and vres.get("video_path"):
@@ -1002,6 +1146,9 @@ class KazePlayTelegramBot:
                         except Exception as h_exc:
                             logger.error("Telegram update handler error: %s", h_exc, exc_info=True)
                 else:
+                    if int(data.get("error_code") or 0) == 409:
+                        logger.warning("Telegram 409 conflict (stale webhook detected) -> deleting webhook to resume polling...")
+                        self._call("deleteWebhook", {"drop_pending_updates": False}, timeout=10)
                     time.sleep(min(30.0, backoff))
                     backoff = min(30.0, backoff * 1.5)
             except Exception as exc:

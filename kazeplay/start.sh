@@ -14,6 +14,12 @@ echo "============================================================"
 echo "  KAZEPLAY AUTO-HUB 24/7 — TERMUX / LINUX LAUNCHER"
 echo "============================================================"
 
+# 0. Otomatis aktifkan termux-wake-lock tanpa perlu ketik manual lagi!
+if command -v termux-wake-lock >/dev/null 2>&1; then
+  termux-wake-lock || true
+  echo "[*] termux-wake-lock OTOMATIS AKTIF (layar mati tetap jalan 24/7)."
+fi
+
 # 1. Pastikan dependensi terpasang (di Termux pakai prebuilt `pkg install python-pillow` biar 0 compile!)
 if ! python3 -c "import PIL" >/dev/null 2>&1; then
   if command -v pkg >/dev/null 2>&1; then

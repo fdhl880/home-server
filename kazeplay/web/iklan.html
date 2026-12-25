@@ -10,7 +10,7 @@
   <meta name="description" content="Halaman resmi pemasangan iklan motion graphics KAZEPLAY Media Network. Distribusi serentak ke 7 kanal aktif (Telegram Pin, TikTok Video Motion 9:16, Instagram, X, Facebook, Discord, Bluesky &amp; Banner Web) dengan pembayaran E-Wallet / Binance Pay wajib bukti transfer dan click-tracker real-time." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <style>
     .ad-hero { padding: 56px 0 46px; display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; border-bottom: 1px solid var(--line); }
@@ -245,29 +245,27 @@
               <button type="button" class="r-pill" onclick="setMotionMode('client', this)">Iklan Brand / Produk Kamu</button>
             </div>
             <div id="motionAspectTabs" style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="r-pill active" onclick="setMotionAspect('16:9', this)">16:9 Cinema (Utama)</button>
-              <button type="button" class="r-pill" onclick="setMotionAspect('9:16', this)">9:16 Reels / TikTok</button>
+              <button type="button" class="r-pill active" onclick="setMotionAspect('16:9', this)">16:9 Full HD (1920×1080)</button>
+              <button type="button" class="r-pill" onclick="setMotionAspect('9:16', this)">9:16 Reels HD (1080×1920)</button>
             </div>
           </div>
-          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">02 · GAYA MOTION GRAPHICS</div>
+          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">02 · 3 FILM MOTION GRAPHICS FULL HD (STUDIO AUDIO)</div>
           <div id="motionPresets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-            <button type="button" class="r-pill active" onclick="setMotionPreset('kazeplay_kinetic', this)">KazePlay Studio Showcase (Utama)</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('apple_kinetic', this)">Apple Kinetic Type</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('dumbar_grid', this)">Studio Dumbar Swiss Grid</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('linear_3d', this)">Linear Obsidian 3D</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('editorial_film', this)">A24 Editorial Motion</button>
+            <button type="button" class="r-pill active" onclick="setMotionPreset('keynote_commerce', this)">01 · Keynote Showcase (16 dtk HD)</button>
+            <button type="button" class="r-pill" onclick="setMotionPreset('kazeplay_kinetic', this)">02 · Editorial Ribbon &amp; DOF (14 dtk HD)</button>
+            <button type="button" class="r-pill" onclick="setMotionPreset('picasso_gallery', this)">03 · Picasso × Swiss Museum Reel (14 dtk HD)</button>
           </div>
-          <div class="mono" style="font-size:11px;color:var(--muted);">Preset aktif: <b id="motionSel">KazePlay Studio Showcase (Utama)</b> · 14 dtk 60fps</div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">Film aktif: <b id="motionSel">01 · Keynote Showcase (16 dtk HD)</b> · 1080p Full HD 60fps + Studio Foley</div>
           <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn btn-ghost" onclick="toggleMotion()">Play / Pause</button>
             <button type="button" class="btn btn-ghost" onclick="restartMotion()">Ulangi ↺</button>
-            <button type="button" class="btn btn-ghost" onclick="toggleMotionSound(this)">Suara UI: OFF</button>
-            <button type="button" class="btn btn-ghost" onclick="recordMotion()">Unduh Video .webm</button>
-            <button type="button" class="btn btn-primary" onclick="accMotionPreset()">Pilih Gaya Ini</button>
+            <button type="button" class="btn btn-ghost" onclick="toggleMotionSound(this)">Suara Studio: OFF</button>
+            <button type="button" class="btn btn-ghost" onclick="recordMotion()">Unduh Video 1080p HD</button>
+            <button type="button" class="btn btn-primary" onclick="accMotionPreset()">Pilih Film Ini</button>
           </div>
           <div id="motionAccMsg" class="mono" style="font-size:11px;color:var(--emerald);margin-top:10px;"></div>
         </div>
-        <div class="preview-dock" style="position:static;text-align:center;padding:18px;"><canvas id="motionCanvas" width="960" height="540" style="width:100%;max-width:560px;height:auto;pointer-events:auto;border:1px solid #32323a;background:#faf9f6;border-radius:3px;"></canvas></div>
+        <div class="preview-dock" style="position:static;text-align:center;padding:18px;"><canvas id="motionCanvas" width="1920" height="1080" style="width:100%;max-width:600px;height:auto;pointer-events:auto;border:1px solid #32323a;background:#faf9f6;border-radius:3px;"></canvas></div>
       </div>
     </section>
 
@@ -442,6 +440,7 @@
     </div>
   </div>
 
+  <script src="/motion_engine.js"></script>
   <script src="/iklan.js"></script>
 </body>
 </html>

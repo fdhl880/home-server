@@ -988,11 +988,11 @@ class KazePlayDB:
             return [dict(r) for r in rows]
 
     def mark_order_paid(self, order_id: str) -> Optional[Dict[str, Any]]:
-        """Idempotently transition order from PENDING -> PAID. Returns order dict ONLY if newly transitioned."""
+        """Idempotently transition order from PENDING/AWAITING_ACC -> PAID. Returns order dict ONLY if newly transitioned."""
         now = int(time.time())
         with _DB_LOCK, contextlib.closing(self.connect()) as conn:
             cur = conn.execute(
-                "UPDATE orders SET status = 'PAID', paid_at = ? WHERE order_id = ? AND status = 'PENDING'",
+                "UPDATE orders SET status = 'PAID', paid_at = ? WHERE order_id = ? AND status IN ('PENDING', 'AWAITING_ACC')",
                 (now, order_id),
             )
             if cur.rowcount == 0:
@@ -1005,6 +1005,16 @@ class KazePlayDB:
                 )
             conn.commit()
             return dict(row) if row else None
+
+    def mark_order_rejected(self, order_id: str) -> bool:
+        """Idempotently transition a pending order -> REJECTED."""
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            cur = conn.execute(
+                "UPDATE orders SET status = 'REJECTED' WHERE order_id = ? AND status IN ('PENDING', 'AWAITING_ACC')",
+                (order_id,),
+            )
+            conn.commit()
+            return cur.rowcount > 0
 
     def mark_order_delivered(self, order_id: str) -> None:
         with _DB_LOCK, contextlib.closing(self.connect()) as conn:

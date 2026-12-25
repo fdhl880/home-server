@@ -3890,6 +3890,8 @@ window.KazeStudio = (function () {
 
     if (merged.layoutMode && merged.layoutMode !== 'auto') {
       drawAgencyVariant(ctx, W, H, merged, s, logoImg, bgImg);
+    } else if (window.KazeFineArt && window.KazeFineArt.renderFineArt(ctx, W, H, merged, bgImg, logoImg)) {
+      // Rendered Picasso-grade museum fine-art composition (1-to-1 with catalog & Canva)!
     } else if (drawCatalogMatchedMasterpiece(ctx, W, H, merged, s, logoImg, bgImg)) {
       // Rendered exact 1-to-1 catalog-matched bespoke museum composition!
     } else if (arch === 'worksheet') drawWorksheet(ctx, W, H, merged, s);

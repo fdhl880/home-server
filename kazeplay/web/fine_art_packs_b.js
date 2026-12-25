@@ -1,0 +1,1266 @@
+// KAZEPLAY Picasso-Grade Symbolic Fine-Art Collection — Part B (19 Museum SKUs)
+// Movements III, IV & V: Studio Dumbar Kinetic, Bureau Borsche Brutalist, Pentagram Constructivist,
+// Bauhaus Corporate & Fibonacci Systems, Paul Klee Montessori, & COLLINS Architectural Product Slots!
+// Every single SKU carries genuine artistic meaning & 100% vector editability!
+(function (root) {
+  const FA = root.KazeFineArt || (typeof require === 'function' ? require('./fine_art_core') : null);
+  if (!FA) return;
+
+  const SERIF = '"Instrument Serif", Georgia, serif';
+  const SANS = '"Plus Jakarta Sans", sans-serif';
+  const SYNE = '"Syne", "Plus Jakarta Sans", sans-serif';
+  const MONO = '"JetBrains Mono", monospace';
+
+  function drawMeta(ctx, topL, topR, botL, botR, colInk, colAcc, lineCol, yTop = 66, yBot = 1008) {
+    ctx.save();
+    ctx.textBaseline = 'middle'; ctx.font = `700 13px ${MONO}`;
+    ctx.fillStyle = colAcc; FA.drawTracked(ctx, topL, 68, yTop, 2.0, 'left');
+    ctx.fillStyle = colInk; FA.drawTracked(ctx, topR, 1012, yTop, 1.8, 'right');
+    ctx.strokeStyle = lineCol; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(68, yTop + 22); ctx.lineTo(1012, yTop + 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(68, yBot - 24); ctx.lineTo(1012, yBot - 24); ctx.stroke();
+    ctx.fillStyle = colInk; FA.drawTracked(ctx, botL, 68, yBot, 1.8, 'left');
+    ctx.fillStyle = colAcc; FA.drawTracked(ctx, botR, 1012, yBot, 1.8, 'right');
+    ctx.restore();
+  }
+
+  function stdTexts(cfg, o) {
+    const title = String(cfg.title || '').trim();
+    const badge = String(cfg.badge || '').trim().toUpperCase();
+    const sub = String(cfg.sub || '').trim();
+    const cta = String(cfg.cta || '').trim().toUpperCase();
+    const brand = String(cfg.brand || 'KAZEPLAY').trim().toUpperCase();
+    const res = [];
+    if (o.badgeBox) res.push({ ...o.badgeBox, text: badge, font: 'Space Mono', bold: true, sizePt: 10.5, color: o.accCol });
+    if (o.titleBox) res.push({ ...o.titleBox, text: title, font: o.titleFont || 'Playfair Display', bold: Boolean(o.titleBold), italic: Boolean(o.titleItalic), sizePt: o.titlePt || 46, color: o.inkCol });
+    if (o.subBox) res.push({ ...o.subBox, text: sub, font: 'Plus Jakarta Sans', sizePt: 13, color: o.mutCol });
+    if (o.ctaBox) res.push({ ...o.ctaBox, text: cta, font: 'Space Mono', bold: true, sizePt: 10.5, color: o.accCol });
+    if (o.brandBox) res.push({ ...o.brandBox, text: brand, font: 'Space Mono', bold: true, sizePt: 10, color: o.inkCol });
+    return res;
+  }
+
+  // =========================================================================
+  // 16. PACK_HARBOLNAS_SALE — Studio Dumbar Kinetic Repeating 70% + Barcode Tag
+  // Symbolism: Sliced rhythmic typography echoing high-velocity commerce drop.
+  // =========================================================================
+  FA.register('PACK_HARBOLNAS_SALE', {
+    bgBase: '#0B0B0D',
+    meaning: 'Tipografi kinetik berulang bergaya Studio Dumbar & tiket arsip Swiss — urgensi promo mahal tanpa stiker pasaran.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(255,255,255,0.06)', 1);
+      // Kinetic Vermilion Echo Band + Archival Ticket Base
+      ctx.fillStyle = '#E63222'; ctx.fillRect(62, 395, 595, 198);
+      ctx.fillStyle = '#F4F0E6'; ctx.fillRect(688, 298, 322, 412);
+      ctx.fillStyle = '#E63222'; ctx.fillRect(688, 298, 322, 14);
+      FA.drawBarcode(ctx, 718, 626, 262, 54, '#0B0B0D');
+      // Sculptural Repeating 70% Typography Art (Part of visual sculpture!)
+      ctx.save();
+      ctx.font = `800 205px ${SYNE}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.strokeStyle = 'rgba(244,240,230,0.24)'; ctx.lineWidth = 2.4;
+      ctx.strokeText('70%', 72, 326);
+      ctx.fillStyle = '#0B0B0D'; ctx.fillText('70%', 72, 496);
+      ctx.fillStyle = '#F4F0E6'; ctx.fillText('70%', 72, 668);
+      ctx.restore();
+      if (artOnly) return;
+
+      drawMeta(ctx, '● DOUBLE DATE · KINETIC SYSTEM', '11.11 / 12.12 — EDITION 2027',
+        String(cfg.brand || 'KAZEPLAY COMMERCE').toUpperCase(), 'CANVA PPTX · SVG',
+        '#A1A1AA', '#E63222', '#2E2E34', 66, 1004);
+
+      // Inside Right Archival Ticket
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#6E6C68'; ctx.font = `700 11.5px ${MONO}`;
+      FA.drawTracked(ctx, 'OFFICIAL ARCHIVE TAG', 718, 336, 1.8, 'left');
+      ctx.fillStyle = '#0B0B0D'; ctx.font = `400 72px ${SERIF}`; ctx.fillText('11·11', 718, 368);
+      ctx.font = `italic 400 72px ${SERIF}`; ctx.fillText('12·12', 718, 434);
+      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(718, 520, 262, 1.6);
+      ctx.fillStyle = '#2C2B29'; ctx.font = `500 14.5px ${SANS}`;
+      FA.wrapLines(ctx, 'Tipografi kinetik tanpa stiker norak. 100% vector editable di browser & Canva.', 256, 3)
+        .forEach((ln, i) => ctx.fillText(ln, 718, 536 + i * 22));
+
+      // Monumental Footer Headline
+      const title = String(cfg.title || 'Harbolnas Flash Drop.').replace(/\n/g, ' ').trim();
+      const sp = title.indexOf(' ');
+      ctx.textBaseline = 'bottom';
+      if (sp > 0) {
+        const w1 = title.slice(0, sp + 1), w2 = title.slice(sp + 1);
+        ctx.font = `400 84px ${SERIF}`; ctx.fillStyle = '#F4F0E6'; ctx.fillText(w1, 68, 944);
+        const ww = ctx.measureText(w1).width;
+        ctx.font = `italic 400 84px ${SERIF}`; ctx.fillStyle = '#E63222'; ctx.fillText(w2, 68 + ww, 944);
+      } else {
+        ctx.font = `400 84px ${SERIF}`; ctx.fillStyle = '#F4F0E6'; ctx.fillText(title, 68, 944);
+      }
+      FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'F4F0E6', accCol: 'E63222', mutCol: 'A1A1AA',
+      badgeBox: { x: 0.06, y: 0.045, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.78, w: 0.72, h: 0.11, align: 'left' }, titlePt: 48,
+      ctaBox: { x: 0.58, y: 0.915, w: 0.36, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 17. PACK_BARBER_DISTRO — Bureau Borsche Surgical Blade & Concentric Arcs
+  // Symbolism: 14 kinetic hair-wave concentric arcs cleaved by a surgical razor
+  // diagonal wedge = Tokyo grooming precision & sculptural craft.
+  // =========================================================================
+  FA.register('PACK_BARBER_DISTRO', {
+    bgBase: '#F2EFE7',
+    meaning: '14 busur gelombang konsentris yang dibelah bilah geometris tajam bergaya Bureau Borsche — presisi seni cukur & distro.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F2EFE7'; ctx.fillRect(0, 0, W, H); }
+      // 14 Concentric Kinetic Arcs centered at (765, 355)
+      ctx.save();
+      for (let i = 0; i < 14; i++) {
+        const r = 74 + i * 25;
+        ctx.strokeStyle = (i === 4 || i === 9) ? '#D92B2B' : '#0A0A0B';
+        ctx.globalAlpha = (i === 0 || i === 4 || i === 9 || i === 13) ? 0.92 : 0.22;
+        ctx.lineWidth = (i === 0 || i === 9) ? 3.2 : 1.2;
+        ctx.beginPath(); ctx.arc(765, 355, r, Math.PI, Math.PI * 0.5, false); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // Diagonal Surgical Blade Wedge (shifted cleanly right of CUT & ART typography!)
+      ctx.fillStyle = '#0A0A0B';
+      ctx.beginPath(); ctx.moveTo(565, 72); ctx.lineTo(956, 72); ctx.lineTo(695, 605); ctx.lineTo(620, 605); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#D92B2B';
+      ctx.beginPath(); ctx.moveTo(798, 72); ctx.lineTo(846, 72); ctx.lineTo(518, 605); ctx.lineTo(470, 605); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#F2EFE7'; ctx.strokeStyle = '#0A0A0B'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(765, 355, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#D92B2B'; ctx.beginPath(); ctx.arc(765, 355, 12, 0, Math.PI * 2); ctx.fill();
+      // Vertical Obsidian Stamp Pill
+      ctx.fillStyle = '#0A0A0B'; ctx.fillRect(968, 72, 42, 326);
+      ctx.strokeStyle = '#0A0A0B'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(68, 742); ctx.lineTo(1012, 742); ctx.stroke();
+      ctx.restore();
+      if (artOnly) return;
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#D92B2B'; ctx.font = `700 13px ${MONO}`;
+      FA.drawTracked(ctx, 'TOKYO GROOMING · FORMULATION N° 09', 68, 74, 2.2, 'left');
+      ctx.font = `800 108px ${SYNE}`; ctx.fillStyle = '#0A0A0B';
+      ctx.fillText('CUT', 68, 114);
+      ctx.fillStyle = '#D92B2B'; ctx.fillText('&', 68, 214);
+      ctx.fillStyle = '#0A0A0B'; ctx.fillText('ART', 164, 214);
+
+      // Vertical Stamp Label
+      ctx.save(); ctx.translate(989, 235); ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = '#F2EFE7'; ctx.font = `700 12px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      FA.drawTracked(ctx, 'IRON BLADE ATELIER · 2027', 0, 0, 2.4, 'center');
+      ctx.restore();
+
+      // Lower Editorial Lockup + Precision Pricelist (fit cleanly within left column x:68..524!)
+      const title = String(cfg.title || 'Precision Craft.').replace(/\n/g, ' ').trim();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 456, 66, 38, SERIF, 400, 'normal');
+      ctx.fillStyle = '#0A0A0B'; ctx.fillText(title, 68, 786);
+      ctx.fillStyle = '#57534E'; ctx.font = `600 13px ${MONO}`;
+      FA.drawTracked(ctx, 'BARBERSHOP · DISTRO · PRICELIST SYSTEM', 68, 878, 1.6, 'left');
+
+      const rows = FA.parseMenuItems(cfg.sub, [['01 / SIGNATURE HAIRCUT', '40K'], ['02 / HOT TOWEL SHAVE', '25K'], ['03 / FULL STYLING SET', '60K']]).slice(0, 3);
+      rows.forEach(([k, v], idx) => {
+        const yy = 786 + idx * 62;
+        ctx.fillStyle = '#0A0A0B'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left';
+        ctx.fillText(`0${idx + 1} / ${k.replace(/^0\d\s*\/\s*/, '').toUpperCase().slice(0, 22)}`, 558, yy);
+        ctx.fillStyle = '#D92B2B'; ctx.textAlign = 'right';
+        ctx.fillText(v || '45K', 1012, yy);
+        ctx.strokeStyle = '#0A0A0B'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(558, yy + 32); ctx.lineTo(1012, yy + 32); ctx.stroke();
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 470, 520, 62);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '0A0A0B', accCol: 'D92B2B', mutCol: '57534E',
+      badgeBox: { x: 0.06, y: 0.06, w: 0.48, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.72, w: 0.44, h: 0.09, align: 'left' }, titlePt: 40,
+      subBox: { x: 0.52, y: 0.72, w: 0.42, h: 0.20, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 18. PACK_MERDEKA_82 — Pentagram Constructivist Red Spine & Stacked 82 Monolith
+  // Symbolism: Unyielding scarlet spine + soaring red-white horizon bands framing
+  // monumental 82 numerals = courage, sovereignty & Indonesian modernism.
+  // =========================================================================
+  FA.register('PACK_MERDEKA_82', {
+    bgBase: '#F5F2EB',
+    meaning: 'Pilar merah konstruktivis & monolit angka 82 yang menembus garis cakrawala — simbol keberanian dan kemerdekaan RI.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F5F2EB'; ctx.fillRect(0, 0, W, H); }
+      // Iconic Constructivist Crimson Vertical Spine
+      ctx.fillStyle = '#C81E1E'; ctx.fillRect(0, 0, 142, 1080);
+      // Rising Sang Saka Kinetic Horizon Bars (Right upper stage)
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#C81E1E' : '#0E0E10';
+        ctx.fillRect(620 + i * 24, 152 + i * 44, 392 - i * 24, i === 0 ? 22 : 10);
+      }
+      // Monumental Stacked Constructivist 8 / 2 Architectural Numerals
+      ctx.save();
+      ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+      ctx.font = `800 340px ${SYNE}`; ctx.fillStyle = '#0E0E10'; ctx.fillText('8', 990, 290);
+      ctx.font = `800 340px ${SYNE}`; ctx.fillStyle = '#C81E1E'; ctx.fillText('2', 1012, 540);
+      // Sharp Diagonal Freedom Axis
+      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(142, 740); ctx.lineTo(1012, 740); ctx.stroke();
+      ctx.restore();
+      if (artOnly) return;
+
+      // Vertical Spine Text "R I · 8 2"
+      ctx.save(); ctx.translate(71, 540); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#FAF8F3'; ctx.font = `800 42px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      FA.drawTracked(ctx, 'REPUBLIK INDONESIA  ·  82', 0, 0, 8, 'center');
+      ctx.restore();
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#C81E1E'; ctx.font = `700 13.5px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.badge || '17 AGUSTUS 2027 · DIRGAHAYU RI').toUpperCase().slice(0, 36), 192, 76, 2.2, 'left');
+      const title = String(cfg.title || 'GEBYAR\nKEMERDEKAAN').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 410, 2);
+      lines.forEach((ln, idx) => {
+        FA.fitFont(ctx, ln, 410, 62, 34, SYNE, 800, 'normal');
+        ctx.fillStyle = idx === 1 ? '#C81E1E' : '#0E0E10';
+        ctx.fillText(ln, 192, 148 + idx * 70);
+      });
+      ctx.fillStyle = '#3F3D39'; ctx.font = `500 18px ${SANS}`;
+      FA.wrapLines(ctx, String(cfg.sub || 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik'), 420, 4)
+        .forEach((ln, i) => ctx.fillText(ln, 192, 342 + i * 30));
+
+      ctx.fillStyle = '#0E0E10'; ctx.font = `700 14px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.cta || 'POSTER LOMBA A4 · MERDEKA SALE · LPJ').toUpperCase().slice(0, 38), 192, 782, 1.8, 'left');
+      ctx.fillStyle = '#C81E1E';
+      FA.drawTracked(ctx, String(cfg.brand || 'KAZEPLAY · CONSTRUCTIVIST EDITION').toUpperCase().slice(0, 38), 192, 956, 2.0, 'left');
+      FA.drawOptionalLogo(ctx, logoImg, 580, 64, 58);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '0E0E10', accCol: 'C81E1E', mutCol: '3F3D39',
+      badgeBox: { x: 0.18, y: 0.065, w: 0.50, h: 0.04, align: 'left' },
+      titleBox: { x: 0.18, y: 0.135, w: 0.45, h: 0.16, align: 'left' }, titleFont: 'Montserrat', titleBold: true, titlePt: 38,
+      subBox: { x: 0.18, y: 0.32, w: 0.40, h: 0.14, align: 'left' },
+      ctaBox: { x: 0.18, y: 0.72, w: 0.46, h: 0.05, align: 'left' },
+      brandBox: { x: 0.18, y: 0.88, w: 0.46, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 19. PACK_PENSI_PEMUDA — Bauhaus Acoustic Soundwave & Diagonal Chromatic Prism
+  // Symbolism: Oscillating acoustic frequency bars sliced by an electric prism
+  // lightning bolt = youth music resonance, festival pulse & collective energy.
+  // =========================================================================
+  FA.register('PACK_PENSI_PEMUDA', {
+    bgBase: '#0A090F',
+    meaning: 'Gelombang frekuensi akustik Bauhaus yang dibelah prisma kilat — resonansi musik, energi pemuda, dan panggung festival.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0A090F'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 8, 8, 'rgba(255,255,255,0.05)', 1);
+      // Acoustic Harmonic Equalizer Wave Bars across mid-upper canvas
+      for (let i = 0; i < 28; i++) {
+        const bx = 76 + i * 33;
+        const amp = 45 + Math.abs(Math.sin(i * 0.42)) * 220 + (i % 3 === 0 ? 48 : 0);
+        ctx.fillStyle = i % 5 === 0 ? '#E63946' : (i % 3 === 0 ? '#8B5CF6' : 'rgba(250,249,246,0.22)');
+        ctx.fillRect(bx, 390 - amp / 2, 16, amp);
+      }
+      // Sculptural Diagonal Lightning Prism Band cutting across Acoustic Field
+      ctx.fillStyle = '#8B5CF6';
+      ctx.beginPath(); ctx.moveTo(640, 96); ctx.lineTo(790, 96); ctx.lineTo(520, 620); ctx.lineTo(370, 620); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FAF9F6';
+      ctx.beginPath(); ctx.moveTo(790, 96); ctx.lineTo(824, 96); ctx.lineTo(554, 620); ctx.lineTo(520, 620); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.arc(695, 290, 56, 0, Math.PI * 2); ctx.fill();
+      if (artOnly) return;
+
+      drawMeta(ctx, String(cfg.badge || 'YOUTH MUSIC FEST · SUMPAH PEMUDA').toUpperCase().slice(0, 38), 'LIVE SOUND SYSTEM',
+        String(cfg.brand || 'KAZEPLAY · FESTIVAL EDITION').toUpperCase(), String(cfg.cta || 'PRESALE 35K · OPEN GATE 15.00').toUpperCase().slice(0, 34),
+        '#FAF9F6', '#A78BFA', '#2A2838', 68, 1004);
+
+      const title = String(cfg.title || 'PENSI AKBAR 2027').replace(/\n/g, ' ').trim().toUpperCase();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 940, 92, 50, SYNE, 800, 'normal');
+      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 68, 692);
+      ctx.fillStyle = '#E63946'; ctx.fillRect(68, 804, 210, 5);
+      ctx.fillStyle = '#D4D0E0'; ctx.font = `600 15px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.sub || 'GUEST STAR · LINEUP · TICKET PASS · SPONSOR PPTX').toUpperCase().slice(0, 56), 68, 836, 2.0, 'left');
+      FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'A78BFA', mutCol: 'D4D0E0',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.64, w: 0.88, h: 0.11, align: 'left' }, titleFont: 'Montserrat', titleBold: true, titlePt: 48,
+      subBox: { x: 0.06, y: 0.77, w: 0.88, h: 0.05, align: 'left' },
+      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 20. PACK_ESPORTS_TOURNEY — Tactical Arena Crosshair Reticle & Wing Chevrons
+  // Symbolism: Converging angular wing-chevrons locking onto a precision
+  // championship octagon reticle = focus, rivalry & tournament prestige.
+  // =========================================================================
+  FA.register('PACK_ESPORTS_TOURNEY', {
+    bgBase: '#0A0B0E',
+    meaning: 'Sayap chevron taktis & reticle arena oktagonal — simbol presisi, rivalitas sehat, dan kejuaraan kelas nasional.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0A0B0E'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(255,255,255,0.05)', 1);
+      const cx = 540, cy = 385;
+      // Converging Crimson & Titanium Wing Chevrons
+      for (let i = 0; i < 3; i++) {
+        const dx = 185 + i * 68;
+        ctx.fillStyle = i === 0 ? '#D92D20' : (i === 1 ? '#FAF9F6' : '#27272E');
+        ctx.beginPath(); ctx.moveTo(cx - dx, cy - 130); ctx.lineTo(cx - dx + 42, cy - 130); ctx.lineTo(cx - dx + 102, cy);
+        ctx.lineTo(cx - dx + 42, cy + 130); ctx.lineTo(cx - dx, cy + 130); ctx.lineTo(cx - dx + 60, cy); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx + dx, cy - 130); ctx.lineTo(cx + dx - 42, cy - 130); ctx.lineTo(cx + dx - 102, cy);
+        ctx.lineTo(cx + dx - 42, cy + 130); ctx.lineTo(cx + dx, cy + 130); ctx.lineTo(cx + dx - 60, cy); ctx.closePath(); ctx.fill();
+      }
+      // Precision Tactical Arena Crosshair & Octagon Core
+      ctx.strokeStyle = '#D92D20'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.arc(cx, cy, 134, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(250,249,246,0.45)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx - 190, cy); ctx.lineTo(cx + 190, cy); ctx.moveTo(cx, cy - 190); ctx.lineTo(cx, cy + 190); ctx.stroke();
+      ctx.fillStyle = '#0A0B0E'; ctx.strokeStyle = '#FAF9F6'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 76); ctx.lineTo(cx + 76, cy); ctx.lineTo(cx, cy + 76); ctx.lineTo(cx - 76, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#D92D20'; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+      if (artOnly) return;
+
+      drawMeta(ctx, String(cfg.badge || 'AAA ESPORTS CHAMPIONSHIP · OPEN REG').toUpperCase().slice(0, 40), '32 SLOTS · LIVE',
+        String(cfg.brand || 'KAZEPLAY ESPORTS HUD').toUpperCase(), String(cfg.cta || 'BRACKET · MATCHDAY · PPTX').toUpperCase().slice(0, 32),
+        '#FAF9F6', '#D92D20', '#2A2B32', 68, 1004);
+
+      const title = String(cfg.title || 'GARUDA CUP 2027').replace(/\n/g, ' ').trim().toUpperCase();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 920, 90, 48, SYNE, 800, 'normal');
+      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 540, 650);
+      // 3-Column Tactical Match Spec Ledger
+      const cols = [['PRIZE POOL', 'RP 3.000.000'], ['KUOTA TIM', '32 SQUAD'], ['BIAYA DAFTAR', 'RP 25K / TIM']];
+      cols.forEach(([k, v], idx) => {
+        const bx = 68 + idx * 324;
+        ctx.strokeStyle = idx === 0 ? '#D92D20' : '#2E3038'; ctx.lineWidth = 1.6;
+        ctx.strokeRect(bx, 782, 296, 110);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#9C9CA6'; ctx.font = `700 12px ${MONO}`;
+        ctx.fillText(k, bx + 22, 804);
+        ctx.fillStyle = idx === 0 ? '#D92D20' : '#FAF9F6'; ctx.font = `800 28px ${SANS}`;
+        ctx.fillText(v, bx + 22, 834);
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'D92D20', mutCol: '9C9CA6',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.60, w: 0.88, h: 0.10, align: 'center' }, titleFont: 'Montserrat', titleBold: true, titlePt: 48,
+      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 21. PACK_OTOMOTIF_BENGKEL — Swiss Industrial 240° RPM Tachometer & Piston Block
+  // Symbolism: Calibrated mechanical RPM gauge with signal-orange redline ticks
+  // = engineering precision, torque & workshop mastery.
+  // =========================================================================
+  FA.register('PACK_OTOMOTIF_BENGKEL', {
+    bgBase: '#0E1014',
+    meaning: 'Dial takometer RPM 240° industrial Swiss & blok piston presisi — simbol tenaga mesin, kalibrasi, dan bengkel modern.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0E1014'; ctx.fillRect(0, 0, W, H); }
+      const cx = 735, cy = 415, R = 232;
+      // 240° Calibrated RPM Tachometer Arc + Redline Zone
+      ctx.save();
+      ctx.strokeStyle = '#2A2E38'; ctx.lineWidth = 18;
+      ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 0.78, Math.PI * 2.22); ctx.stroke();
+      ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 18;
+      ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 1.82, Math.PI * 2.22); ctx.stroke();
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI * 0.78 + (i / 24) * Math.PI * 1.44;
+        const red = i >= 18;
+        ctx.strokeStyle = red ? '#EA580C' : (i % 4 === 0 ? '#FAF9F6' : '#525866');
+        ctx.lineWidth = i % 4 === 0 ? 3.5 : 1.5;
+        const r1 = i % 4 === 0 ? R - 46 : R - 30;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * (R - 14), cy + Math.sin(a) * (R - 14)); ctx.stroke();
+      }
+      // Sculptural Redline Needle & Mechanical Hub
+      const na = Math.PI * 1.98;
+      ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - Math.cos(na) * 44, cy - Math.sin(na) * 44);
+      ctx.lineTo(cx + Math.cos(na) * 195, cy + Math.sin(na) * 195); ctx.stroke();
+      ctx.fillStyle = '#FAF9F6'; ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0E1014'; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'SPECIFICATION SHEET // N22 · AUTO & DETAILING', 'CALIBRATED TORQUE',
+        String(cfg.brand || 'GARASI PRO MOTOR').toUpperCase(), String(cfg.cta || 'BOOKING SERVIS VIA WA').toUpperCase().slice(0, 30),
+        '#FAF9F6', '#EA580C', '#2A2E38', 68, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#EA580C'; ctx.font = `700 14px ${MONO}`;
+      FA.drawTracked(ctx, 'PRECISION GARAGE SYSTEM', 68, 152, 2.2, 'left');
+      const title = String(cfg.title || 'NANO CERAMIC\n& TUNE-UP').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 430, 2);
+      lines.forEach((ln, idx) => {
+        FA.fitFont(ctx, ln, 420, 68, 40, SYNE, 800, 'normal');
+        ctx.fillStyle = idx === 1 ? '#EA580C' : '#FAF9F6';
+        ctx.fillText(ln, 68, 198 + idx * 74);
+      });
+      const rows = FA.parseMenuItems(cfg.sub, [['TUNE UP + OLI', '85K'], ['CVT SERVICE', '65K'], ['COATING PRO', '350K']]).slice(0, 3);
+      rows.forEach(([k, v], idx) => {
+        const yy = 470 + idx * 78;
+        ctx.fillStyle = '#181B22'; ctx.fillRect(68, yy, 390, 60);
+        ctx.fillStyle = '#EA580C'; ctx.fillRect(68, yy, 5, 60);
+        ctx.fillStyle = '#FAF9F6'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(k.toUpperCase().slice(0, 22), 90, yy + 30);
+        ctx.fillStyle = '#EA580C'; ctx.textAlign = 'right';
+        ctx.fillText(v || '95K', 438, yy + 30);
+      });
+      ctx.fillStyle = '#94A3B8'; ctx.font = `700 13px ${MONO}`; ctx.textAlign = 'center';
+      FA.drawTracked(ctx, '8,500 RPM · REDLINE SPEC', cx, cy + 126, 2.0, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 440, 820, 58);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'EA580C', mutCol: '94A3B8',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.18, w: 0.42, h: 0.16, align: 'left' }, titleFont: 'Montserrat', titleBold: true, titlePt: 38,
+      subBox: { x: 0.06, y: 0.44, w: 0.38, h: 0.24, align: 'left' },
+      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 22. PACK_YOUTUBE_THUMBNAIL — Constructivist 6-Blade Cinema Aperture & Play Beam
+  // Symbolism: Geometric camera iris projecting a high-CTR chartreuse beam
+  // = visual storytelling, focus & instant click magnetism.
+  // =========================================================================
+  FA.register('PACK_YOUTUBE_THUMBNAIL', {
+    bgBase: '#0B0C0E',
+    meaning: 'Diafragma lensa kamera konstruktivis & sinar sorot Play — daya tarik optik instan untuk kreator jutaan views.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0B0C0E'; ctx.fillRect(0, 0, W, H); }
+      // Chartreuse Optical Play Light Beam cutting diagonally across Studio Black
+      ctx.fillStyle = '#C4F02E';
+      ctx.beginPath(); ctx.moveTo(575, 360); ctx.lineTo(1080, 110); ctx.lineTo(1080, 620); ctx.closePath(); ctx.fill();
+      // 6-Blade Constructivist Cinema Camera Iris centered at (360, 360)
+      const cx = 360, cy = 360;
+      ctx.strokeStyle = '#FAF9F6'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(196,240,46,0.45)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 256, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI * 2) / 6;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+        ctx.strokeStyle = '#C4F02E'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(64, -206); ctx.lineTo(64, 206); ctx.stroke();
+        ctx.restore();
+      }
+      // Sculptural Central Play Prism inside Iris
+      ctx.fillStyle = '#0B0C0E'; ctx.beginPath(); ctx.arc(cx, cy, 108, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#C4F02E';
+      ctx.beginPath(); ctx.moveTo(cx - 28, cy - 52); ctx.lineTo(cx + 58, cy); ctx.lineTo(cx - 28, cy + 52); ctx.closePath(); ctx.fill();
+      // REC Timecode Corner Marks
+      ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.arc(82, 134, 8, 0, Math.PI * 2); ctx.fill();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'VIRAL CREATOR SYSTEM · 16:9 & 9:16', 'HIGH-CTR ARCHITECTURE',
+        String(cfg.brand || 'KAZEPLAY CREATOR STUDIO').toUpperCase(), 'THUMBNAIL · REELS · BANNER',
+        '#FAF9F6', '#C4F02E', '#26282E', 68, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `700 13px ${MONO}`;
+      ctx.fillText('REC  00:14:27  ·  4K 60FPS', 102, 134);
+
+      // Bold Dark Text inside Chartreuse Light Beam
+      ctx.fillStyle = '#0B0C0E'; ctx.font = `800 58px ${SYNE}`; ctx.textAlign = 'right';
+      ctx.fillText('HIGH', 1012, 315);
+      ctx.fillText('CTR.', 1012, 382);
+
+      // Monumental Bottom Title (never drop words!)
+      const title = String(cfg.title || 'RAHASIA VIRAL\n1 JUTA VIEWS').replace(/\n/g, ' ').trim().toUpperCase();
+      ctx.font = `800 58px ${SYNE}`;
+      const lines = FA.wrapLines(ctx, title, 920, 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        FA.fitFont(ctx, ln, 930, 68, 40, SYNE, 800, 'normal');
+        ctx.fillStyle = idx === 1 ? '#C4F02E' : '#FAF9F6';
+        ctx.fillText(ln, 68, 708 + idx * 82);
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 995, 710, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'C4F02E', mutCol: 'C8C8CE',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.64, w: 0.88, h: 0.18, align: 'left' }, titleFont: 'Montserrat', titleBold: true, titlePt: 48,
+      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 23. PACK_BRAND_KIT_UMKM — Fibonacci Golden Ratio (φ 1.618) Identity Grid
+  // Symbolism: Authentic mathematical construction circles & golden spiral
+  // framing a sculptural corporate monogram + tactile swatch card.
+  // =========================================================================
+  FA.register('PACK_BRAND_KIT_UMKM', {
+    bgBase: '#F6F2E8',
+    meaning: 'Grid konstruksi Rasio Emas Fibonacci (φ 1.618) — fondasi identitas visual korporat asli setara agensi branding dunia.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F6F2E8'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 12, 12, 'rgba(14,14,16,0.05)', 1);
+      // Fibonacci Golden Ratio Construction Rectangles & Spiral Arcs (x:68..668, y:152..524)
+      const x0 = 68, y0 = 152, gw = 600, gh = 372;
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 1.6;
+      ctx.strokeRect(x0, y0, gw, gh);
+      ctx.strokeRect(x0, y0, 372, 372);
+      ctx.strokeRect(x0 + 372, y0, 228, 228);
+      ctx.strokeRect(x0 + 456, y0 + 228, 144, 144);
+      // Tangent Golden Construction Circles
+      ctx.strokeStyle = 'rgba(14,14,16,0.28)'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(x0 + 186, y0 + 186, 186, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x0 + 486, y0 + 114, 114, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      // Golden Ratio Spiral Sweep
+      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(x0 + 372, y0 + 372, 372, Math.PI, Math.PI * 1.5); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x0 + 372, y0 + 228, 228, -Math.PI / 2, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x0 + 456, y0 + 228, 144, 0, Math.PI / 2); ctx.stroke();
+      // Sculptural Corporate Emblem Monolith inside the Major Square
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(x0 + 96, y0 + 96, 180, 180);
+      ctx.fillStyle = '#F6F2E8'; ctx.beginPath(); ctx.arc(x0 + 186, y0 + 186, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9A7640'; ctx.beginPath(); ctx.arc(x0 + 186, y0 + 186, 22, 0, Math.PI * 2); ctx.fill();
+      // Right Vertical 4-Swatch Corporate Palette Card (x:712..1012)
+      const swatches = [['#0E0E10', 'OBSIDIAN INK', '#FAF9F6'], ['#9A7640', 'ANTIQUE BRONZE', '#FAF9F6'], ['#143B2C', 'DEEP CYPRESS', '#FAF9F6'], ['#EAE3D2', 'ARCHIVAL LINEN', '#0E0E10']];
+      swatches.forEach(([bg, nm, fg], idx) => {
+        const sy = 152 + idx * 96;
+        ctx.fillStyle = bg; ctx.fillRect(712, sy, 300, 82);
+        if (!artOnly) {
+          ctx.fillStyle = fg; ctx.font = `700 12px ${MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(`0${idx + 1} · ${nm}`, 732, sy + 41);
+        }
+      });
+      if (artOnly) return;
+
+      drawMeta(ctx, 'CORPORATE IDENTITY BLUEPRINT · φ 1.618', 'BRAND GUIDELINES',
+        String(cfg.brand || 'KAZEPLAY BRAND SYSTEM').toUpperCase(), 'LOGO · KARTU NAMA · STIKER · INVOICE',
+        '#0E0E10', '#9A7640', '#0E0E10', 68, 1004);
+
+      const title = String(cfg.title || 'Brand Identity\nSystem.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 94px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#9A7640' : '#0E0E10';
+        ctx.fillText(ln, 68, 600 + idx * 88);
+      });
+      ctx.fillStyle = '#4A4843'; ctx.font = `500 17.5px ${SANS}`;
+      ctx.fillText('Bangun identitas bisnis setara agensi korporat dalam 10 menit — 100% vector.', 68, 816);
+      FA.drawOptionalLogo(ctx, logoImg, 995, 610, 62);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '0E0E10', accCol: '9A7640', mutCol: '4A4843',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.555, w: 0.84, h: 0.18, align: 'left' }, titlePt: 52,
+      subBox: { x: 0.06, y: 0.755, w: 0.84, h: 0.06, align: 'left' },
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 24. PACK_PROPOSAL_SPONSOR — Architectural Capital Pillars & Parabolic Arc
+  // Symbolism: Stepped institutional pillars united by a sweeping golden growth
+  // trajectory curve = credible partnership, funding & upward scale.
+  // =========================================================================
+  FA.register('PACK_PROPOSAL_SPONSOR', {
+    bgBase: '#0A101D',
+    meaning: 'Pilar kapital arsitektural & kurva parabola pertumbuhan emas — simbol kemitraan kokoh yang mudah disetujui sponsor.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0A101D'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(212,184,134,0.06)', 1);
+      // 6 Ascending Architectural Capital Pillars
+      const hs = [120, 185, 240, 310, 395, 485];
+      hs.forEach((h, i) => {
+        const bx = 132 + i * 144, by = 626 - h;
+        ctx.fillStyle = i === 5 ? '#D4B886' : (i >= 3 ? '#1D2D4C' : '#131E33');
+        ctx.fillRect(bx, by, 96, h);
+        ctx.strokeStyle = i === 5 ? '#FAF9F6' : 'rgba(212,184,134,0.34)'; ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx, by, 96, h);
+      });
+      // Luminous Sweeping Golden Parabolic Growth Arc + Coordinate Nodes
+      ctx.strokeStyle = '#FAF4E4'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(180, 506); ctx.quadraticCurveTo(540, 420, 900, 141); ctx.stroke();
+      [[180, 506], [468, 386], [756, 231], [900, 141]].forEach(([nx, ny], idx) => {
+        ctx.fillStyle = idx === 3 ? '#D4B886' : '#0A101D';
+        ctx.strokeStyle = '#FAF4E4'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(nx, ny, idx === 3 ? 16 : 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+      if (artOnly) return;
+
+      drawMeta(ctx, 'EXECUTIVE DECK · SPONSORSHIP & PITCH', 'SERIES MMXXVII',
+        String(cfg.brand || 'KAZEPLAY INSTITUTIONAL').toUpperCase(), 'PPTX 5 SLIDE · RAB · BENEFIT MITRA',
+        '#FAF9F6', '#D4B886', '#222F4A', 68, 1004);
+
+      const title = String(cfg.title || 'Proposal Sponsor\n& Pitch Deck.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 88px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#D4B886' : '#FAF9F6';
+        ctx.fillText(ln, 68, 690 + idx * 84);
+      });
+      ctx.fillStyle = '#B8C0D0'; ctx.font = `600 13.5px ${MONO}`;
+      FA.drawTracked(ctx, 'OSIS · BEM · KARANG TARUNA · STARTUP INVESTOR DECK', 68, 888, 1.8, 'left');
+      FA.drawOptionalLogo(ctx, logoImg, 210, 128, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'D4B886', mutCol: 'B8C0D0',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.64, w: 0.84, h: 0.17, align: 'left' }, titlePt: 48,
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 25. PACK_BIMBEL_WEBINAR — Concentric Stepped Amphitheater Knowledge Rays
+  // Symbolism: Classical Greek amphitheater semicircular tiers radiating from a
+  // golden focal lectern node = broadcast of knowledge & enlightenment.
+  // =========================================================================
+  FA.register('PACK_BIMBEL_WEBINAR', {
+    bgBase: '#0E1118',
+    meaning: 'Amfiteater setengah lingkaran & pancaran fokus ilmu — simbol ruang belajar yang mencerahkan dan berwibawa.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0E1118'; ctx.fillRect(0, 0, W, H); }
+      const cx = 540, cy = 560;
+      // 7 Concentric Classical Amphitheater Knowledge Tiers
+      for (let i = 7; i >= 1; i--) {
+        const r = 64 + i * 54;
+        ctx.fillStyle = i % 2 === 0 ? '#171C28' : '#111520';
+        ctx.strokeStyle = i === 7 || i === 3 ? '#D4B886' : 'rgba(212,184,134,0.28)';
+        ctx.lineWidth = i === 7 || i === 3 ? 2.2 : 1.1;
+        ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      // Radial Enlightenment Rays from Lectern Focus
+      for (let i = 1; i < 12; i++) {
+        const a = Math.PI + (i * Math.PI) / 12;
+        ctx.strokeStyle = 'rgba(212,184,134,0.22)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 442, cy + Math.sin(a) * 442); ctx.stroke();
+      }
+      // Glowing Golden Focal Lectern Node
+      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(cx, cy, 48, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(cx, cy - 6, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#D4B886'; ctx.fillRect(96, cy, 888, 2.5);
+      if (artOnly) return;
+
+      drawMeta(ctx, 'SEMINAR · WEBINAR · BIMBEL UTBK', 'E-SERTIFIKAT + POSTER',
+        String(cfg.brand || 'KAZEPLAY ACADEMIC').toUpperCase(), 'POSTER · SERTIFIKAT · VIRTUAL BG',
+        '#FAF9F6', '#D4B886', '#262C3B', 68, 1004);
+
+      const title = String(cfg.title || 'Masterclass &\nWebinar 2027.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 92px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#D4B886' : '#FAF9F6';
+        ctx.fillText(ln, 540, 620 + idx * 86);
+      });
+      ctx.fillStyle = '#B8BFCE'; ctx.font = `600 14px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.sub || 'SABTU 19.30 WIB · LIVE ZOOM · GRATIS E-SERTIFIKAT RESMI').toUpperCase().slice(0, 58), 540, 846, 1.8, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'D4B886', mutCol: 'B8BFCE',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.08, y: 0.575, w: 0.84, h: 0.17, align: 'center' }, titlePt: 50,
+      subBox: { x: 0.08, y: 0.78, w: 0.84, h: 0.045, align: 'center' },
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 26. PACK_STUDENT_PPT_CV — Josef Muller-Brockmann Asymmetric Swiss Monograph Grid
+  // Symbolism: Pure Swiss modular index blocks (01/02/03) & vermilion anchor
+  // = academic rigor, clear thinking & crisp presentation hierarchy.
+  // =========================================================================
+  FA.register('PACK_STUDENT_PPT_CV', {
+    bgBase: '#111318',
+    meaning: 'Grid modular asimetris Swiss Josef Müller-Brockmann — kejernihan berpikir, disiplin riset, dan presentasi skripsi kelas dunia.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#111318'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(255,255,255,0.06)', 1);
+      // Swiss Asymmetric Modular Color Blocks (Upper Stage)
+      ctx.fillStyle = '#D94826'; ctx.fillRect(68, 146, 310, 310);
+      ctx.fillStyle = '#F5F2EB'; ctx.fillRect(398, 146, 310, 145);
+      ctx.fillStyle = '#1D212B'; ctx.fillRect(398, 311, 310, 145);
+      ctx.fillStyle = '#D4B886'; ctx.fillRect(728, 146, 284, 310);
+      // Sculptural Geometric Motifs inside each Swiss Index Block
+      ctx.fillStyle = '#111318'; ctx.beginPath(); ctx.arc(223, 301, 96, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#F5F2EB'; ctx.beginPath(); ctx.arc(223, 301, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111318'; ctx.fillRect(776, 198, 188, 22); ctx.fillRect(776, 240, 140, 22); ctx.fillRect(776, 282, 188, 22);
+      ctx.strokeStyle = '#111318'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(870, 384, 42, 0, Math.PI * 2); ctx.stroke();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'SWISS ACADEMIC MONOGRAPH · 16:9 + A4', 'PPTX · SKRIPSI · PPDB',
+        String(cfg.brand || 'KAZEPLAY CAMPUS SYSTEM').toUpperCase(), 'ZERO CLUTTER · 100% EDITABLE',
+        '#F5F2EB', '#D94826', '#282C36', 68, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#111318'; ctx.font = `800 32px ${MONO}`; ctx.fillText('01 / DECK', 426, 174);
+      ctx.fillStyle = '#57534E'; ctx.font = `600 13px ${MONO}`; ctx.fillText('SLIDE SIDANG & TUGAS', 426, 222);
+      ctx.fillStyle = '#F5F2EB'; ctx.font = `800 32px ${MONO}`; ctx.fillText('02 / CV', 426, 338);
+      ctx.fillStyle = '#D4B886'; ctx.font = `600 13px ${MONO}`; ctx.fillText('FORMAT ATS HRD', 426, 386);
+
+      const title = String(cfg.title || 'Academic Deck\n& Skripsi Pro.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 880, 2);
+      lines.forEach((ln, idx) => {
+        FA.fitFont(ctx, ln, 920, 96, 52, SERIF, 400, idx === 1 ? 'italic' : 'normal');
+        ctx.fillStyle = idx === 1 ? '#D4B886' : '#F5F2EB';
+        ctx.fillText(ln, 68, 558 + idx * 94);
+      });
+      ctx.fillStyle = '#B8BCC8'; ctx.font = `500 18px ${SANS}`;
+      ctx.fillText('Estetika Swiss minimalis untuk sidang skripsi, presentasi kuliah, OSIS & PPDB.', 68, 790);
+      FA.drawOptionalLogo(ctx, logoImg, 995, 566, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'F5F2EB', accCol: 'D94826', mutCol: 'B8BCC8',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.515, w: 0.86, h: 0.18, align: 'left' }, titlePt: 52,
+      subBox: { x: 0.06, y: 0.73, w: 0.86, h: 0.06, align: 'left' },
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 27. PACK_CV_ATS_PRO — Executive Career Trajectory Blueprint
+  // Symbolism: Clean architectural career spine with ascending milestone nodes
+  // & structured skill proportion bars = clarity that commands HRD & BUMN trust.
+  // =========================================================================
+  FA.register('PACK_CV_ATS_PRO', {
+    bgBase: '#FAF8F3',
+    meaning: 'Poros garis waktu karier vertikal & proporsi kompetensi Swiss — keterbacaan ATS 100% berstandar eksekutif.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#FAF8F3'; ctx.fillRect(0, 0, W, H); }
+      // Crisp Executive Document Sheet inset with shadow
+      ctx.save();
+      ctx.shadowColor = 'rgba(14,14,16,0.08)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(96, 134, 888, 790);
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = '#141416'; ctx.lineWidth = 2; ctx.strokeRect(96, 134, 888, 790);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(96, 134, 888, 12);
+      // Architectural Vertical Career Trajectory Spine + Ascending Nodes
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(226, 405); ctx.lineTo(226, 845); ctx.stroke();
+      [440, 580, 720, 825].forEach((ny, idx) => {
+        ctx.fillStyle = idx === 0 ? '#0E0E10' : '#FAF8F3';
+        ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(226, ny, idx === 0 ? 12 : 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+      // Right Column Geometric Competency Bars
+      [0.92, 0.84, 0.78, 0.88].forEach((pct, idx) => {
+        const by = 456 + idx * 82;
+        ctx.fillStyle = '#EFECE4'; ctx.fillRect(688, by, 232, 12);
+        ctx.fillStyle = idx === 0 ? '#0E0E10' : '#9A7640'; ctx.fillRect(688, by, Math.round(232 * pct), 12);
+      });
+      ctx.restore();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'TRUE-TEXT ATS ARCHITECTURE · HRD & BUMN', '100% PARSEABLE',
+        String(cfg.brand || 'KAZEPLAY CAREER STUDIO').toUpperCase(), 'CV ATS · COVER LETTER · PORTFOLIO',
+        '#0E0E10', '#1D4ED8', '#D8D3C8', 64, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#1D4ED8'; ctx.font = `700 12.5px ${MONO}`;
+      FA.drawTracked(ctx, 'EXECUTIVE CURRICULUM VITAE · 2027', 148, 182, 2.2, 'left');
+      const title = String(cfg.title || 'Nadia Prameswari, S.T.').replace(/\n/g, ' ').trim();
+      FA.fitFont(ctx, title, 780, 68, 42, SERIF, 400, 'normal');
+      ctx.fillStyle = '#0E0E10'; ctx.fillText(title, 148, 218);
+      ctx.fillStyle = '#57534E'; ctx.font = `600 13px ${MONO}`;
+      ctx.fillText(String(cfg.sub || 'PRODUCT DESIGNER · JAKARTA · LINKEDIN.COM/IN/NADIA').toUpperCase().slice(0, 64), 148, 306);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(148, 348, 772, 1.8);
+
+      // Career Milestones
+      const exps = [
+        ['2025 — NOW', 'Senior Visual & Brand Lead', 'Memimpin sistem desain & kampanye digital korporat.'],
+        ['2023 — 2025', 'UI/UX & Editorial Designer', 'Meningkatkan konversi landing page hingga +42%.'],
+        ['2021 — 2023', 'Bachelor of Visual Design', 'Cum Laude · GPA 3.88 / 4.00 · Riset Tipografi.'],
+      ];
+      exps.forEach(([yr, role, desc], idx) => {
+        const ey = 420 + idx * 140;
+        ctx.fillStyle = '#9A7640'; ctx.font = `700 12px ${MONO}`; ctx.fillText(yr, 260, ey);
+        ctx.fillStyle = '#0E0E10'; ctx.font = `700 22px ${SANS}`; ctx.fillText(role, 260, ey + 24);
+        ctx.fillStyle = '#57534E'; ctx.font = `400 15px ${SANS}`;
+        FA.wrapLines(ctx, desc, 370, 2).forEach((ln, li) => ctx.fillText(ln, 260, ey + 56 + li * 22));
+      });
+      ['BRAND SYSTEMS', 'TYPOGRAPHY', 'FIGMA & CANVA', 'STRATEGY'].forEach((sk, idx) => {
+        ctx.fillStyle = '#0E0E10'; ctx.font = `700 12px ${MONO}`;
+        ctx.fillText(sk, 688, 430 + idx * 82);
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 920, 178, 52);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '0E0E10', accCol: '1D4ED8', mutCol: '57534E',
+      badgeBox: { x: 0.135, y: 0.165, w: 0.72, h: 0.04, align: 'left' },
+      titleBox: { x: 0.135, y: 0.20, w: 0.72, h: 0.08, align: 'left' }, titlePt: 38,
+      subBox: { x: 0.135, y: 0.28, w: 0.72, h: 0.04, align: 'left' },
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 28. PACK_BUDGET_PLANNER — Mondrian x Bauhaus 50/30/20 Financial Equilibrium
+  // Symbolism: Proportional Mondrian color blocks visualizing exact 50/30/20
+  // allocation rules = visual clarity & harmony over personal finance.
+  // =========================================================================
+  FA.register('PACK_BUDGET_PLANNER', {
+    bgBase: '#F4F1EA',
+    meaning: 'Proporsi blok Mondrian 50/30/20 — keseimbangan visual kebutuhan, gaya hidup, dan tabungan masa depan.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F4F1EA'; ctx.fillRect(0, 0, W, H); }
+      // Sculptural Mondrian 50% / 30% / 20% Proportional Composition (x:68..1012, y:146..566)
+      ctx.fillStyle = '#182433'; ctx.fillRect(68, 146, 472, 420); // 50% Needs (Slate Navy)
+      ctx.fillStyle = '#B85D3B'; ctx.fillRect(540, 146, 283, 420); // 30% Lifestyle (Terracotta)
+      ctx.fillStyle = '#144533'; ctx.fillRect(823, 146, 189, 420); // 20% Savings (Deep Cypress)
+      // Crisp Architectural White/Black Mondrian Division Bars
+      ctx.strokeStyle = '#F4F1EA'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(540, 146); ctx.lineTo(540, 566); ctx.moveTo(823, 146); ctx.lineTo(823, 566); ctx.stroke();
+      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 2.4; ctx.strokeRect(68, 146, 944, 420);
+      // Minimalist Equilibrium Circle overlapping the 50/30 seam
+      ctx.fillStyle = '#F4F1EA'; ctx.beginPath(); ctx.arc(540, 356, 52, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.fillStyle = '#9A7640'; ctx.beginPath(); ctx.arc(540, 356, 16, 0, Math.PI * 2); ctx.fill();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'FINANCIAL EQUILIBRIUM LEDGER · 50 / 30 / 20', 'PRINTABLE A4 + DIGITAL',
+        String(cfg.brand || 'KAZEPLAY PLANNER').toUpperCase(), 'BUDGET · TABUNGAN · HABIT TRACKER',
+        '#0E0E10', '#144533', '#0E0E10', 68, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#FAF8F3'; ctx.font = `800 84px ${SYNE}`; ctx.fillText('50%', 102, 182);
+      ctx.font = `700 13px ${MONO}`; FA.drawTracked(ctx, 'KEBUTUHAN POKOK', 102, 286, 1.8, 'left');
+      ctx.font = `800 66px ${SYNE}`; ctx.fillText('30%', 572, 188);
+      ctx.font = `700 12px ${MONO}`; FA.drawTracked(ctx, 'KEINGINAN', 572, 272, 1.6, 'left');
+      ctx.font = `800 54px ${SYNE}`; ctx.fillText('20%', 846, 194);
+      ctx.font = `700 11.5px ${MONO}`; FA.drawTracked(ctx, 'TABUNGAN', 846, 266, 1.4, 'left');
+
+      const title = String(cfg.title || 'Financial Clarity\n& Habit Ledger.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 88px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#144533' : '#0E0E10';
+        ctx.fillText(ln, 68, 616 + idx * 84);
+      });
+      ctx.fillStyle = '#4A4843'; ctx.font = `600 14px ${MONO}`;
+      FA.drawTracked(ctx, 'MONTHLY CASHFLOW · TARGET TABUNGAN · JADWAL KULIAH', 68, 846, 1.6, 'left');
+      FA.drawOptionalLogo(ctx, logoImg, 995, 622, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '0E0E10', accCol: '144533', mutCol: '4A4843',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.57, w: 0.84, h: 0.17, align: 'left' }, titlePt: 48,
+      subBox: { x: 0.06, y: 0.78, w: 0.84, h: 0.045, align: 'left' },
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // 29. PACK_WORKSHEET_ANAK — Paul Klee x Bruno Munari Montessori Play Sculpture
+  // Symbolism: Joyful museum-grade Bauhaus wooden play blocks (bridge arch,
+  // triangle, sun circle, ABC/123 tiles) = treating children's learning as high art.
+  // =========================================================================
+  FA.register('PACK_WORKSHEET_ANAK', {
+    bgBase: '#F7F2E6',
+    meaning: 'Seni blok mainan Bauhaus ala Paul Klee & Bruno Munari — memuliakan tumbuh kembang anak dengan estetika museum.',
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F7F2E6'; ctx.fillRect(0, 0, W, H); }
+      // Paul Klee / Bruno Munari Balanced Geometric Play Blocks Sculpture!
+      // Base Forest Bridge Arch
+      ctx.fillStyle = '#18523B'; ctx.fillRect(110, 445, 360, 155);
+      ctx.fillStyle = '#F7F2E6'; ctx.beginPath(); ctx.arc(290, 600, 112, Math.PI, 0); ctx.fill();
+      // Terracotta Semicircle Rainbow Arch stacked atop
+      ctx.fillStyle = '#D14B32'; ctx.beginPath(); ctx.arc(290, 445, 138, Math.PI, 0); ctx.fill();
+      // Golden Ochre Sun Disc balanced right
+      ctx.fillStyle = '#E0A832'; ctx.beginPath(); ctx.arc(620, 290, 118, 0, Math.PI * 2); ctx.fill();
+      // Cobalt Blue Geometric Play Triangle
+      ctx.fillStyle = '#234A9E';
+      ctx.beginPath(); ctx.moveTo(520, 600); ctx.lineTo(740, 395); ctx.lineTo(960, 600); ctx.closePath(); ctx.fill();
+      // Playful Museum Alphabet & Number Tiles (A · B · C / 1 · 2 · 3)
+      [['A', '#D14B32', 810, 160], ['B', '#18523B', 894, 160], ['3', '#234A9E', 852, 248]].forEach(([ch, col, tx, ty]) => {
+        ctx.fillStyle = col; ctx.fillRect(tx, ty, 76, 76);
+        if (!artOnly) {
+          ctx.fillStyle = '#FAF8F3'; ctx.font = `800 42px ${SYNE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(ch, tx + 38, ty + 40);
+        }
+      });
+      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(68, 600); ctx.lineTo(1012, 600); ctx.stroke();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'MONTESSORI PLAY & LEARN · PAUD / TK', 'PRINTABLE A4 · BAUHAUS',
+        String(cfg.brand || 'KAZEPLAY KIDS STUDIO').toUpperCase(), 'HURUF · ANGKA · MEWARNAI · FLASHCARD',
+        '#0E0E10', '#D14B32', '#0E0E10', 68, 1004);
+
+      const title = String(cfg.title || 'Montessori\nPlay & Learn.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 94px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#D14B32' : '#0E0E10';
+        ctx.fillText(ln, 68, 646 + idx * 88);
+      });
+      ctx.fillStyle = '#4A4843'; ctx.font = `500 18px ${SANS}`;
+      ctx.fillText('Lembar edukasi siap cetak A4 untuk orang tua, guru PAUD/TK & bimbel anak usia dini.', 68, 864);
+      FA.drawOptionalLogo(ctx, logoImg, 995, 652, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '0E0E10', accCol: 'D14B32', mutCol: '4A4843',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.60, w: 0.84, h: 0.17, align: 'left' }, titlePt: 52,
+      subBox: { x: 0.06, y: 0.80, w: 0.84, h: 0.05, align: 'left' },
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // =========================================================================
+  // MOVEMENT V — COLLINS GRAPHIC SYSTEMS + ARCHITECTURAL SWAPPABLE PRODUCT SLOT
+  // (80% Pure Museum Graphic Design + 20% Intentional Architectural Buyer Photo Window!)
+  // =========================================================================
+
+  // 30. PACK_UMKM_CAFE — COLLINS Topographic Roast Contour + Arched Window
+  FA.register('PACK_UMKM_CAFE', {
+    bgBase: '#F4EFE4',
+    meaning: 'Kurva topografi elevasi perkebunan kopi COLLINS & buku menu obsidian + jendela lengkung tempat foto produk pembeli.',
+    photoSlot: { x: 0.56, y: 0.16, w: 0.37, h: 0.61, geom: 'round2SameRect' },
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F4EFE4'; ctx.fillRect(0, 0, W, H); }
+      // Sweeping Bronze Topographic Coffee-Elevation Contour Curves
+      ctx.save();
+      for (let i = 0; i < 11; i++) {
+        const dy = i * 22;
+        ctx.strokeStyle = `rgba(168,123,62,${(0.14 + i * 0.03).toFixed(2)})`; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(0, 110 + dy);
+        ctx.bezierCurveTo(260, 40 + dy, 420, 220 + dy, 660, 130 + dy);
+        ctx.bezierCurveTo(840, 70 + dy, 960, 110 + dy, 1080, 160 + dy); ctx.stroke();
+      }
+      // Left Obsidian Menu Ledger Box
+      ctx.fillStyle = '#17120E'; ctx.fillRect(64, 505, 488, 336);
+      // Right Sculptural Arch Window Frame for Buyer's Coffee Photo!
+      const ax = 594, ay = 160, aw = 420, ah = 680;
+      ctx.fillStyle = '#17120E';
+      ctx.beginPath(); ctx.moveTo(ax, ay + ah); ctx.lineTo(ax, ay + aw / 2); ctx.arc(ax + aw / 2, ay + aw / 2, aw / 2, Math.PI, 0); ctx.lineTo(ax + aw, ay + ah); ctx.closePath(); ctx.fill();
+      if (!artOnly) {
+        FA.drawArchPhoto(ctx, bgImg, ax + 18, ay + 18, aw - 36, ah - 36, '#231B15', '#D4B886', 1.8);
+      }
+      // Brass "SWAP FOTO PRODUK" Architectural Badge
+      ctx.fillStyle = '#A87B3E'; ctx.fillRect(ax + 60, ay + ah - 22, aw - 120, 40);
+      ctx.restore();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'ROASTERY MENU SYSTEM · N° 04', 'EST. 2027 · CANVA EDITABLE',
+        String(cfg.cta || 'ORDER VIA GOFOOD · WHATSAPP').toUpperCase().slice(0, 34), 'IG FEED · STORY · MENU A4 · PPTX',
+        '#17120E', '#A87B3E', '#17120E', 66, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const words = String(cfg.title || 'KOPI Senja.').replace(/\n/g, ' ').trim().split(/\s+/);
+      const topW = (words[0] || 'KOPI').toUpperCase().slice(0, 9);
+      const botW = (words.slice(1).join(' ') || 'Senja.').slice(0, 16);
+      FA.fitFont(ctx, topW, 490, 96, 56, SYNE, 800, 'normal');
+      ctx.fillStyle = '#17120E'; ctx.fillText(topW, 64, 214);
+      FA.fitFont(ctx, botW, 490, 114, 62, SERIF, 400, 'italic');
+      ctx.fillStyle = '#A87B3E'; ctx.fillText(botW, 64, 318);
+
+      // Inside Obsidian Menu Ledger
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 11.5px ${MONO}`;
+      FA.drawTracked(ctx, 'CURATED POUR · MENU LEDGER', 92, 534, 2.0, 'left');
+      const items = FA.parseMenuItems(cfg.sub, [['Es Kopi Susu Aren', '18K'], ['Ceremonial Matcha', '26K'], ['Single Origin V60', '28K'], ['Cultured Croissant', '24K']]).slice(0, 4);
+      items.forEach(([k, v], idx) => {
+        const iy = 576 + idx * 62;
+        ctx.fillStyle = '#F4EFE4'; ctx.font = `500 15.5px ${MONO}`; ctx.textAlign = 'left';
+        ctx.fillText(k.slice(0, 24), 92, iy);
+        ctx.fillStyle = '#D4B886'; ctx.font = `700 15.5px ${MONO}`; ctx.textAlign = 'right';
+        ctx.fillText(v || '24K', 524, iy);
+        if (idx < items.length - 1) { ctx.fillStyle = '#302822'; ctx.fillRect(92, iy + 34, 432, 1.2); }
+      });
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `700 11.5px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      FA.drawTracked(ctx, 'SWAP FOTO PRODUKMU DI SINI', 594 + 210, 838, 1.6, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 540, 118, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '17120E', accCol: 'A87B3E', mutCol: 'F4EFE4',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.48, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.19, w: 0.46, h: 0.22, align: 'left' }, titlePt: 52,
+      subBox: { x: 0.08, y: 0.52, w: 0.41, h: 0.24, align: 'left' },
+      ctaBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // 31. PACK_BEAUTY_SKINCARE — Picasso Single-Line Botanical + Apothecary Oval Frame
+  FA.register('PACK_BEAUTY_SKINCARE', {
+    bgBase: '#F6F0EA',
+    meaning: 'Siluet botani satu garis Pablo Picasso & kapsul oval apotek klinis — estetika skincare premium dengan slot foto produk.',
+    photoSlot: { x: 0.55, y: 0.15, w: 0.38, h: 0.63, geom: 'ellipse' },
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F6F0EA'; ctx.fillRect(0, 0, W, H); }
+      // Delicate Picasso Single-Line Botanical Stem Weaving Left Stage
+      ctx.save();
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(118, 860); ctx.bezierCurveTo(118, 620, 280, 480, 188, 220);
+      ctx.moveTo(192, 540); ctx.bezierCurveTo(100, 500, 96, 420, 198, 435);
+      ctx.moveTo(212, 410); ctx.bezierCurveTo(320, 370, 326, 290, 206, 316);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(219,39,119,0.12)'; ctx.beginPath(); ctx.arc(240, 275, 118, 0, Math.PI * 2); ctx.fill();
+      // Right Sculptural Apothecary Pill-Oval Window Frame
+      const ox = 588, oy = 158, ow = 418, oh = 688;
+      ctx.strokeStyle = '#8F6B2E'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(ox - 14, oy - 14, ow + 28, oh + 28, (ow + 28) / 2); ctx.stroke();
+      if (!artOnly) {
+        FA.drawOvalPhoto(ctx, bgImg, ox, oy, ow, oh, '#E7DDD3', '#141416', 1.6);
+      }
+      ctx.restore();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'APOTHECARY N° 04 · CLINICAL BOTANICAL', 'SKINCARE · MUA · SALON',
+        String(cfg.brand || 'GLOW ATELIER ID').toUpperCase(), 'PRICELIST · FEED · STORY',
+        '#141416', '#8F6B2E', '#C9BFB4', 66, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const rawTitle = String(cfg.title || 'Skin &\nRitual.').trim();
+      const lines = rawTitle.includes('\n')
+        ? rawTitle.split('\n').slice(0, 2)
+        : (rawTitle.includes('&') ? [rawTitle.split('&')[0].trim() + ' &', rawTitle.split('&').slice(1).join('&').trim()] : FA.wrapLines(ctx, rawTitle, 440, 2));
+      lines.forEach((ln, idx) => {
+        FA.fitFont(ctx, ln, 468, 102, 54, SERIF, 400, idx === 1 ? 'italic' : 'normal');
+        ctx.fillStyle = idx === 1 ? '#8F6B2E' : '#141416';
+        ctx.fillText(ln, 68, 192 + idx * 96);
+      });
+      const items = FA.parseMenuItems(cfg.sub, [['FACIAL LUMIERE', '95K'], ['LASH LIFT TINT', '120K'], ['BRIDAL MAKEUP', '250K']]).slice(0, 3);
+      items.forEach(([k, v], idx) => {
+        const iy = 568 + idx * 78;
+        ctx.strokeStyle = '#141416'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(68, iy); ctx.lineTo(526, iy); ctx.stroke();
+        ctx.fillStyle = '#141416'; ctx.font = `700 14.5px ${MONO}`; ctx.textAlign = 'left';
+        ctx.fillText(k.toUpperCase().slice(0, 22), 68, iy + 24);
+        ctx.fillStyle = '#8F6B2E'; ctx.textAlign = 'right';
+        ctx.fillText(v || '120K', 526, iy + 24);
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 520, 116, 54);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: '141416', accCol: '8F6B2E', mutCol: '57534E',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.175, w: 0.45, h: 0.20, align: 'left' }, titlePt: 54,
+      subBox: { x: 0.06, y: 0.53, w: 0.43, h: 0.22, align: 'left' },
+      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // 32. PACK_PROPERTI_KOS — Architectural Elevation Blueprint + Cantilevered Window
+  FA.register('PACK_PROPERTI_KOS', {
+    bgBase: '#0C1A16',
+    meaning: 'Gambar teknik elevasi arsitektur & bingkai kantilever emas — menaikkan kredibilitas properti, villa, dan kos eksklusif.',
+    photoSlot: { x: 0.065, y: 0.145, w: 0.87, h: 0.44, geom: 'rect' },
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0C1A16'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 8, 8, 'rgba(212,184,134,0.07)', 1);
+      // Architectural Elevation Drafting Callout Lines
+      ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(68, 152, 944, 474);
+      ctx.strokeStyle = 'rgba(212,184,134,0.45)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(68, 134); ctx.lineTo(1012, 134); ctx.moveTo(68, 126); ctx.lineTo(68, 142); ctx.moveTo(1012, 126); ctx.lineTo(1012, 142); ctx.stroke();
+      if (!artOnly) {
+        ctx.save(); ctx.beginPath(); ctx.rect(82, 166, 916, 446); ctx.clip();
+        ctx.fillStyle = '#142923'; ctx.fillRect(82, 166, 916, 446);
+        FA.drawCoverPhoto(ctx, bgImg, 82, 166, 916, 446);
+        ctx.restore();
+      }
+      // Architectural Spec Stamp Overlay on Bottom-Right of Photo
+      ctx.fillStyle = '#0C1A16'; ctx.fillRect(724, 548, 274, 64);
+      ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 1.4; ctx.strokeRect(724, 548, 274, 64);
+      if (artOnly) return;
+
+      drawMeta(ctx, 'ARCHITECTURAL RESIDENCE · N° 08/27', 'ELEVATION SCALE 1:100',
+        String(cfg.brand || 'EXCLUSIVE LIVING & TRAVEL').toUpperCase(), 'BROSUR · SEWA · UMROH · PPTX',
+        '#FAF9F6', '#D4B886', '#213D35', 66, 1004);
+
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 12px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      FA.drawTracked(ctx, 'SWAP FOTO UNIT / VILLA', 861, 580, 1.4, 'center');
+
+      const title = String(cfg.title || 'Private Suites & Villa.').replace(/\n/g, ' ').trim();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 920, 82, 46, SERIF, 400, 'normal');
+      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 68, 666);
+
+      const items = FA.parseMenuItems(cfg.sub, [['UNIT AC + WIFI', '1.2 JT'], ['VIP BALCONY', '1.8 JT'], ['SURVEY LOKASI', 'CHAT WA']]).slice(0, 3);
+      items.forEach(([k, v], idx) => {
+        const bx = 68 + idx * 324;
+        ctx.strokeStyle = idx === 0 ? '#D4B886' : '#26443B'; ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx, 788, 296, 106);
+        ctx.fillStyle = '#A8B8B2'; ctx.font = `700 12px ${MONO}`; ctx.fillText(k.toUpperCase().slice(0, 18), bx + 20, 810);
+        ctx.fillStyle = '#D4B886'; ctx.font = `400 36px ${SERIF}`; ctx.fillText(v || 'Tersedia', bx + 20, 838);
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 995, 676, 56);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'D4B886', mutCol: 'A8B8B2',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.615, w: 0.86, h: 0.09, align: 'left' }, titlePt: 46,
+      subBox: { x: 0.06, y: 0.73, w: 0.86, h: 0.10, align: 'left' },
+      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // 33. PACK_SHOPEE_TIKTOK_FRAME — Swiss Official-Mall Kinetic Product Frame
+  FA.register('PACK_SHOPEE_TIKTOK_FRAME', {
+    bgBase: '#F6F3EC',
+    meaning: 'Bingkai ritel Swiss Official Mall dengan braket sudut presisi & barcode — bikin foto produk UMKM tampil sekelas flagship.',
+    photoSlot: { x: 0.16, y: 0.19, w: 0.68, h: 0.54, geom: 'rect' },
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#F6F3EC'; ctx.fillRect(0, 0, W, H); }
+      // Bold Official Mall Top Signal Bar + Kinetic Corner Brackets
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(0, 0, 1080, 92);
+      ctx.fillStyle = '#DF3C24'; ctx.fillRect(0, 92, 1080, 10);
+      // Central Precision Product Showcase Window (x:160..920, y:186..760)
+      const px = 160, py = 186, pw = 760, ph = 574;
+      if (!artOnly) {
+        const useImg = logoImg || bgImg;
+        ctx.save(); ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+        ctx.fillStyle = '#EAE5DA'; ctx.fillRect(px, py, pw, ph);
+        FA.drawCoverPhoto(ctx, useImg, px, py, pw, ph);
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 2.4; ctx.strokeRect(px, py, pw, ph);
+      // 4 Bold Vermilion Precision Viewfinder Corners
+      ctx.strokeStyle = '#DF3C24'; ctx.lineWidth = 7;
+      const L = 44;
+      [[px - 14, py - 14, 1, 1], [px + pw + 14, py - 14, -1, 1], [px - 14, py + ph + 14, 1, -1], [px + pw + 14, py + ph + 14, -1, -1]].forEach(([cx, cy, dx, dy]) => {
+        ctx.beginPath(); ctx.moveTo(cx, cy + dy * L); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx * L, cy); ctx.stroke();
+      });
+      // Floating Discount Spec Tag (Top-Right of Window)
+      ctx.fillStyle = '#DF3C24'; ctx.fillRect(720, 148, 260, 106);
+      // Bottom Architectural Price Bar + Barcode
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(68, 822, 944, 184);
+      FA.drawBarcode(ctx, 738, 858, 236, 52, '#FAF9F6');
+      if (artOnly) return;
+
+      ctx.textBaseline = 'middle'; ctx.font = `700 15px ${MONO}`;
+      ctx.fillStyle = '#FAF9F6'; FA.drawTracked(ctx, '★ OFFICIAL MALL · GARANSI 100% ORI', 68, 46, 2.2, 'left');
+      ctx.fillStyle = '#D4B886'; FA.drawTracked(ctx, 'GRATIS ONGKIR · COD', 1012, 46, 2.0, 'right');
+
+      ctx.fillStyle = '#FAF9F6'; ctx.textAlign = 'center';
+      ctx.font = `800 54px ${SYNE}`; ctx.fillText('50% OFF', 850, 192);
+      ctx.font = `700 11.5px ${MONO}`; FA.drawTracked(ctx, 'FLASH VOUCHER', 850, 234, 1.8, 'center');
+
+      const title = String(cfg.title || 'ETALASE OFFICIAL MALL').replace(/\n/g, ' ').trim();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      FA.fitFont(ctx, title, 610, 56, 34, SERIF, 400, 'normal');
+      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 104, 852);
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 14px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.cta || 'SHOPEE · TOKOPEDIA · TIKTOK LIVE 9:16').toUpperCase().slice(0, 44), 104, 938, 1.8, 'left');
+      ctx.fillStyle = '#A1A1AA'; ctx.font = `700 11.5px ${MONO}`; ctx.textAlign = 'center';
+      FA.drawTracked(ctx, 'KLIK KERANJANG KUNING', 856, 944, 1.6, 'center');
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'DF3C24', mutCol: 'D4B886',
+      badgeBox: { x: 0.06, y: 0.025, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.095, y: 0.785, w: 0.56, h: 0.08, align: 'left' }, titlePt: 34,
+      ctaBox: { x: 0.095, y: 0.865, w: 0.56, h: 0.04, align: 'left' },
+    }),
+  });
+
+  // 34. PACK_MEDIA_KIT_INFLUENCER — Vogue x Pentagram Editorial Spread + Portrait Window
+  FA.register('PACK_MEDIA_KIT_INFLUENCER', {
+    bgBase: '#0D0D10',
+    meaning: 'Spread majalah Vogue × Pentagram dengan grafik statistik audiens presisi & bingkai potret emas — tingkatkan nilai endorse.',
+    photoSlot: { x: 0.55, y: 0.16, w: 0.37, h: 0.37, geom: 'ellipse' },
+    render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const artOnly = Boolean(opts && opts.artOnly);
+      if (!artOnly) { ctx.fillStyle = '#0D0D10'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(212,184,134,0.06)', 1);
+      // Ghost Giant Editorial Backdrop Typography
+      ctx.save();
+      ctx.font = `800 166px ${SYNE}`; ctx.fillStyle = 'rgba(255,255,255,0.035)';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText('MEDIA', 52, 120); ctx.fillText('RATE', 52, 265);
+      // Circular Golden Portrait Frame (Right Top)
+      const cx = 795, cy = 372, r = 198;
+      ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(212,184,134,0.34)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 32, 0, Math.PI * 2); ctx.stroke();
+      if (!artOnly) {
+        FA.drawOvalPhoto(ctx, bgImg, cx - r, cy - r, r * 2, r * 2, '#1A1A20', '#D4B886', 2);
+      }
+      // Horizontal Audience Metric Bars (Left Mid)
+      [0.92, 0.78, 0.86].forEach((pct, idx) => {
+        const my = 528 + idx * 66;
+        ctx.fillStyle = '#1E1E24'; ctx.fillRect(68, my + 24, 420, 8);
+        ctx.fillStyle = idx === 0 ? '#D4B886' : '#FAF9F6'; ctx.fillRect(68, my + 24, Math.round(420 * pct), 8);
+      });
+      ctx.restore();
+      if (artOnly) return;
+
+      drawMeta(ctx, 'CREATOR MEDIA KIT & RATE CARD · 2027', 'VERIFIED INSIGHTS',
+        String(cfg.brand || 'KAZEPLAY CREATOR').toUpperCase(), 'PPTX 5 SLIDE · ENDORSE · AFFILIATE',
+        '#FAF9F6', '#D4B886', '#282830', 68, 1004);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const title = String(cfg.title || 'Nadia\nAurelia.').trim();
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 460, 2);
+      lines.forEach((ln, idx) => {
+        ctx.font = `${idx === 1 ? 'italic ' : ''}400 104px ${SERIF}`;
+        ctx.fillStyle = idx === 1 ? '#D4B886' : '#FAF9F6';
+        ctx.fillText(ln, 68, 168 + idx * 96);
+      });
+      ctx.fillStyle = '#B8B5AE'; ctx.font = `600 13px ${MONO}`;
+      FA.drawTracked(ctx, 'LIFESTYLE · BEAUTY · TECH AFFILIATE', 68, 396, 1.8, 'left');
+
+      [['MONTHLY REACH', '185K+'], ['ENGAGEMENT RATE', '6.8%'], ['AVG REELS VIEWS', '92K']].forEach(([k, v], idx) => {
+        const my = 524 + idx * 66;
+        ctx.fillStyle = '#A1A1AA'; ctx.font = `700 12px ${MONO}`; ctx.textAlign = 'left'; ctx.fillText(k, 68, my);
+        ctx.fillStyle = '#D4B886'; ctx.textAlign = 'right'; ctx.fillText(v, 488, my);
+      });
+
+      // Right Lower Rate-Card Summary Ledger
+      ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 1.4; ctx.strokeRect(584, 650, 428, 224);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#D4B886'; ctx.font = `700 12px ${MONO}`;
+      FA.drawTracked(ctx, 'BRAND COLLABORATION PACKAGES', 612, 676, 1.8, 'left');
+      [['01 / IG REELS + STORY', 'RP 1.5 JT'], ['02 / TIKTOK VIDEO DEDICATED', 'RP 2.0 JT'], ['03 / FULL BUNDLE CAMPAIGN', 'RP 3.2 JT']].forEach(([k, v], idx) => {
+        const ry = 720 + idx * 46;
+        ctx.fillStyle = '#FAF9F6'; ctx.font = `600 13px ${MONO}`; ctx.textAlign = 'left'; ctx.fillText(k, 612, ry);
+        ctx.fillStyle = '#D4B886'; ctx.textAlign = 'right'; ctx.fillText(v, 984, ry);
+      });
+      FA.drawOptionalLogo(ctx, logoImg, 520, 114, 54);
+    },
+    textLayers: (cfg) => stdTexts(cfg, {
+      inkCol: 'FAF9F6', accCol: 'D4B886', mutCol: 'B8B5AE',
+      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
+      titleBox: { x: 0.06, y: 0.155, w: 0.45, h: 0.20, align: 'left' }, titlePt: 54,
+      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
+      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
+    }),
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

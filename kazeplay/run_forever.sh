@@ -75,6 +75,9 @@ echo "============================================================"
 
 # 5. Loop Watchdog Abadi — crash apa pun otomatis nyala lagi dalam 3 detik!
 while true; do
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock || true
+  fi
   if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 5242880 ]; then
     mv "$LOG_FILE" "${LOG_FILE}.prev" 2>/dev/null || true
   fi
