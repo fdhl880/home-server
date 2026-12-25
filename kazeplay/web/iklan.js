@@ -260,7 +260,7 @@ async function submitAdCheckout() {
   } catch (e) {
     errEl.textContent = 'Koneksi terganggu. Coba lagi sebentar.';
   } finally {
-    btn.disabled = false; btn.textContent = 'Buat Invoice QRIS Otomatis →';
+    btn.disabled = false; btn.textContent = 'Buat Invoice →';
   }
 }
 
@@ -314,3 +314,127 @@ function showInvoiceStep(inv) {
 }
 
 window.addEventListener('DOMContentLoaded', initAdsPage);
+
+// ================= v2 OVERRIDES: E-Wallet / Binance + proof upload (replaces legacy QRIS flow) =================
+const PM_V2 = [
+  { title: 'E-Wallet \u00b7 transfer ke 081366948415 a.n. Fadly Lubis', items: [{ code: 'GOPAY', name: 'GoPay', sub: 'Kode unik 3 digit' }, { code: 'DANA', name: 'DANA', sub: 'Kode unik 3 digit' }, { code: 'SHOPEEPAY', name: 'ShopeePay', sub: 'Kode unik 3 digit' }, { code: 'OVO', name: 'OVO', sub: 'Kode unik 3 digit' }] },
+  { title: 'Crypto \u00b7 Binance Pay (USDT)', items: [{ code: 'BINANCE_PAY', name: 'Binance Pay QR', sub: 'Scan & bayar USDT' }] },
+];
+function renderPmOptions() {
+  if (!['GOPAY', 'DANA', 'SHOPEEPAY', 'OVO', 'BINANCE_PAY'].includes(SELECTED_PM)) SELECTED_PM = 'GOPAY';
+  const mount = document.getElementById('paymentMethodsMount'); if (!mount) return;
+  mount.innerHTML = PM_V2.map((g) => `<div class="pm-group-title">${esc(g.title)}</div><div class="pm-grid">${g.items.map((m) => `<button type="button" class="pm-opt ${SELECTED_PM === m.code ? 'active' : ''}" onclick="SELECTED_PM='${m.code}'; renderPmOptions();"><div class="pm-name">${esc(m.name)}</div><div class="pm-sub">${esc(m.sub)}</div></button>`).join('')}</div>`).join('');
+}
+let AD_PROOF = '';
+function adProofPicked(input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { document.getElementById('adProofMsg').textContent = 'Maksimal 2 MB.'; input.value = ''; return; }
+  const r = new FileReader(); r.onload = (e) => { AD_PROOF = e.target.result; }; r.readAsDataURL(f);
+}
+async function adSubmitProof(inv) {
+  const msg = document.getElementById('adProofMsg');
+  if (!AD_PROOF) { msg.textContent = 'Pilih foto bukti transfer dulu.'; return; }
+  msg.textContent = 'Mengirim...';
+  try {
+    const r = await fetch('/api/checkout?action=submit-proof', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_id: inv.order_id, sku: inv.sku, item_name: inv.item_name, amount_idr: inv.amount_idr, amount_usdt: inv.amount_usdt, payment_method: inv.payment_method, payment_method_label: inv.payment_method_label, buyer_name: document.getElementById('ckBuyerName').value, buyer_email: document.getElementById('ckBuyerEmail').value, proof_image: AD_PROOF }) });
+    const d = await r.json();
+    if (r.ok && d.ok) { setSteps(3); msg.style.color = '#86efac'; msg.textContent = 'Bukti terkirim. Menunggu ACC admin...'; } else msg.textContent = d.error || 'Gagal mengirim.';
+  } catch (_) { msg.textContent = 'Koneksi terganggu.'; }
+}
+function showInvoiceStep(inv) {
+  setSteps(2); AD_PROOF = '';
+  document.getElementById('ckStep1').style.display = 'none';
+  const step2 = document.getElementById('ckStep2'); step2.style.display = 'block';
+  const crypto = inv.provider === 'BINANCE_PAY'; let secs = 900;
+  step2.innerHTML = `<div class="invoice-box">
+    <div style="display:flex;justify-content:space-between;margin-bottom:10px;"><span class="mono" style="font-size:11px;color:#d4b886;font-weight:700;">ORDER #${esc(inv.order_id)}</span><span id="invTimer" class="mono" style="font-size:11px;">15:00</span></div>
+    ${crypto ? `<div style="font-size:26px;font-weight:800;margin-bottom:10px;">${esc(inv.amount_usdt)} USDT</div><div style="background:#fff;padding:12px;text-align:center;margin-bottom:12px;"><img src="${esc(inv.binance_qr_url)}" alt="Binance Pay QR" style="width:min(250px,100%);height:auto;pointer-events:auto;"/><div class="mono" style="font-size:11px;color:#0e0e10;margin-top:6px;">${esc(inv.binance_pay_id)}</div></div>`
+    : `<div style="font-size:12px;color:#b5b2aa;">Transfer nominal tepat (kode unik +${esc(inv.unique_code)}):</div><div style="font-size:28px;font-weight:800;margin-bottom:10px;">${rp(inv.amount_idr)}</div><div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">${esc(inv.payment_method)} \u00b7 a.n. Fadly Lubis</div><div class="mono" style="font-size:20px;font-weight:800;">081366948415</div></div><button type="button" class="copy-btn" onclick="navigator.clipboard.writeText('081366948415')">Salin</button></div>`}
+    <div class="mono" style="font-size:10.5px;color:#d4b886;letter-spacing:.12em;margin:14px 0 6px;">UNGGAH BUKTI TRANSFER</div>
+    <input type="file" accept="image/png,image/jpeg,image/webp" class="input" style="background:#18181c;color:#f7f5f0;" onchange="adProofPicked(this)" />
+    <button type="button" class="btn tier-btn-inv btn-block" style="margin-top:10px;" id="adProofBtn">Kirim Bukti & Minta ACC</button>
+    <div id="adProofMsg" class="mono" style="font-size:11px;color:#d4b886;margin-top:8px;"></div>
+    <div id="pollStatusLine" class="mono" style="font-size:10.5px;color:#a8a59e;margin-top:10px;">Kendala? kazeplayid@gmail.com</div></div>`;
+  document.getElementById('adProofBtn').onclick = () => adSubmitProof(inv);
+  CD_TIMER = setInterval(() => { secs = Math.max(0, secs - 1); const el = document.getElementById('invTimer'); if (el) el.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`; }, 1000);
+  POLL_TIMER = setInterval(async () => {
+    try {
+      const pd = await (await fetch(`/api/checkout?order_id=${encodeURIComponent(inv.order_id)}`)).json();
+      if (pd && (pd.status === 'PAID' || pd.status === 'DELIVERED')) {
+        clearInterval(POLL_TIMER); clearInterval(CD_TIMER); setSteps(4);
+        const trackId = inv.campaign_id || pd.campaign_id || inv.order_id;
+        step2.innerHTML = `<div class="invoice-box" style="text-align:center;padding:28px 20px;"><div class="mono" style="font-size:11px;color:#86efac;letter-spacing:.14em;margin-bottom:8px;">PEMBAYARAN TERVERIFIKASI</div><h3 class="serif" style="font-size:32px;font-weight:400;margin-bottom:8px;">Kampanye Anda Diproses.</h3><div class="copy-row"><span class="mono" style="font-size:12px;">ID: ${esc(trackId)}</span><span class="mono" style="font-size:11px;color:#d4b886;">/r/${esc(trackId)}</span></div><button type="button" class="btn tier-btn-inv btn-block" style="margin-top:16px;" onclick="closeCheckoutModal()">Selesai</button></div>`;
+      }
+    } catch (_) {}
+  }, 3000);
+}
+
+// ================= LIVE MOTION GRAPHICS AD PLAYER (4 corporate presets, 60fps canvas) =================
+const MOTION = { preset: 'apple_kinetic', playing: true, t0: performance.now(), raf: 0, rec: null };
+const ease = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function motionText() {
+  return {
+    brand: (document.getElementById('adName')?.value || 'Kopi Senja').trim().slice(0, 24),
+    title: (document.getElementById('adTitle')?.value || 'Grand Opening Buy 1 Get 1').trim().slice(0, 60),
+    cta: 'PESAN SEKARANG',
+  };
+}
+function mWrap(ctx, text, maxW) { const out = []; let line = ''; text.split(/\s+/).forEach((w) => { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
+function drawMotion(ctx, W, H, t, preset) {
+  const T = motionText(); const L = (t % 6) ;
+  ctx.clearRect(0, 0, W, H); ctx.textBaseline = 'top';
+  if (preset === 'apple_kinetic') {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const words = T.title.split(/\s+/);
+    words.forEach((w, i) => { const p = ease(clamp01((L - 0.3 - i * 0.28) / 0.7)); const out = clamp01((L - 5) / 0.8);
+      ctx.globalAlpha = p * (1 - out); ctx.font = `700 ${Math.min(64, W / (Math.max(5, w.length) * 0.62))}px "Plus Jakarta Sans", sans-serif`; ctx.fillStyle = i % 3 === 2 ? '#d4b886' : '#f5f5f7';
+      ctx.textAlign = 'left'; ctx.save(); ctx.translate(W * 0.1, H * 0.16 + i * (H * 0.085)); ctx.scale(0.9 + 0.1 * p, 0.9 + 0.1 * p); ctx.fillText(w, 0, (1 - p) * 24); ctx.restore(); });
+    ctx.globalAlpha = ease(clamp01((L - 2.8) / 0.6)) * (1 - clamp01((L - 5) / 0.8)); ctx.fillStyle = '#f5f5f7'; ctx.font = '700 14px "JetBrains Mono", monospace'; ctx.fillText(T.brand.toUpperCase(), W * 0.1, H * 0.86); ctx.globalAlpha = 1;
+  } else if (preset === 'dumbar_grid') {
+    ctx.fillStyle = '#0c0c0e'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.08)'; for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo((W / 6) * i, 0); ctx.lineTo((W / 6) * i, H); ctx.stroke(); }
+    const bar = ease(clamp01(L / 0.8)); ctx.fillStyle = '#df3c24'; ctx.fillRect(0, H * 0.3, W * bar, H * 0.11);
+    ctx.fillStyle = '#faf8f3'; ctx.font = `900 ${W * 0.2}px "Plus Jakarta Sans", Impact, sans-serif`; ctx.textAlign = 'left';
+    const sl = ease(clamp01((L - 0.4) / 0.8)); ctx.save(); ctx.beginPath(); ctx.rect(0, H * 0.45, W, H * 0.3); ctx.clip();
+    ctx.font = `800 ${W * 0.11}px "Plus Jakarta Sans", sans-serif`; mWrap(ctx, T.title.toUpperCase(), W * 0.84).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W * 0.08, H * 0.46 + i * W * 0.12 + (1 - sl) * 80)); ctx.restore();
+    for (let y = H * 0.3; y < H * 0.41; y += 8) { ctx.fillStyle = `rgba(12,12,14,${0.6 + 0.4 * Math.sin(L * 6 + y)})`; ctx.fillRect(0, y, W, 2); }
+    ctx.fillStyle = '#8e8b85'; ctx.font = '700 12px "JetBrains Mono", monospace'; ctx.fillText(T.brand.toUpperCase() + ' \u00b7 SWISS KINETIC', W * 0.08, H * 0.08);
+    ctx.fillStyle = '#faf8f3'; ctx.fillRect(W * 0.08, H * 0.88, W * 0.84 * ease(clamp01((L - 2) / 0.7)), 3);
+  } else if (preset === 'linear_3d') {
+    const g = ctx.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.4, W); g.addColorStop(0, '#1b1b22'); g.addColorStop(1, '#09090b'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(W / 2, H * 0.4);
+    for (let i = 4; i >= 0; i--) { const a = L * 0.6 + i * 0.5; const sc = 0.55 + 0.1 * i; ctx.save(); ctx.transform(Math.cos(a) * sc, Math.sin(a) * 0.35 * sc, -Math.sin(a) * 0.35 * sc, Math.cos(a) * sc, 0, i * 18); ctx.strokeStyle = `rgba(212,184,134,${0.15 + i * 0.12})`; ctx.lineWidth = 1.5; ctx.strokeRect(-W * 0.3, -W * 0.3, W * 0.6, W * 0.6); ctx.restore(); }
+    ctx.restore();
+    ctx.fillStyle = '#fafafa'; ctx.textAlign = 'center'; ctx.font = `700 ${W * 0.09}px "Plus Jakarta Sans", sans-serif`; const p = ease(clamp01((L - 0.5) / 0.9)); ctx.globalAlpha = p;
+    mWrap(ctx, T.title, W * 0.8).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W / 2, H * 0.66 + i * W * 0.1 + (1 - p) * 20)); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.roundRect(W * 0.25, H * 0.9, W * 0.5, 38, 19); ctx.fill(); ctx.fillStyle = '#09090b'; ctx.font = '700 12px "JetBrains Mono", monospace'; ctx.fillText(T.cta, W / 2, H * 0.9 + 12);
+  } else {
+    ctx.fillStyle = '#f4efe4'; ctx.fillRect(0, 0, W, H);
+    const bars = H * 0.09 * ease(clamp01(L / 0.8)); ctx.fillStyle = '#0e0e10'; ctx.fillRect(0, 0, W, bars); ctx.fillRect(0, H - bars, W, bars);
+    ctx.fillStyle = '#9a7640'; ctx.font = '700 12px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.globalAlpha = ease(clamp01((L - 0.8) / 0.6)); ctx.fillText(T.brand.toUpperCase() + ' PRESENTS', W / 2, H * 0.3); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#141416'; const sp = (1 - ease(clamp01((L - 1) / 1.4))) * 14; ctx.font = `italic 400 ${W * 0.13}px "Instrument Serif", Georgia, serif`; ctx.letterSpacing = sp + 'px';
+    mWrap(ctx, T.title, W * 0.82).slice(0, 3).forEach((ln, i) => { ctx.globalAlpha = ease(clamp01((L - 1 - i * 0.2) / 1)); ctx.fillText(ln, W / 2, H * 0.38 + i * W * 0.14); }); ctx.letterSpacing = '0px'; ctx.globalAlpha = 1;
+    for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`; ctx.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5); }
+  }
+}
+function motionLoop(now) {
+  const c = document.getElementById('motionCanvas'); if (!c) return;
+  const t = MOTION.playing ? (now - MOTION.t0) / 1000 : MOTION.frozen || 0; if (MOTION.playing) MOTION.frozen = t;
+  drawMotion(c.getContext('2d'), c.width, c.height, t, MOTION.preset);
+  MOTION.raf = requestAnimationFrame(motionLoop);
+}
+function setMotionPreset(p, btn) {
+  MOTION.preset = p; MOTION.t0 = performance.now(); MOTION.playing = true;
+  document.querySelectorAll('#motionPresets .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+  const lbl = document.getElementById('motionSel'); if (lbl) lbl.textContent = btn ? btn.textContent : p;
+}
+function toggleMotion() { MOTION.playing = !MOTION.playing; if (MOTION.playing) MOTION.t0 = performance.now() - (MOTION.frozen || 0) * 1000; }
+function accMotionPreset() { localStorage.setItem('kp_motion_preset', MOTION.preset); const m = document.getElementById('motionAccMsg'); if (m) m.textContent = `Preset "${MOTION.preset}" ditandai favorit. Beri tahu admin: ACC ${MOTION.preset}.`; }
+function recordMotion() {
+  const c = document.getElementById('motionCanvas'); if (!c.captureStream || !window.MediaRecorder) { alert('Browser tidak mendukung perekaman.'); return; }
+  const chunks = []; const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' });
+  rec.ondataavailable = (e) => chunks.push(e.data); rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); a.download = `kazeplay_motion_${MOTION.preset}.webm`; a.click(); };
+  MOTION.t0 = performance.now(); MOTION.playing = true; rec.start(); setTimeout(() => rec.stop(), 6000);
+}
+window.addEventListener('DOMContentLoaded', () => { if (document.getElementById('motionCanvas')) MOTION.raf = requestAnimationFrame(motionLoop); });

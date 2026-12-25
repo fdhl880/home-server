@@ -1,7 +1,6 @@
-// KazePlay — Cryptographic License & Anti-Forgery Engine
+// KazePlay — Cryptographic License, Invitation/Menu Signing & Anti-Forgery Engine
 // Uses RFC 5869 HKDF-SHA256 domain-separated 256-bit keys + HMAC-SHA256 signatures
-// + constant-time timingSafeEqual verification so client-side localStorage tampering
-// or URL parameter stripping (?p=1 removal) is cryptographically impossible.
+// + constant-time timingSafeEqual verification + per-IP sliding window rate limiter.
 const crypto = require('crypto');
 
 const TOKEN_PREFIX = 'KAZE1';
@@ -9,14 +8,15 @@ const TOKEN_PREFIX = 'KAZE1';
 function getMasterSecret() {
   const candidates = [
     process.env.LICENSE_SIGNING_SECRET,
-    process.env.QIOSPAY_PRIVATE_KEY,
+    process.env.ADMIN_QA_CODE,
     process.env.ADMIN_API_KEY,
     process.env.ENV_SYNC_PIN,
+    process.env.QIOSPAY_PRIVATE_KEY,
     process.env.TELEGRAM_BOT_TOKEN,
   ];
   for (const c of candidates) {
     const v = String(c || '').trim();
-    if (v.length >= 16) return v;
+    if (v.length >= 12) return v;
   }
   return '';
 }
@@ -48,23 +48,26 @@ function safeEqualStr(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
-function issueLicenseToken({ orderId, sku, isProPass, expiresAtMs }) {
+function issueLicenseToken({ orderId, sku, isProPass, isWhiteLabel, isQa, expiresAtMs }) {
   const key = deriveKey('kaze-atelier/license-hmac-v1');
   if (!key) return '';
   const now = Date.now();
   const skuClean = String(sku || '').trim().toUpperCase();
-  const scope = isProPass || skuClean === 'PACK_SULTAN_ALL_ACCESS' ? 'ALL' : skuClean;
+  const wl = Boolean(isWhiteLabel || skuClean === 'PACK_AGENCY_WHITELABEL' || isQa);
+  const scope = isProPass || wl || skuClean === 'PACK_SULTAN_ALL_ACCESS' ? 'ALL' : skuClean;
   if (!scope) return '';
   const exp = Number(expiresAtMs) > 0
     ? Math.floor(Number(expiresAtMs))
-    : now + (scope === 'ALL' ? 30 * 86400 * 1000 : 365 * 86400 * 1000);
+    : now + (isQa ? 6 * 3600 * 1000 : scope === 'ALL' ? 30 * 86400 * 1000 : 365 * 86400 * 1000);
 
   const payload = {
     v: 1,
     iss: 'kazeplay',
     oid: String(orderId || '').trim().toUpperCase(),
-    sku: skuClean || (scope === 'ALL' ? 'PACK_SULTAN_ALL_ACCESS' : ''),
+    sku: skuClean || (scope === 'ALL' ? (wl ? 'PACK_AGENCY_WHITELABEL' : 'PACK_SULTAN_ALL_ACCESS') : ''),
     scope,
+    wl: wl ? 1 : 0,
+    qa: isQa ? 1 : 0,
     iat: now,
     exp,
     jti: crypto.randomBytes(10).toString('hex'),
@@ -106,6 +109,8 @@ function verifyLicenseToken(token, requiredSku) {
   return {
     valid: true,
     payload,
+    whitelabel: Boolean(payload.wl || payload.sku === 'PACK_AGENCY_WHITELABEL'),
+    is_qa: Boolean(payload.qa),
     export_seal: computeExportSeal(payload.oid, reqSku || payload.sku),
   };
 }
@@ -124,6 +129,20 @@ function verifyInviteSignature(encodedData, sig) {
   return safeEqualStr(String(sig).trim(), expected);
 }
 
+function signMenuPayload(encodedData) {
+  const key = deriveKey('kazeplay/menu-hmac-v1');
+  if (!key) return '';
+  const clean = String(encodedData || '').trim();
+  if (!clean || clean.length > 8000) return '';
+  return b64urlEncode(crypto.createHmac('sha256', key).update(`MENU1.${clean}`).digest());
+}
+
+function verifyMenuSignature(encodedData, sig) {
+  const expected = signMenuPayload(encodedData);
+  if (!expected || !sig) return false;
+  return safeEqualStr(String(sig).trim(), expected);
+}
+
 function computeExportSeal(orderId, sku) {
   const key = deriveKey('kaze-atelier/export-seal-v1');
   if (!key) return '';
@@ -133,11 +152,33 @@ function computeExportSeal(orderId, sku) {
     .digest('hex')
     .slice(0, 16)
     .toUpperCase();
-  return `KA-${digest}`;
+  return `KP-${digest}`;
 }
 
-function hashSha256(str) {
-  return crypto.createHash('sha256').update(String(str || ''), 'utf8').digest('hex');
+function computeAdminQaCode() {
+  const explicit = String(process.env.ADMIN_QA_CODE || '').trim();
+  if (explicit.length >= 8) return explicit;
+  const key = deriveKey('kazeplay/admin-qa-code-v1');
+  if (!key) return '';
+  return 'KP-ADMIN-' + crypto.createHmac('sha256', key).update('kazeplay-qa-2027').digest('hex').slice(0, 10).toUpperCase();
+}
+
+function verifyAdminQaCode(candidate) {
+  const clean = String(candidate || '').trim();
+  if (clean.length < 8) return false;
+  const allowed = [
+    computeAdminQaCode(),
+    String(process.env.ADMIN_API_KEY || '').trim(),
+    String(process.env.ENV_SYNC_PIN || '').trim(),
+  ].filter((x) => x && x.length >= 6);
+  for (const a of allowed) {
+    if (safeEqualStr(clean, a)) return true;
+  }
+  return false;
+}
+
+function hashSha256(strOrBuf) {
+  return crypto.createHash('sha256').update(strOrBuf || '').digest('hex');
 }
 
 // Lightweight per-instance sliding window rate limiter
@@ -165,7 +206,11 @@ module.exports = {
   verifyLicenseToken,
   signInvitePayload,
   verifyInviteSignature,
+  signMenuPayload,
+  verifyMenuSignature,
   computeExportSeal,
+  computeAdminQaCode,
+  verifyAdminQaCode,
   hashSha256,
   safeEqualStr,
   checkRateLimit,

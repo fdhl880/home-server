@@ -1,6 +1,10 @@
 {
   "brand": "KAZEPLAY",
-  "payment_provider": "QIOSPAY",
+  "contact_email": "kazeplayid@gmail.com",
+  "payment_provider": "DIRECT_EWALLET_CRYPTO",
+  "ewallet_number": "081366948415",
+  "ewallet_holder": "Fadly Lubis",
+  "binance_pay_id": "User-e795342e",
   "sandbox_mode": false,
   "design_edition": {
     "edition_code": "v2026.12",
@@ -53,13 +57,13 @@
     {
       "id": "RAMADHAN_2027",
       "name": "Ramadhan 1448H",
-      "date": "02-18",
+      "date": "02-08",
       "sku": "PACK_RAMADHAN_2027"
     },
     {
       "id": "LEBARAN_2027",
       "name": "Idul Fitri 1448H / Lebaran",
-      "date": "03-20",
+      "date": "03-10",
       "sku": "PACK_LEBARAN_2027"
     },
     {
@@ -83,7 +87,7 @@
     {
       "id": "IDUL_ADHA_2027",
       "name": "Idul Adha 1448H & Qurban",
-      "date": "05-27",
+      "date": "05-17",
       "sku": "PACK_IDUL_ADHA_SANTRI"
     },
     {
@@ -138,7 +142,7 @@
   "products": [
     {
       "sku": "PACK_SULTAN_ALL_ACCESS",
-      "name": "KazePlay Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 4 Pro Tools)",
+      "name": "KazePlay Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 9 Pro Tools)",
       "category": "BUNDLE_SULTAN",
       "event_id": "NEWYEAR_2027",
       "is_event_hero": true,
@@ -147,8 +151,22 @@
       "artwork": "/assets/templates/art_emerald_prism.webp",
       "light": false,
       "accent_color": "#D4B886",
-      "format_label": "Pass 30 Hari · Semua 37+ Kit + 4 Website + 4 Otomatisasi Pro + Drop Tren Harian",
-      "description": "Satu pass bulanan tanpa perpanjangan otomatis — buka seluruh 37+ koleksi editorial 35mm, 4 website siap online, 4 otomatisasi pro, dan drop tren harian lintas HP & laptop selama 30 hari penuh."
+      "format_label": "Pass 30 Hari · Semua 37+ Kit + 4 Website + 9 Otomatisasi Pro + Drop Tren Harian",
+      "description": "Satu pass bulanan tanpa perpanjangan otomatis — buka seluruh 37+ koleksi editorial 35mm, 4 website siap online, 9 otomatisasi pro, dan drop tren harian lintas HP & laptop selama 30 hari penuh."
+    },
+    {
+      "sku": "PACK_AGENCY_WHITELABEL",
+      "name": "KazePlay Agency White-Label Pass (30 Hari · Tanpa Branding KazePlay di /u, /m & PDF)",
+      "category": "BUNDLE_SULTAN",
+      "event_id": "NEWYEAR_2027",
+      "is_event_hero": false,
+      "price_idr": 149000,
+      "original_price_idr": 299000,
+      "artwork": "/assets/templates/art_titanium_carbon.webp",
+      "light": false,
+      "accent_color": "#0E0E10",
+      "format_label": "B2B White-Label 30 Hari · Semua Fitur Pro Pass + Hapus Credit KazePlay di /u, /m & PDF",
+      "description": "Dirancang khusus agensi kreatif, percetakan, dan freelancer: hapus seluruh branding KazePlay di Undangan /u, QR Menu /m, CV ATS & seluruh export PDF/PPTX klien selama 30 hari."
     },
     {
       "sku": "PACK_FREE_STARTER",
@@ -709,6 +727,76 @@
       "accent_color": "#EE4D2D",
       "format_label": "Proses Hingga 25 Foto Produk 1080x1080 HD Sekaligus dalam 1 ZIP",
       "description": "Upload banyak foto produk sekaligus -> otomatis tempel bingkai promo Official Mall, badge diskon & watermark nama toko kamu!"
+    },
+    {
+      "sku": "SVC_UMKM_PRINT_KIT",
+      "name": "Layanan Pro: Kit Cetak Kasir UMKM (Standee QRIS A5 + Thank-You + Stiker + Invoice WA)",
+      "category": "PRO_SERVICE",
+      "event_id": "HARBOLNAS_1111",
+      "is_event_hero": false,
+      "price_idr": 29000,
+      "original_price_idr": 69000,
+      "artwork": "/assets/templates/art_kyoto_espresso.webp",
+      "light": true,
+      "accent_color": "#0F766E",
+      "format_label": "Standee QRIS A5 PDF + Kartu Ucapan Paket + Stiker Kemasan + Nota Lunas WA",
+      "description": "Upload QRIS toko & logo sekali klik -> otomatis jadi 4 materi cetak kasir & paket UMKM siap print di kertas A4/A5!"
+    },
+    {
+      "sku": "SVC_QR_MENU",
+      "name": "Layanan Pro: Interactive QR Menu & Keranjang Order WA (/m) + Poster Meja PDF",
+      "category": "PRO_SERVICE",
+      "event_id": "HARBOLNAS_1111",
+      "is_event_hero": false,
+      "price_idr": 49000,
+      "original_price_idr": 119000,
+      "artwork": "/assets/templates/art_kyoto_espresso.webp",
+      "light": false,
+      "accent_color": "#B45309",
+      "format_label": "Web Menu Live /m (HMAC-Signed) + Keranjang Order WA + Poster QR Meja A5 PDF",
+      "description": "Pelanggan scan QR di meja -> pilih menu & jumlah -> pesanan langsung masuk ke WhatsApp kasir! Lengkap dengan poster QR meja siap cetak."
+    },
+    {
+      "sku": "SVC_EVENT_PASS_KIT",
+      "name": "Layanan Pro: Generator ID Card Panitia & Tiket QR Unik Massal (8-up A4)",
+      "category": "PRO_SERVICE",
+      "event_id": "SUMPAH_PEMUDA_2027",
+      "is_event_hero": false,
+      "price_idr": 39000,
+      "original_price_idr": 89000,
+      "artwork": "/assets/templates/art_liquid_chrome.webp",
+      "light": false,
+      "accent_color": "#1D4ED8",
+      "format_label": "Hingga 200 ID Card / Nametag / Tiket QR Unik dalam PDF A4 (8 Kartu/Lembar + Crop Marks)",
+      "description": "Paste daftar Nama | Divisi panitia/peserta -> otomatis terbit PDF A4 siap potong lengkap dengan kode QR verifikasi unik di tiap kartu."
+    },
+    {
+      "sku": "SVC_CV_ATS_BUILDER",
+      "name": "Layanan Pro: CV ATS True-Text PDF Builder (Lolos Mesin HRD) + Cover Letter ID/EN",
+      "category": "PRO_SERVICE",
+      "event_id": "WISUDA_2027",
+      "is_event_hero": false,
+      "price_idr": 25000,
+      "original_price_idr": 59000,
+      "artwork": "/assets/templates/art_linen_book.webp",
+      "light": true,
+      "accent_color": "#111112",
+      "format_label": "PDF 1.4 Teks Asli (Bukan Gambar · 100% Terbaca ATS BUMN/Korporat) + Surat Lamaran ID/EN",
+      "description": "Isi data diri, pengalaman & keahlian -> export PDF teks asli yang bisa di-select & dibaca sempurna oleh sistem ATS HRD perusahaan besar."
+    },
+    {
+      "sku": "SVC_CAROUSEL_PRO",
+      "name": "Layanan Pro: Carousel Editorial 7-Slide Otomatis (Canva Multi-Slide .PPTX + ZIP PNG)",
+      "category": "PRO_SERVICE",
+      "event_id": "NEWYEAR_2027",
+      "is_event_hero": true,
+      "price_idr": 29000,
+      "original_price_idr": 69000,
+      "artwork": "/assets/templates/art_linen_book.webp",
+      "light": true,
+      "accent_color": "#9A7640",
+      "format_label": "7 Slide IG/LinkedIn Editorial (Hook -> 5 Poin -> CTA) + Export Canva .PPTX & ZIP PNG HD",
+      "description": "Tulis topik & poin utama sekali -> otomatis tersusun 7 slide carousel editorial siap upload ke Instagram/LinkedIn atau edit lanjutan di Canva."
     }
   ],
   "ad_packages": [

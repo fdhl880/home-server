@@ -147,6 +147,14 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
     def iklan_page():
         return send_from_directory(WEB_DIR, "iklan.html")
 
+    @app.route("/tools")
+    def tools_page():
+        return send_from_directory(WEB_DIR, "tools.html")
+
+    @app.route("/m")
+    def qr_menu_page():
+        return send_from_directory(WEB_DIR, "m.html")
+
     @app.route("/hq")
     @app.route("/office")
     def hq_office():
@@ -569,10 +577,81 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             }
         )
 
+    @app.route("/api/vault")
+    def api_vault_state():
+        from core.events import get_five_year_roadmap
+        from core.vault_engine import get_sku_vault_info, list_sold_archive
+
+        prods = db.list_products(active_only=True)
+        ed_map = {p["sku"]: get_sku_vault_info(db, p["sku"]) for p in prods}
+        return jsonify(
+            {
+                "ok": True,
+                "exclusive_policy": "1-of-1 Sold-Out & Auto-Restock Vault (5 Tahun · 2027–2031)",
+                "five_year_roadmap": get_five_year_roadmap(),
+                "editions_map": ed_map,
+                "sold_archive": list_sold_archive(db, limit=20),
+            }
+        )
+
     @app.route("/api/orders/<order_id>/confirm-transfer", methods=["POST"])
     def api_confirm_transfer(order_id: str):
-        """Manual transfer proof upload disabled — strict server-verified webhooks only."""
-        return jsonify({"ok": False, "error": "Upload bukti manual dinonaktifkan demi keamanan."}), 410
+        """Accepts verified payment proof screenshot (anti-duplicate SHA-256) and sends Telegram [ACC / TOLAK] buttons."""
+        import base64 as _b64
+        import hashlib as _hl
+
+        if not limiter.allow(f"proof:{_client_ip()}", limit=12, window_sec=60):
+            return jsonify({"ok": False, "error": "Terlalu banyak unggahan bukti. Tunggu 1 menit."}), 429
+        oid = order_id.strip().upper()
+        order = db.get_order(oid)
+        if not order:
+            return jsonify({"ok": False, "error": "Order tidak ditemukan."}), 404
+        if order["status"] in ("PAID", "DELIVERED"):
+            return jsonify({"ok": True, "order_id": oid, "status": order["status"], "already_paid": True})
+
+        raw_img = b""
+        note = ""
+        if request.files.get("proof") or request.files.get("file"):
+            fobj = request.files.get("proof") or request.files.get("file")
+            raw_img = fobj.read(2 * 1024 * 1024 + 1)
+            note = str(request.form.get("note") or "")[:200]
+        else:
+            body = request.get_json(silent=True) or {}
+            note = str(body.get("note") or "")[:200]
+            data_url = str(body.get("proof_image") or "").strip()
+            if data_url and "," in data_url:
+                try:
+                    raw_img = _b64.b64decode(data_url.split(",", 1)[1])
+                except Exception:
+                    raw_img = b""
+
+        if not raw_img:
+            return jsonify({"ok": False, "error": "Wajib lampirkan foto bukti transfer (PNG/JPG/WEBP maks 2 MB)."}), 400
+
+        proof_hash = _hl.sha256(raw_img).hexdigest()
+        seen_raw = db.get_runtime_kv("seen_proof_hashes_json", "[]")
+        try:
+            seen_list = json.loads(seen_raw)
+        except Exception:
+            seen_list = []
+        if proof_hash in seen_list:
+            return jsonify({"ok": False, "error": "Bukti transfer yang sama sudah pernah dikirim sebelumnya (anti-duplikat)."}), 409
+
+        val = validate_and_sanitize_ad_image(raw_img, MEDIA_DIR)
+        if not val.get("ok"):
+            return jsonify({"ok": False, "error": val.get("error", "Foto bukti tidak valid.")}), 400
+
+        seen_list.insert(0, proof_hash)
+        db.set_runtime_kv("seen_proof_hashes_json", json.dumps(seen_list[:500]))
+        proof_path = os.path.join(MEDIA_DIR, val["filename"])
+        bot.notify_manual_transfer_confirmation(order, note=note, proof_path=proof_path)
+        return jsonify({
+            "ok": True,
+            "order_id": oid,
+            "status": "AWAITING_ACC",
+            "proof_sha256": proof_hash[:16].upper(),
+            "message": "Bukti transfer diterima & dikirim ke Admin Telegram untuk tombol ACC/Tolak.",
+        })
 
     # ---------- Order Status Check & Secure Digital Download ----------
     @app.route("/api/orders/<order_id>")

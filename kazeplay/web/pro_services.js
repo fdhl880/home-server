@@ -265,6 +265,7 @@ window.KazeProServices = (function () {
       holder: document.getElementById('invHolder')?.value || 'Dinda & Raka',
       wa: document.getElementById('invWa')?.value || '6281234567890',
       theme: document.getElementById('invTheme')?.value || 'ivory',
+      w: window.__kpWl ? 1 : 0,
     };
   }
 
@@ -296,6 +297,11 @@ window.KazeProServices = (function () {
       window.openProductCheckout('SVC_WEB_INVITE');
       return;
     }
+    try {
+      const ar = await fetch('/api/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'authorize-export', sku: 'SVC_WEB_INVITE', tokens: window.getLicenseTokens ? window.getLicenseTokens() : [] }) });
+      const ad = await ar.json();
+      window.__kpWl = Boolean(ad && ad.whitelabel);
+    } catch (_) { window.__kpWl = false; }
     const dB64 = encodeInviteData();
     const tokens = window.getLicenseTokens ? window.getLicenseTokens() : [];
     const prev = btn ? btn.textContent : '';

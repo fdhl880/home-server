@@ -39,7 +39,7 @@
   </style>
 </head>
 <body>
-  <div id="prevRibbon" class="preview-ribbon">MODE PRATINJAU TERKUNCI · Selesaikan Pembayaran QRIS di KAZEPLAY untuk Tanda Tangan Live</div>
+  <div id="prevRibbon" class="preview-ribbon">MODE PRATINJAU TERKUNCI · Selesaikan Pembayaran di KAZEPLAY (kazeplayid@gmail.com) untuk Tanda Tangan Live</div>
   <div id="prevWm" class="preview-wm">KAZEPLAY PREVIEW</div>
 
   <section id="cover" class="cover">
@@ -97,7 +97,7 @@
       <button type="button" class="btn" style="width:100%;" onclick="sendRsvpWa()">Kirim Ucapan &amp; RSVP via WhatsApp ↗</button>
     </section>
 
-    <div class="mono" style="text-align:center;font-size:10.5px;letter-spacing:.1em;color:var(--mut);margin-top:20px;">
+    <div id="crafted" class="mono" style="text-align:center;font-size:10.5px;letter-spacing:.1em;color:var(--mut);margin-top:20px;">
       CRAFTED WITH <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">KAZEPLAY</a>
     </div>
   </main>
@@ -131,7 +131,7 @@
     if (rawD && rawSig && qs.get('p') !== '1') {
       fetch(`/api/license?action=verify-invite&d=${encodeURIComponent(rawD)}&sig=${encodeURIComponent(rawSig)}`)
         .then((r) => r.json())
-        .then((res) => { if (res && res.ok && res.authentic) document.body.classList.add('verified-live'); })
+        .then((res) => { if (res && res.ok && res.authentic) { document.body.classList.add('verified-live'); if (DATA.w === 1) document.getElementById('crafted').style.display = 'none'; } })
         .catch(() => {});
     }
 

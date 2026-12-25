@@ -1,10 +1,13 @@
-// Vercel Serverless Function: Cryptographic License Verification & Invitation Signing
-// Verifies HKDF/HMAC-SHA256 license tokens, signs live /u invitations, and authorizes HD exports.
+// Vercel Serverless Function: Cryptographic License, Invite/Menu Signing & Admin QA Verification
 const {
+  issueLicenseToken,
   verifyLicenseToken,
   signInvitePayload,
   verifyInviteSignature,
+  signMenuPayload,
+  verifyMenuSignature,
   computeExportSeal,
+  verifyAdminQaCode,
   checkRateLimit,
 } = require('./_crypto_license');
 
@@ -24,13 +27,15 @@ module.exports = async (req, res) => {
 
   const action = String((req.query && req.query.action) || '').toLowerCase();
 
-  // GET /api/license?action=verify-invite&d=...&sig=...
+  // GET /api/license?action=verify-invite|verify-menu&d=...&sig=...
   if (req.method === 'GET') {
+    const d = String((req.query && req.query.d) || '').trim();
+    const sig = String((req.query && req.query.sig) || '').trim();
     if (action === 'verify-invite') {
-      const d = String((req.query && req.query.d) || '').trim();
-      const sig = String((req.query && req.query.sig) || '').trim();
-      const authentic = verifyInviteSignature(d, sig);
-      return res.status(200).json({ ok: true, authentic });
+      return res.status(200).json({ ok: true, authentic: verifyInviteSignature(d, sig) });
+    }
+    if (action === 'verify-menu') {
+      return res.status(200).json({ ok: true, authentic: verifyMenuSignature(d, sig) });
     }
     return res.status(400).json({ ok: false, error: 'Unsupported action' });
   }
@@ -47,18 +52,52 @@ module.exports = async (req, res) => {
   }
   const op = String(body.action || action || 'verify').toLowerCase();
 
-  // 1. Verify stored tokens on page load (rejects any forged localStorage!)
+  // 0. Server-Verified Admin QA Test Mode (strictly rate-limited 8/15min + timingSafeEqual)
+  if (op === 'admin-qa') {
+    if (!checkRateLimit(`qa_fail:${ip}`, 8, 15 * 60 * 1000)) {
+      return res.status(429).json({ ok: false, error: 'Terlalu banyak percobaan kode admin. Tunggu 15 menit.' });
+    }
+    const code = String(body.code || '').trim();
+    if (!verifyAdminQaCode(code)) {
+      return res.status(403).json({ ok: false, error: 'Kode Admin QA tidak valid.' });
+    }
+    const qaOrderId = `QA${new Date().toISOString().slice(2, 10).replace(/-/g, '')}ADMIN`;
+    const token = issueLicenseToken({
+      orderId: qaOrderId,
+      sku: 'PACK_AGENCY_WHITELABEL',
+      isProPass: true,
+      isWhiteLabel: true,
+      isQa: true,
+    });
+    return res.status(200).json({
+      ok: true,
+      qa_mode: true,
+      whitelabel: true,
+      order_id: qaOrderId,
+      license_token: token,
+      export_seal: computeExportSeal(qaOrderId, 'PACK_AGENCY_WHITELABEL'),
+      expires_in_hours: 6,
+      message: 'Admin QA Mode aktif 6 jam — seluruh 37 koleksi, 8 Pro Tools, White-Label & Simulasi Struk 3D terbuka untuk pengujian!',
+    });
+  }
+
+  // 1. Verify stored tokens on page load
   if (op === 'verify') {
     const rawTokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : [];
     const validTokens = [];
     const unlockedSkus = ['PACK_FREE_STARTER'];
     let proPass = null;
+    let whitelabel = false;
+    let isQa = false;
     for (const tok of rawTokens) {
       const chk = verifyLicenseToken(tok);
       if (chk.valid && chk.payload) {
         validTokens.push(tok);
+        if (chk.whitelabel) whitelabel = true;
+        if (chk.is_qa) isQa = true;
         if (chk.payload.scope === 'ALL') {
           unlockedSkus.push('PACK_SULTAN_ALL_ACCESS');
+          if (chk.whitelabel) unlockedSkus.push('PACK_AGENCY_WHITELABEL');
           const daysLeft = Math.max(1, Math.ceil((chk.payload.exp - Date.now()) / 86400000));
           if (!proPass || chk.payload.exp > proPass.expires_at_ms) {
             proPass = {
@@ -66,6 +105,8 @@ module.exports = async (req, res) => {
               expires_at_ms: chk.payload.exp,
               expires_at: new Date(chk.payload.exp).toISOString(),
               days_remaining: daysLeft,
+              whitelabel: chk.whitelabel,
+              qa: chk.is_qa,
             };
           }
         } else if (chk.payload.scope) {
@@ -78,10 +119,12 @@ module.exports = async (req, res) => {
       valid_tokens: [...new Set(validTokens)],
       unlocked_skus: [...new Set(unlockedSkus)],
       pro_pass: proPass,
+      whitelabel,
+      qa_mode: isQa,
     });
   }
 
-  // 2. Cryptographically authorize an HD export / website HTML download
+  // 2. Cryptographically authorize HD / Canva / Website / Pro Tool export
   if (op === 'authorize-export') {
     const sku = String(body.sku || '').trim().toUpperCase();
     if (!sku) return res.status(400).json({ ok: false, error: 'SKU wajib diisi.' });
@@ -90,6 +133,7 @@ module.exports = async (req, res) => {
         ok: true,
         authorized: true,
         sku,
+        whitelabel: false,
         export_seal: computeExportSeal('FREE-STARTER', sku),
       });
     }
@@ -102,6 +146,7 @@ module.exports = async (req, res) => {
           authorized: true,
           sku,
           order_id: chk.payload.oid,
+          whitelabel: chk.whitelabel,
           export_seal: chk.export_seal,
         });
       }
@@ -109,11 +154,11 @@ module.exports = async (req, res) => {
     return res.status(403).json({
       ok: false,
       authorized: false,
-      error: 'Lisensi kriptografi tidak valid atau belum lunas. Selesaikan pembayaran QRIS terlebih dahulu.',
+      error: 'Lisensi kriptografi tidak valid atau belum disetujui. Selesaikan transfer & tunggu verifikasi ACC terlebih dahulu.',
     });
   }
 
-  // 3. Sign a live /u invitation URL with server-side HMAC-SHA256 (blocks ?p=1 deletion hack!)
+  // 3. Sign live /u invitation URL with server HMAC-SHA256
   if (op === 'sign-invite') {
     const dataB64 = String(body.d || '').trim();
     if (!dataB64 || dataB64.length > 6000) {
@@ -121,18 +166,59 @@ module.exports = async (req, res) => {
     }
     const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.token ? [body.token] : []);
     let authorized = false;
+    let wl = false;
     for (const tok of tokens) {
-      if (verifyLicenseToken(tok, 'SVC_WEB_INVITE').valid) {
+      const chk = verifyLicenseToken(tok, 'SVC_WEB_INVITE');
+      if (chk.valid) {
         authorized = true;
+        if (chk.whitelabel) wl = true;
         break;
       }
     }
     if (!authorized) {
       return res.status(403).json({ ok: false, error: 'Aktifkan Undangan Web atau KazePlay Pro Pass untuk menandatangani link live.' });
     }
+    try {
+      const pl0 = JSON.parse(Buffer.from(dataB64.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+      if (pl0 && pl0.w === 1 && !wl) return res.status(403).json({ ok: false, error: 'White-Label membutuhkan KazePlay Agency White-Label Pass.' });
+    } catch (_) {
+      return res.status(400).json({ ok: false, error: 'Payload undangan tidak valid.' });
+    }
     const sig = signInvitePayload(dataB64);
     if (!sig) return res.status(503).json({ ok: false, error: 'Signing key unavailable' });
-    return res.status(200).json({ ok: true, sig });
+    return res.status(200).json({ ok: true, sig, whitelabel: wl });
+  }
+
+  // 4. Sign live /m QR Menu URL with server HMAC-SHA256
+  if (op === 'sign-menu') {
+    const dataB64 = String(body.d || '').trim();
+    if (!dataB64 || dataB64.length > 8000) {
+      return res.status(400).json({ ok: false, error: 'Payload QR Menu tidak valid.' });
+    }
+    const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.token ? [body.token] : []);
+    let authorized = false;
+    let wl = false;
+    for (const tok of tokens) {
+      const chk = verifyLicenseToken(tok, 'SVC_QR_MENU');
+      if (chk.valid) {
+        authorized = true;
+        if (chk.whitelabel) wl = true;
+        break;
+      }
+    }
+    if (!authorized) {
+      return res.status(403).json({ ok: false, error: 'Aktifkan QR Menu Digital atau KazePlay Pro Pass untuk menerbitkan link live /m.' });
+    }
+    // Only genuine White-Label licenses may sign a payload that hides KazePlay branding (w:1).
+    try {
+      const pl = JSON.parse(Buffer.from(dataB64.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+      if (pl && pl.w === 1 && !wl) return res.status(403).json({ ok: false, error: 'White-Label membutuhkan KazePlay Agency White-Label Pass.' });
+    } catch (_) {
+      return res.status(400).json({ ok: false, error: 'Payload QR Menu tidak valid.' });
+    }
+    const sig = signMenuPayload(dataB64);
+    if (!sig) return res.status(503).json({ ok: false, error: 'Signing key unavailable' });
+    return res.status(200).json({ ok: true, sig, whitelabel: wl });
   }
 
   return res.status(400).json({ ok: false, error: 'Unknown action' });

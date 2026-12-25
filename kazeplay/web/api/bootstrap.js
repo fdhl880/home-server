@@ -6,22 +6,21 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=60');
 
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
-  const activeProv = String(process.env.PAYMENT_PROVIDER || '').toUpperCase();
-  const forceQiosPay = activeProv === 'QIOSPAY' && Boolean((process.env.QIOSPAY_API_KEY || '').trim());
-  const forceSaweria = activeProv === 'SAWERIA' && Boolean((process.env.SAWERIA_USERNAME || '').trim());
+  const ewalletNumber = (process.env.EWALLET_NUMBER || '081366948415').trim();
+  const ewalletHolder = (process.env.EWALLET_HOLDER || 'Fadly Lubis').trim();
+  const binancePayId = (process.env.BINANCE_PAY_ID || 'User-e795342e').trim();
   if (backend) {
     try {
       const r = await fetch(`${backend}/api/bootstrap`, { signal: AbortSignal.timeout(5000) });
       if (r.ok) {
         const data = await r.json();
         data.cloud_proxy = true;
-        if (forceQiosPay) {
-          data.payment_provider = 'QIOSPAY';
-          data.bank_settlement = { bank: '', configured: false };
-        } else if (forceSaweria) {
-          data.payment_provider = 'SAWERIA';
-          data.bank_settlement = { bank: '', configured: false };
-        }
+        data.payment_provider = 'DIRECT_EWALLET_CRYPTO';
+        data.ewallet_number = ewalletNumber;
+        data.ewallet_holder = ewalletHolder;
+        data.binance_pay_id = binancePayId;
+        data.contact_email = 'kazeplayid@gmail.com';
+        data.bank_settlement = { bank: '', configured: false };
         return res.status(200).json(data);
       }
     } catch (_) {}
@@ -30,17 +29,11 @@ module.exports = async (req, res) => {
   try {
     const data = JSON.parse(JSON.stringify(STATIC_CATALOG));
     data.cloud_direct = true;
-    data.payment_provider = forceQiosPay
-      ? 'QIOSPAY'
-      : forceSaweria
-        ? 'SAWERIA'
-        : process.env.TRIPAY_API_KEY
-          ? 'TRIPAY'
-          : process.env.MAYAR_API_KEY
-            ? 'MAYAR'
-            : process.env.STATIC_QRIS_PAYLOAD
-              ? 'STATIC_QRIS_DYNAMIC'
-              : 'MULTI_PAYMENT';
+    data.payment_provider = 'DIRECT_EWALLET_CRYPTO';
+    data.ewallet_number = ewalletNumber;
+    data.ewallet_holder = ewalletHolder;
+    data.binance_pay_id = binancePayId;
+    data.contact_email = 'kazeplayid@gmail.com';
     data.bank_configured = false;
     data.bank_settlement = { bank: '', configured: false };
     return res.status(200).json(data);

@@ -650,6 +650,8 @@ function switchProSub(id, btn) {
     if (id === 'cert') window.KazeProServices.previewCert();
     if (id === 'invite') window.KazeProServices.previewWebInvite();
     if (id === 'bulkframe') window.KazeProServices.previewBulkFrame();
+    if (id === 'umkmkit' && window.KazePro2) window.KazePro2.umkmPreview();
+    if (id === 'carousel' && window.KazePro2) window.KazePro2.crPreview();
   }
 }
 
@@ -767,9 +769,9 @@ function openAdCheckoutModal() {
 function openProductCheckout(sku) {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === sku);
   if (!prod) return;
-  if (isSkuUnlocked(sku, prod.price_idr) && sku !== 'PACK_SULTAN_ALL_ACCESS') { openStudioEditor(sku); return; }
+  if (isSkuUnlocked(sku, prod.price_idr) && sku !== 'PACK_SULTAN_ALL_ACCESS' && sku !== 'PACK_AGENCY_WHITELABEL') { openStudioEditor(sku); return; }
   CHECKOUT_CTX = { type: 'product', sku: prod.sku, pkg: null, basePrice: prod.price_idr, itemName: prod.name, adPayload: null };
-  document.getElementById('ckPromoCode').value = sku === 'PACK_SULTAN_ALL_ACCESS' ? '' : (BOOTSTRAP?.active_event?.promo_code || '');
+  document.getElementById('ckPromoCode').value = (sku === 'PACK_SULTAN_ALL_ACCESS' || sku === 'PACK_AGENCY_WHITELABEL') ? '' : (BOOTSTRAP?.active_event?.promo_code || '');
   openCheckoutModalUI();
 }
 
@@ -1058,10 +1060,16 @@ async function checkOrderStatus(orderId, manualClick) {
     let r = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
     if (r.status === 404) r = await fetch(`/api/checkout?order_id=${encodeURIComponent(orderId)}`);
     const d = await r.json();
-    if (d.status === 'PAID' || d.status === 'DELIVERED') {
+  if (d.status === 'PAID' || d.status === 'DELIVERED') {
       markCheckoutDeliveredUI(d);
+    } else if (d.status === 'REJECTED') {
+      if (ACTIVE_POLL_TIMER) clearInterval(ACTIVE_POLL_TIMER);
+      const pm = document.getElementById('ckProofMsg');
+      if (pm) { pm.style.color = '#fca5a5'; pm.textContent = d.error || 'Bukti transfer ditolak oleh Admin. Hubungi kazeplayid@gmail.com.'; }
+      const pb = document.getElementById('ckProofBtn');
+      if (pb) { pb.disabled = false; pb.textContent = 'Unggah Ulang Bukti Transfer'; }
     } else if (manualClick) {
-      alert(`Status ${orderId}: ${d.status || 'PENDING'}. Pastikan transfer nominal tepat hingga 3 digit terakhir ya.`);
+      alert(`Status ${orderId}: ${d.status || 'PENDING'}. Pastikan transfer nominal tepat & sudah unggah bukti transfer ya.`);
     }
   } catch (_) {}
 }
@@ -1134,7 +1142,8 @@ async function verifySultanPass(silent) {
   const inp = document.getElementById('sultanOrderInput');
   const msg = document.getElementById('sultanVerifyMsg');
   const btn = document.getElementById('sultanVerifyBtn');
-  const oid = ((silent ? localStorage.getItem('kp_sultan_order_id') : inp?.value) || '').trim().toUpperCase();
+    const rawOid = ((silent ? localStorage.getItem('kp_sultan_order_id') : inp?.value) || '').trim();
+  const oid = rawOid.startsWith('KAZE1.') ? rawOid : rawOid.toUpperCase();
   if (!oid || oid.length < 6) {
     if (!silent && msg) { msg.style.color = 'var(--rose)'; msg.textContent = 'Masukkan Kode Order lunas yang valid (contoh: KP261221XXXXXX).'; }
     return;

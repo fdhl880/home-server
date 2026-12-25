@@ -298,7 +298,14 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertEqual(va_ord["payment_method"], "BCAVA")
             self.assertTrue(bool(va_ord.get("va_number")))
             cf = client.post(f"/api/orders/{va_ord['order_id']}/confirm-transfer", json={"note": "Sudah bayar via BCA"})
-            self.assertEqual(cf.status_code, 410)
+            self.assertEqual(cf.status_code, 400)  # proof image is now mandatory
+            import io as _io
+            from PIL import Image as _Img
+            _pb = _io.BytesIO(); _Img.new("RGB", (320, 480), (20, 120, 60)).save(_pb, format="PNG"); _png = _pb.getvalue()
+            ok_cf = client.post(f"/api/orders/{va_ord['order_id']}/confirm-transfer", data={"note": "Sudah bayar", "proof": (_io.BytesIO(_png), "bukti.png")})
+            self.assertEqual(ok_cf.status_code, 200)
+            dup_cf = client.post(f"/api/orders/{va_ord['order_id']}/confirm-transfer", data={"note": "lagi", "proof": (_io.BytesIO(_png), "bukti.png")})
+            self.assertEqual(dup_cf.status_code, 409)
             # Test Official Saweria HMAC-SHA256 Webhook (tampered -> 403, underpayment -> rejected, exact -> DELIVERED!)
             os.environ["SAWERIA_STREAM_KEY"] = "test_saweria_key_2027"
             saw_ord = client.post("/api/orders/product", json={"sku": "PACK_CV_ATS_PRO", "buyer_name": "Saweria Buyer"}).get_json()
@@ -455,6 +462,48 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertFalse(st_exp["is_pro_pass"])
             self.assertTrue(st_exp["expired"])
             self.assertEqual(st_exp["days_remaining"], 0)
+
+    def test_five_year_calendar_vault_fb_and_motion_presets(self):
+        from core.config import Settings
+        from core.db import KazePlayDB
+        from core.events import FIVE_YEAR_LUNAR_SCHEDULE, get_five_year_roadmap
+        from core.social_hub import SocialHub
+        from core.vault_engine import get_sku_vault_info, list_sold_archive, mark_edition_sold_and_restock
+        from core.video_factory import MOTION_PRESETS
+
+        # 1. 5-Year Roadmap (2027-2031) including 2030 Double Ramadhan & distinct art directions
+        rm = get_five_year_roadmap()
+        self.assertEqual(len(rm), 5)
+        self.assertEqual(FIVE_YEAR_LUNAR_SCHEDULE[2030]["RAMADHAN"], "2030-01-05")
+        self.assertEqual(FIVE_YEAR_LUNAR_SCHEDULE[2030]["RAMADHAN_2"], "2030-12-26")
+        self.assertEqual(FIVE_YEAR_LUNAR_SCHEDULE[2031]["hut_ri"], 86)
+        self.assertEqual(len({r["art_direction"] for r in rm}), 5)
+
+        # 2. 1-of-1 Sold-Out & Auto-Restock Vault
+        with tempfile.TemporaryDirectory() as tmp:
+            db = KazePlayDB(os.path.join(tmp, "vault.db"))
+            v0 = get_sku_vault_info(db, "PACK_MERDEKA_82")
+            self.assertEqual(v0["edition_code"], "ED-27A")
+            self.assertTrue(v0["exclusive_mode"])
+            res = mark_edition_sold_and_restock(db, sku="PACK_MERDEKA_82", order_id="KP27TEST01", buyer_name="Kolektor 1")
+            self.assertTrue(res["restocked"])
+            self.assertEqual(res["sold_edition"]["edition_code"], "ED-27A")
+            self.assertEqual(res["promoted_edition"]["edition_code"], "ED-28B")
+            v1 = get_sku_vault_info(db, "PACK_MERDEKA_82")
+            self.assertEqual(v1["edition_code"], "ED-28B")
+            self.assertEqual(len(list_sold_archive(db)), 1)
+
+            # 3. Facebook Page Token Auto-Exchange from User Token via /v21.0/me/accounts
+            cfg = Settings(db_path=os.path.join(tmp, "vault.db"), fb_access_token="USER_TOK_TEST", fb_page_id="")
+            social = SocialHub(cfg, db)
+            fake_resp = type("R", (), {"status_code": 200, "json": staticmethod(lambda: {"data": [{"id": "123456789", "name": "KazePlay Page", "access_token": "PAGE_TOK_LIVE"}]})})()
+            with patch("core.social_hub.requests.get", return_value=fake_resp):
+                pid, ptok = social._resolve_facebook_page_credentials()
+            self.assertEqual(pid, "123456789")
+            self.assertEqual(ptok, "PAGE_TOK_LIVE")
+
+        # 4. 4 Corporate Motion Graphics Presets present & distinct
+        self.assertEqual(set(MOTION_PRESETS.keys()), {"apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"})
 
 
 if __name__ == "__main__":

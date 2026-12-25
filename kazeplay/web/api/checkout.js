@@ -1,10 +1,16 @@
-// Vercel Serverless Function: Full On-Site Multi-Method Checkout & Ad Order Processor
-// Works 100% directly on the website (Zero redirect to Telegram!).
-// Priority 1: Proxies transparently to TERMUX_BACKEND_URL when configured.
-// Priority 2: Direct Cloud Gateway (Tripay / Mayar / Dynamic EMVCo QRIS / Bank Transfer BNI + Telegram Admin Ping).
+// Vercel Serverless Function: KazePlay Direct E-Wallet (081366948415) + Binance Pay QR Checkout
+// + Secure Transfer Proof Upload (SHA-256 anti-duplicate + Telegram Admin [ACC / TOLAK] Inline Buttons!)
+// + Hybrid Auto-Lunas (Termux Notification Listener auto-ACCs unique nominal in 3s even while Admin is at school!)
 const crypto = require('crypto');
 const STATIC_CATALOG = require('../static_catalog.json');
-const { issueLicenseToken, checkRateLimit } = require('./_crypto_license');
+const { issueLicenseToken, verifyLicenseToken, computeExportSeal, hashSha256, checkRateLimit } = require('./_crypto_license');
+
+const EWALLET_NUMBER = (process.env.EWALLET_NUMBER || '081366948415').trim();
+const EWALLET_HOLDER = (process.env.EWALLET_HOLDER || 'Fadly Lubis').trim();
+const BINANCE_USER_ID = (process.env.BINANCE_PAY_ID || 'User-e795342e').trim();
+const BINANCE_QR_PATH = '/assets/payment/binance_pay_qr.jpg';
+const USDT_IDR_RATE = Number(process.env.USDT_IDR_RATE || 16000);
+const CONTACT_EMAIL = 'kazeplayid@gmail.com';
 
 const BANNED_KEYWORDS = [
   'slot gacor', 'gacor', 'maxwin', 'zeus slot', 'pragmatic', 'scatter', 'judol',
@@ -16,47 +22,15 @@ const BANNED_KEYWORDS = [
 ];
 
 const PAYMENT_METHODS = {
-  QRIS: { label: 'QRIS (GoPay / DANA / OVO / ShopeePay / Semua Bank)', group: 'QRIS', tripay: 'QRIS' },
-  BNIVA: { label: 'BNI Virtual Account', group: 'VA', tripay: 'BNIVA' },
-  BCAVA: { label: 'BCA Virtual Account', group: 'VA', tripay: 'BCAVA' },
-  BRIVA: { label: 'BRI Virtual Account', group: 'VA', tripay: 'BRIVA' },
-  MANDIRIVA: { label: 'Mandiri Virtual Account', group: 'VA', tripay: 'MANDIRIVA' },
-  BSIVA: { label: 'BSI Virtual Account', group: 'VA', tripay: 'BSIVA' },
-  GOPAY: { label: 'GoPay', group: 'EWALLET', tripay: 'QRIS' },
-  LINKAJA: { label: 'LinkAja', group: 'EWALLET', tripay: 'QRIS' },
-  DANA: { label: 'DANA', group: 'EWALLET', tripay: 'DANA' },
-  OVO: { label: 'OVO', group: 'EWALLET', tripay: 'OVO' },
-  SHOPEEPAY: { label: 'ShopeePay', group: 'EWALLET', tripay: 'SHOPEEPAY' },
-  ALFAMART: { label: 'Alfamart / Alfamidi', group: 'RETAIL', tripay: 'ALFAMART' },
-  INDOMARET: { label: 'Indomaret', group: 'RETAIL', tripay: 'INDOMARET' },
-  BANK_TRANSFER_BNI: { label: 'Transfer Bank Langsung (BI-FAST / E-Wallet ke BNI)', group: 'BANK', tripay: 'BNIVA' },
+  GOPAY: { label: 'GoPay (081366948415)', group: 'EWALLET', rail: 'EWALLET' },
+  DANA: { label: 'DANA (081366948415)', group: 'EWALLET', rail: 'EWALLET' },
+  SHOPEEPAY: { label: 'ShopeePay (081366948415)', group: 'EWALLET', rail: 'EWALLET' },
+  OVO: { label: 'OVO (081366948415)', group: 'EWALLET', rail: 'EWALLET' },
+  BINANCE_PAY: { label: 'Binance Pay Crypto QR (USDT · Global)', group: 'CRYPTO', rail: 'CRYPTO' },
 };
 
-function qrisCrc16(payload) {
-  let crc = 0xffff;
-  const buf = Buffer.from(payload, 'utf8');
-  for (const byte of buf) {
-    crc ^= byte << 8;
-    for (let i = 0; i < 8; i++) {
-      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
-    }
-  }
-  return crc.toString(16).toUpperCase().padStart(4, '0');
-}
-
-function makeDynamicQris(staticPayload, amountIdr) {
-  const raw = (staticPayload || '').trim();
-  if (!raw || !raw.includes('5802ID')) return '';
-  const idx = raw.lastIndexOf('6304');
-  let body = idx !== -1 ? raw.slice(0, idx) : raw;
-  body = body.replace('010211', '010212');
-  const amt = String(Math.max(1, Math.round(amountIdr)));
-  const tag54 = `54${String(amt.length).padStart(2, '0')}${amt}`;
-  const [left, right] = body.split('5802ID');
-  const head = left.replace(/54\d{2}\d+$/, '');
-  const withoutCrc = `${head}${tag54}5802ID${right}6304`;
-  return withoutCrc + qrisCrc16(withoutCrc);
-}
+// Per-instance anti-duplicate proof hash store
+const SEEN_PROOF_HASHES = new Set();
 
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -107,6 +81,80 @@ function loadCatalog() {
   return JSON.parse(JSON.stringify(STATIC_CATALOG));
 }
 
+function parseProofImageDataUrl(dataUrl) {
+  const raw = String(dataUrl || '').trim();
+  const m = raw.match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!m) return { ok: false, error: 'Format bukti transfer wajib berupa gambar PNG, JPG, atau WEBP.' };
+  const mime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+  const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+  if (buf.length < 1024 || buf.length > 2.2 * 1024 * 1024) {
+    return { ok: false, error: 'Ukuran foto bukti transfer harus antara 1 KB hingga 2 MB.' };
+  }
+  // Verify real image magic bytes (PNG / JPEG / RIFF-WEBP)
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isWebp = buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP';
+  if (!isPng && !isJpg && !isWebp) {
+    return { ok: false, error: 'File tidak valid sebagai gambar asli (gagal validasi magic bytes).' };
+  }
+  return { ok: true, mime, buf, ext: isPng ? 'png' : (isWebp ? 'webp' : 'jpg') };
+}
+
+async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr, amountUsdt, methodLabel, buyerName, buyerEmail, note, proof }) {
+  const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
+  if (!tok || !cid) return { ok: false, reason: 'telegram_not_configured' };
+
+  const cleanSku = String(sku || 'PACK_SULTAN_ALL_ACCESS').toUpperCase().slice(0, 28);
+  const caption =
+    `🧾 <b>[BUKTI TRANSFER MASUK — KAZEPLAY]</b>\n` +
+    `🆔 Order: <code>${escapeHtml(orderId)}</code>\n` +
+    `📦 Item: <b>${escapeHtml(itemName)}</b>\n` +
+    `💳 Jalur: <b>${escapeHtml(methodLabel)}</b>\n` +
+    `💰 Nominal: <b>Rp ${Number(amountIdr || 0).toLocaleString('id-ID')}</b>` +
+    (amountUsdt ? ` (~<b>${escapeHtml(amountUsdt)} USDT</b>)` : '') +
+    `\n👤 Pembeli: ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})\n` +
+    `📝 Catatan: ${escapeHtml(String(note || '-').slice(0, 160))}\n\n` +
+    `<i>Cek mutasi ${EWALLET_NUMBER} / Binance (${BINANCE_USER_ID}) lalu tap ACC atau TOLAK di bawah:</i>`;
+
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        { text: `✅ ACC & Terbitkan (${orderId})`, callback_data: `KPACC:${orderId}:${cleanSku}` },
+        { text: '❌ Tolak Bukti', callback_data: `KPREJ:${orderId}` },
+      ],
+    ],
+  };
+
+  try {
+    if (proof && proof.buf) {
+      const fd = new FormData();
+      fd.append('chat_id', cid);
+      fd.append('caption', caption.slice(0, 1020));
+      fd.append('parse_mode', 'HTML');
+      fd.append('reply_markup', JSON.stringify(replyMarkup));
+      fd.append('photo', new Blob([proof.buf], { type: proof.mime }), `proof_${orderId}.${proof.ext}`);
+      const r = await fetch(`https://api.telegram.org/bot${tok}/sendPhoto`, {
+        method: 'POST',
+        body: fd,
+        signal: AbortSignal.timeout(12000),
+      });
+      const j = await r.json().catch(() => ({}));
+      return { ok: Boolean(r.ok && j.ok), tg_message_id: (j.result && j.result.message_id) || 0 };
+    }
+    const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: cid, text: caption.slice(0, 3900), parse_mode: 'HTML', reply_markup: replyMarkup }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const j = await r.json().catch(() => ({}));
+    return { ok: Boolean(r.ok && j.ok) };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
 async function pingTelegramAdmin(text) {
   const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
@@ -124,85 +172,19 @@ async function pingTelegramAdmin(text) {
   }
 }
 
-async function createQiosPayInvoice({ orderId, amountIdr, itemName, buyerName, buyerEmail, skuOrPkg, methodKey, host }) {
-  const apiKey = (process.env.QIOSPAY_API_KEY || '').trim();
-  if (!apiKey) return { ok: false, error: 'QIOSPAY_API_KEY belum diisi' };
-  try {
-    const r = await fetch('https://my.qiospay.com/v1/invoices', {
-      method: 'POST',
-      headers: { 'x-api-key': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        order_id: orderId,
-        amount: Math.max(1000, Math.round(Number(amountIdr) || 1000)),
-        keterangan: `${String(itemName || 'KazePlay Order').slice(0, 95)} (${orderId})`,
-        customer: {
-          name: buyerName || 'Pelanggan KazePlay',
-          email: buyerEmail || 'customer@kazeplay.id',
-        },
-        callback_url: `${host}/api/webhooks/qiospay`,
-        redirect_url: `${host}/?order=${encodeURIComponent(orderId)}`,
-        expired_menit: 15,
-        metadata: { order_id: orderId, sku: skuOrPkg || '', method: methodKey || 'QRIS' },
-      }),
-      signal: AbortSignal.timeout(12000),
-    });
-    const j = await r.json().catch(() => ({}));
-    const d = j && typeof j.data === 'object' ? j.data : null;
-    if ((r.status === 200 || r.status === 201) && d && d.id) {
-      let qrImg = String(d.qr_image_url || '');
-      if (qrImg && !qrImg.includes('?')) qrImg = `${qrImg}?size=480`;
-      if (!qrImg && d.qris_content) {
-        qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(d.qris_content)}`;
-      }
-      const totalAmt = Number(d.total_amount || amountIdr);
-      const uniqueCode = Number(d.unique_code || Math.max(0, totalAmt - Number(amountIdr || 0)));
-      return {
-        ok: true,
-        provider_ref: String(d.id),
-        amount_idr: totalAmt,
-        base_amount_idr: Number(d.amount || amountIdr),
-        unique_code: uniqueCode,
-        qr_string: String(d.qris_content || ''),
-        qr_image_url: qrImg,
-        payment_url: String(d.pay_url || ''),
-        expires_at: String(d.expires_at || ''),
-      };
-    }
-    const errMsg = (j && j.error && j.error.message) || `QiosPay HTTP ${r.status}`;
-    return { ok: false, error: errMsg, code: (j && j.error && j.error.code) || '' };
-  } catch (err) {
-    return { ok: false, error: String(err && err.message ? err.message : err) };
-  }
-}
-
-const PASS_DURATION_DAYS = 30;
-const PASS_DURATION_MS = PASS_DURATION_DAYS * 86400 * 1000;
-
-function computeProPassWindow(paidAtInput) {
+function computePassWindow(paidAtInput) {
   let paidMs = 0;
   if (typeof paidAtInput === 'number' && paidAtInput > 0) {
     paidMs = paidAtInput > 1e12 ? paidAtInput : paidAtInput * 1000;
   } else if (typeof paidAtInput === 'string' && paidAtInput.trim()) {
-    const parsed = Date.parse(paidAtInput);
-    if (!Number.isNaN(parsed)) paidMs = parsed;
+    const p = Date.parse(paidAtInput);
+    if (!Number.isNaN(p)) paidMs = p;
   }
   if (!paidMs) paidMs = Date.now();
-  const expiresMs = paidMs + PASS_DURATION_MS;
-  const nowMs = Date.now();
-  const expired = nowMs > expiresMs;
-  const daysRemaining = expired ? 0 : Math.max(1, Math.ceil((expiresMs - nowMs) / 86400000));
-  return {
-    pass_duration_days: PASS_DURATION_DAYS,
-    paid_at: new Date(paidMs).toISOString(),
-    expires_at: new Date(expiresMs).toISOString(),
-    days_remaining: daysRemaining,
-    expired,
-  };
-}
-
-function isProPassOrder(skuUp, keterangan) {
-  if (skuUp) return skuUp === 'PACK_SULTAN_ALL_ACCESS';
-  return /PRO PASS|SULTAN|ALL-ACCESS/i.test(String(keterangan || ''));
+  const expiresMs = paidMs + 30 * 86400 * 1000;
+  const expired = Date.now() > expiresMs;
+  const daysRemaining = expired ? 0 : Math.max(1, Math.ceil((expiresMs - Date.now()) / 86400000));
+  return { pass_duration_days: 30, paid_at: new Date(paidMs).toISOString(), expires_at: new Date(expiresMs).toISOString(), days_remaining: daysRemaining, expired };
 }
 
 module.exports = async (req, res) => {
@@ -212,34 +194,60 @@ module.exports = async (req, res) => {
   if (req.method === 'POST' && !checkRateLimit(`ck:${clientIp}`, 25, 60 * 1000)) {
     return res.status(429).json({ ok: false, error: 'Terlalu banyak permintaan checkout. Tunggu 1 menit.' });
   }
+
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const action = String((req.query && req.query.action) || '').toLowerCase();
-  const host = `https://${req.headers.host || 'kazeplay.vercel.app'}`;
 
-  // --- GET: Order Status Check & Cross-Device Sultan Pass Restore (Termux + Live QiosPay API!) ---
+  // --- GET: Order Status Check / License Restore (Supports Termux SQLite + Direct Signed Token Activation!) ---
   if (req.method === 'GET') {
-    const oid = String((req.query && req.query.order_id) || '').trim().toUpperCase();
-    if (!oid) return res.status(400).json({ ok: false, error: 'order_id wajib diisi' });
+    const oid = String((req.query && req.query.order_id) || '').trim();
+    if (!oid) return res.status(400).json({ ok: false, error: 'order_id atau kode lisensi wajib diisi' });
+
+    // Support direct KAZE1.* signed license token paste in the Restore/Sync box!
+    if (oid.startsWith('KAZE1.')) {
+      const chk = verifyLicenseToken(oid);
+      if (!chk.valid) {
+        return res.status(403).json({ ok: false, error: chk.expired ? 'Masa aktif lisensi (30 hari) telah berakhir.' : 'Kode lisensi kriptografi tidak valid.' });
+      }
+      const p = chk.payload;
+      const isPass = p.scope === 'ALL';
+      return res.status(200).json({
+        ok: true,
+        order_id: p.oid,
+        status: 'PAID',
+        provider: 'DIRECT_EWALLET_CRYPTO',
+        sku_or_pkg: p.sku,
+        unlocked_sku: p.sku,
+        license_token: oid,
+        export_seal: chk.export_seal,
+        is_sultan: isPass,
+        is_pro_pass: isPass,
+        whitelabel: chk.whitelabel,
+        days_remaining: Math.max(1, Math.ceil((p.exp - Date.now()) / 86400000)),
+        expires_at: new Date(p.exp).toISOString(),
+      });
+    }
+
+    const oidUp = oid.toUpperCase();
     const isRestore = action === 'restore' || action === 'sultan-pass' || action === 'pro-pass';
-    let termuxData = null;
     if (backend) {
       try {
-        const r = await fetch(`${backend}/api/orders/${encodeURIComponent(oid)}`, { signal: AbortSignal.timeout(6000) });
+        const r = await fetch(`${backend}/api/orders/${encodeURIComponent(oidUp)}`, { signal: AbortSignal.timeout(6000) });
         const d = await r.json();
-        if (d && d.download_url && d.download_url.startsWith('/')) {
-          d.download_url = `${backend}${d.download_url}`;
-        }
+        if (d && d.download_url && d.download_url.startsWith('/')) d.download_url = `${backend}${d.download_url}`;
         if (r.ok && d && (d.status === 'PAID' || d.status === 'DELIVERED')) {
           const skuUp = String(d.sku_or_pkg || d.sku || '').toUpperCase();
-          const isPass = isProPassOrder(skuUp, d.item_name || '');
-          const win = isPass ? computeProPassWindow(d.paid_at || d.created_at) : null;
+          const isWl = skuUp === 'PACK_AGENCY_WHITELABEL';
+          const isPass = skuUp === 'PACK_SULTAN_ALL_ACCESS' || isWl;
+          const win = isPass ? computePassWindow(d.paid_at || d.created_at) : null;
           const activePass = Boolean(isPass && win && !win.expired);
-          const unlockedSku = activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : skuUp);
+          const unlockedSku = activePass ? skuUp : (isPass ? '' : skuUp);
           const licenseToken = unlockedSku
             ? issueLicenseToken({
-                orderId: oid,
+                orderId: oidUp,
                 sku: unlockedSku,
                 isProPass: activePass,
+                isWhiteLabel: activePass && isWl,
                 expiresAtMs: activePass && win ? Date.parse(win.expires_at) : 0,
               })
             : '';
@@ -248,84 +256,30 @@ module.exports = async (req, res) => {
             ...(win || {}),
             is_sultan: activePass,
             is_pro_pass: activePass,
+            whitelabel: Boolean(activePass && isWl),
             unlocked_sku: unlockedSku,
             license_token: licenseToken,
-            ...(isPass && win && win.expired
-              ? { error: 'Masa aktif KazePlay Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
-              : {}),
+            export_seal: computeExportSeal(oidUp, unlockedSku || skuUp),
           });
         }
-        if (r.ok) termuxData = d;
-      } catch (_) {}
-    }
-    const qiosKey = (process.env.QIOSPAY_API_KEY || '').trim();
-    if (qiosKey) {
-      try {
-        const qr = await fetch(`https://my.qiospay.com/v1/invoices/${encodeURIComponent(oid)}`, {
-          headers: { 'x-api-key': qiosKey },
-          signal: AbortSignal.timeout(6000),
-        });
-        if (qr.ok) {
-          const qj = await qr.json();
-          const qd = qj && qj.data ? qj.data : null;
-          if (qd) {
-            const st = String(qd.status || '').toLowerCase();
-            if (st === 'paid') {
-              const metaSku = String((qd.metadata && qd.metadata.sku) || (termuxData && termuxData.sku_or_pkg) || '').toUpperCase();
-              const paidAmt = Number(qd.total_amount || qd.amount || (termuxData && termuxData.amount_idr) || 0);
-              const isPass = isProPassOrder(metaSku, qd.keterangan || (termuxData && termuxData.item_name) || '');
-              const win = isPass ? computeProPassWindow(qd.paid_at || qd.updated_at || qd.created_at) : null;
-              const activePass = Boolean(isPass && win && !win.expired);
-              const unlockedSku = activePass ? 'PACK_SULTAN_ALL_ACCESS' : (isPass ? '' : metaSku);
-              const licenseToken = unlockedSku
-                ? issueLicenseToken({
-                    orderId: oid,
-                    sku: unlockedSku,
-                    isProPass: activePass,
-                    expiresAtMs: activePass && win ? Date.parse(win.expires_at) : 0,
-                  })
-                : '';
-              return res.status(200).json({
-                ...(termuxData || {}),
-                ...(win || {}),
-                ok: true,
-                order_id: oid,
-                status: 'PAID',
-                provider: 'QIOSPAY',
-                paid_by: qd.paid_by || '',
-                amount_idr: paidAmt,
-                sku_or_pkg: metaSku || (isPass ? 'PACK_SULTAN_ALL_ACCESS' : ''),
-                unlocked_sku: unlockedSku,
-                license_token: licenseToken,
-                is_sultan: activePass,
-                is_pro_pass: activePass,
-                ...(isPass && win && win.expired
-                  ? { error: 'Masa aktif KazePlay Pro Pass (30 hari) telah berakhir. Silakan perpanjang Rp 49.000 / 30 hari.' }
-                  : {}),
-              });
-            }
-            if (st === 'expired' || st === 'cancelled') {
-              return res.status(200).json({
-                ...(termuxData || {}),
-                ok: true,
-                order_id: oid,
-                status: st.toUpperCase(),
-                provider: 'QIOSPAY',
-              });
-            }
-          }
+        if (r.ok && d && d.status === 'REJECTED') {
+          return res.status(200).json({ ok: true, order_id: oidUp, status: 'REJECTED', error: `Bukti transfer ditolak oleh verifikator. Hubungi ${CONTACT_EMAIL} bila terjadi kekeliruan.` });
         }
+        if (r.ok && !isRestore) return res.status(200).json(d);
       } catch (_) {}
     }
+
     if (isRestore) {
-      return res.status(404).json({ ok: false, error: 'Kode Order tidak ditemukan atau belum berstatus LUNAS di server pembayaran.' });
+      return res.status(404).json({
+        ok: false,
+        error: `Kode Order ${oidUp} belum berstatus LUNAS. Jika kamu menerima Kode Lisensi KAZE1... dari Admin, langsung tempel kode tersebut di kotak ini.`,
+      });
     }
-    if (termuxData) return res.status(200).json(termuxData);
     return res.status(200).json({
       ok: true,
-      order_id: oid,
+      order_id: oidUp,
       status: 'PENDING',
-      message: 'Menunggu pembayaran QRIS terdeteksi otomatis...',
+      message: 'Menunggu verifikasi mutasi otomatis (3 dtk) atau tombol ACC Admin Telegram...',
     });
   }
 
@@ -333,104 +287,82 @@ module.exports = async (req, res) => {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-
-  // Manual receipt upload & manual unlock codes intentionally disabled (strict server-verified webhooks only!)
-  if (action === 'confirm' || action === 'verify-code') {
-    return res.status(410).json({ ok: false, error: 'Verifikasi manual dinonaktifkan demi keamanan. Gunakan pembayaran otomatis (QRIS / Saweria / Mayar / Tripay).' });
+  let body = {};
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  } catch (_) {
+    return res.status(400).json({ ok: false, error: 'Invalid JSON body' });
   }
 
-  // --- POST: Create Product or Ad Order ---
+  // --- POST ?action=submit-proof : Upload Transfer Receipt -> Anti-Duplicate Hash -> Telegram [ACC / TOLAK] ---
+  if (action === 'submit-proof' || action === 'confirm') {
+    const orderId = String(body.order_id || '').trim().toUpperCase();
+    if (!/^KP[A-Z0-9]{6,20}$/.test(orderId)) {
+      return res.status(400).json({ ok: false, error: 'Kode Order tidak valid.' });
+    }
+    const parsed = parseProofImageDataUrl(body.proof_image);
+    if (!parsed.ok) {
+      return res.status(400).json({ ok: false, error: parsed.error });
+    }
+    const proofHash = hashSha256(parsed.buf);
+    if (SEEN_PROOF_HASHES.has(proofHash)) {
+      return res.status(409).json({ ok: false, error: 'Bukti transfer yang sama sudah pernah dikirim sebelumnya (anti-duplikat aktif).' });
+    }
+    SEEN_PROOF_HASHES.add(proofHash);
+    if (SEEN_PROOF_HASHES.size > 1500) SEEN_PROOF_HASHES.clear();
+
+    // Forward proof to Termux backend if online so SQLite stores proof hash + triggers Bot ACC button!
+    let termuxSent = false;
+    if (backend) {
+      try {
+        const r = await fetch(`${backend}/api/orders/${encodeURIComponent(orderId)}/confirm-transfer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            proof_image: body.proof_image,
+            note: String(body.note || '').slice(0, 200),
+            payment_method: String(body.payment_method || 'GOPAY'),
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (r.ok) termuxSent = true;
+      } catch (_) {}
+    }
+
+    // Always also dispatch proof photo + inline [ACC / TOLAK] directly via Telegram Bot API so it works 24/7 even when Termux sleeps!
+    let tgRes = { ok: termuxSent };
+    if (!termuxSent) {
+      tgRes = await sendTelegramProofWithButtons({
+        orderId,
+        sku: body.sku || 'PACK_SULTAN_ALL_ACCESS',
+        itemName: String(body.item_name || 'KazePlay Order').slice(0, 110),
+        amountIdr: Number(body.amount_idr || 0),
+        amountUsdt: body.amount_usdt || '',
+        methodLabel: String(body.payment_method_label || body.payment_method || 'E-Wallet 081366948415'),
+        buyerName: String(body.buyer_name || 'Pelanggan Web').slice(0, 80),
+        buyerEmail: String(body.buyer_email || '').slice(0, 120),
+        note: body.note || '',
+        proof: parsed,
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      order_id: orderId,
+      status: 'AWAITING_ACC',
+      proof_sha256: proofHash.slice(0, 16).toUpperCase(),
+      telegram_dispatched: Boolean(tgRes.ok || termuxSent),
+      contact_email: CONTACT_EMAIL,
+      message: 'Bukti transfer diterima & terkirim ke Admin Telegram dengan tombol ACC/Tolak. Jika transfer via E-Wallet dengan kode unik tepat, sistem juga memverifikasi otomatis dalam 3 detik!',
+    });
+  }
+
+  // --- POST: Create Product or Ad Order (Direct E-Wallet 081366948415 + Binance Pay QR) ---
   const kind = String(body.order_type || (body.package_code ? 'ad' : 'product')).toLowerCase();
-  const methodKey = PAYMENT_METHODS[String(body.payment_method || 'QRIS').toUpperCase()]
-    ? String(body.payment_method || 'QRIS').toUpperCase()
-    : 'QRIS';
+  const reqPm = String(body.payment_method || 'GOPAY').toUpperCase();
+  const methodKey = PAYMENT_METHODS[reqPm] ? reqPm : 'GOPAY';
   const methodMeta = PAYMENT_METHODS[methodKey];
 
-  // Priority 1: Proxy to live Termux backend so order is saved in SQLite for automatic Webhook fulfillment!
-  const activeProv = String(process.env.PAYMENT_PROVIDER || '').toUpperCase();
-  const forceQiosPay = activeProv === 'QIOSPAY' && Boolean((process.env.QIOSPAY_API_KEY || '').trim());
-  const forceSaweriaUser =
-    activeProv === 'SAWERIA'
-      ? (process.env.SAWERIA_USERNAME || '').trim().replace(/^@/, '')
-      : '';
-  if (backend) {
-    const endpoint = kind === 'ad' ? '/api/orders/ad' : '/api/orders/product';
-    try {
-      const r = await fetch(`${backend}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, payment_method: methodKey }),
-        signal: AbortSignal.timeout(10000),
-      });
-      const data = await r.json();
-      if (r.ok || r.status === 400 || r.status === 404 || r.status === 429) {
-        if (r.ok && data && data.ok && forceQiosPay) {
-          if (data.provider === 'QIOSPAY' && data.qr_image_url) {
-            data.bank_name = '';
-            data.bank_account = '';
-            data.bank_holder = '';
-            data.va_number = '';
-            data.saweria_url = '';
-            return res.status(200).json(data);
-          }
-          // Termux has not yet synced to QIOSPAY — create live QiosPay Dynamic QRIS on Vercel using the same order_id!
-          const baseAmt = data.unique_code
-            ? Math.max(1000, Number(data.amount_idr || 0) - Number(data.unique_code || 0))
-            : Number(data.amount_idr || 0);
-          const qp = await createQiosPayInvoice({
-            orderId: data.order_id,
-            amountIdr: baseAmt,
-            itemName: data.item_name || body.sku || body.package_code || 'KazePlay',
-            buyerName: String(body.buyer_name || body.advertiser_name || 'Pelanggan Web'),
-            buyerEmail: String(body.buyer_email || ''),
-            skuOrPkg: String(body.sku || body.package_code || ''),
-            methodKey,
-            host,
-          });
-          if (qp.ok) {
-            data.provider = 'QIOSPAY';
-            data.provider_ref = qp.provider_ref;
-            data.amount_idr = qp.amount_idr;
-            data.base_amount_idr = qp.base_amount_idr;
-            data.unique_code = qp.unique_code;
-            data.qr_string = qp.qr_string;
-            data.qr_image_url = qp.qr_image_url;
-            data.payment_url = qp.payment_url;
-            data.expires_at = qp.expires_at;
-            data.payment_method = methodKey;
-            data.payment_method_label = methodMeta.label;
-            data.saweria_url = '';
-            data.bank_name = '';
-            data.bank_account = '';
-            data.bank_holder = '';
-            data.va_number = '';
-            return res.status(200).json(data);
-          }
-          return res.status(502).json({ ok: false, error: `QiosPay gagal membuat QRIS: ${qp.error}` });
-        }
-        // Strictly enforce Saweria-only response when PAYMENT_PROVIDER=SAWERIA
-        if (r.ok && data && data.ok && forceSaweriaUser) {
-          const sUrl = `https://saweria.co/${encodeURIComponent(forceSaweriaUser)}`;
-          data.provider = 'SAWERIA';
-          data.saweria_url = sUrl;
-          data.payment_url = sUrl;
-          data.unique_code = 0;
-          data.payment_method = methodKey;
-          data.payment_method_label = methodMeta.label;
-          data.qr_string = sUrl;
-          data.qr_image_url = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(sUrl)}`;
-          data.bank_name = '';
-          data.bank_account = '';
-          data.bank_holder = '';
-          data.va_number = '';
-        }
-        return res.status(r.status).json(data);
-      }
-    } catch (_) {}
-  }
-
-  // Priority 2: Direct Cloud Checkout (Works 24/7 even without Termux tunnel!)
   const catalog = loadCatalog();
   let itemName = '';
   let skuOrPkg = '';
@@ -444,7 +376,7 @@ module.exports = async (req, res) => {
     if (!pkg) return res.status(404).json({ ok: false, error: 'Paket iklan tidak ditemukan.' });
     const mod = moderateAd(body.title, body.body, body.target_url);
     if (!mod.approved) return res.status(400).json({ ok: false, error: 'Iklan ditolak moderasi.', reasons: mod.reasons });
-    itemName = `Iklan: ${mod.title}`;
+    itemName = `Iklan Motion Graphic: ${mod.title}`;
     skuOrPkg = pkg.code;
     amountIdr = Number(pkg.price_idr);
     campaignId = `AD${new Date().toISOString().slice(2, 10).replace(/-/g, '')}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -457,214 +389,73 @@ module.exports = async (req, res) => {
     amountIdr = Number(prod.price_idr);
     const promoIn = String(body.promo_code || '').trim().toUpperCase();
     const ev = catalog.active_event || {};
-    if (promoIn && ev.promo_code && promoIn === String(ev.promo_code).toUpperCase()) {
+    const noPromo = sku === 'PACK_SULTAN_ALL_ACCESS' || sku === 'PACK_AGENCY_WHITELABEL';
+    if (!noPromo && promoIn && ev.promo_code && promoIn === String(ev.promo_code).toUpperCase()) {
       const disc = Math.round((amountIdr * Number(ev.discount_pct || 0)) / 100);
       amountIdr = Math.max(5000, amountIdr - disc);
       appliedPromo = ev.promo_code;
     }
   }
 
-  const orderId = `KP${new Date().toISOString().slice(2, 10).replace(/-/g, '')}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  let orderId = `KP${new Date().toISOString().slice(2, 10).replace(/-/g, '')}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const buyerName = String(body.buyer_name || body.advertiser_name || 'Pelanggan Web').trim().slice(0, 80);
   const buyerEmail = String(body.buyer_email || '').trim().slice(0, 120);
-
-  // 2A-0: Live QiosPay Dynamic QRIS (My PG — Instant Auto-Nominal QRIS + Webhook + Polling!)
-  if (forceQiosPay) {
-    const qp = await createQiosPayInvoice({
-      orderId,
-      amountIdr,
-      itemName,
-      buyerName,
-      buyerEmail,
-      skuOrPkg,
-      methodKey,
-      host,
-    });
-    if (!qp.ok) {
-      return res.status(502).json({ ok: false, error: `QiosPay gagal membuat QRIS: ${qp.error}` });
-    }
-    await pingTelegramAdmin(
-      `🧾 <b>[ORDER QIOSPAY QRIS]</b>\n🆔 <code>${orderId}</code>\n📦 ${escapeHtml(itemName)}\n💰 Total QRIS: <b>Rp ${qp.amount_idr.toLocaleString('id-ID')}</b> (kode +${qp.unique_code})\n👤 ${escapeHtml(buyerName)}`
-    );
-    return res.status(200).json({
-      ok: true,
-      order_id: orderId,
-      campaign_id: campaignId,
-      item_name: itemName,
-      amount_idr: qp.amount_idr,
-      base_amount_idr: qp.base_amount_idr,
-      unique_code: qp.unique_code,
-      promo_applied: appliedPromo,
-      provider: 'QIOSPAY',
-      provider_ref: qp.provider_ref,
-      payment_method: methodKey,
-      payment_method_label: methodMeta.label,
-      payment_url: qp.payment_url,
-      qr_string: qp.qr_string,
-      qr_image_url: qp.qr_image_url,
-      expires_at: qp.expires_at,
-      bank_name: '',
-      bank_account: '',
-      bank_holder: '',
-      va_number: '',
-      sandbox: false,
-    });
-  }
-
-  // 2A: Live Tripay Gateway (supports QRIS, VA BNI/BCA/BRI/Mandiri/BSI, OVO, DANA, ShopeePay, Alfamart, Indomaret!)
-  if (process.env.TRIPAY_API_KEY && process.env.TRIPAY_PRIVATE_KEY && process.env.TRIPAY_MERCHANT_CODE && methodKey !== 'BANK_TRANSFER_BNI') {
-    const isSandbox = String(process.env.TRIPAY_SANDBOX || '').toLowerCase() === 'true';
-    const base = isSandbox ? 'https://tripay.co.id/api-sandbox' : 'https://tripay.co.id/api';
-    const sig = crypto
-      .createHmac('sha256', process.env.TRIPAY_PRIVATE_KEY)
-      .update(`${process.env.TRIPAY_MERCHANT_CODE}${orderId}${amountIdr}`)
-      .digest('hex');
-    try {
-      const tr = await fetch(`${base}/v2/transaction/create`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${process.env.TRIPAY_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          method: methodMeta.tripay,
-          merchant_ref: orderId,
-          amount: amountIdr,
-          customer_name: buyerName,
-          customer_email: buyerEmail || 'customer@kazeplay.id',
-          customer_phone: '080000000000',
-          order_items: [{ sku: skuOrPkg, name: itemName.slice(0, 80), price: amountIdr, quantity: 1 }],
-          callback_url: backend ? `${backend}/api/webhooks/tripay` : `${host}/api/webhooks/tripay`,
-          return_url: `${host}/?order=${orderId}`,
-          expired_time: Math.floor(Date.now() / 1000) + 3600,
-          signature: sig,
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-      const td = await tr.json();
-      if (td.success && td.data) {
-        const d = td.data;
-        const qrStr = d.qr_string || '';
-        return res.status(200).json({
-          ok: true,
-          order_id: orderId,
-          campaign_id: campaignId,
-          item_name: itemName,
-          amount_idr: amountIdr,
-          promo_applied: appliedPromo,
-          provider: 'TRIPAY',
-          payment_method: methodKey,
-          payment_method_label: methodMeta.label,
-          payment_url: d.checkout_url || '',
-          va_number: d.pay_code || '',
-          qr_string: qrStr,
-          qr_image_url: d.qr_url || (qrStr ? `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data=${encodeURIComponent(qrStr)}` : ''),
-          sandbox: isSandbox,
-        });
-      }
-    } catch (_) {}
-  }
-
-  // 2B: Live Mayar Gateway (all Indonesian banks, VA, QRIS, E-Wallets, Retail)
-  if (process.env.MAYAR_API_KEY && methodKey !== 'BANK_TRANSFER_BNI') {
-    try {
-      const mr = await fetch('https://api.mayar.id/hl/v1/payment/create', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${process.env.MAYAR_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: buyerName,
-          email: buyerEmail || 'customer@kazeplay.id',
-          amount: amountIdr,
-          mobile: '080000000000',
-          redirectUrl: `${host}/?order=${orderId}`,
-          description: `${itemName} (${orderId})`,
-          extraData: { noCustomer: orderId, idProd: skuOrPkg, method: methodKey },
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-      const md = await mr.json();
-      const link = (md.data && (md.data.link || md.data.paymentUrl)) || '';
-      if (link) {
-        return res.status(200).json({
-          ok: true,
-          order_id: orderId,
-          campaign_id: campaignId,
-          item_name: itemName,
-          amount_idr: amountIdr,
-          promo_applied: appliedPromo,
-          provider: 'MAYAR',
-          payment_method: methodKey,
-          payment_method_label: methodMeta.label,
-          payment_url: link,
-          sandbox: false,
-        });
-      }
-    } catch (_) {}
-  }
-
-  // 2B-2: Saweria Webhook Checkout Mode (when PAYMENT_PROVIDER=SAWERIA & SAWERIA_USERNAME is configured!)
-  const saweriaUser = (process.env.SAWERIA_USERNAME || '').trim().replace(/^@/, '');
-  if (saweriaUser && String(process.env.PAYMENT_PROVIDER || '').toUpperCase() === 'SAWERIA') {
-    const saweriaUrl = `https://saweria.co/${encodeURIComponent(saweriaUser)}`;
-    await pingTelegramAdmin(
-      `🧾 <b>[ORDER SAWERIA BARU]</b>\n🆔 <code>${orderId}</code>\n📦 ${escapeHtml(itemName)}\n💰 Nominal: <b>Rp ${amountIdr.toLocaleString('id-ID')}</b>\n👤 ${escapeHtml(buyerName)}`
-    );
-    return res.status(200).json({
-      ok: true,
-      order_id: orderId,
-      campaign_id: campaignId,
-      item_name: itemName,
-      amount_idr: amountIdr,
-      promo_applied: appliedPromo,
-      provider: 'SAWERIA',
-      payment_method: methodKey,
-      payment_method_label: methodMeta.label,
-      saweria_url: saweriaUrl,
-      payment_url: saweriaUrl,
-      qr_image_url: `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(saweriaUrl)}`,
-      sandbox: false,
-    });
-  }
-
-  // 2C: Dynamic EMVCo QRIS (GoPay Merchant 0% Fee!) + Direct Bank Transfer BNI (Unique 3-Digit Code) directly on website!
-  const uniqueCode = 101 + (parseInt(crypto.createHash('sha256').update(orderId).digest('hex').slice(0, 6), 16) % 880);
-  const exactAmt = amountIdr + uniqueCode;
-  const staticQris = (process.env.STATIC_QRIS_PAYLOAD || '').trim();
-  const bankName = (process.env.BANK_SETTLEMENT_NAME || 'BNI').trim();
-  const bankAcct = (process.env.BANK_SETTLEMENT_ACCOUNT || '').trim();
-  const bankHolder = (process.env.BANK_SETTLEMENT_HOLDER || 'KazePlay Studio').trim();
   const refCode = String(body.referrer || '').trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 32);
 
-  let dynQris = '';
-  let qrImgUrl = '';
-  // Dynamic GoPay Merchant QRIS works from EVERY Indonesian E-Wallet (GoPay/DANA/OVO/ShopeePay) AND EVERY m-Banking (BCA/BNI/BRI/Mandiri/BSI/SeaBank)!
-  if (staticQris && methodKey !== 'BANK_TRANSFER_BNI') {
-    dynQris = makeDynamicQris(staticQris, exactAmt);
-    if (dynQris) {
-      qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data=${encodeURIComponent(dynQris)}`;
-    }
+  // Sync order creation into Termux SQLite when online so Auto-Mutation & Sold-Out Vault track the exact order_id!
+  if (backend) {
+    const endpoint = kind === 'ad' ? '/api/orders/ad' : '/api/orders/product';
+    try {
+      const r = await fetch(`${backend}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, payment_method: methodKey }),
+        signal: AbortSignal.timeout(7000),
+      });
+      const td = await r.json().catch(() => null);
+      if (r.ok && td && td.order_id) {
+        orderId = td.order_id;
+        if (td.campaign_id) campaignId = td.campaign_id;
+      }
+    } catch (_) {}
   }
 
+  const isCrypto = methodMeta.rail === 'CRYPTO';
+  const uniqueCode = isCrypto ? 0 : 101 + (parseInt(crypto.createHash('sha256').update(orderId).digest('hex').slice(0, 6), 16) % 880);
+  const exactAmt = amountIdr + uniqueCode;
+  const amountUsdt = (amountIdr / USDT_IDR_RATE).toFixed(2);
+
   await pingTelegramAdmin(
-    `🧾 <b>[ORDER WEB BARU]</b>\n🆔 <code>${orderId}</code>${campaignId ? ` | Ads: <code>${campaignId}</code>` : ''}\n📦 ${escapeHtml(itemName)}\n💳 Metode: <b>${escapeHtml(methodMeta.label)}</b>\n💰 Nominal Tepat: <b>Rp ${exactAmt.toLocaleString('id-ID')}</b> (kode +${uniqueCode})\n👤 ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})${refCode ? `\n🤝 Reseller Ref: <b>${escapeHtml(refCode)}</b> (Komisi 30%: Rp ${Math.round(amountIdr * 0.3).toLocaleString('id-ID')})` : ''}`
+    `🧾 <b>[INVOICE BARU — ${escapeHtml(methodKey)}]</b>\n` +
+    `🆔 <code>${orderId}</code>${campaignId ? ` | Ads: <code>${campaignId}</code>` : ''}\n` +
+    `📦 ${escapeHtml(itemName)}\n` +
+    `💰 Tagihan: <b>${isCrypto ? `${amountUsdt} USDT (Rp ${amountIdr.toLocaleString('id-ID')})` : `Rp ${exactAmt.toLocaleString('id-ID')} (kode +${uniqueCode})`}</b>\n` +
+    `👤 ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})` +
+    (refCode ? `\n🤝 Ref: <b>${escapeHtml(refCode)}</b>` : '')
   );
 
   return res.status(200).json({
     ok: true,
     order_id: orderId,
     campaign_id: campaignId,
+    sku: skuOrPkg,
     item_name: itemName,
     amount_idr: exactAmt,
     base_amount_idr: amountIdr,
     unique_code: uniqueCode,
-    referrer: refCode,
+    amount_usdt: amountUsdt,
     promo_applied: appliedPromo,
-    provider: dynQris ? 'STATIC_QRIS_DYNAMIC' : (bankAcct ? 'BANK_TRANSFER_BNI' : 'DIRECT_CHECKOUT'),
+    provider: isCrypto ? 'BINANCE_PAY' : 'DIRECT_EWALLET',
     payment_method: methodKey,
     payment_method_label: methodMeta.label,
-    qr_string: dynQris,
-    qr_image_url: qrImgUrl,
-    bank_name: bankName,
-    bank_account: bankAcct,
-    bank_holder: bankHolder,
-    needs_gateway_setup: !dynQris && !bankAcct,
+    ewallet_number: EWALLET_NUMBER,
+    ewallet_holder: EWALLET_HOLDER,
+    ewallet_apps: ['GoPay', 'DANA', 'ShopeePay', 'OVO'],
+    binance_pay_id: BINANCE_USER_ID,
+    binance_qr_url: BINANCE_QR_PATH,
+    contact_email: CONTACT_EMAIL,
+    requires_proof_upload: true,
+    auto_mutation_supported: !isCrypto,
     sandbox: false,
   });
 };

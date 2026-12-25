@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tools Gratis UMKM & CPNS — KAZEPLAY</title>
+  <meta name="description" content="Kalkulator HPP & fee marketplace, kompres foto <300 KB, pas foto 3x4 merah/biru, dan gabung gambar jadi PDF. Gratis, diproses di browser." />
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style> body{user-select:text;-webkit-user-select:text} img,canvas{pointer-events:auto} .g2{display:grid;grid-template-columns:1fr 1fr;gap:20px} @media(max-width:860px){.g2{grid-template-columns:1fr}} .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px} .big{font-family:'Instrument Serif',serif;font-size:40px;line-height:1} </style>
+</head>
+<body>
+  <div class="navbar-wrap"><div class="container"><nav class="navbar">
+    <a href="/" class="brand-logo"><span class="brand-mark"><img src="/assets/brand/favicon.svg" alt="" width="28" height="28" /></span><span>KAZEPLAY</span></a>
+    <div class="nav-links"><a href="/" class="nav-tab" style="text-decoration:none;">← Studio</a><a href="/iklan" class="nav-tab" style="text-decoration:none;">Pasang Iklan</a></div>
+  </nav></div></div>
+  <main class="container" style="padding-bottom:60px;">
+    <section style="padding:44px 0 24px;">
+      <div class="eyebrow"><span class="dot"></span><span>Gratis · Diproses di browser · Tanpa upload ke server</span></div>
+      <h1 class="serif" style="font-size:clamp(40px,5vw,64px);line-height:1;">Alat gratis untuk penjual online <em style="color:var(--bronze);">dan pelamar kerja.</em></h1>
+    </section>
+
+    <section class="g2">
+      <div class="tool-card">
+        <div class="mono faq-k">01 / KALKULATOR HPP & FEE MARKETPLACE</div>
+        <p style="font-size:12.5px;color:var(--muted);margin:6px 0 12px;">Persentase fee berbeda per kategori dan berubah berkala — isi sesuai tarif di Seller Center kamu. Nilai awal hanya contoh.</p>
+        <div class="row2"><div class="field"><label>Harga Jual (Rp)</label><input id="fPrice" class="input" type="number" value="100000" /></div><div class="field"><label>Modal / HPP (Rp)</label><input id="fCost" class="input" type="number" value="60000" /></div></div>
+        <div class="row2"><div class="field"><label>Fee Admin (%)</label><input id="fAdmin" class="input" type="number" step="0.1" value="8" /></div><div class="field"><label>Fee Layanan/Komisi (%)</label><input id="fSvc" class="input" type="number" step="0.1" value="4" /></div></div>
+        <div class="row2"><div class="field"><label>Biaya Tetap/Order (Rp)</label><input id="fFixed" class="input" type="number" value="1250" /></div><div class="field"><label>Voucher/Promo (Rp)</label><input id="fVoucher" class="input" type="number" value="0" /></div></div>
+        <div class="row2"><div class="field"><label>Packing (Rp)</label><input id="fPack" class="input" type="number" value="2000" /></div><div class="field"><label>Target Margin (%)</label><input id="fTarget" class="input" type="number" value="20" /></div></div>
+        <div id="fOut" class="tool-out"></div>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="exportCsv()">Unduh CSV</button>
+      </div>
+
+      <div class="tool-card">
+        <div class="mono faq-k">02 / KOMPRES FOTO < 300 KB (CPNS / BUMN)</div>
+        <div class="field" style="margin-top:10px;"><label>Pilih Foto</label><input id="cFile" type="file" accept="image/*" class="input" /></div>
+        <div class="row2"><div class="field"><label>Batas Ukuran (KB)</label><input id="cMax" class="input" type="number" value="300" /></div><div class="field"><label>Lebar Maks (px)</label><input id="cW" class="input" type="number" value="1200" /></div></div>
+        <button type="button" class="btn btn-primary btn-block" onclick="compressImg()">Kompres</button>
+        <div id="cOut" class="tool-out">Belum ada file.</div>
+      </div>
+
+      <div class="tool-card">
+        <div class="mono faq-k">03 / PAS FOTO 3×4 LATAR MERAH / BIRU</div>
+        <p style="font-size:12.5px;color:var(--muted);margin:6px 0 12px;">Paling akurat untuk foto berlatar polos (dinding rata). Latar diganti berdasarkan warna sudut foto.</p>
+        <div class="field"><label>Foto Berlatar Polos</label><input id="pFile" type="file" accept="image/*" class="input" /></div>
+        <div class="row2"><div class="field"><label>Warna Latar</label><select id="pColor"><option value="#C8102E">Merah</option><option value="#1E4FD8">Biru</option></select></div><div class="field"><label>Toleransi (10–120)</label><input id="pTol" class="input" type="number" value="55" /></div></div>
+        <button type="button" class="btn btn-primary btn-block" onclick="makePass()">Buat Pas Foto</button>
+        <canvas id="pCanvas" style="width:100%;max-width:240px;margin-top:10px;display:none;"></canvas>
+        <div id="pOut" class="tool-out">Belum ada file.</div>
+      </div>
+
+      <div class="tool-card">
+        <div class="mono faq-k">04 / GABUNG GAMBAR JADI 1 PDF</div>
+        <div class="field" style="margin-top:10px;"><label>Pilih banyak gambar (urut sesuai pilihan)</label><input id="mFiles" type="file" multiple accept="image/*" class="input" /></div>
+        <button type="button" class="btn btn-primary btn-block" onclick="mergePdf()">Gabung jadi PDF</button>
+        <div id="mOut" class="tool-out">Belum ada file.</div>
+      </div>
+    </section>
+
+    <section class="card-box" style="margin-top:28px;display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;">
+      <div><div class="mono faq-k">LANJUT KE LEVEL BERIKUTNYA</div><h3 class="serif" style="font-size:28px;font-weight:400;">Butuh poster, menu QR, atau CV ATS yang rapi?</h3></div>
+      <a class="btn btn-primary" href="/">Buka Studio KazePlay →</a>
+    </section>
+  </main>
+  <script src="/pro_services_v2.js"></script>
+  <script src="/tools.js"></script>
+</body>
+</html>

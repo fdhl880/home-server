@@ -197,7 +197,7 @@ def _render_scene_plates(
     img2 = Image.new("RGB", (1080, 1920), linen)
     d2 = ImageDraw.Draw(img2)
 
-    draw_centered_tracked(d2, 540, 248, "KAZE  ATELIER", ink_dark, load_font(26, serif=True, italic=False), tracking=12.0)
+    draw_centered_tracked(d2, 540, 248, "K A Z E P L A Y", ink_dark, load_font(26, serif=True, italic=False), tracking=12.0)
     draw_centered_tracked(d2, 540, 294, "35MM PHOTOGRAPHY  ·  ZERO AI CLUTTER", (154, 118, 64), load_font(16, bold=True, mono=True), tracking=3.2)
 
     # Giant museum-proportioned uncropped 35mm photo filling the heart of the 9:16 screen!
@@ -299,7 +299,7 @@ def _render_scene_plates(
     d4.rectangle([(80, 1178), (940, 1280)], fill=white)
     draw_centered_tracked(d4, 510, 1212, "KAZEPLAY.VERCEL.APP", obsidian, load_font(30, bold=True, mono=True), tracking=4.0)
 
-    draw_tracked_text(d4, (80, 1316), "KLIK LINK DI BIO  ·  QRIS AUTO-LUNAS 3 DETIK", (226, 222, 214), load_font(19, bold=True, mono=True), tracking=2.6)
+    draw_tracked_text(d4, (80, 1316), "KLIK LINK DI BIO  ·  GOPAY · DANA · OVO · BINANCE", (226, 222, 214), load_font(19, bold=True, mono=True), tracking=2.6)
 
     d4.rectangle([(80, 1468), (940, 1471)], fill=white)
     draw_tracked_text(d4, (80, 1492), "04 / 04   COBA GRATIS DI BROWSER", mut_dark, load_font(17, bold=False, mono=True), tracking=2.6)
@@ -405,6 +405,226 @@ def generate_vertical_promo_video(
             "duration_sec": 10.6,
             "resolution": "1080x1920",
             "caption": caption,
+        }
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# TRUE 30FPS KINETIC MOTION GRAPHICS AD ENGINE (Apple / Studio Dumbar / Linear / Editorial)
+# ---------------------------------------------------------------------------
+MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
+    "apple_kinetic": {
+        "name": "Apple Kinetic Type ('Don't Blink')",
+        "bg_a": (11, 11, 13), "fg_a": (250, 249, 246),
+        "bg_b": (250, 249, 246), "fg_b": (14, 14, 16),
+        "accent": (212, 184, 134),
+    },
+    "dumbar_grid": {
+        "name": "Studio Dumbar Swiss Grid Kinetic",
+        "bg_a": (11, 11, 13), "fg_a": (250, 248, 243),
+        "bg_b": (230, 57, 40), "fg_b": (250, 248, 243),
+        "accent": (230, 57, 40),
+    },
+    "linear_3d": {
+        "name": "Linear / Vercel Obsidian Launch",
+        "bg_a": (9, 9, 11), "fg_a": (250, 250, 250),
+        "bg_b": (20, 20, 24), "fg_b": (250, 250, 250),
+        "accent": (212, 184, 134),
+    },
+    "editorial_film": {
+        "name": "A24 / Buck Editorial Motion",
+        "bg_a": (14, 24, 20), "fg_a": (246, 242, 233),
+        "bg_b": (245, 241, 232), "fg_b": (20, 24, 22),
+        "accent": (154, 118, 64),
+    },
+}
+
+
+def _ease_out_expo(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return 1.0 if x >= 1.0 else 1.0 - (2.0 ** (-10.0 * x))
+
+
+def _hex_to_rgb_tuple(hex_color: str, fallback: Tuple[int, int, int]) -> Tuple[int, int, int]:
+    h = str(hex_color or "").strip().lstrip("#")
+    if len(h) == 6:
+        try:
+            return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+        except ValueError:
+            pass
+    return fallback
+
+
+def generate_motion_graphic_ad_video(
+    *,
+    title: str,
+    subtitle: str,
+    brand: str = "KAZEPLAY",
+    cta: str = "KAZEPLAY.VERCEL.APP",
+    style_preset: str = "apple_kinetic",
+    accent_hex: str = "",
+    out_path: Optional[str] = None,
+    duration_sec: float = 8.0,
+) -> Dict[str, Any]:
+    """
+    Render a genuine 30fps Kinetic Motion Graphics 9:16 MP4 commercial ad (no static photos!).
+    Streams animated frames with ease-out-expo typography reveals, Swiss grid wipes, animated
+    accent beams, and synthesized 120 BPM editorial audio straight into ffmpeg H.264 MP4.
+    """
+    ffmpeg_bin = _find_ffmpeg()
+    if not ffmpeg_bin:
+        return {"ok": False, "error": "ffmpeg belum terpasang."}
+
+    from PIL import Image, ImageDraw
+    from core.editorial_renderer import draw_centered_tracked, draw_kaze_mark, draw_tracked_text, load_font, wrap_lines
+
+    os.makedirs(MEDIA_DIR, exist_ok=True)
+    preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["apple_kinetic"])
+    accent = _hex_to_rgb_tuple(accent_hex, preset["accent"])
+    W, H, FPS = 720, 1280, 30
+    total_frames = int(duration_sec * FPS)
+    target_mp4 = out_path or os.path.join(MEDIA_DIR, f"motion_ad_{style_preset}.mp4")
+
+    f_mono_sm = load_font(15, bold=True, mono=True)
+    f_mono_md = load_font(20, bold=True, mono=True)
+    f_disp = load_font(62, bold=True, display=True)
+    f_serif_lg = load_font(78, serif=True, italic=False)
+    f_serif_it = load_font(78, serif=True, italic=True)
+    f_body = load_font(24, bold=False)
+    f_card_h = load_font(26, bold=True)
+    f_card_s = load_font(20, bold=False)
+
+    clean_brand = (brand or "KAZEPLAY").strip().upper()[:28]
+    clean_title = (title or "DESAIN KELAS PERUSAHAAN").strip()[:64]
+    clean_sub = (subtitle or "Edit langsung di browser atau Canva Editable (.PPTX).").strip()[:140]
+    clean_cta = (cta or "KAZEPLAY.VERCEL.APP").strip().upper()[:32]
+    words = [w for w in clean_title.upper().split() if w][:6] or ["KAZEPLAY", "STUDIO"]
+
+    tmp_dir = tempfile.mkdtemp(prefix="kp_mg_")
+    try:
+        wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec)
+        err_path = os.path.join(tmp_dir, "ffmpeg.err")
+        cmd = [
+            ffmpeg_bin, "-y", "-loglevel", "error",
+            "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
+            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+            "-i", wav_path,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            "-shortest", "-movflags", "+faststart",
+            target_mp4,
+        ]
+        with open(err_path, "wb") as err_f:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f)
+            assert proc.stdin is not None
+
+            for fi in range(total_frames):
+                t = fi / float(FPS)
+                if t < 2.0:
+                    beat_idx = min(len(words) - 1, int((t / 2.0) * len(words)))
+                    sub_t = (t * len(words) / 2.0) % 1.0
+                    e = _ease_out_expo(sub_t * 2.2)
+                    invert = (beat_idx % 2 == 1)
+                    bg = preset["bg_b"] if invert else preset["bg_a"]
+                    fg = preset["fg_b"] if invert else preset["fg_a"]
+                    im = Image.new("RGB", (W, H), bg)
+                    dr = ImageDraw.Draw(im)
+                    bar_w = int(W * e)
+                    dr.rectangle([(0, 170), (bar_w, 174)], fill=accent)
+                    dr.rectangle([(W - bar_w, H - 174), (W, H - 170)], fill=accent)
+                    draw_tracked_text(dr, (48, 126), f"{clean_brand} · MOTION", accent if not invert else fg, f_mono_sm, tracking=3.0)
+                    y_off = int((1.0 - e) * 65)
+                    draw_centered_tracked(dr, W // 2, H // 2 - 42 + y_off, words[beat_idx], fg, f_disp, tracking=-1.5)
+                    draw_centered_tracked(dr, W // 2, H - 135, f"0{beat_idx + 1} / 0{len(words)}", fg, f_mono_sm, tracking=4.0)
+                elif t < 4.4:
+                    p = (t - 2.0) / 2.4
+                    e = _ease_out_expo(min(1.0, p * 2.0))
+                    im = Image.new("RGB", (W, H), preset["bg_a"])
+                    dr = ImageDraw.Draw(im)
+                    spine_h = int(H * e)
+                    dr.rectangle([(0, 0), (26, spine_h)], fill=accent)
+                    for gx in (220, 460, 700, 960):
+                        dr.line([(56, gx), (56 + int((W - 112) * e), gx)], fill=(44, 44, 52), width=1)
+                    draw_kaze_mark(dr, 64, 150, 30, preset["fg_a"])
+                    draw_tracked_text(dr, (106, 157), clean_brand, preset["fg_a"], f_mono_sm, tracking=3.5)
+                    slide_x = int((1.0 - e) * 110)
+                    lines = wrap_lines(dr, clean_title, f_serif_lg, W - 128, 3)
+                    yy = 340
+                    for li, ln in enumerate(lines):
+                        fnt = f_serif_it if li == len(lines) - 1 else f_serif_lg
+                        col = accent if li == len(lines) - 1 else preset["fg_a"]
+                        dr.text((64 + slide_x, yy), ln, fill=col, font=fnt)
+                        yy += 88
+                    dr.rectangle([(64, yy + 24), (64 + int((W - 128) * min(1.0, p * 1.6)), yy + 28)], fill=accent)
+                    e2 = _ease_out_expo(max(0.0, (p - 0.25) * 2.2))
+                    if e2 > 0.05:
+                        sy = yy + 64 + int((1.0 - e2) * 40)
+                        for sln in wrap_lines(dr, clean_sub, f_body, W - 128, 3):
+                            dr.text((64, sy), sln, fill=(205, 202, 196), font=f_body)
+                            sy += 34
+                elif t < 6.4:
+                    p = (t - 4.4) / 2.0
+                    e = _ease_out_expo(min(1.0, p * 2.2))
+                    im = Image.new("RGB", (W, H), preset["bg_b"])
+                    dr = ImageDraw.Draw(im)
+                    fg = preset["fg_b"]
+                    draw_tracked_text(dr, (56, 160), "KENAPA BRAND MEMILIH INI", accent if preset["bg_b"] != accent else fg, f_mono_sm, tracking=3.0)
+                    cards_m = [
+                        ("01", "VISUAL EDITORIAL 35MM", "Standar studio korporat, bukan pasaran."),
+                        ("02", "CANVA EDITABLE .PPTX", "Semua teks & layer langsung bisa diedit."),
+                        ("03", "EKSKLUSIF & OTOMATIS", "Verifikasi cepat + distribusi 7 kanal."),
+                    ]
+                    cy = 270
+                    for ci, (num, htxt, stxt) in enumerate(cards_m):
+                        ce = _ease_out_expo(max(0.0, (p - ci * 0.14) * 2.4))
+                        ox = int((1.0 - ce) * 90)
+                        dr.line([(56 + ox, cy), (W - 56, cy)], fill=fg, width=1)
+                        draw_tracked_text(dr, (56 + ox, cy + 22), num, accent if preset["bg_b"] != accent else fg, f_mono_md, tracking=2.0)
+                        dr.text((120 + ox, cy + 18), htxt, fill=fg, font=f_card_h)
+                        dr.text((120 + ox, cy + 56), stxt, fill=fg, font=f_card_s)
+                        cy += 170
+                    dr.rectangle([(56, H - 190), (56 + int((W - 112) * e), H - 184)], fill=fg)
+                else:
+                    p = (t - 6.4) / max(0.1, duration_sec - 6.4)
+                    e = _ease_out_expo(min(1.0, p * 2.5))
+                    im = Image.new("RGB", (W, H), (11, 11, 13))
+                    dr = ImageDraw.Draw(im)
+                    pad_f = 34
+                    fw = int((W - pad_f * 2) * e)
+                    dr.line([(pad_f, pad_f), (pad_f + fw, pad_f)], fill=accent, width=2)
+                    dr.line([(W - pad_f - fw, H - pad_f), (W - pad_f, H - pad_f)], fill=accent, width=2)
+                    draw_kaze_mark(dr, W // 2 - 22, 340, 44, (250, 249, 246))
+                    y_slam = int((1.0 - e) * 54)
+                    draw_centered_tracked(dr, W // 2, 430 + y_slam, clean_brand, (250, 249, 246), f_serif_lg, tracking=1.0)
+                    draw_centered_tracked(dr, W // 2, 535 + y_slam, "MOTION CAMPAIGN · 2027", accent, f_mono_sm, tracking=4.0)
+                    bw = int(580 * e)
+                    if bw > 20:
+                        bx0 = (W - bw) // 2
+                        dr.rectangle([(bx0, 680), (bx0 + bw, 756)], fill=(250, 249, 246))
+                        if e > 0.65:
+                            draw_centered_tracked(dr, W // 2, 706, clean_cta, (11, 11, 13), f_mono_md, tracking=2.5)
+                    draw_centered_tracked(dr, W // 2, 815, "KAZEPLAYID@GMAIL.COM", (168, 165, 158), f_mono_sm, tracking=3.0)
+
+                proc.stdin.write(im.tobytes())
+
+            proc.stdin.close()
+            proc.wait(timeout=120)
+        stderr_out = ""
+        if os.path.exists(err_path):
+            with open(err_path, "rb") as rf:
+                stderr_out = rf.read().decode("utf-8", errors="replace")
+        if proc.returncode != 0 or not os.path.exists(target_mp4):
+            return {"ok": False, "error": f"ffmpeg motion graphics gagal: {stderr_out[-260:]}"}
+        return {
+            "ok": True,
+            "video_path": target_mp4,
+            "filename": os.path.basename(target_mp4),
+            "size_bytes": os.path.getsize(target_mp4),
+            "duration_sec": duration_sec,
+            "resolution": f"{W}x{H}",
+            "style_preset": style_preset,
+            "style_name": preset["name"],
         }
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

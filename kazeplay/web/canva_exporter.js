@@ -599,6 +599,140 @@
     return buildZipBlob(files);
   }
 
+  // Generate TRUE Multi-Slide Canva-Native Editable .PPTX (e.g. 7-Slide Editorial Carousel!)
+  function buildMultiSlideCanvaPptxBlob(slidesArray, ratioKey, exportSeal) {
+    const dim = EMU_SIZES[ratioKey || 'feed'] || EMU_SIZES.feed;
+    const { cx: CX, cy: CY } = dim;
+    const list = (Array.isArray(slidesArray) && slidesArray.length ? slidesArray : [{ title: 'Slide 1', body: '' }]).slice(0, 15);
+
+    const files = [];
+    const slideOverrides = [];
+    const presSlideIds = [];
+    const presSlideRels = [];
+
+    const layoutRelXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>';
+
+    list.forEach((sl, idx) => {
+      const n = idx + 1;
+      const bgHex = cleanHex(sl.bg || (idx % 2 === 0 ? '0E0E10' : 'FAF9F6'));
+      const fgHex = cleanHex(sl.fg || (idx % 2 === 0 ? 'FAF9F6' : '0E0E10'));
+      const accHex = cleanHex(sl.accent || 'D4B886');
+      const mutHex = cleanHex(sl.muted || (idx % 2 === 0 ? 'A8A59E' : '6E6C68'));
+      const kicker = String(sl.kicker || `SLIDE 0${n} / 0${list.length}`).toUpperCase();
+      const title = String(sl.title || `Poin Utama ${n}`);
+      const body = String(sl.body || '');
+      const footer = String(sl.footer || '');
+
+      let sid = 2;
+      const items = [];
+      // Subtle outer editorial frame
+      items.push(makePptxShapeXml(sid++, 'Frame', Math.round(0.05 * CX), Math.round(0.05 * CY), Math.round(0.90 * CX), Math.round(0.90 * CY), '', 0, accHex, 1.2, 'rect'));
+      // Top kicker + slide index
+      items.push(makePptxTextXml(sid++, 'Kicker', Math.round(0.09 * CX), Math.round(0.09 * CY), Math.round(0.58 * CX), Math.round(0.05 * CY), { text: kicker, color: accHex, sizePt: 11, font: 'Space Mono', bold: true, align: 'left', valign: 't' }));
+      items.push(makePptxTextXml(sid++, 'SlideNum', Math.round(0.70 * CX), Math.round(0.09 * CY), Math.round(0.21 * CX), Math.round(0.05 * CY), { text: `0${n} / 0${list.length}`, color: mutHex, sizePt: 11, font: 'Space Mono', bold: true, align: 'right', valign: 't' }));
+      // Divider rule
+      items.push(makePptxShapeXml(sid++, 'TopRule', Math.round(0.09 * CX), Math.round(0.145 * CY), Math.round(0.82 * CX), Math.round(0.002 * CY), accHex, 0.55, '', 0, 'rect'));
+      // Giant Ghost Number on content slides
+      if (idx > 0 && idx < list.length - 1) {
+        items.push(makePptxTextXml(sid++, 'BigNum', Math.round(0.09 * CX), Math.round(0.18 * CY), Math.round(0.24 * CX), Math.round(0.14 * CY), { text: `0${idx}`, color: accHex, sizePt: 58, font: 'Playfair Display', italic: true, align: 'left', valign: 't' }));
+      }
+      // Headline
+      const titleY = idx === 0 ? 0.27 : (idx === list.length - 1 ? 0.28 : 0.34);
+      items.push(makePptxTextXml(sid++, 'Headline', Math.round(0.09 * CX), Math.round(titleY * CY), Math.round(0.82 * CX), Math.round(0.26 * CY), { text: title, color: fgHex, sizePt: idx === 0 ? 44 : 34, font: 'Playfair Display', bold: false, italic: idx === 0, align: 'left', valign: 't' }));
+      // Body Copy
+      items.push(makePptxTextXml(sid++, 'BodyCopy', Math.round(0.09 * CX), Math.round((titleY + 0.27) * CY), Math.round(0.82 * CX), Math.round(0.24 * CY), { text: body, color: mutHex, sizePt: 16, font: 'Plus Jakarta Sans', bold: false, align: 'left', valign: 't' }));
+      // Footer line & brand handle
+      items.push(makePptxShapeXml(sid++, 'BotRule', Math.round(0.09 * CX), Math.round(0.855 * CY), Math.round(0.82 * CX), Math.round(0.002 * CY), mutHex, 0.35, '', 0, 'rect'));
+      items.push(makePptxTextXml(sid++, 'FooterLeft', Math.round(0.09 * CX), Math.round(0.875 * CY), Math.round(0.54 * CX), Math.round(0.045 * CY), { text: footer, color: mutHex, sizePt: 10.5, font: 'Space Mono', bold: true, align: 'left', valign: 't' }));
+      items.push(makePptxTextXml(sid++, 'SwipeHint', Math.round(0.65 * CX), Math.round(0.875 * CY), Math.round(0.26 * CX), Math.round(0.045 * CY), { text: idx < list.length - 1 ? 'SWIPE →' : 'SAVE & SHARE ↗', color: accHex, sizePt: 10.5, font: 'Space Mono', bold: true, align: 'right', valign: 't' }));
+
+      const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+      ${items.join('\n      ')}
+    </p:spTree>
+  </p:cSld>
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+</p:sld>`;
+
+      files.push({ name: `ppt/slides/slide${n}.xml`, bytes: slideXml });
+      files.push({ name: `ppt/slides/_rels/slide${n}.xml.rels`, bytes: layoutRelXml });
+      slideOverrides.push(`  <Override PartName="/ppt/slides/slide${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`);
+      const rId = `rId${n + 2}`;
+      presSlideIds.push(`<p:sldId id="${255 + n}" r:id="${rId}"/>`);
+      presSlideRels.push(`  <Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${n}.xml"/>`);
+    });
+
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+${slideOverrides.join('\n')}
+  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+  <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+</Types>`;
+
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+</Relationships>`;
+
+    const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>${xmlEsc(list[0].title || 'KazePlay Carousel Deck')}</dc:title>
+  <dc:creator>${exportSeal === 'WHITELABEL' ? 'Editorial Studio' : 'KazePlay Studio'}</dc:creator>
+  <dc:subject>Multi-Slide Canva Editable Deck (${xmlEsc(exportSeal || 'KP-VERIFIED')})</dc:subject>
+</cp:coreProperties>`;
+
+    const presXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+  <p:sldIdLst>${presSlideIds.join('')}</p:sldIdLst>
+  <p:sldSz cx="${CX}" cy="${CY}" type="custom"/>
+  <p:notesSz cx="6858000" cy="9144000"/>
+</p:presentation>`;
+
+    const presRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
+${presSlideRels.join('\n')}
+</Relationships>`;
+
+    const masterXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>`;
+    const masterRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>`;
+    const layoutXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+    const layoutRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`;
+    const themeXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="KazePlay"><a:themeElements><a:clrScheme name="KazePlay"><a:dk1><a:srgbClr val="0E0E10"/></a:dk1><a:lt1><a:srgbClr val="FAF9F6"/></a:lt1><a:dk2><a:srgbClr val="2C2B29"/></a:dk2><a:lt2><a:srgbClr val="F2EFE9"/></a:lt2><a:accent1><a:srgbClr val="9A7640"/></a:accent1><a:accent2><a:srgbClr val="D92D20"/></a:accent2><a:accent3><a:srgbClr val="1B4D3E"/></a:accent3><a:accent4><a:srgbClr val="23408E"/></a:accent4><a:accent5><a:srgbClr val="6E6C68"/></a:accent5><a:accent6><a:srgbClr val="D4B886"/></a:accent6><a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme><a:fontScheme name="KazePlay"><a:majorFont><a:latin typeface="Playfair Display"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Plus Jakarta Sans"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="KazePlay"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+
+    return buildZipBlob([
+      { name: '[Content_Types].xml', bytes: contentTypes },
+      { name: '_rels/.rels', bytes: rootRels },
+      { name: 'docProps/core.xml', bytes: coreXml },
+      { name: 'ppt/presentation.xml', bytes: presXml },
+      { name: 'ppt/_rels/presentation.xml.rels', bytes: presRels },
+      { name: 'ppt/theme/theme1.xml', bytes: themeXml },
+      { name: 'ppt/slideMasters/slideMaster1.xml', bytes: masterXml },
+      { name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels', bytes: masterRels },
+      { name: 'ppt/slideLayouts/slideLayout1.xml', bytes: layoutXml },
+      { name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', bytes: layoutRels },
+      ...files,
+    ]);
+  }
+
   // Generate TRUE Multi-Layer Editable Vector SVG (Separate Background Photo + Vector Shapes + Live Text Nodes!)
   function buildMultiLayerSvgBlob(cfg, bgImg, logoImg, exportSeal) {
     const dim = EMU_SIZES[cfg.ratio || 'feed'] || EMU_SIZES.feed;
@@ -659,7 +793,7 @@
     return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   }
 
-  return { buildCanvaPptxBlob, buildMultiLayerSvgBlob, buildSemanticLayers };
+  return { buildCanvaPptxBlob, buildMultiSlideCanvaPptxBlob, buildMultiLayerSvgBlob, buildSemanticLayers };
   })();
   root.KazeCanvaExporter = KazeCanvaExporter;
   if (typeof module !== 'undefined' && module.exports) module.exports = KazeCanvaExporter;

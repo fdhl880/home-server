@@ -71,7 +71,12 @@ class SocialHub:
             active.append("instagram")
         if self.settings.threads_user_id and self.settings.threads_access_token:
             active.append("threads")
-        if self.settings.fb_page_id and self.settings.fb_access_token:
+        has_fb_buffer = bool(
+            self.settings.buffer_api_key
+            and self.settings.buffer_org_id
+            and os.environ.get("BUFFER_FACEBOOK_CHANNEL_ID", "").strip()
+        )
+        if has_fb_buffer or (self.settings.fb_page_id and self.settings.fb_access_token) or self.settings.fb_access_token:
             active.append("facebook")
         elif self.settings.make_social_webhook_url:
             active.append("facebook")
@@ -133,7 +138,7 @@ class SocialHub:
                 elif p == "threads":
                     res = self._post_threads(title, text, target_url, image_url)
                 elif p == "facebook":
-                    res = self._post_facebook(title, text, target_url, image_url)
+                    res = self._post_facebook(title, text, target_url, image_url, image_path, video_path)
                 elif p == "pinterest":
                     res = self._post_pinterest(title, text, target_url, image_url)
                 elif p in ("twitter", "x"):
@@ -582,26 +587,143 @@ class SocialHub:
         ).json()
         return {"ok": True, "status": "SENT", "external_id": str(p_res["id"])} if p_res.get("id") else {"ok": False, "status": "FAILED", "error": str(p_res)}
 
-    def _post_facebook(self, title: str, text: str, target_url: str, image_url: str = "") -> Dict[str, Any]:
-        pid, tok = self.settings.fb_page_id, self.settings.fb_access_token
-        if (not pid or not tok) and self.settings.make_social_webhook_url:
-            return self._post_via_make_webhook("facebook", title, text, target_url, image_url)
-        if not pid or not tok:
-            return {"ok": False, "status": "NOT_CONFIGURED", "error": "FB_PAGE_ID/FB_ACCESS_TOKEN atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
+    def _resolve_facebook_page_credentials(self) -> tuple[str, str]:
+        """Auto-exchange Meta User Access Token -> Page Access Token & Page ID via /me/accounts (fixes #200 error!)."""
+        pid = (self.settings.fb_page_id or "").strip()
+        tok = (self.settings.fb_access_token or "").strip()
+        if not tok:
+            return "", ""
+        cached_pid = self.db.get_runtime_kv("fb_resolved_page_id", "").strip()
+        cached_tok = self.db.get_runtime_kv("fb_resolved_page_token", "").strip()
+        cached_src = self.db.get_runtime_kv("fb_source_token_hash", "").strip()
+        src_hash = hashlib.sha256(tok.encode("utf-8")).hexdigest()[:16]
+        if cached_src == src_hash and cached_pid and cached_tok and (not pid or pid == cached_pid):
+            return cached_pid, cached_tok
+        try:
+            r = requests.get(
+                "https://graph.facebook.com/v21.0/me/accounts",
+                params={"fields": "id,name,access_token", "access_token": tok},
+                timeout=15,
+            ).json()
+            pages = r.get("data") if isinstance(r, dict) else None
+            if isinstance(pages, list) and pages:
+                chosen = next((pg for pg in pages if pid and str(pg.get("id")) == pid), pages[0])
+                rp_id = str(chosen.get("id") or pid)
+                rp_tok = str(chosen.get("access_token") or tok)
+                if rp_id and rp_tok:
+                    self.db.set_runtime_kv("fb_resolved_page_id", rp_id)
+                    self.db.set_runtime_kv("fb_resolved_page_token", rp_tok)
+                    self.db.set_runtime_kv("fb_source_token_hash", src_hash)
+                    return rp_id, rp_tok
+        except Exception as exc:
+            logger.debug("FB /me/accounts page token auto-resolve skipped: %s", exc)
+        return pid, tok
+
+    def _post_facebook(
+        self,
+        title: str,
+        text: str,
+        target_url: str,
+        image_url: str = "",
+        image_path: Optional[str] = None,
+        video_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
         clean_t = self._plain_text(title)
         clean_b = self._plain_text(text)
-        if image_url and image_url.startswith("https://"):
+        caption = f"{clean_t}\n\n{clean_b}" + (f"\n\n{target_url}" if target_url else "")
+
+        # Priority 1: Buffer Facebook Channel (supports Motion Graphic MP4 Video + Image!)
+        fb_buf_ch = os.environ.get("BUFFER_FACEBOOK_CHANNEL_ID", "").strip()
+        if self.settings.buffer_api_key and self.settings.buffer_org_id and fb_buf_ch:
+            assets_payload: List[Dict[str, Any]] = []
+            if video_path and os.path.exists(video_path):
+                aid = self._buffer_upload_asset(video_path, "video/mp4")
+                if aid:
+                    assets_payload.append({"video": {"id": aid}})
+            if not assets_payload and image_path and os.path.exists(image_path):
+                mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                aid = self._buffer_upload_asset(image_path, mime)
+                if aid:
+                    assets_payload.append({"image": {"id": aid}})
+            mutation = (
+                "mutation CreateFB($input: CreatePostInput!) {"
+                "  createPost(input: $input) {"
+                "    ... on PostActionSuccess { post { id status } }"
+                "    ... on MutationError { message }"
+                "  }"
+                "}"
+            )
+            post_in: Dict[str, Any] = {
+                "channelId": fb_buf_ch,
+                "text": caption[:2100],
+                "schedulingType": "automatic",
+                "mode": "shareNow",
+                "needsApproval": False,
+            }
+            if assets_payload:
+                post_in["assets"] = assets_payload
+            rb = requests.post(
+                "https://api.buffer.com",
+                headers={"Authorization": f"Bearer {self.settings.buffer_api_key}", "Content-Type": "application/json"},
+                json={"query": mutation, "variables": {"input": post_in}},
+                timeout=30,
+            ).json()
+            cp = (rb.get("data") or {}).get("createPost") or {}
+            pobj = cp.get("post") if isinstance(cp, dict) else None
+            if pobj and pobj.get("id"):
+                return {"ok": True, "status": "SENT", "external_id": f"buffer:facebook:{pobj['id']}"}
+
+        # Priority 2: Official Meta Graph API with automatic User->Page Access Token exchange + Video/Photo upload!
+        pid, tok = self._resolve_facebook_page_credentials()
+        if pid and tok:
+            # Prefer Motion Graphics MP4 Video Post directly to Facebook Page!
+            if video_path and os.path.exists(video_path):
+                try:
+                    with open(video_path, "rb") as vf:
+                        rv = requests.post(
+                            f"https://graph-video.facebook.com/v21.0/{pid}/videos",
+                            data={"title": clean_t[:120], "description": caption[:2200], "access_token": tok},
+                            files={"source": (os.path.basename(video_path), vf, "video/mp4")},
+                            timeout=90,
+                        ).json()
+                    if rv.get("id"):
+                        return {"ok": True, "status": "SENT", "external_id": f"fb_video:{rv['id']}"}
+                except Exception as exc:
+                    logger.warning("FB video upload fallback to photo: %s", exc)
+
+            # Fallback to verified local JPEG upload or public HTTPS JPEG URL
+            if image_path and os.path.exists(image_path):
+                try:
+                    with open(image_path, "rb") as fh:
+                        rp = requests.post(
+                            f"https://graph.facebook.com/v21.0/{pid}/photos",
+                            data={"caption": caption[:2200], "access_token": tok},
+                            files={"source": (os.path.basename(image_path), fh)},
+                            timeout=30,
+                        ).json()
+                    if rp.get("id"):
+                        return {"ok": True, "status": "SENT", "external_id": str(rp["id"])}
+                except Exception:
+                    pass
+            pub_jpg = self._resolve_public_jpeg_url(image_url, clean_t, clean_b)
             r = requests.post(
                 f"https://graph.facebook.com/v21.0/{pid}/photos",
-                data={"url": image_url, "caption": f"{clean_t}\n\n{clean_b}\n{target_url}", "access_token": tok},
+                data={"url": pub_jpg, "caption": caption[:2200], "access_token": tok},
                 timeout=20,
             ).json()
-        else:
-            payload: Dict[str, Any] = {"message": f"{clean_t}\n\n{clean_b}", "access_token": tok}
-            if target_url:
-                payload["link"] = target_url
-            r = requests.post(f"https://graph.facebook.com/v21.0/{pid}/feed", data=payload, timeout=20).json()
-        return {"ok": True, "status": "SENT", "external_id": str(r["id"])} if r.get("id") else {"ok": False, "status": "FAILED", "error": str(r)}
+            if r.get("id"):
+                return {"ok": True, "status": "SENT", "external_id": str(r["id"])}
+            # Final fallback to Make.com webhook if Meta token expired/missing scope
+            if self.settings.make_social_webhook_url:
+                mk = self._post_via_make_webhook("facebook", title, text, target_url, pub_jpg)
+                if mk.get("ok"):
+                    return mk
+            return {"ok": False, "status": "FAILED", "error": str(r)[:220]}
+
+        # Priority 3: Make.com Webhook
+        if self.settings.make_social_webhook_url:
+            return self._post_via_make_webhook("facebook", title, text, target_url, image_url)
+        return {"ok": False, "status": "NOT_CONFIGURED", "error": "Isi FB_ACCESS_TOKEN (otomatis deteksi Page) atau BUFFER_FACEBOOK_CHANNEL_ID atau MAKE_SOCIAL_WEBHOOK_URL"}
 
     def _post_pinterest(self, title: str, text: str, target_url: str, image_url: str) -> Dict[str, Any]:
         tok, bid = self.settings.pinterest_access_token, self.settings.pinterest_board_id

@@ -1,0 +1,170 @@
+// KazePlay Checkout v2 — E-Wallet 081366948415 + Binance Pay QR + Proof Upload -> Telegram ACC,
+// 3D Printed Receipt, Admin QA Mode, Sold-Out Vault & 5-Year Roadmap UI.
+// Loaded AFTER app.js: these declarations intentionally override the legacy QiosPay UI.
+(function () {
+  const CONTACT = 'kazeplayid@gmail.com';
+  const EW_NUMBER = '081366948415';
+  const EW_HOLDER = 'Fadly Lubis';
+  const PM_GROUPS_V2 = [
+    { title: 'E-Wallet · transfer ke 081366948415 a.n. Fadly Lubis', items: [
+      { code: 'GOPAY', name: 'GoPay', sub: 'Kode unik 3 digit' },
+      { code: 'DANA', name: 'DANA', sub: 'Kode unik 3 digit' },
+      { code: 'SHOPEEPAY', name: 'ShopeePay', sub: 'Kode unik 3 digit' },
+      { code: 'OVO', name: 'OVO', sub: 'Kode unik 3 digit' },
+    ] },
+    { title: 'Crypto · Binance Pay (USDT)', items: [{ code: 'BINANCE_PAY', name: 'Binance Pay QR', sub: 'Scan & bayar USDT' }] },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const money = (v) => 'Rp ' + Number(v || 0).toLocaleString('id-ID');
+  const h = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let PROOF_DATAURL = '';
+  let LAST_INV = null;
+
+  window.renderPaymentMethods = function () {
+    if (!['GOPAY', 'DANA', 'SHOPEEPAY', 'OVO', 'BINANCE_PAY'].includes(SELECTED_PM)) SELECTED_PM = 'GOPAY';
+    const mount = $('paymentMethodsMount');
+    if (!mount) return;
+    mount.innerHTML = PM_GROUPS_V2.map((g) => `
+      <div class="pm-group-title">${h(g.title)}</div>
+      <div class="pm-grid">${g.items.map((m) => `<button type="button" class="pm-opt ${SELECTED_PM === m.code ? 'active' : ''}" onclick="SELECTED_PM='${m.code}'; renderPaymentMethods();"><div class="pm-name">${h(m.name)}</div><div class="pm-sub">${h(m.sub)}</div></button>`).join('')}</div>`).join('');
+  };
+
+  window.renderBrokerInvoice = function (inv) {
+    LAST_INV = inv; PROOF_DATAURL = '';
+    window.setBrokerStep(2);
+    $('ckStep1').style.display = 'none';
+    const step2 = $('ckStep2'); step2.style.display = 'block';
+    const crypto = inv.provider === 'BINANCE_PAY';
+    step2.innerHTML = `
+      <div class="invoice-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+          <span class="mono" style="font-size:12px;color:#d4b886;font-weight:800;">#${h(inv.order_id)}</span>
+          <span id="ckTimer" class="mono" style="font-size:12px;color:#fbbf24;font-weight:800;">15:00</span>
+        </div>
+        <div style="font-size:12px;color:#9c9992;margin-bottom:6px;">Metode: <strong style="color:#fff;">${h(inv.payment_method_label || inv.payment_method)}</strong></div>
+        ${crypto ? `
+          <div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">Total bayar (USDT)</div><div class="mono" style="font-size:24px;font-weight:800;color:#d4b886;">${h(inv.amount_usdt)} USDT</div></div><button type="button" class="copy-btn" onclick="copyText('${h(inv.amount_usdt)}', this)">Salin</button></div>
+          <div style="background:#fff;padding:12px;margin:12px 0;text-align:center;"><img src="${h(inv.binance_qr_url)}" alt="Binance Pay QR" style="width:min(260px,100%);height:auto;pointer-events:auto;" /><div class="mono" style="font-size:11px;color:#0e0e10;margin-top:6px;">Binance Pay ID: ${h(inv.binance_pay_id)}</div></div>`
+        : `
+          <div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">1 · Transfer NOMINAL TEPAT (kode unik +${h(inv.unique_code)})</div><div class="mono" style="font-size:24px;font-weight:800;color:#d4b886;">${money(inv.amount_idr)}</div></div><button type="button" class="copy-btn" onclick="copyText('${h(inv.amount_idr)}', this)">Salin</button></div>
+          <div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">2 · ke ${h(inv.payment_method)} · a.n. ${EW_HOLDER}</div><div class="mono" style="font-size:22px;font-weight:800;letter-spacing:.04em;">${EW_NUMBER}</div></div><button type="button" class="copy-btn" onclick="copyText('${EW_NUMBER}', this)">Salin</button></div>`}
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #2a2a30;">
+          <div class="mono" style="font-size:10.5px;color:#d4b886;letter-spacing:.12em;margin-bottom:8px;">3 · UNGGAH BUKTI TRANSFER</div>
+          <input id="ckProofFile" type="file" accept="image/png,image/jpeg,image/webp" class="input" style="background:#18181c;color:#f7f5f0;border-color:#2d2d34;" onchange="ckProofPicked(this)" />
+          <img id="ckProofThumb" alt="" style="display:none;max-height:120px;margin-top:8px;border:1px solid #2d2d34;" />
+          <button id="ckProofBtn" type="button" class="btn tier-btn-inv btn-block" style="margin-top:10px;" onclick="ckSubmitProof()">Kirim Bukti & Minta Verifikasi</button>
+          <div id="ckProofMsg" style="font-size:12px;margin-top:8px;font-weight:700;color:#d4b886;"></div>
+        </div>
+        <div style="margin-top:10px;font-size:11.5px;color:#a7f3d0;">Setelah admin menekan ACC di Telegram, halaman ini otomatis berubah LUNAS & struk 3D tercetak. Kendala: ${CONTACT}</div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="checkOrderStatus('${h(inv.order_id)}', true)">Cek Status Sekarang</button>`;
+    let sec = 900;
+    COUNTDOWN_TIMER = setInterval(() => {
+      sec = Math.max(0, sec - 1);
+      const el = $('ckTimer'); if (el) el.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    }, 1000);
+    ACTIVE_POLL_TIMER = setInterval(() => window.checkOrderStatus(inv.order_id, false), 3000);
+  };
+
+  window.ckProofPicked = function (input) {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { $('ckProofMsg').textContent = 'Maksimal 2 MB.'; input.value = ''; return; }
+    const r = new FileReader();
+    r.onload = (e) => { PROOF_DATAURL = e.target.result; const t = $('ckProofThumb'); t.src = PROOF_DATAURL; t.style.display = 'block'; };
+    r.readAsDataURL(f);
+  };
+
+  window.ckSubmitProof = async function () {
+    const msg = $('ckProofMsg'), btn = $('ckProofBtn');
+    if (!PROOF_DATAURL) { msg.style.color = '#fca5a5'; msg.textContent = 'Pilih foto bukti transfer dulu.'; return; }
+    btn.disabled = true; btn.textContent = 'Mengirim...';
+    try {
+      const ctx = CHECKOUT_CTX || {};
+      const r = await fetch('/api/checkout?action=submit-proof', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          order_id: LAST_INV.order_id, sku: LAST_INV.sku, item_name: LAST_INV.item_name,
+          amount_idr: LAST_INV.amount_idr, amount_usdt: LAST_INV.amount_usdt,
+          payment_method: LAST_INV.payment_method, payment_method_label: LAST_INV.payment_method_label,
+          buyer_name: ($('ckBuyerName') || {}).value || '', buyer_email: ($('ckBuyerEmail') || {}).value || '',
+          proof_image: PROOF_DATAURL, note: ctx.itemName || '',
+        }),
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) { window.setBrokerStep(3); msg.style.color = '#86efac'; msg.textContent = 'Bukti terkirim ke admin. Menunggu ACC...'; btn.textContent = 'Menunggu ACC Admin'; return; }
+      msg.style.color = '#fca5a5'; msg.textContent = d.error || 'Gagal mengirim bukti.';
+    } catch (_) { msg.style.color = '#fca5a5'; msg.textContent = 'Koneksi terganggu.'; }
+    btn.disabled = false; btn.textContent = 'Kirim Bukti & Minta Verifikasi';
+  };
+
+  // ---------- 3D printed receipt ----------
+  window.showReceipt3D = function (d, simulated) {
+    const old = $('receiptOverlay'); if (old) old.remove();
+    const seal = d.export_seal || ('KP-' + Math.random().toString(16).slice(2, 10).toUpperCase());
+    const el = document.createElement('div');
+    el.id = 'receiptOverlay'; el.className = 'receipt-overlay';
+    el.innerHTML = `
+      <div class="receipt-printer-stage">
+        <div class="receipt-printer-body"><span class="mono">KAZEPLAY · PRINTER</span><i class="rp-led"></i></div>
+        <div class="receipt-slot"></div>
+        <div class="receipt-paper-3d">
+          <div class="rc-head"><b class="serif">KazePlay</b><span class="mono">${simulated ? 'SIMULASI · QA' : 'STRUK LUNAS'}</span></div>
+          <div class="rc-row"><span>Order</span><b class="mono">${h(d.order_id || '-')}</b></div>
+          <div class="rc-row"><span>Item</span><b>${h(d.item_name || d.sku_or_pkg || (CHECKOUT_CTX && CHECKOUT_CTX.itemName) || '-')}</b></div>
+          <div class="rc-row"><span>Nominal</span><b class="mono">${d.amount_idr ? money(d.amount_idr) : '-'}</b></div>
+          <div class="rc-row"><span>Waktu</span><b class="mono">${new Date().toLocaleString('id-ID')}</b></div>
+          <div class="rc-stamp mono">LUNAS<br>${h(seal)}</div>
+          <div class="rc-foot mono">${CONTACT}</div>
+          <div class="rc-tear"></div>
+        </div>
+        <div class="rc-actions"><button class="btn tier-btn-inv" onclick="window.print()">Cetak / Simpan</button><button class="btn btn-ghost" style="color:#fff;border-color:#555;" onclick="document.getElementById('receiptOverlay').remove()">Tutup</button></div>
+      </div>`;
+    document.body.appendChild(el);
+  };
+
+  const prevDelivered = window.markCheckoutDeliveredUI;
+  window.markCheckoutDeliveredUI = function (d) {
+    prevDelivered(d);
+    window.showReceipt3D({ ...d, amount_idr: LAST_INV && LAST_INV.amount_idr, item_name: LAST_INV && LAST_INV.item_name }, false);
+  };
+
+  // ---------- Admin QA ----------
+  window.submitAdminQa = async function () {
+    const inp = $('qaCodeInput'), msg = $('qaMsg');
+    if (!inp) return;
+    msg.style.color = 'var(--muted)'; msg.textContent = 'Memverifikasi...';
+    try {
+      const r = await fetch('/api/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'admin-qa', code: inp.value.trim() }) });
+      const d = await r.json();
+      if (!r.ok || !d.ok) { msg.style.color = 'var(--rose)'; msg.textContent = d.error || 'Kode salah.'; return; }
+      window.addVerifiedToken(d.license_token, 'PACK_SULTAN_ALL_ACCESS', true, d.order_id, Date.now() + 6 * 3600 * 1000);
+      msg.style.color = 'var(--emerald)'; msg.textContent = d.message;
+      window.renderProducts();
+      $('qaTools').style.display = 'flex';
+    } catch (_) { msg.style.color = 'var(--rose)'; msg.textContent = 'Koneksi gagal.'; }
+  };
+  window.qaSimulateReceipt = function () { window.showReceipt3D({ order_id: 'QA-DEMO-0001', item_name: 'Simulasi Pro Pass', amount_idr: 49123, export_seal: 'KP-QA-DEMO' }, true); };
+  window.qaSimulateVault = async function () {
+    const r = await fetch('/api/vault'); const d = await r.json().catch(() => ({}));
+    alert('Vault OK. Edisi tersedia: ' + (d.vault_editions || []).map((e) => e.edition_code).join(', '));
+  };
+
+  // ---------- Vault + 5-year roadmap ----------
+  async function loadVault() {
+    try {
+      const r = await fetch('/api/vault'); if (!r.ok) return;
+      const d = await r.json();
+      const rm = $('roadmapStrip');
+      if (rm) rm.innerHTML = (d.five_year_roadmap || []).map((y) => `<div class="rm-cell"><div class="mono rm-y">${y.year}</div><div class="rm-d serif">${h(y.art_direction)}</div><div class="mono rm-p">${h(y.palette)}</div></div>`).join('');
+      const sold = $('soldArchive');
+      if (sold) sold.innerHTML = (d.sold_archive || []).length
+        ? d.sold_archive.map((s) => `<span class="m-pill">SOLD OUT · ${h(s.sku || s.edition_code)}</span>`).join('')
+        : '<span class="mono" style="font-size:11px;color:var(--muted);">Belum ada desain 1-of-1 yang terjual. Beli satu, dan ia masuk arsip ini selamanya.</span>';
+    } catch (_) {}
+  }
+
+  window.addEventListener('DOMContentLoaded', () => { loadVault(); });
+  if (document.readyState !== 'loading') loadVault();
+})();
+

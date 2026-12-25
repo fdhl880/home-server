@@ -221,13 +221,50 @@
         <div class="step-cell">
           <div class="step-num">03</div>
           <div class="step-h">Scan QRIS Dinamis</div>
-          <div class="step-p">Nominal otomatis terisi di semua m-Banking &amp; E-Wallet Indonesia. Begitu dana masuk, kriptografi server QiosPay langsung melunasi pesanan dalam 3 detik.</div>
+          <div class="step-p">Transfer E-Wallet atau Binance Pay, unggah bukti, lalu admin ACC. Kampanye diproses setelah terverifikasi.</div>
         </div>
         <div class="step-cell">
           <div class="step-num">04</div>
           <div class="step-h">Broadcast &amp; Pantau Klik</div>
           <div class="step-p">Bot KAZEPLAY langsung menyiarkan kampanye ke seluruh kanal paket terpilih dan menerbitkan link pelacak klik <code>/r/[ID]</code> yang transparan.</div>
         </div>
+      </div>
+    </section>
+
+    <!-- Live Motion Graphics Ad Player -->
+    <section class="sec-block" id="motion-player">
+      <span class="sec-kicker">MOTION GRAPHICS · BUKAN FOTO DIAM</span>
+      <h2 class="sec-title">Iklan bergerak dengan 4 gaya referensi korporat.</h2>
+      <p class="sec-lead">Ketik nama brand dan judul di studio kampanye, lalu lihat langsung teksnya bergerak. Pilih gaya favorit; video MP4 vertikal 9:16 dirender server saat kampanye tayang.</p>
+      <div class="campaign-grid" style="align-items:center;">
+        <div class="card-box">
+          <div id="motionPresets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="r-pill active" onclick="setMotionPreset('apple_kinetic', this)">Apple Kinetic Type</button>
+            <button type="button" class="r-pill" onclick="setMotionPreset('dumbar_grid', this)">Studio Dumbar Swiss Grid</button>
+            <button type="button" class="r-pill" onclick="setMotionPreset('linear_3d', this)">Linear Obsidian 3D</button>
+            <button type="button" class="r-pill" onclick="setMotionPreset('editorial_film', this)">A24 Editorial Motion</button>
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">Preset aktif: <b id="motionSel">Apple Kinetic Type</b></div>
+          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost" onclick="toggleMotion()">Play / Pause</button>
+            <button type="button" class="btn btn-ghost" onclick="recordMotion()">Rekam Preview .webm</button>
+            <button type="button" class="btn btn-primary" onclick="accMotionPreset()">Tandai Favorit</button>
+          </div>
+          <div id="motionAccMsg" class="mono" style="font-size:11px;color:var(--emerald);margin-top:10px;"></div>
+        </div>
+        <div class="preview-dock" style="position:static;text-align:center;"><canvas id="motionCanvas" width="360" height="640" style="width:100%;max-width:300px;height:auto;pointer-events:auto;border:1px solid #32323a;"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Ad Strategy -->
+    <section class="sec-block" id="strategi">
+      <span class="sec-kicker">STRATEGI PEMASARAN & KONVERSI</span>
+      <h2 class="sec-title">Cara membuat iklan yang benar-benar menghasilkan klik.</h2>
+      <div class="steps-ledger">
+        <div class="step-cell"><div class="step-num">01</div><div class="step-h">Hook 3 detik</div><div class="step-p">Kalimat pertama harus menyebut manfaat atau angka, bukan nama brand. Contoh: "Beli 1 gratis 1 sampai Minggu".</div></div>
+        <div class="step-cell"><div class="step-num">02</div><div class="step-h">Satu penawaran, satu tujuan</div><div class="step-p">Satu CTA, satu link (WA atau toko). Banyak pilihan menurunkan klik.</div></div>
+        <div class="step-cell"><div class="step-num">03</div><div class="step-h">Tayang saat momen</div><div class="step-p">Naikkan kampanye 7–14 hari sebelum Ramadhan, Lebaran, 17 Agustus, Harbolnas, dan Natal.</div></div>
+        <div class="step-cell"><div class="step-num">04</div><div class="step-h">Ukur dan ulangi</div><div class="step-p">Pakai link /r/ID untuk melihat klik nyata, lalu ganti judul jika klik rendah.</div></div>
       </div>
     </section>
 
@@ -268,7 +305,7 @@
             </div>
           </div>
 
-          <button type="button" class="btn btn-primary btn-block" onclick="openAdCheckoutModal()">Bayar QRIS &amp; Tayangkan Kampanye Sekarang →</button>
+          <button type="button" class="btn btn-primary btn-block" onclick="openAdCheckoutModal()">Bayar &amp; Tayangkan Kampanye Sekarang →</button>
           <div id="adError" style="color:var(--rose);font-size:12.5px;font-weight:700;margin-top:9px;"></div>
         </div>
 
@@ -334,7 +371,7 @@
       <div class="faq-col">
         <div class="mono faq-k">03 / KAMPANYE KUSTOM / AGENSI</div>
         <h3 class="serif faq-t">Butuh paket mingguan atau kerja sama?</h3>
-        <p class="faq-p">Untuk kebutuhan media partner kampus, peluncuran produk skala besar, atau paket tayang bulanan dengan desain kustom khusus, hubungi tim kami langsung di <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700;text-decoration:underline;">Telegram @Kazeplayid ↗</a>.</p>
+        <p class="faq-p">Untuk kebutuhan media partner kampus, peluncuran produk skala besar, atau paket tayang bulanan dengan desain kustom khusus, hubungi tim kami langsung di <a href="mailto:kazeplayid@gmail.com" style="color:var(--ink);font-weight:700;text-decoration:underline;">kazeplayid@gmail.com</a>.</p>
       </div>
     </section>
   </main>
@@ -349,12 +386,12 @@
     </div>
   </footer>
 
-  <!-- On-Site QiosPay Dynamic QRIS Checkout Modal -->
+  <!-- On-Site Direct E-Wallet & Binance Pay Checkout Modal -->
   <div id="checkoutModal" class="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-head">
         <div>
-          <div class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.14em;">KAZEPLAY MEDIA CASHIER · QRIS AUTO-LUNAS</div>
+          <div class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.14em;">KAZEPLAY MEDIA CASHIER · E-WALLET & BINANCE PAY</div>
           <h3 style="font-size:17px;">Selesaikan Pembayaran Kampanye</h3>
         </div>
         <button type="button" class="modal-close" onclick="closeCheckoutModal()">×</button>
@@ -362,8 +399,8 @@
       <div class="modal-body">
         <div class="broker-steps">
           <div class="b-step active" id="st1">01 Metode</div>
-          <div class="b-step" id="st2">02 Scan QRIS</div>
-          <div class="b-step" id="st3">03 Auto-Cek</div>
+          <div class="b-step" id="st2">02 Transfer</div>
+          <div class="b-step" id="st3">03 Verifikasi</div>
           <div class="b-step" id="st4">04 Tayang</div>
         </div>
         <div id="ckStep1">
@@ -382,7 +419,7 @@
             <label style="display:block;font-size:12px;font-weight:700;">Pilih Metode Pembayaran</label>
             <div id="paymentMethodsMount"></div>
           </div>
-          <button id="ckSubmitBtn" type="button" class="btn btn-primary btn-block" onclick="submitAdCheckout()">Buat Invoice QRIS Otomatis →</button>
+          <button id="ckSubmitBtn" type="button" class="btn btn-primary btn-block" onclick="submitAdCheckout()">Buat Invoice →</button>
           <div id="ckError" style="color:var(--rose);font-size:12.5px;font-weight:700;margin-top:9px;"></div>
         </div>
         <div id="ckStep2" style="display:none;"></div>

@@ -167,11 +167,28 @@ class KazePlayTelegramBot:
                 if pack_path and os.path.exists(pack_path):
                     self.send_document(buyer_cid, pack_path, caption=f"🎁 Paket {safe_item} — KazePlay")
             self.db.mark_order_delivered(oid)
+            # Trigger 1-of-1 Sold-Out & Auto-Restock Vault Engine!
+            vault_note = ""
+            try:
+                from core.vault_engine import mark_edition_sold_and_restock
+                vres = mark_edition_sold_and_restock(
+                    self.db,
+                    sku=order["sku_or_pkg"],
+                    order_id=oid,
+                    buyer_name=str(order.get("buyer_name") or "Kolektor"),
+                    item_name=str(order["item_name"]),
+                )
+                if vres.get("restocked"):
+                    se = vres["sold_edition"]
+                    pe = vres["promoted_edition"]
+                    vault_note = f"\n🏛️ Vault: <code>{se['edition_code']}</code> → <b>SOLD OUT</b> | Auto-Restock: <code>{pe['edition_code']}</code> ({pe['style_label']})"
+            except Exception:
+                pass
             self.notify_admin(
                 f"💰 <b>[ORDER DIGITAL LUNAS]</b>\n"
                 f"🆔 <code>{oid}</code> | {_rp(order['amount_idr'])}\n"
                 f"📦 {safe_item}\n"
-                f"👤 {safe_buyer} | Auto-delivered ✅"
+                f"👤 {safe_buyer} | Auto-delivered ✅{vault_note}"
             )
             return {"ok": True, "type": "DIGITAL_PRODUCT", "download_url": dl_url}
 
@@ -213,6 +230,23 @@ class KazePlayTelegramBot:
                 f"\n\nIklan mitra resmi {self.settings.brand_name}. "
                 f"Mau usahamu atau eventmu tampil di seluruh jaringan media kami mulai Rp 20rb? Cek {self.settings.public_base_url}"
             )
+            # Auto-generate Kinetic Motion Graphics 9:16 MP4 Ad Video (instead of boring static photo!)
+            motion_mp4 = None
+            try:
+                from core.video_factory import generate_motion_graphic_ad_video
+                mres = generate_motion_graphic_ad_video(
+                    title=camp["title"],
+                    subtitle=camp["body"][:130],
+                    brand=camp.get("advertiser_name") or "KAZEPLAY MITRA",
+                    cta=tracked_url.replace("https://", "")[:30] or "KAZEPLAY.VERCEL.APP",
+                    style_preset="apple_kinetic",
+                    out_path=os.path.join(MEDIA_DIR, f"{camp['campaign_id']}_motion.mp4"),
+                )
+                if mres.get("ok") and mres.get("video_path"):
+                    motion_mp4 = mres["video_path"]
+            except Exception:
+                pass
+
             disp = self.social.broadcast(
                 post_type="PAID_PROMOTE_AD",
                 title=f"[SPONSORED] {camp['title']}",
@@ -220,6 +254,7 @@ class KazePlayTelegramBot:
                 target_url=tracked_url,
                 image_path=promo_png,
                 image_url=public_img_url,
+                video_path=motion_mp4,
                 platforms=channels,
                 pin_telegram=bool(camp.get("pin_post")),
                 cta_label="Kunjungi Mitra",
@@ -302,7 +337,10 @@ class KazePlayTelegramBot:
         )
         markup = {
             "inline_keyboard": [
-                [{"text": f"✅ ACC & Kirim Otomatis ({order['order_id']})", "callback_data": f"ADMINACC:{order['order_id']}"}]
+                [
+                    {"text": f"✅ ACC & Terbitkan ({order['order_id']})", "callback_data": f"ADMINACC:{order['order_id']}"},
+                    {"text": "❌ Tolak Bukti", "callback_data": f"ADMINREJ:{order['order_id']}"},
+                ]
             ]
         }
         if proof_path and os.path.exists(proof_path):
@@ -571,9 +609,14 @@ class KazePlayTelegramBot:
             paid = self.db.mark_order_paid(oid)
             if paid:
                 self.deliver_paid_order(paid)
-                self.send_message(chat_id, f"✅ Transfer BNI order <code>{oid}</code> ACC → otomatis terkirim!")
+                self.send_message(chat_id, f"✅ Pembayaran order <code>{oid}</code> ACC → lisensi & struk 3D otomatis aktif!")
             else:
                 self.send_message(chat_id, f"ℹ️ Order <code>{oid}</code> sudah diproses sebelumnya.")
+        elif data.startswith("ADMINREJ:") and self._is_admin(chat_id):
+            oid = data.split(":", 1)[1]
+            with self.db._conn() as conn:
+                conn.execute("UPDATE orders SET status='REJECTED' WHERE order_id=? AND status='PENDING'", (oid,))
+            self.send_message(chat_id, f"❌ Bukti transfer order <code>{oid}</code> ditolak (status: REJECTED).")
 
     def _send_catalog(self, chat_id: str) -> None:
         ev = get_active_event()

@@ -30,7 +30,8 @@
         </a>
         <div class="nav-links">
           <button type="button" class="nav-tab active" data-tab="katalog">Koleksi (37)</button>
-          <button type="button" class="nav-tab" data-tab="layanan">Otomatisasi Pro (4)</button>
+          <button type="button" class="nav-tab" data-tab="layanan">Otomatisasi Pro (8)</button>
+          <a href="/tools" class="nav-tab" style="text-decoration:none;">Tools Gratis</a>
           <a href="/iklan" class="nav-tab" style="text-decoration:none;">Pasang Iklan ↗</a>
         </div>
         <div class="nav-right">
@@ -66,8 +67,8 @@
             <div class="trust-stat-lbl">Web Live &amp; Pro Tools</div>
           </div>
           <div>
-            <div class="trust-stat-num">3 dtk</div>
-            <div class="trust-stat-lbl">QRIS Auto-Lunas</div>
+            <div class="trust-stat-num">1-of-1</div>
+            <div class="trust-stat-lbl">Vault Eksklusif</div>
           </div>
         </div>
       </div>
@@ -101,7 +102,7 @@
           <ul class="tier-list">
             <li>— Editor browser HP &amp; Laptop tanpa Canva Pro</li>
             <li>— Export Canva Editable (.PPTX), Vector (.SVG), PNG HD &amp; PDF A4</li>
-            <li>— Bayar QRIS Dinamis auto-lunas 3 detik</li>
+            <li>— Bayar via E-Wallet atau Binance Pay, struk 3D otomatis</li>
           </ul>
         </div>
         <button type="button" class="btn btn-ghost btn-block" onclick="openStudioEditor('PACK_FREE_STARTER')">Coba Starter Gratis</button>
@@ -115,7 +116,7 @@
           <p class="tier-desc">Lebih hemat dari beli 2 kit satuan dan separuh harga Canva Pro. Tanpa perpanjangan otomatis — perpanjang hanya saat butuh.</p>
           <ul class="tier-list">
             <li>— Semua 37+ Koleksi Editorial 35mm bebas watermark</li>
-            <li>— Semua 4 Website Live + 4 Otomatisasi Pro</li>
+            <li>— Semua 4 Website Live + 9 Otomatisasi Pro</li>
             <li>— Akses seluruh Drop Tren Film &amp; Viral Harian</li>
             <li>— Sinkron lintas HP &amp; Laptop via Kode Order</li>
           </ul>
@@ -195,12 +196,17 @@
     <section id="tab-layanan" class="section">
       <div class="card-box" style="margin-bottom:20px;">
         <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--bronze);letter-spacing:.14em;text-transform:uppercase;">KAZEPLAY Pro Automation Suite</div>
-        <h2 class="serif" style="font-size:34px;font-weight:400;margin:4px 0 8px;">4 Alat Otomatisasi — Coba Preview Gratis atau Buka Semua via Pro Pass 30 Hari</h2>
+        <h2 class="serif" style="font-size:34px;font-weight:400;margin:4px 0 8px;">9 Alat Otomatisasi — Coba Preview Gratis atau Buka Semua via Pro Pass 30 Hari</h2>
         <div class="filter-pills" id="proSvcTabs" style="margin-top:12px;">
           <button type="button" class="f-pill active" onclick="switchProSub('cert', this)">01 · E-Sertifikat Massal PDF (Rp 25rb)</button>
           <button type="button" class="f-pill" onclick="switchProSub('invite', this)">02 · Undangan Web /u (Rp 59rb)</button>
           <button type="button" class="f-pill" onclick="switchProSub('aical', this)">03 · Kalender Konten 30 Hari (Rp 39rb)</button>
           <button type="button" class="f-pill" onclick="switchProSub('bulkframe', this)">04 · Bingkai Produk Massal (Rp 19rb)</button>
+          <button type="button" class="f-pill" onclick="switchProSub('umkmkit', this)">05 · Kit Cetak Kasir UMKM (Rp 29rb)</button>
+          <button type="button" class="f-pill" onclick="switchProSub('qrmenu', this)">06 · QR Menu /m (Rp 49rb)</button>
+          <button type="button" class="f-pill" onclick="switchProSub('eventpass', this)">07 · ID Card & Tiket QR (Rp 39rb)</button>
+          <button type="button" class="f-pill" onclick="switchProSub('cvats', this)">08 · CV ATS True-Text (Rp 25rb)</button>
+          <button type="button" class="f-pill" onclick="switchProSub('carousel', this)">09 · Carousel 7 Slide (Rp 29rb)</button>
         </div>
       </div>
 
@@ -321,6 +327,80 @@ Fajar Ramadhan</textarea></div>
           </div>
         </div>
       </div>
+    <!-- PRO #5-#9 -->
+      <div id="pro-umkmkit" class="pro-pane" style="display:none;"><div class="ads-layout">
+        <div class="card-box">
+          <h3 style="font-size:16.5px;margin-bottom:4px;">Kit Cetak Kasir UMKM</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Standee QRIS A5 + Kartu Terima Kasih + Stiker Kemasan + Nota Lunas. Semua PDF + PNG dalam 1 ZIP.</p>
+          <div class="field"><label>Nama Toko</label><input id="umkmStore" class="input" value="Kedai Senja" oninput="KazePro2.umkmPreview()" /></div>
+          <div class="field"><label>Nomor WA</label><input id="umkmWa" class="input" value="0812-3456-7890" oninput="KazePro2.umkmPreview()" /></div>
+          <div class="field"><label>Gambar QRIS Toko</label><input type="file" accept="image/*" class="input" onchange="KazePro2.umkmQrisPicked(this)" /></div>
+          <div class="field"><label>Logo (opsional)</label><input type="file" accept="image/*" class="input" onchange="KazePro2.umkmLogoPicked(this)" /></div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.umkmGenerate()">Bayar Rp 29.000 & Unduh Kit (.ZIP)</button>
+        </div>
+        <div class="card-box" style="background:#0e0e10;text-align:center;"><canvas id="umkmPreview" style="width:100%;max-width:340px;height:auto;"></canvas></div>
+      </div></div>
+
+      <div id="pro-qrmenu" class="pro-pane" style="display:none;"><div class="ads-layout">
+        <div class="card-box">
+          <h3 style="font-size:16.5px;margin-bottom:4px;">QR Menu Interaktif + Pesan via WhatsApp</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Satu baris per item: <code>Nama | Harga</code> (maks 60 item). Link /m ditandatangani HMAC-SHA256 dan tidak bisa dipalsukan.</p>
+          <div class="field"><label>Nama Kedai</label><input id="qmStore" class="input" value="Kedai Senja" /></div>
+          <div class="field"><label>WA Kasir (628...)</label><input id="qmWa" class="input" value="6281234567890" /></div>
+          <div class="field"><label>Nomor Meja (opsional)</label><input id="qmTable" class="input" value="" /></div>
+          <div class="field"><label>Daftar Menu</label><textarea id="qmItems" rows="6">Es Kopi Susu | 18000
+Butter Croissant | 24000
+Matcha Latte | 26000</textarea></div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.qmGenerate()">Bayar Rp 49.000 & Terbitkan Menu + Poster QR</button>
+          <div id="qmOut" class="tool-out" style="word-break:break-all;">Link live akan muncul di sini.</div>
+        </div>
+        <div class="card-box"><p style="font-size:13px;color:var(--muted);">Pelanggan scan QR di meja, pilih item & jumlah, lalu pesanan masuk ke WhatsApp kasir dalam format rapi. Poster QR A5 siap cetak ikut terunduh.</p></div>
+      </div></div>
+
+      <div id="pro-eventpass" class="pro-pane" style="display:none;"><div class="ads-layout">
+        <div class="card-box">
+          <h3 style="font-size:16.5px;margin-bottom:4px;">ID Card Panitia & Tiket QR Unik</h3>
+          <div class="field"><label>Nama Acara</label><input id="epEvent" class="input" value="Pensi Akbar 2027" /></div>
+          <div class="field"><label>Nama | Divisi (satu per baris, maks 200)</label><textarea id="epNames" rows="7">Rizky Pratama | Ketua
+Siti Aisyah | Acara
+Budi Santoso | Humas</textarea></div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.epGenerate()">Bayar Rp 39.000 & Cetak PDF A4 (8 Kartu/Lembar)</button>
+        </div>
+        <div class="card-box"><p style="font-size:13px;color:var(--muted);">Setiap kartu punya kode QR unik <code>KPEVT-XXXXXXXX</code> + crop marks. Cocok untuk check-in panitia & tiket masuk.</p></div>
+      </div></div>
+
+      <div id="pro-cvats" class="pro-pane" style="display:none;"><div class="ads-layout">
+        <div class="card-box">
+          <h3 style="font-size:16.5px;margin-bottom:4px;">CV ATS True-Text PDF + Surat Lamaran</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">PDF berisi teks asli (bukan gambar) — bisa diseleksi & dibaca sistem ATS.</p>
+          <div class="field"><label>Nama Lengkap</label><input id="cvName" class="input" value="Rizky Pratama, S.Kom" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;"><div class="field"><label>Email</label><input id="cvEmail" class="input" value="rizky@email.com" /></div><div class="field"><label>WA</label><input id="cvPhone" class="input" value="0812-3456-7890" /></div><div class="field"><label>Kota</label><input id="cvCity" class="input" value="Medan" /></div></div>
+          <div class="field"><label>Ringkasan Profil</label><textarea id="cvSummary" rows="3">Profesional adaptif dengan pengalaman pemasaran digital dan operasional.</textarea></div>
+          <div class="field"><label>Pengalaman Kerja</label><textarea id="cvExp" rows="4">Digital Growth Lead - Studio Lokal (2025 - Sekarang)
+- Menaikkan konversi penjualan online 65%.</textarea></div>
+          <div class="field"><label>Pendidikan</label><textarea id="cvEdu" rows="2">S1 Sistem Informasi - Universitas Nusantara (IPK 3.82)</textarea></div>
+          <div class="field"><label>Keahlian</label><textarea id="cvSkills" rows="2">Digital Marketing, Excel, SQL, Desain Grafis</textarea></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="field"><label>Posisi Dilamar</label><input id="cvTarget" class="input" value="Marketing Executive" /></div><div class="field"><label>Perusahaan</label><input id="cvCompany" class="input" value="HRD PT Maju Jaya" /></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button type="button" class="btn btn-primary" onclick="KazePro2.cvGenerate('id')">PDF CV + Surat (ID)</button><button type="button" class="btn btn-ghost" onclick="KazePro2.cvGenerate('en')">PDF CV + Letter (EN)</button></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">Rp 25.000 · dapat dibuka dengan Pro Pass.</div>
+        </div>
+        <div class="card-box"><p style="font-size:13px;color:var(--muted);">Halaman 1: CV ATS. Halaman 2: surat lamaran Indonesia atau Inggris, otomatis dari data yang kamu isi.</p></div>
+      </div></div>
+
+      <div id="pro-carousel" class="pro-pane" style="display:none;"><div class="ads-layout">
+        <div class="card-box">
+          <h3 style="font-size:16.5px;margin-bottom:4px;">Carousel Editorial 7 Slide</h3>
+          <div class="field"><label>Topik</label><input id="crTopic" class="input" value="5 Strategi Konten UMKM 2027" oninput="KazePro2.crPreview()" /></div>
+          <div class="field"><label>5 Poin (format Judul: penjelasan)</label><textarea id="crPoints" rows="6" oninput="KazePro2.crPreview()">Riset audiens: kenali siapa pembelimu.
+Konsisten: jadwal tetap tiap hari.
+Hook 3 detik: tarik perhatian dulu.
+Ukur hasil: lihat data tiap minggu.
+Kolaborasi: gandeng komunitas lokal.</textarea></div>
+          <div class="field"><label>Handle</label><input id="crHandle" class="input" value="@brandkamu" oninput="KazePro2.crPreview()" /></div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.crGenerate()">Bayar Rp 29.000 & Unduh (Canva .PPTX + PNG)</button>
+        </div>
+        <div class="card-box" style="background:#0e0e10;text-align:center;"><canvas id="crPreview" style="width:100%;max-width:460px;height:auto;"></canvas></div>
+      </div></div>
     </section>
 
     <!-- TAB 3: DISTRIBUSI MEDIA OTOMATIS (7 KANAL AKTIF + CLICK TRACKER) -->
@@ -427,6 +507,16 @@ Fajar Ramadhan</textarea></div>
       </div>
     </section>
 
+    <!-- 5-Year Roadmap + Sold-Out Vault -->
+    <section class="vault-band" aria-label="Kalender 5 Tahun dan Arsip Kolektor">
+      <div class="mono faq-k">KALENDER OTOMATIS 2027–2031</div>
+      <h3 class="serif faq-t">Lima tahun, lima arah seni — tak ada yang berulang.</h3>
+      <div id="roadmapStrip" class="roadmap-strip"></div>
+      <div class="mono faq-k" style="margin-top:22px;">ARSIP KOLEKTOR · 1-OF-1</div>
+      <p class="faq-p">Setiap desain eksklusif hanya dijual sekali. Begitu terjual dan di-ACC, ia SOLD OUT selamanya dan edisi berikutnya otomatis naik ke etalase.</p>
+      <div id="soldArchive" class="media-pills"></div>
+    </section>
+
     <!-- Quiet Architectural FAQ, Commercial License & Security Trust Band -->
     <section class="faq-ledger" aria-label="Lisensi Komersial, Keamanan & Panduan">
       <div class="faq-col">
@@ -437,12 +527,12 @@ Fajar Ramadhan</textarea></div>
       <div class="faq-col">
         <div class="mono faq-k">02 / KEAMANAN KRIPTOGRAFI</div>
         <h3 class="serif faq-t">Verifikasi QRIS &amp; lisensi HMAC-SHA256.</h3>
-        <p class="faq-p">Setiap pembayaran diverifikasi langsung oleh webhook kriptografi server QiosPay (HMAC-SHA256 + anti-replay). Lisensi Pro Pass 30 hari diterbitkan sebagai token bertanda tangan digital yang sinkron di HP &amp; Laptop via Kode Order.</p>
+        <p class="faq-p">Setiap pembayaran diverifikasi lewat bukti transfer + ACC admin (Telegram) dan lisensi HMAC-SHA256 anti-replay. Lisensi Pro Pass 30 hari diterbitkan sebagai token bertanda tangan digital yang sinkron di HP &amp; Laptop via Kode Order.</p>
       </div>
       <div class="faq-col">
         <div class="mono faq-k">03 / BANTUAN &amp; KANAL RESMI</div>
         <h3 class="serif faq-t">Butuh bantuan order atau iklan?</h3>
-        <p class="faq-p">Akses terbuka otomatis dalam 3 detik setelah scan QRIS. Jika butuh pemulihan Kode Order, custom campaign, atau pertanyaan lisensi, hubungi kanal resmi kami langsung di <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700;text-decoration:underline;">Telegram @Kazeplayid ↗</a>.</p>
+        <p class="faq-p">Akses terbuka setelah transfer diverifikasi admin. Untuk pemulihan Kode Order, custom campaign, atau lisensi, hubungi <a href="mailto:kazeplayid@gmail.com" style="color:var(--ink);font-weight:700;text-decoration:underline;">kazeplayid@gmail.com</a>.</p>
       </div>
     </section>
   </main>
@@ -450,7 +540,7 @@ Fajar Ramadhan</textarea></div>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong style="color:var(--ink);letter-spacing:.1em;" class="mono">KAZEPLAY</strong> — Anti-Canva Editorial Design &amp; Campaign House Indonesia.</div>
-      <div class="mono" style="font-size:10.5px;letter-spacing:.06em;">HMAC-SHA256 LICENSE · ANTI-COPY PROTECTED · <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none;font-weight:700;">@KAZEPLAYID ↗</a></div>
+      <div class="mono" style="font-size:10.5px;letter-spacing:.06em;">HMAC-SHA256 LICENSE · ANTI-COPY PROTECTED · <a href="mailto:kazeplayid@gmail.com" style="color:var(--ink);text-decoration:none;font-weight:700;">KAZEPLAYID@GMAIL.COM ↗</a></div>
     </div>
   </footer>
 
@@ -563,7 +653,7 @@ Fajar Ramadhan</textarea></div>
     <div class="modal-sheet">
       <div class="modal-head">
         <div>
-          <div class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.12em;">KASIR QRIS OTOMATIS · VERIFIED GATEWAY</div>
+          <div class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.12em;">KASIR · E-WALLET & BINANCE PAY</div>
           <h3 id="ckTitle" style="font-size:17px;">Selesaikan Pembayaran</h3>
         </div>
         <button type="button" class="modal-close" onclick="closeCheckout()">×</button>
@@ -571,8 +661,8 @@ Fajar Ramadhan</textarea></div>
       <div class="modal-body">
         <div class="broker-steps" id="ckSteps">
           <div class="b-step active" id="st1">01 Metode</div>
-          <div class="b-step" id="st2">02 Scan QRIS</div>
-          <div class="b-step" id="st3">03 Auto-Cek</div>
+          <div class="b-step" id="st2">02 Transfer</div>
+          <div class="b-step" id="st3">03 Verifikasi</div>
           <div class="b-step" id="st4">04 Lunas</div>
         </div>
 
@@ -596,7 +686,7 @@ Fajar Ramadhan</textarea></div>
             <div id="paymentMethodsMount"></div>
           </div>
 
-          <button id="ckSubmitBtn" type="button" class="btn btn-primary btn-block" onclick="submitWebsiteCheckout()">Buat Invoice QRIS Otomatis →</button>
+          <button id="ckSubmitBtn" type="button" class="btn btn-primary btn-block" onclick="submitWebsiteCheckout()">Buat Invoice →</button>
           <div id="ckError" style="color:var(--rose);font-size:12.5px;font-weight:700;margin-top:9px;"></div>
         </div>
 
@@ -620,16 +710,35 @@ Fajar Ramadhan</textarea></div>
           <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#d4b886;margin-bottom:4px;">RP 49.000 / 30 HARI · TANPA AUTO-DEBIT</div>
           <strong style="display:block;font-size:15px;margin-bottom:8px;">Akses Penuh Seluruh KAZEPLAY Selama 30 Hari:</strong>
           — Buka <strong>SEMUA 37+ Sistem Visual 35mm</strong> &amp; <strong>4 Website Live</strong> tanpa watermark.<br>
-          — Buka <strong>SEMUA 4 Otomatisasi Pro</strong> (E-Sertifikat Massal, Undangan /u, AI Kalender, Bingkai Shopee).<br>
+          — Buka <strong>SEMUA 9 Otomatisasi Pro</strong> (E-Sertifikat Massal, Undangan /u, AI Kalender, Bingkai Shopee).<br>
           — Akses seluruh <strong>Drop Tren Film &amp; Viral Harian</strong> selama masa aktif.<br>
           — Berlaku di <strong>HP &amp; Laptop mana pun</strong> menggunakan Kode Order Lunas.
         </div>
         <div class="field">
-          <label for="sultanOrderInput">Sudah Aktifkan Pro Pass? Masukkan Kode Order Lunas (contoh: KP261221XXXXXX)</label>
-          <input id="sultanOrderInput" class="input mono" placeholder="KP26..." style="text-transform:uppercase;" />
+          <label for="sultanOrderInput">Sudah Aktifkan Pass? Masukkan Kode Order (KP...) atau Token Lisensi (KAZE1...)</label>
+          <input id="sultanOrderInput" class="input mono" placeholder="KP26... atau KAZE1...." />
         </div>
         <button type="button" id="sultanVerifyBtn" class="btn btn-primary btn-block" onclick="verifySultanPass()">Verifikasi &amp; Sinkronkan Akses 30 Hari</button>
         <div id="sultanVerifyMsg" style="font-size:12.5px;font-weight:700;margin-top:10px;"></div>
+        <div style="margin-top:14px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div class="mono" style="font-size:10px;color:var(--bronze);font-weight:700;letter-spacing:.1em;">B2B AGENCY WHITE-LABEL · 30 HARI</div>
+            <div style="font-size:12px;color:var(--muted);">Hapus branding KazePlay di /u, /m, CV &amp; PDF klien</div>
+          </div>
+          <button type="button" class="btn btn-ghost" style="padding:8px 12px;font-size:11.5px;" onclick="closeSultanPassModal(); openProductCheckout('PACK_AGENCY_WHITELABEL');">Rp 149.000 / 30 Hr →</button>
+        </div>
+        <details style="margin-top:14px;">
+          <summary class="mono" style="font-size:11px;cursor:pointer;color:var(--muted);letter-spacing:.1em;">MODE UJI ADMIN (QA)</summary>
+          <div style="margin-top:8px;">
+            <input id="qaCodeInput" class="input mono" placeholder="Kode admin QA" autocomplete="off" />
+            <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="submitAdminQa()">Aktifkan Mode Uji</button>
+            <div id="qaMsg" style="font-size:12px;font-weight:700;margin-top:8px;"></div>
+            <div id="qaTools" style="display:none;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="qaSimulateReceipt()">Simulasi Struk 3D</button>
+              <button type="button" class="btn btn-ghost" onclick="qaSimulateVault()">Uji Vault</button>
+            </div>
+          </div>
+        </details>
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <span style="font-size:12px;color:var(--muted);">Belum aktifkan Pro Pass?</span>
           <button type="button" class="btn btn-primary" style="padding:9px 14px;font-size:12px;" onclick="closeSultanPassModal(); openProductCheckout('PACK_SULTAN_ALL_ACCESS');">Aktifkan Rp 49.000 / 30 Hari ↗</button>
@@ -641,6 +750,8 @@ Fajar Ramadhan</textarea></div>
   <script src="/canva_exporter.js"></script>
   <script src="/studio_editor.js"></script>
   <script src="/pro_services.js"></script>
+  <script src="/pro_services_v2.js"></script>
   <script src="/app.js"></script>
+  <script src="/checkout_v2.js"></script>
 </body>
 </html>
