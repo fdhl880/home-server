@@ -240,18 +240,74 @@ SKU_RICH_SPECS: Dict[str, Dict[str, Any]] = {
         "checklist": ["Visual high-conversion ala banner official mall", "Cocok untuk tanggal kembar 1.1 s/d 12.12 & Payday", "Upload foto produk langsung masuk bingkai di browser", "Lengkap PPTX 8 slide rencana campaign & 3 SVG"],
     },
     "PACK_NATAL_YEAREND": {
-        "bg": "#0B2418", "surface": "#133524", "ink": "#FAF7F0", "muted": "#D1FAE5", "accent": "#D4AF37",
-        "tag": "MERRY CHRISTMAS & YEAR-END CLEARANCE",
-        "title": "SEASON OF JOY SALE 40%",
-        "sub": "Hampers Natal Eksklusif & Cuci Gudang Akhir Tahun Seluruh Koleksi • Gratis Kartu Ucapan & Bungkus Kado",
-        "meta": "EVERGREEN HOLIDAY LUXE • DESEMBER EDITION",
-        "cta": "KIRIM HAMPERS HARI INI • WA 0812",
-        "layout": "arch",
+        "bg": "#081913", "surface": "#0F2920", "ink": "#FAF4E4", "muted": "#C8BFA8", "accent": "#D4B886",
+        "tag": "MERRY CHRISTMAS · SELAMAT HARI NATAL",
+        "title": "Merry Christmas & Year-End",
+        "sub": "Bintang Polaris · Damai Natal, Hampers Eksklusif & Cuci Gudang Akhir Tahun",
+        "meta": "SWISS OP-ART POLARIS · IG FEED · STORY · POSTER A4 · PPTX",
+        "cta": "HAMPERS NATAL & YEAR-END SALE",
+        "layout": "editorial",
         "cards": [("Christmas Hampers", "Katalog kado Natal mewah dengan pita emas."), ("Year-End Clearance", "Banner cuci gudang akhir tahun diskon hingga 40%."), ("Kartu Ucapan Resmi", "Ucapan Merry Christmas & Happy New Year untuk klien.")],
         "steps": [("1–15 Desember", "Buka pre-order hampers Natal batch awal"), ("16–24 Desember", "Pengiriman serentak & promo last-minute gift"), ("25 Desember", "Ucapan resmi Merry Christmas ke seluruh pelanggan"), ("26–31 Desember", "Cuci gudang akhir tahun habiskan stok")],
         "tiers": [("Joy Box", "Rp 95.000", "Cookies artisan + ornament Natal + kartu"), ("Noel Deluxe ★", "Rp 185.000", "Premium gift box + lilin aromaterapi + pita"), ("Corporate Gift", "Rp 350.000", "Custom logo perusahaan + kirim instan")],
         "metrics": [("40%", "Clearance Akhir Tahun"), ("Free", "Bungkus Kado & Kartu"), ("Ready", "Kirim Cepat Desember")],
-        "checklist": ["Palet Evergreen & Champagne Gold yang hangat dan mewah", "2-in-1: ucapan Natal sekaligus promo cuci gudang", "Lengkap IG Feed, Story, Poster A4 & PPTX 8 slide", "Edit teks & harga cepat langsung dari HP"],
+        "checklist": ["Palet Evergreen & Champagne Gold dengan 72-Ray Swiss Op-Art Polaris", "2-in-1: ucapan Natal sekaligus promo cuci gudang", "Lengkap IG Feed, Story, Poster A4, Canva .PPTX & Studio Offline", "Edit logo, lokasi, WA & QR langsung di HP tanpa Canva Pro"],
+    },
+    "PACK_DEEPAVALI_DIWALI": {
+        "bg": "#1C0814", "surface": "#2E0F21", "ink": "#FAF4E4", "muted": "#E2C8A8", "accent": "#F2B738",
+        "tag": "FESTIVAL OF LIGHTS · SHUBH DEEPAVALI",
+        "title": "Happy Deepavali & Diwali",
+        "sub": "16-Petal Rangoli Mandala & Golden Diya — Hampers Mithai, Ucapan Korporat & Promo Festival Cahaya",
+        "meta": "DEEPAVALI HERITAGE EDITION · IG FEED · STORY · POSTER A4 · PPTX",
+        "cta": "HAMPERS MITHAI & CORPORATE GREETING",
+        "layout": "editorial",
+        "cards": [("Ucapan Deepavali", "Kartu resmi korporat & komunitas bernuansa Rangoli emas."), ("Katalog Hampers Mithai", "Display box kue, lilin diya & bingkisan keluarga."), ("Promo Festival Cahaya", "Banner diskon toko, restoran & butik spesial Deepavali.")],
+        "steps": [("H-14 Deepavali", "Buka pre-order hampers Mithai & corporate gift"), ("H-5 Deepavali", "Kirim katalog promo ke WhatsApp & Instagram"), ("Hari Deepavali", "Posting ucapan resmi Shubh Deepavali berkelas"), ("Pasca Festival", "Follow-up pelanggan dengan penawaran loyalitas")],
+        "tiers": [("Diya Mini Box", "Rp 85.000", "Mithai pilihan + lilin diya kuningan + kartu"), ("Royal Rangoli ★", "Rp 185.000", "Box beludru magenta-emas + isi lengkap"), ("Corporate Gift", "Rp 350.000", "Custom logo perusahaan + pengiriman kurir")],
+        "metrics": [("16-Petal", "Mandala Vector Murni"), ("100%", "Canva & Offline Studio"), ("4 Format", "Feed, Story, A4 & PPTX")],
+        "checklist": ["16-Petal Rangoli Mandala & Golden Diya standar museum", "Cocok untuk ucapan resmi perusahaan, hotel, restoran & hampers", "Lengkap Studio Offline, Canva .PPTX, 3 SVG & PNG HD", "Bebas ganti logo, alamat lokasi & QR WhatsApp"],
+    },
+    "PACK_NYEPI_GALUNGAN": {
+        "bg": "#F4EFE4", "surface": "#FAF8F3", "ink": "#111214", "muted": "#4F4B43", "accent": "#C9A45C",
+        "tag": "HARI SUCI NYEPI · GALUNGAN & KUNINGAN",
+        "title": "Rahajeng Nyepi & Galungan",
+        "sub": "Geometri Poleng Rwa Bhineda & Cakra Surya Majapahit — Ucapan Resmi Instansi, Hotel Bali & Info Operasional",
+        "meta": "NUSANTARA BALI HERITAGE · IG FEED · STORY · POSTER A4 · PPTX",
+        "cta": "UCAPAN RESMI & INFO OPERASIONAL",
+        "layout": "editorial",
+        "cards": [("Ucapan Nyepi & Caka", "Desain hening & sakral standar museum Bali."), ("Galungan & Kuningan", "Kartu ucapan Dharma & katalog hampers Bali."), ("Pengumuman Operasional", "Info tutup/buka hotel, bank, kantor & kedai saat Nyepi.")],
+        "steps": [("H-7 Nyepi", "Sebarkan info jadwal operasional & paket Nyepi staycation"), ("H-1 Pengerupukan", "Posting pengumuman layanan tutup sementara"), ("Hari Suci Nyepi", "Terbitkan ucapan Rahajeng Nyanggra Rahina Nyepi"), ("Ngembak Geni", "Info operasional kembali normal & ucapan Galungan")],
+        "tiers": [("Ucapan Digital", "IG & WA", "Feed 1:1 & Story 9:16 siap ganti logo instansi"), ("Paket Hotel ★", "A4 & Slide", "Poster lobi + slide layar + paket Silent Day"), ("Corporate Pack", "Canva PPTX", "Seluruh layer bebas edit untuk cabang Bali & nasional")],
+        "metrics": [("Cakra 8", "Surya Majapahit Vector"), ("Poleng", "Harmoni Rwa Bhineda"), ("4 Format", "Feed, Story, A4 & PPTX")],
+        "checklist": ["Motif sakral Poleng & 8-Ray Cakra Surya berkelas museum", "Cocok untuk instansi, perbankan, hotel, resort & UMKM Bali", "Lengkap Studio Offline, Canva .PPTX, 3 SVG & PNG HD", "Edit nama instansi, alamat & QR dalam hitungan detik"],
+    },
+    "PACK_WAISAK_VESAK": {
+        "bg": "#0C1422", "surface": "#131F34", "ink": "#FAF4E4", "muted": "#B8C4D8", "accent": "#E5C675",
+        "tag": "TRISUCI WAISAK · HAPPY VESAK DAY",
+        "title": "Selamat Hari Raya Waisak",
+        "sub": "Purnama Emas & Siluet Stupa Borobudur — Sabbe Satta Bhavantu Sukhitatta · Ucapan Damai & Acara Vihara",
+        "meta": "BOROBUDUR VESAK ARCHIVE · IG FEED · STORY · POSTER A4 · PPTX",
+        "cta": "UCAPAN WAISAK & AGENDA VIHARA",
+        "layout": "editorial",
+        "cards": [("Ucapan Trisuci Waisak", "Visual purnama emas & stupa Borobudur yang teduh."), ("Poster Acara Vihara", "Jadwal puja bakti, meditasi & pelepasan lampion."), ("Corporate Greeting", "Kartu resmi perusahaan & komunitas lintas budaya.")],
+        "steps": [("H-10 Waisak", "Publikasikan poster agenda puja bakti & bakti sosial"), ("H-3 Waisak", "Reminder jadwal kebaktian & info donasi"), ("Hari Trisuci Waisak", "Terbitkan ucapan Sabbe Satta Bhavantu Sukhitatta"), ("Pasca Waisak", "Dokumentasi & ucapan terima kasih peserta")],
+        "tiers": [("Ucapan Resmi", "1:1 & 9:16", "Cocok untuk Instagram, LinkedIn & WhatsApp"), ("Poster Vihara ★", "A4 Print", "Resolusi cetak tajam untuk papan pengumuman"), ("Deck Presentasi", "8 Slide", "Slide acara, sambutan & laporan kegiatan")],
+        "metrics": [("Borobudur", "Siluet Stupa Vector"), ("100%", "Bebas Watermark"), ("4 Format", "Feed, Story, A4 & PPTX")],
+        "checklist": ["Komposisi purnama emas, lampion & stupa Borobudur yang tenang", "Cocok untuk vihara, yayasan, sekolah, hotel & perusahaan", "Lengkap Studio Offline, Canva .PPTX, 3 SVG & PNG HD", "Edit teks, logo lembaga & lokasi langsung di browser"],
+    },
+    "PACK_PASKAH_EASTER": {
+        "bg": "#F7F4EC", "surface": "#FFFFFF", "ink": "#1C1B18", "muted": "#5C584F", "accent": "#B58D43",
+        "tag": "HAPPY EASTER · SELAMAT HARI PASKAH",
+        "title": "Selamat Hari Paskah",
+        "sub": "Fajar Kebangkitan & Lengkung Zaitun Emas — Ucapan Paskah Gereja, Sekolah, Komunitas & Hampers Keluarga",
+        "meta": "EASTER DAWN ARCHIVE · IG FEED · STORY · POSTER A4 · PPTX",
+        "cta": "UCAPAN PASKAH & IBADAH SYUKUR",
+        "layout": "editorial",
+        "cards": [("Ucapan Resmi Paskah", "Estetika fajar emas & daun zaitun yang khidmat."), ("Jadwal Ibadah", "Poster Jumat Agung & Kebaktian Paskah A4/IG."), ("Katalog Hampers", "Bingkisan kue & cokelat Paskah keluarga/kantor.")],
+        "steps": [("Minggu Palma", "Publikasikan rangkaian jadwal Pekan Suci"), ("Jumat Agung", "Posting pengumuman ibadah & refleksi khidmat"), ("Minggu Paskah", "Terbitkan ucapan Selamat Hari Paskah resmi"), ("Paskah Bersama", "Undangan persekutuan & kegiatan sekolah minggu")],
+        "tiers": [("Ucapan Digital", "Feed & Story", "Siap ganti logo gereja, sekolah atau perusahaan"), ("Poster Ibadah ★", "A4 Print", "Format cetak tajam + QR lokasi Google Maps"), ("Slide Ibadah", "8 Slide PPTX", "Slide sambutan, tata ibadah & pengumuman")],
+        "metrics": [("Dawn Arch", "Geometri Fajar Emas"), ("100%", "Canva & Offline Studio"), ("4 Format", "Feed, Story, A4 & PPTX")],
+        "checklist": ["Visual fajar kebangkitan & zaitun emas yang hangat dan sakral", "Cocok untuk gereja, sekolah, instansi, kafe & florist", "Lengkap Studio Offline, Canva .PPTX, 3 SVG & PNG HD", "Bebas ganti logo, alamat & QR WhatsApp/Maps"],
     },
     "PACK_UNDANGAN_NIKAH": {
         "bg": "#FAF7F0", "surface": "#FFFFFF", "ink": "#1C1917", "muted": "#57534E", "accent": "#B45309",
@@ -1000,6 +1056,48 @@ def build_agency_pptx_bytes(theme: Dict[str, Any], art_path: Optional[str] = Non
 # ---------------------------------------------------------------------------
 # 3. Genuine Multi-Layer Agency Vector SVGs (Editable in Canva/Figma/Illustrator!)
 # ---------------------------------------------------------------------------
+def _symbolic_svg_centerpiece(sku: str, cx: int, cy: int, scale: float, acc: str, ink: str, bg: str) -> str:
+    """Pure mathematical fine-art vector motifs matching KazeFineArt 1-to-1 inside downloadable SVGs."""
+    import math as _m
+    s = str(sku or "").upper()
+    if s == "PACK_NATAL_YEAREND":
+        rays = []
+        for i in range(72):
+            a = (i * 2 * _m.pi) / 72.0
+            pk = abs(_m.cos(a * 2)) ** 3.2
+            r_in = (40 + (i % 2) * 14) * scale
+            r_out = (145 + pk * 175) * scale
+            op = "0.95" if i % 9 == 0 else ("0.52" if i % 3 == 0 else "0.22")
+            sw = f"{(2.4 if i % 9 == 0 else 1.1) * scale:.1f}"
+            rays.append(f'<line x1="{cx + _m.cos(a)*r_in:.1f}" y1="{cy + _m.sin(a)*r_in:.1f}" x2="{cx + _m.cos(a)*r_out:.1f}" y2="{cy + _m.sin(a)*r_out:.1f}" stroke="{acc}" stroke-opacity="{op}" stroke-width="{sw}"/>')
+        pts = " ".join(f"{cx + _m.cos(i*_m.pi/4)*((96 if i%2==0 else 20)*scale):.1f},{cy + _m.sin(i*_m.pi/4)*((96 if i%2==0 else 20)*scale):.1f}" for i in range(8))
+        return "".join(rays) + f'<circle cx="{cx}" cy="{cy}" r="{135*scale:.1f}" fill="none" stroke="{acc}" stroke-opacity="0.45" stroke-width="1.2"/><polygon points="{pts}" fill="#FAF4E4"/><circle cx="{cx}" cy="{cy}" r="{10*scale:.1f}" fill="{bg}" stroke="{acc}" stroke-width="2"/>'
+    if s == "PACK_DEEPAVALI_DIWALI":
+        petals = []
+        for i in range(16):
+            deg = i * 22.5
+            col = "#F2B738" if i % 2 == 0 else "#E84A7F"
+            r = 215 * scale
+            petals.append(f'<path d="M{cx},{cy-76*scale:.1f} Q{cx+36*scale:.1f},{cy-r*0.65:.1f} {cx},{cy-r:.1f} Q{cx-36*scale:.1f},{cy-r*0.65:.1f} {cx},{cy-76*scale:.1f}" fill="none" stroke="{col}" stroke-width="{2.2*scale:.1f}" transform="rotate({deg} {cx} {cy})"/>')
+        return "".join(petals) + f'<path d="M{cx-68*scale:.1f},{cy+18*scale:.1f} A{68*scale:.1f},{68*scale:.1f} 0 0 0 {cx+68*scale:.1f},{cy+18*scale:.1f} Z" fill="#F2B738"/><path d="M{cx},{cy-74*scale:.1f} C{cx+32*scale:.1f},{cy-18*scale:.1f} {cx+24*scale:.1f},{cy+16*scale:.1f} {cx},{cy+18*scale:.1f} C{cx-24*scale:.1f},{cy+16*scale:.1f} {cx-32*scale:.1f},{cy-18*scale:.1f} {cx},{cy-74*scale:.1f} Z" fill="#FAF4E4"/>'
+    if s == "PACK_NYEPI_GALUNGAN":
+        rays = []
+        for i in range(8):
+            deg = i * 45
+            col = "#111214" if i % 2 == 0 else "#C9A45C"
+            rays.append(f'<polygon points="{cx-22*scale:.1f},{cy-86*scale:.1f} {cx},{cy-215*scale:.1f} {cx+22*scale:.1f},{cy-86*scale:.1f}" fill="{col}" transform="rotate({deg} {cx} {cy})"/>')
+        return "".join(rays) + f'<circle cx="{cx}" cy="{cy}" r="{92*scale:.1f}" fill="#111214"/><circle cx="{cx}" cy="{cy}" r="{58*scale:.1f}" fill="#C9A45C"/><circle cx="{cx}" cy="{cy}" r="{24*scale:.1f}" fill="#F4EFE4"/>'
+    if s == "PACK_WAISAK_VESAK":
+        return f'<circle cx="{cx}" cy="{cy-14*scale:.1f}" r="{158*scale:.1f}" fill="#E5C675"/><rect x="{cx-9*scale:.1f}" y="{cy-164*scale:.1f}" width="{18*scale:.1f}" height="{56*scale:.1f}" fill="{bg}"/><path d="M{cx-112*scale:.1f},{cy+124*scale:.1f} C{cx-112*scale:.1f},{cy-34*scale:.1f} {cx-62*scale:.1f},{cy-110*scale:.1f} {cx},{cy-110*scale:.1f} C{cx+62*scale:.1f},{cy-110*scale:.1f} {cx+112*scale:.1f},{cy-34*scale:.1f} {cx+112*scale:.1f},{cy+124*scale:.1f} Z" fill="{bg}"/>'
+    if s == "PACK_PASKAH_EASTER":
+        return f'<path d="M{cx-135*scale:.1f},{cy+140*scale:.1f} L{cx-135*scale:.1f},{cy-10*scale:.1f} A{135*scale:.1f},{135*scale:.1f} 0 0 1 {cx+135*scale:.1f},{cy-10*scale:.1f} L{cx+135*scale:.1f},{cy+140*scale:.1f} Z" fill="none" stroke="{acc}" stroke-width="{2.5*scale:.1f}"/><circle cx="{cx}" cy="{cy+20*scale:.1f}" r="{76*scale:.1f}" fill="#E8C77B" fill-opacity="0.35"/><rect x="{cx-10*scale:.1f}" y="{cy-95*scale:.1f}" width="{20*scale:.1f}" height="{196*scale:.1f}" fill="{acc}"/><rect x="{cx-64*scale:.1f}" y="{cy-42*scale:.1f}" width="{128*scale:.1f}" height="{20*scale:.1f}" fill="{acc}"/>'
+    if s == "PACK_IDUL_ADHA_SANTRI":
+        sz = 148 * scale
+        return f'<rect x="{cx-sz/2:.1f}" y="{cy-sz/2:.1f}" width="{sz:.1f}" height="{sz:.1f}" fill="none" stroke="{ink}" stroke-width="2.4"/><rect x="{cx-sz/2:.1f}" y="{cy-sz/2:.1f}" width="{sz:.1f}" height="{sz:.1f}" fill="none" stroke="{acc}" stroke-width="2.4" transform="rotate(45 {cx} {cy})"/><circle cx="{cx}" cy="{cy}" r="{44*scale:.1f}" fill="#B54A28"/><circle cx="{cx}" cy="{cy}" r="{16*scale:.1f}" fill="#F3EEE2"/>'
+    # Universal Swiss Architectural Meridian Emblem
+    return f'<circle cx="{cx}" cy="{cy}" r="{120*scale:.1f}" fill="none" stroke="{acc}" stroke-opacity="0.6" stroke-width="1.6"/><circle cx="{cx}" cy="{cy}" r="{80*scale:.1f}" fill="none" stroke="{acc}" stroke-opacity="0.35" stroke-dasharray="6 6" stroke-width="1.2"/><line x1="{cx-160*scale:.1f}" y1="{cy}" x2="{cx+160*scale:.1f}" y2="{cy}" stroke="{acc}" stroke-opacity="0.5" stroke-width="1.2"/><line x1="{cx}" y1="{cy-160*scale:.1f}" x2="{cx}" y2="{cy+160*scale:.1f}" stroke="{acc}" stroke-opacity="0.5" stroke-width="1.2"/><polygon points="{cx},{cy-28*scale:.1f} {cx+28*scale:.1f},{cy} {cx},{cy+28*scale:.1f} {cx-28*scale:.1f},{cy}" fill="{acc}"/>'
+
+
 def build_agency_svg(
     width: int,
     height: int,
@@ -1008,79 +1106,63 @@ def build_agency_svg(
     art_data_uri: str = "",
     is_light_art: bool = False,
     variant: str = "bento",
+    sku: str = "",
 ) -> str:
-    acc = theme["accent"]
-    on_acc = "#0F172A" if not _is_dark_hex(acc) else "#FFFFFF"
-    fg = "#0F172A" if is_light_art else "#FFFFFF"
-    sub_fg = "#334155" if is_light_art else "#E2E8F0"
-    glass_fill = "#FFFFFF" if is_light_art else "#0B1120"
-    glass_op = "0.88" if is_light_art else "0.82"
-    pad = int(width * 0.075)
-    cw = width - pad * 2
-    ch = int(height * (0.62 if height > width else 0.72))
-    cy = int((height - ch) / 2)
-    title_lines = _wrap_simple(theme["sample_title"], 18)[:2]
-    sub_lines = _wrap_simple(theme["sample_sub"], 42)[:3]
-    cards = theme.get("cards", [("Desain HD", "Tajam"), ("Siap Edit", "Canva/Figma"), ("5 Format", "Digital & Print")])[:3]
+    """Museum-Grade Swiss Editorial Multi-Layer Vector SVG (Canva/Figma/Illustrator editable, ZERO green rounded pills!)."""
+    bg = theme.get("bg", "#0E0E10")
+    ink = theme.get("ink", "#FAF9F6")
+    mut = theme.get("muted", "#A8A59E")
+    acc = theme.get("accent", "#D4B886")
+    m = int(min(width, height) * 0.055)
+    sc = min(width, height) / 1080.0
+    title_lines = _wrap_simple(theme["sample_title"], 24)[:2]
+    sub_lines = _wrap_simple(theme["sample_sub"], 52)[:2]
 
-    bg_layer = (
-        f'<image href="{art_data_uri}" x="0" y="0" width="{width}" height="{height}" preserveAspectRatio="xMidYMid slice"/>'
-        if art_data_uri
-        else f'<rect width="{width}" height="{height}" fill="{theme["bg"]}"/>'
-    )
+    # Symbolic fine-art centerpiece in upper/center gallery space (zero overlap with typography!)
+    cx = width // 2
+    cy = int(height * (0.35 if height >= width else 0.37))
+    has_symbol = str(sku or "").upper() in {
+        "PACK_NATAL_YEAREND", "PACK_DEEPAVALI_DIWALI", "PACK_NYEPI_GALUNGAN",
+        "PACK_WAISAK_VESAK", "PACK_PASKAH_EASTER", "PACK_IDUL_ADHA_SANTRI",
+    }
+    if has_symbol or not art_data_uri:
+        visual_layer = _symbolic_svg_centerpiece(sku, cx, cy, sc * 0.84, acc, ink, bg)
+    else:
+        aw = int(width * 0.60)
+        ah = int(height * 0.34)
+        ax, ay = (width - aw) // 2, int(height * 0.14)
+        visual_layer = (
+            f'<rect x="{ax-8}" y="{ay-8}" width="{aw+16}" height="{ah+16}" fill="none" stroke="{acc}" stroke-width="1.6"/>'
+            f'<image href="{art_data_uri}" x="{ax}" y="{ay}" width="{aw}" height="{ah}" preserveAspectRatio="xMidYMid slice"/>'
+        )
 
-    t_y0 = cy + int(ch * 0.28)
+    t_sz = int(min(width, height) * (0.058 if len(title_lines) > 1 else 0.068))
+    t_y0 = int(height * (0.64 if len(title_lines) > 1 else 0.69))
     title_svg = "".join(
-        f'<text x="{width // 2}" y="{t_y0 + i * int(width * 0.076)}" text-anchor="middle" fill="{fg}" font-family="Georgia, Playfair Display, serif" font-size="{int(width * 0.064)}" font-weight="800">{xml_escape(ln)}</text>'
+        f'<text x="{cx}" y="{t_y0 + i * int(t_sz * 1.08)}" text-anchor="middle" fill="{ink}" font-family="Instrument Serif, Playfair Display, Georgia, serif" font-size="{t_sz}" font-weight="400">{xml_escape(ln)}</text>'
         for i, ln in enumerate(title_lines)
     )
-    s_y0 = t_y0 + len(title_lines) * int(width * 0.076) + 38
+    s_y0 = t_y0 + len(title_lines) * int(t_sz * 1.08) + int(22 * sc)
     sub_svg = "".join(
-        f'<text x="{width // 2}" y="{s_y0 + i * 38}" text-anchor="middle" fill="{sub_fg}" font-family="Segoe UI, Plus Jakarta Sans, sans-serif" font-size="{int(width * 0.026)}" font-weight="500">{xml_escape(ln)}</text>'
+        f'<text x="{cx}" y="{s_y0 + i * int(26 * sc)}" text-anchor="middle" fill="{mut}" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="{int(18.5 * sc)}" font-weight="400">{xml_escape(ln)}</text>'
         for i, ln in enumerate(sub_lines)
     )
-
-    # Bento 3-pill feature bar inside SVG
-    bento_y = cy + ch - 235
-    bento_w = (cw - 140) // 3
-    bento_svg = ""
-    if variant == "bento":
-        for bi, (bt, _bd) in enumerate(cards):
-            bx = pad + 54 + bi * (bento_w + 16)
-            bento_svg += (
-                f'<rect x="{bx}" y="{bento_y}" width="{bento_w}" height="74" rx="14" fill="{acc}" fill-opacity="0.16" stroke="{acc}" stroke-width="2"/>'
-                f'<text x="{bx + bento_w // 2}" y="{bento_y + 44}" text-anchor="middle" fill="{fg}" font-family="Segoe UI, sans-serif" font-size="20" font-weight="700">{xml_escape(bt[:19])}</text>'
-            )
-
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
-  <defs>
-    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#000000" stop-opacity="0.35"/>
-      <stop offset="50%" stop-color="#000000" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.55"/>
-    </linearGradient>
-    <filter id="sh" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.32"/>
-    </filter>
-  </defs>
-  {bg_layer}
-  <rect width="{width}" height="{height}" fill="url(#scrim)"/>
-  <!-- Refractive Liquid Glass Card -->
-  <rect x="{pad}" y="{cy}" width="{cw}" height="{ch}" rx="36" fill="{glass_fill}" fill-opacity="{glass_op}" stroke="{acc}" stroke-width="4" filter="url(#sh)"/>
-  <rect x="{pad + 18}" y="{cy + 18}" width="{cw - 36}" height="{ch - 36}" rx="24" fill="none" stroke="{fg}" stroke-opacity="0.15" stroke-width="2"/>
-  <!-- Top Edition Pill -->
-  <rect x="{width // 2 - 260}" y="{cy + 56}" width="520" height="54" rx="27" fill="{acc}"/>
-  <text x="{width // 2}" y="{cy + 91}" text-anchor="middle" fill="{on_acc}" font-family="Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="1.5">{xml_escape(theme['tag'][:34].upper())}</text>
-  <!-- Editorial Display Headline -->
-  {title_svg}
-  <rect x="{width // 2 - 75}" y="{s_y0 - 26}" width="150" height="7" rx="3.5" fill="{acc}"/>
-  {sub_svg}
-  {bento_svg}
-  <!-- High-Conversion CTA Button -->
-  <rect x="{pad + 54}" y="{cy + ch - 138}" width="{cw - 108}" height="86" rx="20" fill="{acc}"/>
-  <text x="{width // 2}" y="{cy + ch - 84}" text-anchor="middle" fill="{on_acc}" font-family="Segoe UI, sans-serif" font-size="{int(width * 0.028)}" font-weight="800">{xml_escape(theme['sample_cta'][:38])}</text>
-  <text x="{width // 2}" y="{cy + ch - 20}" text-anchor="middle" fill="{sub_fg}" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600">{xml_escape(format_badge)}  •  KazePlay Agency Studio</text>
+  <rect width="{width}" height="{height}" fill="{bg}"/>
+  <rect x="{m}" y="{m}" width="{width - m * 2}" height="{height - m * 2}" fill="none" stroke="{acc}" stroke-opacity="0.55" stroke-width="1.6"/>
+  <text x="{m + int(26 * sc)}" y="{m + int(42 * sc)}" fill="{acc}" font-family="JetBrains Mono, monospace" font-size="{int(14 * sc)}" font-weight="700" letter-spacing="2">{xml_escape(theme['tag'][:44].upper())}</text>
+  <text x="{width - m - int(26 * sc)}" y="{m + int(42 * sc)}" text-anchor="end" fill="{mut}" font-family="JetBrains Mono, monospace" font-size="{int(13 * sc)}" font-weight="700" letter-spacing="1.5">{xml_escape(format_badge)}</text>
+  <line x1="{m + int(26 * sc)}" y1="{m + int(62 * sc)}" x2="{width - m - int(26 * sc)}" y2="{m + int(62 * sc)}" stroke="{acc}" stroke-opacity="0.35" stroke-width="1.2"/>
+  <g id="museum-artwork-layer">{visual_layer}</g>
+  <g id="editable-typography">
+    {title_svg}
+    <line x1="{cx - int(110 * sc)}" y1="{s_y0 - int(24 * sc)}" x2="{cx + int(110 * sc)}" y2="{s_y0 - int(24 * sc)}" stroke="{acc}" stroke-width="1.8"/>
+    {sub_svg}
+  </g>
+  <line x1="{m + int(26 * sc)}" y1="{height - m - int(66 * sc)}" x2="{width - m - int(26 * sc)}" y2="{height - m - int(66 * sc)}" stroke="{acc}" stroke-opacity="0.35" stroke-width="1.2"/>
+  <text x="{m + int(26 * sc)}" y="{height - m - int(32 * sc)}" fill="{ink}" font-family="JetBrains Mono, monospace" font-size="{int(14 * sc)}" font-weight="700" letter-spacing="1.5">{xml_escape(theme['sample_cta'][:42].upper())}</text>
+  <text x="{width - m - int(26 * sc)}" y="{height - m - int(32 * sc)}" text-anchor="end" fill="{acc}" font-family="JetBrains Mono, monospace" font-size="{int(13 * sc)}" font-weight="700" letter-spacing="1.5">KAZEPLAY · STUDIO</text>
 </svg>
 """
 
@@ -1103,26 +1185,49 @@ def _wrap_simple(text: str, max_chars: int) -> List[str]:
 # ---------------------------------------------------------------------------
 # 4. Canva-Class Offline HTML Studio Pro (Embedded HD Artwork + 8 Agency Layouts + 12 Palettes!)
 # ---------------------------------------------------------------------------
+_OFFLINE_ENGINE_CACHE: Optional[str] = None
+
+
+def _load_inline_fine_art_bundle() -> str:
+    """Load our real Picasso-Grade KazeFineArt + Canva Exporter + QR Engine JS bundle once for offline ZIP studios."""
+    global _OFFLINE_ENGINE_CACHE
+    if _OFFLINE_ENGINE_CACHE is not None:
+        return _OFFLINE_ENGINE_CACHE
+    web_dir = os.path.join(BASE_DIR, "web")
+    parts: List[str] = []
+    for fn in ("fine_art_core.js", "fine_art_packs_a.js", "fine_art_packs_b.js", "canva_exporter.js", "pro_services_v2.js"):
+        fp = os.path.join(web_dir, fn)
+        if os.path.exists(fp):
+            try:
+                with open(fp, "r", encoding="utf-8") as rf:
+                    txt = rf.read().replace("</script>", "<\\/script>")
+                parts.append(f"/* === {fn} === */\n{txt}")
+            except OSError:
+                pass
+    _OFFLINE_ENGINE_CACHE = "\n".join(parts)
+    return _OFFLINE_ENGINE_CACHE
+
+
 def build_offline_studio_pro_html(
     prod: Dict[str, Any],
     theme: Dict[str, Any],
     art_data_uri: str = "",
     is_light_art: bool = False,
 ) -> str:
+    """Full Unlocked Offline Picasso-Grade Fine-Art Studio (Logo + Lokasi + WA + Auto-QR + Canva .PPTX + Vector .SVG + PNG HD!)."""
+    bundle_js = _load_inline_fine_art_bundle()
     cfg_json = json.dumps(
         {
             "sku": prod["sku"],
             "name": prod["name"],
-            "tag": theme["tag"],
+            "badge": theme["tag"],
             "title": theme["sample_title"],
             "sub": theme["sample_sub"],
-            "meta": theme["sample_meta"],
             "cta": theme["sample_cta"],
+            "brand": "KAZEPLAY",
             "accent": theme["accent"],
             "bg": theme["bg"],
-            "isLight": bool(is_light_art),
-            "layout": theme.get("style", "bento"),
-            "cards": [c[0] for c in theme.get("cards", [])[:3]],
+            "light": bool(is_light_art),
             "artwork": art_data_uri,
         },
         ensure_ascii=False,
@@ -1130,173 +1235,133 @@ def build_offline_studio_pro_html(
     return f"""<!DOCTYPE html>
 <html lang="id"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KazePlay Studio Pro (Offline) — {xml_escape(prod['name'])}</title>
+<title>KazePlay Fine-Art Studio Pro (Unlocked Offline) — {xml_escape(prod['name'])}</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 <style>
   *{{box-sizing:border-box;margin:0;padding:0}}
-  body{{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d16;color:#f8fafc;padding:18px}}
-  .top{{max-width:1200px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}}
-  .top h1{{font-size:19px;font-weight:800}} .badge{{background:#1e293b;color:#38bdf8;font-size:11px;font-weight:800;padding:5px 11px;border-radius:99px;border:1px solid #334155}}
-  .wrap{{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}}
-  @media(max-width:860px){{.wrap{{grid-template-columns:1fr}}}}
-  .panel{{background:#111827;border:1px solid #1f2937;border-radius:18px;padding:18px}}
-  label{{display:block;font-size:11.5px;font-weight:700;color:#94a3b8;margin-top:10px;text-transform:uppercase;letter-spacing:.04em}}
-  input,textarea,select{{width:100%;background:#090d16;color:#fff;border:1px solid #334155;border-radius:10px;padding:9px 11px;margin-top:4px;font-size:13.5px}}
+  body{{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#09090b;color:#faf9f6;padding:18px}}
+  .top{{max-width:1240px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid #26262c;padding-bottom:12px}}
+  .top h1{{font-family:'Instrument Serif',Georgia,serif;font-size:28px;font-weight:400}}
+  .badge{{background:#141418;color:#d4b886;font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;padding:6px 12px;border:1px solid #9a7640;letter-spacing:.08em}}
+  .wrap{{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}}
+  @media(max-width:880px){{.wrap{{grid-template-columns:1fr}}}}
+  .panel{{background:#111114;border:1px solid #26262c;padding:16px;max-height:84vh;overflow-y:auto}}
+  label{{display:block;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:#d4b886;margin-top:10px;text-transform:uppercase;letter-spacing:.08em}}
+  input,textarea,select{{width:100%;background:#09090b;color:#faf9f6;border:1px solid #2e2e36;padding:8px 10px;margin-top:4px;font-size:13px;font-family:inherit}}
   .row2{{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
-  .swatches{{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}}
-  .sw{{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer}}
-  .btn{{margin-top:12px;width:100%;background:#10b981;color:#fff;border:none;border-radius:11px;padding:12px;font-weight:800;font-size:14px;cursor:pointer}}
-  .btn.alt{{background:#2563eb}} .btn.rand{{background:linear-gradient(135deg,#7c3aed,#ec4899)}}
-  .stage{{background:#111827;border:1px solid #1f2937;border-radius:18px;padding:18px;text-align:center}}
-  canvas{{max-width:100%;max-height:76vh;height:auto;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55)}}
+  .btn{{margin-top:10px;width:100%;background:#9a7640;color:#faf9f6;border:none;padding:11px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:11.5px;letter-spacing:.08em;cursor:pointer;text-transform:uppercase}}
+  .btn.dk{{background:#1c1c22;border:1px solid #3f3f4a}}
+  .stage{{background:#111114;border:1px solid #26262c;padding:18px;text-align:center}}
+  canvas{{max-width:100%;max-height:76vh;height:auto;box-shadow:0 24px 60px rgba(0,0,0,.65);background:#0e0e10}}
 </style></head><body>
 <div class="top">
-  <div><h1>✨ KazePlay Studio Pro (100% Offline)</h1><div style="font-size:12.5px;color:#94a3b8">{xml_escape(prod['name'])}</div></div>
-  <span class="badge">8 GAYA AGENSI • 12 PALET • EXPORT PNG HD &amp; PRINT PDF</span>
+  <div><h1>KazePlay Museum Studio · Unlocked</h1><div style="font-size:12px;color:#9e9b95">{xml_escape(prod['name'])}</div></div>
+  <span class="badge">BEBAS WATERMARK · PNG HD · CANVA .PPTX · VECTOR .SVG · PRINT PDF</span>
 </div>
 <div class="wrap">
   <div class="panel">
-    <button class="btn rand" onclick="randomizeStyle()">🎲 Acak Variasi Desain Fresh</button>
     <div class="row2">
-      <div><label>Gaya Layout Agensi</label>
-        <select id="fLayout" onchange="draw()">
-          <option value="liquid">Liquid Glass Luxury</option>
-          <option value="bento">Bento 2.0 Grid</option>
-          <option value="swiss">Neo-Swiss Editorial</option>
-          <option value="magazine">Vogue Magazine Full</option>
-          <option value="kinetic">Kinetic Street Poster</option>
-          <option value="split">Split Studio Showcase</option>
-          <option value="arch">Luxury Arch Boutique</option>
-          <option value="minimal">Clean Print Minimal</option>
+      <div><label>Rasio Format</label>
+        <select id="sz" onchange="draw()">
+          <option value="feed">IG Feed (1:1)</option>
+          <option value="story">Story / Reels (9:16)</option>
+          <option value="poster">Poster A4 (3:4)</option>
+          <option value="ppt">Slide Deck (16:9)</option>
         </select>
       </div>
-      <div><label>Ukuran Kanvas</label>
-        <select id="sz" onchange="draw()">
-          <option value="1080x1080">IG Feed (1:1)</option>
-          <option value="1080x1920">Story / TikTok (9:16)</option>
-          <option value="1240x1754">Poster A4 Cetak</option>
-          <option value="1920x1080">Slide PPT (16:9)</option>
+      <div><label>Gaya Font</label>
+        <select id="fFont" onchange="draw()">
+          <option value="serif">Instrument Serif</option>
+          <option value="impact">Syne Display</option>
+          <option value="bold">Jakarta Bold</option>
+          <option value="clean">Minimal Clean</option>
         </select>
       </div>
     </div>
     <label>Badge / Label Acara</label><input id="fTag" oninput="draw()">
     <label>Judul Utama</label><textarea id="fTitle" rows="2" oninput="draw()"></textarea>
-    <label>Detail Promo / Deskripsi</label><textarea id="fSub" rows="2" oninput="draw()"></textarea>
-    <label>Tombol CTA / Harga / WA</label><input id="fCta" oninput="draw()">
-    <label>Footer / Brand / Kontak</label><input id="fMeta" oninput="draw()">
-    <label>12 Palet Desainer</label><div class="swatches" id="swRow"></div>
-    <label>Upload Logo / Foto Produk (Opsional)</label><input type="file" accept="image/*" onchange="loadLogo(this)">
+    <label>Subjudul / Daftar Menu</label><textarea id="fSub" rows="2" oninput="draw()"></textarea>
+    <label>CTA / Harga</label><input id="fCta" oninput="draw()">
+    <label>Tanggal / Jam Acara</label><input id="fDate" placeholder="Opsional: 25 Des · 19.00 WIB" oninput="draw()">
+    <label>Nama Perusahaan / Brand</label><input id="fBrand" oninput="draw()">
+    <label>Alamat / Lokasi</label><input id="fLoc" placeholder="Contoh: Jl. Sudirman No. 88, Medan" oninput="draw()">
     <div class="row2">
-      <button class="btn" onclick="downloadPng()">⬇️ PNG HD</button>
-      <button class="btn alt" onclick="printPdf()">🖨️ Cetak / PDF</button>
+      <div><label>No. WhatsApp</label><input id="fPhone" placeholder="0812-3456-7890" oninput="draw()"></div>
+      <div><label>Instagram / Web</label><input id="fSoc" placeholder="@brandkamu.id" oninput="draw()"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#faf9f6;text-transform:none;letter-spacing:0;font-size:12px;">
+      <input id="fQr" type="checkbox" style="width:auto;margin:0;" onchange="draw()"> Tempel QR Scan Otomatis (WA / Link)
+    </label>
+    <label>Upload Logo Perusahaan (PNG/SVG)</label><input type="file" accept="image/*" onchange="loadLogo(this)">
+    <div class="row2">
+      <div><label>Posisi Logo</label><select id="fLogoPos" onchange="draw()"><option value="top-right">Kanan Atas</option><option value="top-left">Kiri Atas</option><option value="top-center">Tengah Atas</option><option value="bottom-right">Kanan Bawah</option><option value="bottom-left">Kiri Bawah</option></select></div>
+      <div><label>Bingkai Logo</label><select id="fLogoBadge" onchange="draw()"><option value="none">Transparan</option><option value="dark">Badge Hitam</option><option value="light">Badge Putih</option><option value="gold">Bingkai Emas</option></select></div>
+    </div>
+    <label>Ganti Foto Produk / Venue (Opsional)</label><input type="file" accept="image/*" onchange="loadProd(this)">
+    <div class="row2">
+      <button class="btn" onclick="downloadPptx()">Canva .PPTX</button>
+      <button class="btn dk" onclick="downloadPng()">PNG HD 1080p</button>
+    </div>
+    <div class="row2">
+      <button class="btn dk" onclick="downloadSvg()">Vector .SVG</button>
+      <button class="btn dk" onclick="printPdf()">Cetak / PDF A4</button>
     </div>
   </div>
   <div class="stage"><canvas id="cv" width="1080" height="1080"></canvas></div>
 </div>
+<script>{bundle_js}</script>
 <script>
 const T = {cfg_json};
-const PALETTES = ['#D4AF37','#10B981','#2563EB','#E11D48','#F97316','#8B5CF6','#0F766E','#EC4899','#DC2626','#A3E635','#0EA5E9','#B45309'];
-let ACC = T.accent || '#D4AF37', BG_IMG = null, LOGO_IMG = null;
-document.getElementById('fLayout').value = T.layout || 'bento';
-document.getElementById('fTag').value = T.tag;
-document.getElementById('fTitle').value = T.title;
-document.getElementById('fSub').value = T.sub;
-document.getElementById('fCta').value = T.cta;
-document.getElementById('fMeta').value = T.meta;
-document.getElementById('swRow').innerHTML = PALETTES.map(c => `<div class="sw" style="background:${{c}}" onclick="ACC='${{c}}';draw()"></div>`).join('');
+const RATIOS = {{ feed:[1080,1080], story:[1080,1920], poster:[1080,1440], ppt:[1280,720] }};
+let BG_IMG = null, LOGO_IMG = null, CUSTOM_PROD = false, LOGO_URL = '';
+document.getElementById('fTag').value = T.badge || '';
+document.getElementById('fTitle').value = T.title || '';
+document.getElementById('fSub').value = T.sub || '';
+document.getElementById('fCta').value = T.cta || '';
+document.getElementById('fBrand').value = T.brand || 'KAZEPLAY';
 if (T.artwork) {{ BG_IMG = new Image(); BG_IMG.onload = draw; BG_IMG.src = T.artwork; }}
-function loadLogo(inp){{ const f=inp.files&&inp.files[0]; if(!f)return; const r=new FileReader(); r.onload=e=>{{LOGO_IMG=new Image();LOGO_IMG.onload=draw;LOGO_IMG.src=e.target.result;}}; r.readAsDataURL(f); }}
-function randomizeStyle(){{
-  const opts=['liquid','bento','swiss','magazine','kinetic','split','arch','minimal'];
-  document.getElementById('fLayout').value = opts[Math.floor(Math.random()*opts.length)];
-  ACC = PALETTES[Math.floor(Math.random()*PALETTES.length)];
-  draw();
-}}
-function contrastOn(hex){{ const h=hex.replace('#',''); const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return (0.299*r+0.587*g+0.114*b)>165?'#0F172A':'#FFFFFF'; }}
-function rr(ctx,x,y,w,h,r){{ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }}
-function wrap(ctx,txt,maxW){{ const out=[]; for(const p of String(txt||'').split('\\n')){{ let ln=''; for(const w of p.split(/\\s+/)){{ const t=ln?ln+' '+w:w; if(ctx.measureText(t).width>maxW&&ln){{out.push(ln);ln=w;}}else ln=t; }} if(ln)out.push(ln); }} return out; }}
-function drawBg(ctx,W,H){{
-  ctx.fillStyle = T.bg || '#0F172A'; ctx.fillRect(0,0,W,H);
-  if(BG_IMG){{ const ir=BG_IMG.width/BG_IMG.height, cr=W/H; let dw,dh,dx,dy; if(ir>cr){{dh=H;dw=H*ir;dx=(W-dw)/2;dy=0;}}else{{dw=W;dh=W/ir;dx=0;dy=(H-dh)/2;}} ctx.drawImage(BG_IMG,dx,dy,dw,dh); }}
+function loadLogo(inp){{ const f=inp.files&&inp.files[0]; if(!f)return; const r=new FileReader(); r.onload=e=>{{LOGO_URL=e.target.result; LOGO_IMG=new Image(); LOGO_IMG.onload=draw; LOGO_IMG.src=LOGO_URL;}}; r.readAsDataURL(f); }}
+function loadProd(inp){{ const f=inp.files&&inp.files[0]; if(!f)return; const r=new FileReader(); r.onload=e=>{{CUSTOM_PROD=true; BG_IMG=new Image(); BG_IMG.onload=draw; BG_IMG.src=e.target.result;}}; r.readAsDataURL(f); }}
+function curCfg(){{
+  return {{
+    sku: T.sku, ratio: document.getElementById('sz').value,
+    badge: document.getElementById('fTag').value, title: document.getElementById('fTitle').value,
+    sub: document.getElementById('fSub').value, cta: document.getElementById('fCta').value,
+    dateTime: document.getElementById('fDate').value, brand: document.getElementById('fBrand').value,
+    location: document.getElementById('fLoc').value, phone: document.getElementById('fPhone').value,
+    social: document.getElementById('fSoc').value, showQr: document.getElementById('fQr').checked,
+    font: document.getElementById('fFont').value, titleSize: 72, accent: T.accent, light: T.light,
+    logoDataUrl: LOGO_URL, logoPos: document.getElementById('fLogoPos').value,
+    logoBadge: document.getElementById('fLogoBadge').value, logoSize: 92,
+    hasCustomProductPhoto: CUSTOM_PROD, photoMode: 'frame', unlocked: true
+  }};
 }}
 function draw(){{
-  const [W,H]=document.getElementById('sz').value.split('x').map(Number);
-  const cv=document.getElementById('cv'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d');
-  const s=Math.min(W,H)/1080, lay=document.getElementById('fLayout').value;
-  const tag=document.getElementById('fTag').value, title=document.getElementById('fTitle').value, sub=document.getElementById('fSub').value, cta=document.getElementById('fCta').value, meta=document.getElementById('fMeta').value;
-  drawBg(ctx,W,H);
-  const dark = !T.isLight && lay!=='minimal' && lay!=='swiss';
-  const fg = dark ? '#FFFFFF' : '#0F172A', subFg = dark ? '#E2E8F0' : '#475569';
-  const pad = Math.round(W*0.075);
-
-  if(lay==='magazine'){{
-    const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'rgba(8,12,24,0.18)'); g.addColorStop(0.45,'rgba(8,12,24,0.42)'); g.addColorStop(1,'rgba(8,12,24,0.94)');
-    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-    ctx.fillStyle=ACC; rr(ctx,pad,pad,Math.min(W-pad*2,540*s),50*s,25*s); ctx.fill();
-    ctx.fillStyle=contrastOn(ACC); ctx.font=`800 ${{Math.round(22*s)}}px sans-serif`; ctx.textAlign='left'; ctx.fillText(tag.toUpperCase().slice(0,36),pad+24*s,pad+33*s);
-    let y=H*0.56; ctx.fillStyle='#FFFFFF'; ctx.font=`900 ${{Math.round(82*s)}}px Georgia,serif`;
-    wrap(ctx,title,W-pad*2).slice(0,2).forEach(ln=>{{ctx.fillText(ln,pad,y);y+=88*s;}});
-    ctx.fillStyle='#CBD5E1'; ctx.font=`500 ${{Math.round(28*s)}}px sans-serif`;
-    wrap(ctx,sub,W-pad*2).slice(0,2).forEach(ln=>{{ctx.fillText(ln,pad,y+12*s);y+=40*s;}});
-    rr(ctx,pad,H-pad-104*s,W-pad*2,84*s,18*s); ctx.fillStyle=ACC; ctx.fill();
-    ctx.fillStyle=contrastOn(ACC); ctx.textAlign='center'; ctx.font=`800 ${{Math.round(28*s)}}px sans-serif`; ctx.fillText(cta,W/2,H-pad-52*s);
-  }} else if(lay==='swiss'){{
-    ctx.fillStyle='rgba(250,248,244,0.92)'; ctx.fillRect(0,0,W,H);
-    ctx.fillStyle=ACC; ctx.fillRect(0,0,28*s,H);
-    ctx.strokeStyle='rgba(15,23,42,0.12)'; ctx.lineWidth=2*s;
-    for(let gx=pad;gx<W;gx+=220*s){{ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,H);ctx.stroke();}}
-    ctx.fillStyle=ACC; ctx.font=`900 ${{Math.round(24*s)}}px monospace`; ctx.textAlign='left'; ctx.fillText('01 / '+tag.toUpperCase(),pad+20*s,pad+40*s);
-    let y=pad+145*s; ctx.fillStyle='#0F172A'; ctx.font=`900 ${{Math.round(78*s)}}px Georgia,serif`;
-    wrap(ctx,title,W-pad*2-40*s).slice(0,3).forEach(ln=>{{ctx.fillText(ln,pad+20*s,y);y+=86*s;}});
-    ctx.fillStyle=ACC; ctx.fillRect(pad+20*s,y+8*s,180*s,8*s); y+=54*s;
-    ctx.fillStyle='#475569'; ctx.font=`500 ${{Math.round(30*s)}}px sans-serif`;
-    wrap(ctx,sub,W-pad*2-40*s).slice(0,3).forEach(ln=>{{ctx.fillText(ln,pad+20*s,y);y+=44*s;}});
-    rr(ctx,pad+20*s,H-pad-120*s,W-pad*2-40*s,86*s,12*s); ctx.fillStyle='#0F172A'; ctx.fill();
-    ctx.fillStyle='#FFFFFF'; ctx.textAlign='center'; ctx.font=`800 ${{Math.round(28*s)}}px sans-serif`; ctx.fillText(cta,W/2,H-pad-68*s);
-  }} else if(lay==='split'){{
-    const splitY=Math.round(H*0.44);
-    ctx.fillStyle=T.isLight?'#FFFFFF':'#0B1120'; ctx.fillRect(0,splitY,W,H-splitY);
-    ctx.fillStyle=ACC; ctx.fillRect(0,splitY,W,10*s);
-    ctx.textAlign='left'; ctx.fillStyle=ACC; ctx.font=`800 ${{Math.round(22*s)}}px sans-serif`; ctx.fillText(tag.toUpperCase(),pad,splitY+62*s);
-    let y=splitY+136*s; ctx.fillStyle=T.isLight?'#0F172A':'#FFFFFF'; ctx.font=`900 ${{Math.round(64*s)}}px Georgia,serif`;
-    wrap(ctx,title,W-pad*2).slice(0,2).forEach(ln=>{{ctx.fillText(ln,pad,y);y+=72*s;}});
-    ctx.fillStyle=T.isLight?'#475569':'#CBD5E1'; ctx.font=`500 ${{Math.round(26*s)}}px sans-serif`;
-    wrap(ctx,sub,W-pad*2).slice(0,2).forEach(ln=>{{ctx.fillText(ln,pad,y+12*s);y+=38*s;}});
-    rr(ctx,pad,H-pad-84*s,W-pad*2,76*s,16*s); ctx.fillStyle=ACC; ctx.fill();
-    ctx.fillStyle=contrastOn(ACC); ctx.textAlign='center'; ctx.font=`800 ${{Math.round(26*s)}}px sans-serif`; ctx.fillText(cta,W/2,H-pad-38*s);
+  const cfg = curCfg();
+  const [W, H] = RATIOS[cfg.ratio] || [1080, 1080];
+  const cv = document.getElementById('cv'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  if (window.KazeFineArt && window.KazeFineArt.has(cfg.sku)) {{
+    window.KazeFineArt.renderFineArt(ctx, W, H, cfg, BG_IMG, LOGO_IMG, {{}});
   }} else {{
-    const ch=Math.round(H*(lay==='arch'?0.76:0.70)), cy=Math.round((H-ch)/2), cw=W-pad*2;
-    ctx.save(); ctx.shadowColor='rgba(0,0,0,0.35)'; ctx.shadowBlur=36*s;
-    rr(ctx,pad,cy,cw,ch,lay==='arch'?Math.round(cw/2.4):34*s);
-    ctx.fillStyle=lay==='minimal'?'rgba(255,255,255,0.96)':(dark?'rgba(10,16,32,0.84)':'rgba(255,255,255,0.88)');
-    ctx.fill(); ctx.restore();
-    rr(ctx,pad,cy,cw,ch,lay==='arch'?Math.round(cw/2.4):34*s);
-    ctx.lineWidth=4*s; ctx.strokeStyle=ACC; ctx.stroke();
-    ctx.textAlign='center';
-    rr(ctx,W/2-240*s,cy+54*s,480*s,48*s,24*s); ctx.fillStyle=ACC; ctx.fill();
-    ctx.fillStyle=contrastOn(ACC); ctx.font=`800 ${{Math.round(20*s)}}px sans-serif`; ctx.fillText(tag.toUpperCase().slice(0,32),W/2,cy+86*s);
-    let y=cy+Math.round(ch*0.30); ctx.fillStyle=fg; ctx.font=`900 ${{Math.round(64*s)}}px ${{lay==='kinetic'?'Impact,sans-serif':'Georgia,serif'}}`;
-    wrap(ctx,title,cw-96*s).slice(0,2).forEach(ln=>{{ctx.fillText(ln,W/2,y);y+=74*s;}});
-    rr(ctx,W/2-70*s,y+4*s,140*s,6*s,3); ctx.fillStyle=ACC; ctx.fill(); y+=46*s;
-    ctx.fillStyle=subFg; ctx.font=`500 ${{Math.round(27*s)}}px sans-serif`;
-    wrap(ctx,sub,cw-110*s).slice(0,3).forEach(ln=>{{ctx.fillText(ln,W/2,y);y+=38*s;}});
-    if(lay==='bento' && T.cards && T.cards.length){{
-      const bw=(cw-130*s)/3, by=cy+ch-215*s;
-      T.cards.slice(0,3).forEach((c,i)=>{{
-        const bx=pad+48*s+i*(bw+17*s);
-        rr(ctx,bx,by,bw,64*s,14*s); ctx.fillStyle=dark?'rgba(255,255,255,0.08)':'rgba(15,23,42,0.06)'; ctx.fill();
-        ctx.strokeStyle=ACC; ctx.lineWidth=2*s; ctx.stroke();
-        ctx.fillStyle=fg; ctx.font=`700 ${{Math.round(18*s)}}px sans-serif`; ctx.fillText(String(c).slice(0,18),bx+bw/2,by+39*s);
-      }});
-    }}
-    rr(ctx,pad+48*s,cy+ch-130*s,cw-96*s,78*s,18*s); ctx.fillStyle=ACC; ctx.fill();
-    ctx.fillStyle=contrastOn(ACC); ctx.font=`800 ${{Math.round(26*s)}}px sans-serif`; ctx.fillText(cta.slice(0,38),W/2,cy+ch-82*s);
-    ctx.fillStyle=subFg; ctx.font=`600 ${{Math.round(18*s)}}px monospace`; ctx.fillText(meta.slice(0,48),W/2,cy+ch-22*s);
+    ctx.fillStyle = T.bg || '#0E0E10'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#FAF9F6'; ctx.font = '400 72px "Instrument Serif", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText(cfg.title || T.name, W / 2, H / 2);
   }}
-  if(LOGO_IMG){{ const lh=74*s, lw=Math.min(180*s,(LOGO_IMG.width/LOGO_IMG.height)*lh); ctx.drawImage(LOGO_IMG,W-pad-lw-10*s,pad+10*s,lw,lh); }}
 }}
-function downloadPng(){{ const a=document.createElement('a'); a.download=`KazePlay_${{T.sku}}_${{document.getElementById('fLayout').value}}.png`; a.href=document.getElementById('cv').toDataURL('image/png'); a.click(); }}
+function downloadPng(){{ const a=document.createElement('a'); a.download=`KazePlay_${{T.sku}}_${{document.getElementById('sz').value}}_HD.png`; a.href=document.getElementById('cv').toDataURL('image/png'); a.click(); }}
+function downloadPptx(){{
+  if(!window.KazeCanvaExporter) return downloadPng();
+  const blob = window.KazeCanvaExporter.buildCanvaPptxBlob(curCfg(), BG_IMG, LOGO_IMG, 'KP-OFFLINE-LICENSED');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`KazePlay_${{T.sku}}_CanvaEditable.pptx`; a.click();
+}}
+function downloadSvg(){{
+  if(!window.KazeCanvaExporter) return downloadPng();
+  const blob = window.KazeCanvaExporter.buildMultiLayerSvgBlob(curCfg(), BG_IMG, LOGO_IMG, 'KP-OFFLINE-LICENSED');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`KazePlay_${{T.sku}}_MultiLayer.svg`; a.click();
+}}
 function printPdf(){{ const w=window.open('','_blank'); w.document.write(`<html><body style="margin:0;text-align:center"><img src="${{document.getElementById('cv').toDataURL('image/png')}}" style="max-width:100%;height:auto" onload="window.print()"/></body></html>`); w.document.close(); }}
-draw();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw); else draw();
 </script></body></html>"""
 
 

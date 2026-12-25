@@ -558,8 +558,30 @@ class KazePlayTelegramBot:
                 self.send_document(chat_id, bp, caption="🛡️ Backup SQLite WAL KazePlay berhasil dibuat!")
         elif cmd == "/broadcast_promo":
             if self._is_admin(chat_id):
-                res = self.broadcast_seasonal_promo()
-                self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+                if len(parts) >= 2 and parts[1].lower() in ("all", "5", "semua"):
+                    self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p...")
+                    res = self.broadcast_all_5_films()
+                    self.send_message(chat_id, f"📡 Broadcast 5 Film Full HD selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+                else:
+                    res = self.broadcast_seasonal_promo()
+                    self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+        elif cmd == "/broadcast_5video" and self._is_admin(chat_id):
+            self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p...")
+            res = self.broadcast_all_5_films()
+            self.send_message(chat_id, f"📡 Broadcast 5 Film Full HD selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+        elif cmd == "/reset_test" and self._is_admin(chat_id):
+            rst = self.db.reset_test_orders()
+            rebuilt = ensure_product_packs(self.db, force_rebuild=True)
+            self.send_message(
+                chat_id,
+                f"🧹 <b>RESET DATA UJI & REBUILD PACK SELESAI!</b>\n"
+                f"• Order uji dibersihkan: <b>{rst.get('orders_cleared', 0)}</b>\n"
+                f"• Vault & edisi di-reset ke stok baru <b>ED-27A</b>\n"
+                f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art (Offline Studio + SVG + PPTX + PNG HD)!",
+            )
+        elif cmd == "/rebuild_packs" and self._is_admin(chat_id):
+            rebuilt = ensure_product_packs(self.db, force_rebuild=True)
+            self.send_message(chat_id, f"📦 Seluruh <b>{len(rebuilt)} paket ZIP</b> berhasil di-rebuild ke versi Museum Fine-Art terbaru!")
         elif cmd == "/riset_tren" and self._is_admin(chat_id):
             from core.trend_researcher import (
                 fetch_live_indonesia_trends,
@@ -1008,7 +1030,9 @@ class KazePlayTelegramBot:
             f"Perintah Admin:\n"
             f"• <code>/backup</code> — Backup DB SQLite langsung ke chat ini\n"
             f"• <code>/laporan [YYYY-MM]</code> — Laporan keuangan & kinerja bulanan\n"
-            f"• <code>/broadcast_promo</code> — Kirim promo KazePlay + event ke semua medsos\n"
+            f"• <code>/broadcast_promo</code> — Broadcast promo + rotasi otomatis 5 film HD\n"
+            f"• <code>/broadcast_5video</code> — Broadcast serentak SEMUA 5 film Motion HD\n"
+            f"• <code>/reset_test</code> — Reset order uji & rebuild ulang semua ZIP museum\n"
             f"• <code>/riset_tren</code> — Riset tren film & viral Indonesia live\n"
             f"• <code>/video [SKU]</code> — Render & kirim video vertikal 9:16 HD TikTok/Reels\n"
             f"• <code>/acc ORDER_ID</code> — Konfirmasi order manual\n"
@@ -1070,16 +1094,27 @@ class KazePlayTelegramBot:
             pub_jpg = "promo_launch.jpg"
         public_img_url = f"{self.settings.public_base_url.rstrip('/')}/assets/social/{pub_jpg}"
 
-        # Rotate across all 3 Full HD Motion Graphics commercial films at 09:00, 13:00, 19:00 WIB!
+        # Rotate seamlessly across ALL 5 Full HD Motion Graphics commercial films (1->2->3->4->5->1)!
+        broadcast_films = [
+            ("keynote_commerce", 16.0, "Film 01/05 · Keynote Commerce Showcase"),
+            ("kazeplay_kinetic", 14.0, "Film 02/05 · Editorial Ribbon & Rack-Focus DOF"),
+            ("picasso_gallery", 14.0, "Film 03/05 · Picasso × Ikko Tanaka × Swiss Museum"),
+            ("bhinneka_heritage", 14.0, "Film 04/05 · Nusantara 21-Event Heritage Cinema"),
+            ("agency_monolith", 14.0, "Film 05/05 · Corporate Luxury & Live Studio"),
+        ]
         vid_path = None
         vid_caption = ""
         try:
             from core.video_factory import generate_motion_graphic_ad_video
-            prime_preset = "keynote_commerce" if hr < 12 else ("picasso_gallery" if hr < 17 else "kazeplay_kinetic")
-            prime_dur = 16.0 if prime_preset == "keynote_commerce" else 14.0
+            try:
+                cur_idx = int(self.db.get_runtime_kv("broadcast_film_idx", "0") or 0) % len(broadcast_films)
+            except Exception:
+                cur_idx = 0
+            prime_preset, prime_dur, film_lbl = broadcast_films[cur_idx]
+            self.db.set_runtime_kv("broadcast_film_idx", str((cur_idx + 1) % len(broadcast_films)))
             vres = generate_motion_graphic_ad_video(
                 title=mg_title,
-                subtitle=f"{hero['name']} — Edit di browser atau Canva .PPTX",
+                subtitle=f"{hero['name']} — 41+ Karya Seni & 21 Event Indonesia",
                 brand="KAZEPLAY",
                 cta="KAZEPLAY.VERCEL.APP",
                 style_preset=prime_preset,
@@ -1089,8 +1124,8 @@ class KazePlayTelegramBot:
             if vres.get("ok") and vres.get("video_path"):
                 vid_path = vres["video_path"]
                 vid_caption = (
-                    f"{mg_title} Kenalkan KAZEPLAY — 37+ sistem visual 35mm, "
-                    f"Canva Editable (.PPTX) & 9 Pro Tools. Coba gratis di https://kazeplay.vercel.app"
+                    f"[{film_lbl}] {mg_title} Kenalkan KAZEPLAY — 41+ karya seni dunia (21 event Indonesia), "
+                    f"Canva Editable (.PPTX), Browser Studio Logo/Lokasi/QR & 9 Pro Tools. https://kazeplay.vercel.app"
                 )
         except Exception:
             pass
@@ -1105,7 +1140,7 @@ class KazePlayTelegramBot:
             video_path=vid_path,
             cta_label="Buka KAZEPLAY",
         )
-        # Also send 1-Tap Ready visual + automated 9:16 MP4 Video package to Admin for backup!
+        # Also send 1-Tap Ready visual + automated Full HD MP4 Video package to Admin for backup!
         if img_path and self.settings.telegram_admin_chat_id:
             self.send_photo(
                 self.settings.telegram_admin_chat_id,
@@ -1116,9 +1151,45 @@ class KazePlayTelegramBot:
                 self.send_video(
                     self.settings.telegram_admin_chat_id,
                     vid_path,
-                    caption=f"🎬 <b>[VIDEO 9:16 HD TERKIRIM KE TIKTOK & SIAP REELS/SHORTS]</b>\n\n{html.escape(vid_caption)}",
+                    caption=f"🎬 <b>[FULL HD 1080p · ROTASI 5 FILM OTOMATIS]</b>\n\n{html.escape(vid_caption)}",
                 )
         return res
+
+    def broadcast_all_5_films(self) -> Dict[str, Any]:
+        """Render & broadcast ALL 5 Full HD 1080p commercial motion films in one batch to Channel & Admin."""
+        from core.video_factory import generate_motion_graphic_ad_video
+        films = [
+            ("keynote_commerce", 16.0, "Film 01/05 — Keynote Commerce Showcase", "Seni Mahal. Bukan Template."),
+            ("kazeplay_kinetic", 14.0, "Film 02/05 — Editorial Ribbon & Rack-Focus DOF", "Butuh desain kelas dunia?"),
+            ("picasso_gallery", 14.0, "Film 03/05 — Picasso × Ikko Tanaka × Swiss Museum", "Seni Mahal. Bukan Template."),
+            ("bhinneka_heritage", 14.0, "Film 04/05 — Nusantara 21-Event Heritage Cinema", "21 Event Indonesia. Standar Museum."),
+            ("agency_monolith", 14.0, "Film 05/05 — Corporate Luxury & Live Studio", "Dirancang Layaknya Agensi 50 Juta."),
+        ]
+        sent = []
+        for preset, dur, lbl, ftitle in films:
+            vres = generate_motion_graphic_ad_video(
+                title=ftitle,
+                subtitle="41+ Karya Seni Dunia · 21 Event Indonesia · Canva .PPTX & Browser Studio",
+                brand="KAZEPLAY",
+                cta="KAZEPLAY.VERCEL.APP",
+                style_preset=preset,
+                duration_sec=dur,
+                aspect="16:9",
+            )
+            if vres.get("ok") and vres.get("video_path") and os.path.exists(vres["video_path"]):
+                vp = vres["video_path"]
+                cap = (
+                    f"🎬 <b>[{lbl}]</b>\n"
+                    f"41+ Karya Seni Dunia & 21 Event Indonesia — Edit Logo, Lokasi, WA & QR di Browser atau Canva (.PPTX).\n"
+                    f"🌐 https://kazeplay.vercel.app"
+                )
+                ch_ok = False
+                if self.settings.telegram_channel_id:
+                    ch_ok = bool(self.send_video(self.settings.telegram_channel_id, vp, caption=cap).get("ok"))
+                if self.settings.telegram_admin_chat_id:
+                    self.send_video(self.settings.telegram_admin_chat_id, vp, caption=cap)
+                sent.append({"preset": preset, "channel_ok": ch_ok})
+        return {"ok": True, "films_sent": len(sent), "details": sent}
 
     # ---------- Resilient Long-Polling Loop ----------
     def poll_forever(self) -> None:

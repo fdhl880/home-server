@@ -1409,8 +1409,25 @@ def _build_website_template_files(sku: str) -> Dict[str, str]:
     }
 
 
+PACK_BUILD_VERSION = "v2027.08-picasso-museum"
+
+
+def _pack_is_current(zip_path: str) -> bool:
+    """Auto-detect stale/old pre-upgrade ZIP files on Termux so they rebuild cleanly to Picasso Museum quality!"""
+    if not os.path.exists(zip_path):
+        return False
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            if "_kazeplay_manifest.json" not in zf.namelist():
+                return False
+            data = json.loads(zf.read("_kazeplay_manifest.json").decode("utf-8"))
+            return data.get("version") == PACK_BUILD_VERSION
+    except Exception:
+        return False
+
+
 def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]:
-    """Ensure every active SKU has an Agency-Grade v7.0 ZIP pack (8-Slide PPTX w/ HD art, 3 Vector SVGs, Offline Studio Pro, Niche Bonus, & Ready PNGs)."""
+    """Ensure every active SKU has a Picasso-Grade v2027.08 Museum ZIP pack (Unlocked Offline Fine-Art Studio, 8-Slide PPTX, 3 Museum Vector SVGs, Niche Bonus, & Ready PNGs)."""
     import base64
     from core.pack_catalog_pro import (
         _art_jpeg_bytes,
@@ -1430,7 +1447,7 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
         sku = prod["sku"]
         theme = get_pro_theme(sku, prod)
         zip_path = os.path.join(PACKS_DIR, f"{sku}.zip")
-        if force_rebuild or not os.path.exists(zip_path):
+        if force_rebuild or not _pack_is_current(zip_path):
             art_info = SKU_ARTWORK_MAP.get(sku)
             art_file = os.path.join(TEMPLATES_ART_DIR, art_info[0]) if art_info else None
             is_light_art = bool(art_info[1]) if art_info else False
@@ -1446,9 +1463,9 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 art_uri = art_cache_uri[art_file]
 
             pptx_bytes = build_agency_pptx_bytes(theme, art_path=art_file if (art_file and os.path.exists(art_file)) else None)
-            ig_feed_svg = build_agency_svg(1080, 1080, theme, "IG FEED 1080x1080", art_data_uri=art_uri, is_light_art=is_light_art, variant="bento")
-            ig_story_svg = build_agency_svg(1080, 1920, theme, "STORY / TIKTOK 1080x1920", art_data_uri=art_uri, is_light_art=is_light_art, variant="liquid")
-            poster_a4_svg = build_agency_svg(1240, 1754, theme, "POSTER A4 PRINT VECTOR", art_data_uri=art_uri, is_light_art=is_light_art, variant="bento")
+            ig_feed_svg = build_agency_svg(1080, 1080, theme, "IG FEED 1080x1080", art_data_uri=art_uri, is_light_art=is_light_art, variant="bento", sku=sku)
+            ig_story_svg = build_agency_svg(1080, 1920, theme, "STORY / TIKTOK 1080x1920", art_data_uri=art_uri, is_light_art=is_light_art, variant="liquid", sku=sku)
+            poster_a4_svg = build_agency_svg(1240, 1754, theme, "POSTER A4 PRINT VECTOR", art_data_uri=art_uri, is_light_art=is_light_art, variant="bento", sku=sku)
             editor_html = build_offline_studio_pro_html(prod, theme, art_data_uri=art_uri, is_light_art=is_light_art)
             bonus_files = build_niche_bonus_files(sku, prod, theme)
 
@@ -1500,6 +1517,7 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 f"Terima kasih sudah berbelanja di KazePlay Studio!\n"
             )
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("_kazeplay_manifest.json", json.dumps({"version": PACK_BUILD_VERSION, "sku": sku}, indent=2))
                 zf.writestr("README_CARA_EDIT.txt", readme)
                 zf.writestr("00_BUKA_EDITOR_STUDIO_PRO.html", editor_html)
                 zf.writestr("01_Deck_Presentasi_8Slide_Agency.pptx", pptx_bytes)

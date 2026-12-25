@@ -21,13 +21,13 @@ _DB_LOCK = threading.RLock()
 DEFAULT_PRODUCTS: List[Dict[str, Any]] = [
     {
         "sku": "PACK_SULTAN_ALL_ACCESS",
-        "name": "KazePlay Pro Pass — Akses Penuh 30 Hari (Semua 37+ Kit, 4 Website & 9 Pro Tools)",
+        "name": "KazePlay Pro Pass — Akses Penuh 30 Hari (Semua 41+ Karya Seni, 21 Event, 4 Website & 9 Pro Tools)",
         "category": "BUNDLE_SULTAN",
         "event_id": "NEWYEAR_2027",
         "price_idr": 49000,
         "original_price_idr": 129000,
-        "format_label": "Pass 30 Hari • Semua 37+ Kit + 4 Website + 9 Pro Tools + Drop Tren Harian",
-        "description": "Satu pass bulanan tanpa perpanjangan otomatis — buka seluruh 37+ koleksi editorial 35mm, 4 website siap online, 9 otomatisasi pro, dan drop tren harian lintas HP & laptop selama 30 hari penuh.",
+        "format_label": "Pass 30 Hari • Semua 41+ Karya Seni + 21 Event + 4 Website + 9 Pro Tools",
+        "description": "Satu pass bulanan tanpa perpanjangan otomatis — buka seluruh 41+ karya seni dunia (21 event Indonesia), 4 website siap online, 9 otomatisasi pro, dan drop tren harian lintas HP & laptop selama 30 hari penuh.",
         "accent_color": "#D4B886",
         "canva_url": "",
     },
@@ -1367,6 +1367,24 @@ class KazePlayDB:
                 (str(key), str(value), now),
             )
             conn.commit()
+
+    def reset_test_orders(self) -> Dict[str, Any]:
+        """Cleanly reset test orders, ad campaigns & Vault sold archive back to fresh production state (keeps all 42 products)."""
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            orders_del = conn.execute("DELETE FROM orders").rowcount
+            ads_del = conn.execute("DELETE FROM ad_campaigns").rowcount
+            for tbl in ("sold_editions", "sku_vault"):
+                try:
+                    conn.execute(f"DELETE FROM {tbl}")
+                except Exception:
+                    pass
+            for k in ("broadcast_film_idx", "last_order_test"):
+                try:
+                    conn.execute("DELETE FROM runtime_kv WHERE k=?", (k,))
+                except Exception:
+                    pass
+            conn.commit()
+        return {"ok": True, "orders_cleared": int(orders_del or 0), "ads_cleared": int(ads_del or 0)}
 
     def create_consistent_backup(self, backup_dir: str = BACKUPS_DIR, keep_last: int = 7) -> str:
         """Online crash-safe SQLite backup (zero DB corruption even under live traffic)."""

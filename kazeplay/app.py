@@ -272,6 +272,13 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         if action == "broadcast_promo":
             res = bot.broadcast_seasonal_promo()
             return jsonify({"ok": True, "action": action, "result": res})
+        if action == "broadcast_5video":
+            res = bot.broadcast_all_5_films()
+            return jsonify({"ok": True, "action": action, "result": res})
+        if action == "reset_test_orders":
+            rst = db.reset_test_orders()
+            rebuilt = ensure_product_packs(db, force_rebuild=True)
+            return jsonify({"ok": True, "action": action, "reset": rst, "packs_rebuilt": len(rebuilt)})
         if action == "backup_db":
             bp = db.create_consistent_backup()
             return jsonify({"ok": True, "action": action, "file": os.path.basename(bp)})
