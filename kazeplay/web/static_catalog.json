@@ -3,7 +3,6 @@
   "contact_email": "kazeplayid@gmail.com",
   "payment_provider": "DIRECT_EWALLET_CRYPTO",
   "ewallet_number": "081366948415",
-  "ewallet_holder": "Fadly Lubis",
   "binance_pay_id": "User-e795342e",
   "sandbox_mode": false,
   "design_edition": {
@@ -512,7 +511,7 @@
       "is_event_hero": false,
       "price_idr": 24000,
       "original_price_idr": 48000,
-      "artwork": "/assets/templates/art_liquid_chrome.webp",
+      "artwork": "/assets/templates/art_titanium_carbon.webp",
       "light": false,
       "accent_color": "#EA580C",
       "format_label": "Daftar Harga Servis + Promo Ganti Oli + Poster Cuci Mobil + Story",
@@ -540,7 +539,7 @@
       "is_event_hero": false,
       "price_idr": 25000,
       "original_price_idr": 49000,
-      "artwork": "/assets/templates/art_sculptural_fragrance.webp",
+      "artwork": "/assets/trends/trend_matcha_culinary.webp",
       "light": true,
       "accent_color": "#06B6D4",
       "format_label": "Frame Foto Produk 1:1 + Badge Gratis Ongkir + Overlay Live 9:16",
@@ -554,7 +553,7 @@
       "is_event_hero": false,
       "price_idr": 25000,
       "original_price_idr": 49000,
-      "artwork": "/assets/trends/trend_stage_pop.webp",
+      "artwork": "/assets/trends/trend_indie_film_dusk.webp",
       "light": false,
       "accent_color": "#A3E635",
       "format_label": "Thumbnail 16:9 High-CTR + Cover Reels/TikTok 9:16 + Channel Banner",
@@ -568,7 +567,7 @@
       "is_event_hero": true,
       "price_idr": 27000,
       "original_price_idr": 55000,
-      "artwork": "/assets/trends/trend_indie_film_dusk.webp",
+      "artwork": "/assets/trends/trend_stage_pop.webp",
       "light": false,
       "accent_color": "#8B5CF6",
       "format_label": "PPTX Rate Card 5 Slide + Statistik Followers + Paket Endorse",
@@ -865,7 +864,15 @@
       "body": "Seduhan kopi susu gula aren & croissant butter hangat setiap pagi. Klik tautan untuk pesan langsung via WhatsApp tanpa antre.",
       "artwork": "/assets/templates/art_kyoto_espresso.webp",
       "reach_est": "14.2K Impresi",
-      "channels": ["Telegram Pin", "TikTok 9:16", "X", "Instagram", "Facebook", "Discord", "Bluesky"],
+      "channels": [
+        "Telegram Pin",
+        "TikTok 9:16",
+        "X",
+        "Instagram",
+        "Facebook",
+        "Discord",
+        "Bluesky"
+      ],
       "clicks": 482
     },
     {
@@ -875,7 +882,14 @@
       "body": "Peluncuran seri serum botani & treatment kulit sensitif edisi terbatas. Klaim konsultasi gratis dan potongan 25% minggu ini.",
       "artwork": "/assets/templates/art_sculptural_fragrance.webp",
       "reach_est": "19.8K Impresi",
-      "channels": ["Telegram Pin", "Instagram", "Facebook", "X", "Bluesky", "Web Banner"],
+      "channels": [
+        "Telegram Pin",
+        "Instagram",
+        "Facebook",
+        "X",
+        "Bluesky",
+        "Web Banner"
+      ],
       "clicks": 715
     },
     {
@@ -885,7 +899,15 @@
       "body": "Open registration 32 tim MLBB & Valorant nasional. Live stream penuh, bracket otomatis, dan sertifikat resmi untuk seluruh peserta.",
       "artwork": "/assets/trends/trend_matchday_stadium.webp",
       "reach_est": "31.5K Impresi",
-      "channels": ["TikTok 9:16", "Telegram Pin", "Discord", "X", "Instagram", "Facebook", "Bluesky"],
+      "channels": [
+        "TikTok 9:16",
+        "Telegram Pin",
+        "Discord",
+        "X",
+        "Instagram",
+        "Facebook",
+        "Bluesky"
+      ],
       "clicks": 1240
     }
   ],

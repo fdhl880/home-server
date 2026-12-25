@@ -374,7 +374,7 @@ window.KazeProServices = (function () {
           ? `<div style="background:#0e0e10;color:#faf9f6;border:1px solid #d4b886;padding:18px;text-align:center;">
                <strong class="mono" style="color:#d4b886;font-size:11.5px;letter-spacing:.1em;">TERKUNCI KRIPTOGRAFI · HARI 4 SAMPAI 30 + EXPORT CSV</strong>
                <p style="font-size:12.5px;color:#c7c4bd;margin:8px 0 14px;">Buka seluruh 30 Hari Kalender Konten + Caption + Hashtag siap posting sebulan penuh.</p>
-               <button type="button" class="btn tier-btn-inv" onclick="openProductCheckout('SVC_AI_CALENDAR')">Buka Full 30 Hari — Rp 39.000 (QRIS)</button>
+               <button type="button" class="btn tier-btn-inv" onclick="openProductCheckout('SVC_AI_CALENDAR')">Buka Full 30 Hari — Rp 39.000</button>
              </div>`
           : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
                <button type="button" class="btn btn-emerald" onclick="KazeProServices.exportCalendarCsv()">Download Excel / CSV (30 Hari)</button>

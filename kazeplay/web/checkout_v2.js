@@ -4,15 +4,14 @@
 (function () {
   const CONTACT = 'kazeplayid@gmail.com';
   const EW_NUMBER = '081366948415';
-  const EW_HOLDER = 'Fadly Lubis';
   const PM_GROUPS_V2 = [
-    { title: 'E-Wallet · transfer ke 081366948415 a.n. Fadly Lubis', items: [
+    { title: 'E-Wallet · transfer ke 081366948415 (Wajib Unggah Bukti Transfer)', items: [
       { code: 'GOPAY', name: 'GoPay', sub: 'Kode unik 3 digit' },
       { code: 'DANA', name: 'DANA', sub: 'Kode unik 3 digit' },
       { code: 'SHOPEEPAY', name: 'ShopeePay', sub: 'Kode unik 3 digit' },
       { code: 'OVO', name: 'OVO', sub: 'Kode unik 3 digit' },
     ] },
-    { title: 'Crypto · Binance Pay (USDT)', items: [{ code: 'BINANCE_PAY', name: 'Binance Pay QR', sub: 'Scan & bayar USDT' }] },
+    { title: 'Crypto · Binance Pay USDT (Wajib Unggah Bukti Transfer)', items: [{ code: 'BINANCE_PAY', name: 'Binance Pay QR', sub: 'Scan & unggah bukti' }] },
   ];
   const $ = (id) => document.getElementById(id);
   const money = (v) => 'Rp ' + Number(v || 0).toLocaleString('id-ID');
@@ -47,15 +46,15 @@
           <div style="background:#fff;padding:12px;margin:12px 0;text-align:center;"><img src="${h(inv.binance_qr_url)}" alt="Binance Pay QR" style="width:min(260px,100%);height:auto;pointer-events:auto;" /><div class="mono" style="font-size:11px;color:#0e0e10;margin-top:6px;">Binance Pay ID: ${h(inv.binance_pay_id)}</div></div>`
         : `
           <div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">1 · Transfer NOMINAL TEPAT (kode unik +${h(inv.unique_code)})</div><div class="mono" style="font-size:24px;font-weight:800;color:#d4b886;">${money(inv.amount_idr)}</div></div><button type="button" class="copy-btn" onclick="copyText('${h(inv.amount_idr)}', this)">Salin</button></div>
-          <div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">2 · ke ${h(inv.payment_method)} · a.n. ${EW_HOLDER}</div><div class="mono" style="font-size:22px;font-weight:800;letter-spacing:.04em;">${EW_NUMBER}</div></div><button type="button" class="copy-btn" onclick="copyText('${EW_NUMBER}', this)">Salin</button></div>`}
+          <div class="copy-row"><div><div style="font-size:11px;color:#9c9992;">2 · Tujuan ${h(inv.payment_method)} (GoPay / DANA / ShopeePay / OVO)</div><div class="mono" style="font-size:22px;font-weight:800;letter-spacing:.04em;">${EW_NUMBER}</div></div><button type="button" class="copy-btn" onclick="copyText('${EW_NUMBER}', this)">Salin</button></div>`}
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid #2a2a30;">
-          <div class="mono" style="font-size:10.5px;color:#d4b886;letter-spacing:.12em;margin-bottom:8px;">3 · UNGGAH BUKTI TRANSFER</div>
+          <div class="mono" style="font-size:10.5px;color:#d4b886;letter-spacing:.12em;margin-bottom:8px;">3 · WAJIB UNGGAH BUKTI TRANSFER (SEMUA PEMBAYARAN)</div>
           <input id="ckProofFile" type="file" accept="image/png,image/jpeg,image/webp" class="input" style="background:#18181c;color:#f7f5f0;border-color:#2d2d34;" onchange="ckProofPicked(this)" />
           <img id="ckProofThumb" alt="" style="display:none;max-height:120px;margin-top:8px;border:1px solid #2d2d34;" />
-          <button id="ckProofBtn" type="button" class="btn tier-btn-inv btn-block" style="margin-top:10px;" onclick="ckSubmitProof()">Kirim Bukti & Minta Verifikasi</button>
+          <button id="ckProofBtn" type="button" class="btn tier-btn-inv btn-block" style="margin-top:10px;" onclick="ckSubmitProof()">Kirim Bukti &amp; Minta ACC Admin</button>
           <div id="ckProofMsg" style="font-size:12px;margin-top:8px;font-weight:700;color:#d4b886;"></div>
         </div>
-        <div style="margin-top:10px;font-size:11.5px;color:#a7f3d0;">Setelah admin menekan ACC di Telegram, halaman ini otomatis berubah LUNAS & struk 3D tercetak. Kendala: ${CONTACT}</div>
+        <div style="margin-top:10px;font-size:11.5px;color:#a7f3d0;">Semua pembayaran wajib menyertakan foto bukti transfer. Setelah admin menekan ACC di Telegram, halaman ini otomatis berubah LUNAS &amp; struk 3D tercetak. Kendala: ${CONTACT}</div>
       </div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="checkOrderStatus('${h(inv.order_id)}', true)">Cek Status Sekarang</button>`;
     let sec = 900;

@@ -871,8 +871,8 @@ class KazePlayTelegramBot:
             f"• <code>/setcanva SKU https://canva.com/...</code> — Pasang link Canva di produk",
         )
 
-    def broadcast_seasonal_promo(self) -> Dict[str, Any]:
-        """Auto-refresh seasonal template packs + broadcast KazePlay promo & ad-slot pitch across all channels."""
+    def broadcast_seasonal_promo(self, slot_hour_wib: Optional[int] = None) -> Dict[str, Any]:
+        """Auto-refresh seasonal template packs + broadcast KazePlay 7-beat Motion Graphics promo across all 7 channels at prime WIB hours."""
         ensure_product_packs(self.db)
         ev = get_active_event()
         prods = self.db.list_products(active_only=True)
@@ -890,13 +890,25 @@ class KazePlayTelegramBot:
                 accent_hex=ev.get("theme_color") or "#B45309",
                 out_path=os.path.join(MEDIA_DIR, f"promo_{ev['event_id']}.png"),
             )
+
+        # Rotate 3 distinct prime-time promotional hooks (Morning / Midday / Evening WIB) so scheduled promos stay fresh!
+        hr = slot_hour_wib if slot_hour_wib is not None else 19
+        if hr < 12:
+            mg_title = "Desain biasa masih pasaran?"
+            angle_lead = "Pagi ini masih pusing bikin feed jualan yang kelihatan rapi dan mahal?"
+        elif hr < 17:
+            mg_title = f"Siap sambut {ev['name']}?"
+            angle_lead = f"Menjelang {ev['name']} ({ev['countdown_label']}), saatnya brand lokal tampil beda dengan sistem visual fotografi 35mm."
+        else:
+            mg_title = "Satu studio. Semua berkelas."
+            angle_lead = "37+ koleksi editorial 35mm, Canva Editable (.PPTX), QR Menu /m & 9 Otomatisasi Pro — edit langsung di browser HP."
+
         text = (
-            f"Jujur, capek kan lihat feed atau poster event yang tampilannya kaku dan gampang ketebak pakai template biasa?\n\n"
-            f"Menjelang {ev['name']} ({ev['countdown_label']}), KAZEPLAY merilis sistem visual fotografi 35mm dan tipografi editorial kelas majalah — edit langsung di browser HP tanpa Canva Pro.\n\n"
-            f"• Koleksi pilihan: {hero['name']}\n"
-            f"• Harga satuan: {_rp(hero['price_idr'])} (kode {ev['promo_code']} diskon {ev['discount_pct']}%) — atau KazePlay Pro Pass Rp 49.000 / 30 Hari untuk buka semua 37+ kit, 4 website & 4 otomatisasi pro.\n"
-            f"• Coba Starter gratis dulu di browser — bayar QRIS auto-lunas 3 detik.\n\n"
-            f"Ingin promosikan brand lokal, kafe, atau acaramu otomatis ke 7 kanal media kami (termasuk video 9:16 TikTok & X)? Mulai Rp 25rb di kazeplay.vercel.app"
+            f"{angle_lead}\n\n"
+            f"• Koleksi sorotan: {hero['name']}\n"
+            f"• Harga satuan mulai {_rp(hero['price_idr'])} (kode {ev['promo_code']} diskon {ev['discount_pct']}%) — atau KazePlay Pro Pass Rp 49.000 / 30 Hari untuk buka semua 37+ kit, 4 website & 9 otomatisasi pro.\n"
+            f"• Coba Starter gratis dulu di browser — pembayaran E-Wallet / Binance Pay dengan unggah bukti transfer & verifikasi cepat.\n\n"
+            f"Mau brand lokal, kafe, atau acaramu dipromosikan otomatis dengan video motion graphics ke 7 kanal media kami? Mulai Rp 25rb di https://kazeplay.vercel.app/iklan"
         )
         # Map hero SKU to our verified public HTTPS JPEG on Vercel (guaranteed HTTP 200 for Make.com IG/FB!)
         sku_u = str(hero.get("sku") or "").upper()
@@ -914,18 +926,27 @@ class KazePlayTelegramBot:
             pub_jpg = "promo_launch.jpg"
         public_img_url = f"{self.settings.public_base_url.rstrip('/')}/assets/social/{pub_jpg}"
 
-        # Render 9:16 Apple/A24 vertical video BEFORE broadcast so TikTok (Buffer) auto-publishes the real video!
+        # Always render KazePlay's signature 7-beat interactive 9:16 Motion Graphics MP4 for ALL 7 channels!
         vid_path = None
         vid_caption = ""
-        if "tiktok" in self.social.connected_platforms() or self.settings.telegram_admin_chat_id:
-            try:
-                from core.video_factory import generate_vertical_promo_video
-                vres = generate_vertical_promo_video(sku=hero["sku"], prod=hero)
-                if vres.get("ok") and vres.get("video_path"):
-                    vid_path = vres["video_path"]
-                    vid_caption = str(vres.get("caption") or "")
-            except Exception:
-                pass
+        try:
+            from core.video_factory import generate_motion_graphic_ad_video
+            vres = generate_motion_graphic_ad_video(
+                title=mg_title,
+                subtitle=f"{hero['name']} — Edit di browser atau Canva .PPTX",
+                brand="KAZEPLAY",
+                cta="KAZEPLAY.VERCEL.APP",
+                style_preset="kazeplay_kinetic",
+                duration_sec=10.0,
+            )
+            if vres.get("ok") and vres.get("video_path"):
+                vid_path = vres["video_path"]
+                vid_caption = (
+                    f"{mg_title} Kenalkan KAZEPLAY — 37+ sistem visual 35mm, "
+                    f"Canva Editable (.PPTX) & 9 Pro Tools. Coba gratis di https://kazeplay.vercel.app"
+                )
+        except Exception:
+            pass
 
         res = self.social.broadcast(
             post_type="SEASONAL_EVENT_PROMO",

@@ -7,7 +7,6 @@ module.exports = async (req, res) => {
 
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const ewalletNumber = (process.env.EWALLET_NUMBER || '081366948415').trim();
-  const ewalletHolder = (process.env.EWALLET_HOLDER || 'Fadly Lubis').trim();
   const binancePayId = (process.env.BINANCE_PAY_ID || 'User-e795342e').trim();
   if (backend) {
     try {
@@ -17,8 +16,9 @@ module.exports = async (req, res) => {
         data.cloud_proxy = true;
         data.payment_provider = 'DIRECT_EWALLET_CRYPTO';
         data.ewallet_number = ewalletNumber;
-        data.ewallet_holder = ewalletHolder;
+        delete data.ewallet_holder;
         data.binance_pay_id = binancePayId;
+        data.requires_proof_upload = true;
         data.contact_email = 'kazeplayid@gmail.com';
         data.bank_settlement = { bank: '', configured: false };
         return res.status(200).json(data);
@@ -31,8 +31,9 @@ module.exports = async (req, res) => {
     data.cloud_direct = true;
     data.payment_provider = 'DIRECT_EWALLET_CRYPTO';
     data.ewallet_number = ewalletNumber;
-    data.ewallet_holder = ewalletHolder;
+    delete data.ewallet_holder;
     data.binance_pay_id = binancePayId;
+    data.requires_proof_upload = true;
     data.contact_email = 'kazeplayid@gmail.com';
     data.bank_configured = false;
     data.bank_settlement = { bank: '', configured: false };

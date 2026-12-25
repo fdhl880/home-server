@@ -1,12 +1,10 @@
 // Vercel Serverless Function: KazePlay Direct E-Wallet (081366948415) + Binance Pay QR Checkout
-// + Secure Transfer Proof Upload (SHA-256 anti-duplicate + Telegram Admin [ACC / TOLAK] Inline Buttons!)
-// + Hybrid Auto-Lunas (Termux Notification Listener auto-ACCs unique nominal in 3s even while Admin is at school!)
+// + Mandatory Transfer Proof Upload (SHA-256 anti-duplicate + Telegram Admin [ACC / TOLAK] Inline Buttons!)
 const crypto = require('crypto');
 const STATIC_CATALOG = require('../static_catalog.json');
 const { issueLicenseToken, verifyLicenseToken, computeExportSeal, hashSha256, checkRateLimit } = require('./_crypto_license');
 
 const EWALLET_NUMBER = (process.env.EWALLET_NUMBER || '081366948415').trim();
-const EWALLET_HOLDER = (process.env.EWALLET_HOLDER || 'Fadly Lubis').trim();
 const BINANCE_USER_ID = (process.env.BINANCE_PAY_ID || 'User-e795342e').trim();
 const BINANCE_QR_PATH = '/assets/payment/binance_pay_qr.jpg';
 const USDT_IDR_RATE = Number(process.env.USDT_IDR_RATE || 16000);
@@ -279,7 +277,7 @@ module.exports = async (req, res) => {
       ok: true,
       order_id: oidUp,
       status: 'PENDING',
-      message: 'Menunggu verifikasi mutasi otomatis (3 dtk) atau tombol ACC Admin Telegram...',
+      message: 'Wajib unggah bukti transfer — menunggu verifikasi ACC Admin Telegram...',
     });
   }
 
@@ -353,7 +351,7 @@ module.exports = async (req, res) => {
       proof_sha256: proofHash.slice(0, 16).toUpperCase(),
       telegram_dispatched: Boolean(tgRes.ok || termuxSent),
       contact_email: CONTACT_EMAIL,
-      message: 'Bukti transfer diterima & terkirim ke Admin Telegram dengan tombol ACC/Tolak. Jika transfer via E-Wallet dengan kode unik tepat, sistem juga memverifikasi otomatis dalam 3 detik!',
+      message: 'Bukti transfer diterima & terkirim ke Admin Telegram dengan tombol ACC/Tolak. Akses terbuka otomatis begitu Admin menekan ACC!',
     });
   }
 
@@ -449,13 +447,11 @@ module.exports = async (req, res) => {
     payment_method: methodKey,
     payment_method_label: methodMeta.label,
     ewallet_number: EWALLET_NUMBER,
-    ewallet_holder: EWALLET_HOLDER,
     ewallet_apps: ['GoPay', 'DANA', 'ShopeePay', 'OVO'],
     binance_pay_id: BINANCE_USER_ID,
     binance_qr_url: BINANCE_QR_PATH,
     contact_email: CONTACT_EMAIL,
     requires_proof_upload: true,
-    auto_mutation_supported: !isCrypto,
     sandbox: false,
   });
 };

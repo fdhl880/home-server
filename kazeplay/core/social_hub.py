@@ -126,15 +126,15 @@ class SocialHub:
             p = str(plat).lower().strip()
             try:
                 if p == "telegram":
-                    res = self._post_telegram(title, text, target_url, image_path, image_url, pin_telegram, cta_label)
+                    res = self._post_telegram(title, text, target_url, image_path, image_url, pin_telegram, cta_label, video_path)
                 elif p == "discord":
-                    res = self._post_discord(title, text, target_url, image_url)
+                    res = self._post_discord(title, text, target_url, image_url, video_path)
                 elif p == "tiktok":
                     res = self._post_tiktok(title, text, target_url, image_path, image_url, video_path)
                 elif p == "bluesky":
                     res = self._post_bluesky(title, text, target_url, image_path)
                 elif p == "instagram":
-                    res = self._post_instagram(title, text, image_url)
+                    res = self._post_instagram(title, text, image_url, video_path)
                 elif p == "threads":
                     res = self._post_threads(title, text, target_url, image_url)
                 elif p == "facebook":
@@ -142,7 +142,7 @@ class SocialHub:
                 elif p == "pinterest":
                     res = self._post_pinterest(title, text, target_url, image_url)
                 elif p in ("twitter", "x"):
-                    res = self._post_x_twitter(title, text, target_url, image_path)
+                    res = self._post_x_twitter(title, text, target_url, image_path, video_path)
                 elif p == "linkedin":
                     res = self._post_linkedin(title, text, target_url)
                 elif p == "whatsapp":
@@ -166,7 +166,15 @@ class SocialHub:
         return results
 
     def _post_telegram(
-        self, title: str, text: str, target_url: str, image_path: Optional[str], image_url: str, pin_post: bool, cta_label: str
+        self,
+        title: str,
+        text: str,
+        target_url: str,
+        image_path: Optional[str],
+        image_url: str,
+        pin_post: bool,
+        cta_label: str,
+        video_path: Optional[str] = None,
     ) -> Dict[str, Any]:
         tok = self.settings.telegram_bot_token
         cid = self.settings.telegram_channel_id
@@ -179,9 +187,25 @@ class SocialHub:
         caption = f"<b>{html.escape(clean_title)}</b>\n\n{clean_body}"
         reply_markup = {"inline_keyboard": [[{"text": self._plain_text(cta_label) or "Buka KazePlay", "url": target_url}]]} if target_url else None
 
-        if image_path and os.path.exists(image_path):
+        if video_path and os.path.exists(video_path):
+            with open(video_path, "rb") as vfh:
+                payload: Dict[str, Any] = {
+                    "chat_id": cid,
+                    "caption": caption[:1020],
+                    "parse_mode": "HTML",
+                    "supports_streaming": "true",
+                }
+                if reply_markup:
+                    payload["reply_markup"] = json.dumps(reply_markup)
+                r = requests.post(
+                    f"{api}/sendVideo",
+                    data=payload,
+                    files={"video": (os.path.basename(video_path), vfh, "video/mp4")},
+                    timeout=60,
+                )
+        elif image_path and os.path.exists(image_path):
             with open(image_path, "rb") as fh:
-                payload: Dict[str, Any] = {"chat_id": cid, "caption": caption[:1020], "parse_mode": "HTML"}
+                payload = {"chat_id": cid, "caption": caption[:1020], "parse_mode": "HTML"}
                 if reply_markup:
                     payload["reply_markup"] = json.dumps(reply_markup)
                 r = requests.post(f"{api}/sendPhoto", data=payload, files={"photo": fh}, timeout=20)
@@ -223,27 +247,39 @@ class SocialHub:
         except Exception:
             return False
 
-    def _post_discord(self, title: str, text: str, target_url: str, image_url: str) -> Dict[str, Any]:
+    def _post_discord(
+        self, title: str, text: str, target_url: str, image_url: str, video_path: Optional[str] = None
+    ) -> Dict[str, Any]:
         hooks = self.settings.discord_webhook_urls
         if not hooks:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "DISCORD_WEBHOOK_URLS kosong"}
         clean_title = self._plain_text(title)[:240]
         clean_desc = self._discord_markdown(text)[:3800]
         pub_img = self._resolve_public_jpeg_url(image_url, clean_title, clean_desc)
+        has_vid = bool(video_path and os.path.exists(video_path) and os.path.getsize(video_path) < 7_500_000)
         embed: Dict[str, Any] = {
             "title": clean_title,
             "description": clean_desc,
-            "color": 0x0A0A0B,
-            "footer": {"text": f"{self.settings.brand_name} Editorial Studio"},
+            "color": 0x123C2D,
+            "footer": {"text": f"{self.settings.brand_name} Editorial & Motion Studio"},
         }
         if target_url:
             embed["url"] = target_url
-        if pub_img:
+        if pub_img and not has_vid:
             embed["image"] = {"url": pub_img}
         sent = 0
         last_err = ""
         for url in hooks:
-            r = requests.post(url, json={"username": self.settings.brand_name, "embeds": [embed]}, timeout=15)
+            if has_vid and video_path:
+                with open(video_path, "rb") as vf:
+                    r = requests.post(
+                        url,
+                        data={"payload_json": json.dumps({"username": self.settings.brand_name, "embeds": [embed]})},
+                        files={"files[0]": (os.path.basename(video_path), vf, "video/mp4")},
+                        timeout=45,
+                    )
+            else:
+                r = requests.post(url, json={"username": self.settings.brand_name, "embeds": [embed]}, timeout=15)
             if r.status_code in (200, 204):
                 sent += 1
             else:
@@ -479,12 +515,15 @@ class SocialHub:
         vid_file = video_path if (video_path and os.path.exists(video_path)) else None
         if not vid_file:
             try:
-                from core.video_factory import generate_vertical_promo_video
+                from core.video_factory import generate_motion_graphic_ad_video
 
-                vres = generate_vertical_promo_video(
-                    sku="PACK_SULTAN_ALL_ACCESS",
-                    prod={"sku": "PACK_SULTAN_ALL_ACCESS", "name": self._plain_text(title)[:60], "price_idr": 19000, "accent_color": "#F59E0B"},
-                    custom_hook=self._plain_text(title)[:32] or "KAZEPLAY STUDIO PRO!",
+                vres = generate_motion_graphic_ad_video(
+                    title=self._plain_text(title)[:56] or "Desain biasa masih pasaran?",
+                    subtitle=self._plain_text(text)[:110],
+                    brand="KAZEPLAY",
+                    cta="KAZEPLAY.VERCEL.APP",
+                    style_preset="kazeplay_kinetic",
+                    duration_sec=10.0,
                 )
                 if vres.get("ok") and vres.get("video_path"):
                     vid_file = vres["video_path"]
@@ -540,7 +579,43 @@ class SocialHub:
             return {"ok": True, "status": "SENT", "external_id": f"buffer:tiktok:{post_obj['id']}"}
         return {"ok": False, "status": "FAILED", "error": str(cp.get("message") or r)[:220]}
 
-    def _post_instagram(self, title: str, text: str, image_url: str) -> Dict[str, Any]:
+    def _post_instagram(self, title: str, text: str, image_url: str, video_path: Optional[str] = None) -> Dict[str, Any]:
+        # Priority 1: Buffer Instagram Channel (supports Motion Graphics Reels MP4!)
+        ig_buf_ch = os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip()
+        if self.settings.buffer_api_key and self.settings.buffer_org_id and ig_buf_ch and video_path and os.path.exists(video_path):
+            aid = self._buffer_upload_asset(video_path, "video/mp4")
+            if aid:
+                caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}"[:2100]
+                mutation = (
+                    "mutation CreateIG($input: CreatePostInput!) {"
+                    "  createPost(input: $input) {"
+                    "    ... on PostActionSuccess { post { id status } }"
+                    "    ... on MutationError { message }"
+                    "  }"
+                    "}"
+                )
+                rb = requests.post(
+                    "https://api.buffer.com",
+                    headers={"Authorization": f"Bearer {self.settings.buffer_api_key}", "Content-Type": "application/json"},
+                    json={
+                        "query": mutation,
+                        "variables": {
+                            "input": {
+                                "channelId": ig_buf_ch,
+                                "text": caption,
+                                "schedulingType": "automatic",
+                                "mode": "shareNow",
+                                "needsApproval": False,
+                                "assets": [{"video": {"id": aid}}],
+                            }
+                        },
+                    },
+                    timeout=30,
+                ).json()
+                cp = (rb.get("data") or {}).get("createPost") or {}
+                pobj = cp.get("post") if isinstance(cp, dict) else None
+                if pobj and pobj.get("id"):
+                    return {"ok": True, "status": "SENT", "external_id": f"buffer:instagram:{pobj['id']}"}
         uid, tok = self.settings.ig_user_id, self.settings.ig_access_token
         if (not uid or not tok) and self.settings.make_social_webhook_url:
             return self._post_via_make_webhook("instagram", title, text, self.settings.public_base_url, image_url)
@@ -821,17 +896,21 @@ class SocialHub:
         return new_acc or None
 
     def _post_x_twitter(
-        self, title: str, text: str, target_url: str, image_path: Optional[str] = None
+        self, title: str, text: str, target_url: str, image_path: Optional[str] = None, video_path: Optional[str] = None
     ) -> Dict[str, Any]:
         tweet = self._plain_text(f"{title}\n\n{text}")
         if target_url:
             tweet = f"{self._smart_trim(tweet, 224)}\n\n{target_url}"
         tweet_text = self._smart_trim(tweet, 276)
 
-        # Priority 1: Buffer Free Plan (Rp 0 forever — bypasses X API v2 402 paywall + attaches crisp editorial artwork!)
+        # Priority 1: Buffer Free Plan (attaches Motion Graphic MP4 Video first, fallback to image!)
         if self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_x_channel_id:
             assets_payload: List[Dict[str, Any]] = []
-            if image_path and os.path.exists(image_path):
+            if video_path and os.path.exists(video_path):
+                aid = self._buffer_upload_asset(video_path, "video/mp4")
+                if aid:
+                    assets_payload.append({"video": {"id": aid}})
+            if not assets_payload and image_path and os.path.exists(image_path):
                 mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
                 aid = self._buffer_upload_asset(image_path, mime)
                 if aid:

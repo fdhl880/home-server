@@ -502,8 +502,12 @@ class TestKazePlayPlatform(unittest.TestCase):
             self.assertEqual(pid, "123456789")
             self.assertEqual(ptok, "PAGE_TOK_LIVE")
 
-        # 4. 4 Corporate Motion Graphics Presets present & distinct
-        self.assertEqual(set(MOTION_PRESETS.keys()), {"apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"})
+        # 4. 5 Corporate & Signature Motion Graphics Presets present & distinct + prime WIB schedule
+        self.assertEqual(
+            set(MOTION_PRESETS.keys()),
+            {"kazeplay_kinetic", "apple_kinetic", "dumbar_grid", "linear_3d", "editorial_film"},
+        )
+        self.assertEqual(Settings().promo_hours_wib, [9, 13, 19])
 
 
 if __name__ == "__main__":

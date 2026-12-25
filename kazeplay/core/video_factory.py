@@ -411,9 +411,16 @@ def generate_vertical_promo_video(
 
 
 # ---------------------------------------------------------------------------
-# TRUE 30FPS KINETIC MOTION GRAPHICS AD ENGINE (Apple / Studio Dumbar / Linear / Editorial)
+# TRUE 30FPS KINETIC MOTION GRAPHICS AD ENGINE
+# (KazePlay 7-Beat Interactive Signature / Apple / Studio Dumbar / Linear / Editorial)
 # ---------------------------------------------------------------------------
 MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
+    "kazeplay_kinetic": {
+        "name": "KazePlay 7-Beat Interactive Signature",
+        "bg_a": (245, 242, 235), "fg_a": (14, 14, 16),
+        "bg_b": (18, 60, 45), "fg_b": (250, 249, 246),
+        "accent": (200, 164, 100),
+    },
     "apple_kinetic": {
         "name": "Apple Kinetic Type ('Don't Blink')",
         "bg_a": (11, 11, 13), "fg_a": (250, 249, 246),
@@ -446,6 +453,294 @@ def _ease_out_expo(x: float) -> float:
     return 1.0 if x >= 1.0 else 1.0 - (2.0 ** (-10.0 * x))
 
 
+def _ease_out_back(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    c1 = 1.70158
+    c3 = c1 + 1.0
+    return 1.0 + c3 * ((x - 1.0) ** 3) + c1 * ((x - 1.0) ** 2)
+
+
+def _ease_in_out_cubic(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return 4.0 * x * x * x if x < 0.5 else 1.0 - ((-2.0 * x + 2.0) ** 3) / 2.0
+
+
+def _synth_kinetic_sfx_wav(out_wav: str, duration_sec: float = 12.0, sample_rate: int = 44100) -> str:
+    """Synthesize warm minimal editorial lounge bed + crisp UI pops, whooshes, click tap & final chime."""
+    total_samples = int(duration_sec * sample_rate)
+    scale = duration_sec / 14.0
+    # Cue timestamps scaled to duration_sec
+    pop_ts = [0.15 * scale, 0.57 * scale, 1.0 * scale, 1.42 * scale]
+    click_ts = [2.25 * scale, 9.2 * scale, 10.65 * scale]
+    whoosh_ts = [4.25 * scale, 6.55 * scale]
+    chime_t = 12.45 * scale
+    chords = [
+        (146.83, 220.00, 261.63, 329.63),
+        (196.00, 246.94, 329.63, 349.23),
+        (130.81, 196.00, 246.94, 293.66),
+        (110.00, 164.81, 220.00, 293.66),
+    ]
+    beat_sec = 60.0 / 118.0
+    buf = bytearray(total_samples * 2)
+    for i in range(total_samples):
+        t = i / sample_rate
+        freqs = chords[int(t / (beat_sec * 4)) % len(chords)]
+        beat_pos = (t % beat_sec) / beat_sec
+        duck = 0.65 + 0.35 * min(1.0, beat_pos * 3.0)
+        sig = sum(math.sin(2.0 * math.pi * f * t) for f in freqs) * 0.055 * duck
+        sig += math.sin(2.0 * math.pi * (46.0 + 44.0 * math.exp(-beat_pos * 24.0)) * t) * math.exp(-beat_pos * 16.0) * 0.16
+
+        # Crisp bubble pops on Beat 1 words
+        for pt in pop_ts:
+            dt = t - pt
+            if 0.0 <= dt < 0.09:
+                f = 340.0 + (dt / 0.09) * 340.0
+                sig += math.sin(2.0 * math.pi * f * dt) * math.exp(-dt * 34.0) * 0.24
+        # Crisp tactile UI clicks on emblem snap & cursor tap!
+        for ct in click_ts:
+            dt = t - ct
+            if 0.0 <= dt < 0.06:
+                f = 920.0 * math.exp(-dt * 22.0)
+                sig += math.sin(2.0 * math.pi * f * dt) * math.exp(-dt * 48.0) * 0.28
+        # Smooth air whoosh on phone rise & ribbon sweep
+        for wt in whoosh_ts:
+            dt = t - wt
+            if 0.0 <= dt < 0.34:
+                f = 150.0 + 260.0 * math.sin(math.pi * dt / 0.34)
+                sig += math.sin(2.0 * math.pi * f * dt) * math.sin(math.pi * dt / 0.34) * 0.15
+        # Clean harmonic sparkle chime on final emblem reveal
+        dt_c = t - chime_t
+        if 0.0 <= dt_c < 0.8:
+            for ci, cf in enumerate((523.25, 659.25, 783.99)):
+                d2 = dt_c - ci * 0.055
+                if d2 >= 0.0:
+                    sig += math.sin(2.0 * math.pi * cf * d2) * math.exp(-d2 * 6.5) * 0.11
+
+        env = 1.0
+        if t < 0.18:
+            env = t / 0.18
+        elif t > duration_sec - 0.55:
+            env = max(0.0, (duration_sec - t) / 0.55)
+        sample = max(-0.92, min(0.92, sig * env))
+        struct.pack_into("<h", buf, i * 2, int(sample * 32767))
+
+    with wave.open(out_wav, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(bytes(buf))
+    return out_wav
+
+
+def _render_kazeplay_kinetic_frame(
+    fi: int,
+    total_frames: int,
+    W: int,
+    H: int,
+    *,
+    clean_brand: str,
+    clean_title: str,
+    clean_sub: str,
+    clean_cta: str,
+    words: List[str],
+    fonts: Dict[str, Any],
+):
+    """Render one frame of the original 7-beat KazePlay Interactive Signature Motion Graphics ad."""
+    from PIL import Image, ImageDraw
+    from core.editorial_renderer import draw_centered_tracked, draw_kaze_mark
+
+    IVORY = (245, 242, 235)
+    CYPRESS = (18, 60, 45)
+    GOLD = (200, 164, 100)
+    INK = (14, 14, 16)
+    WHITE = (250, 249, 246)
+    MUT = (108, 104, 96)
+
+    L = (fi / float(max(1, total_frames))) * 14.0
+    cx, cy = W // 2, H // 2
+    im = Image.new("RGB", (W, H), IVORY)
+    dr = ImageDraw.Draw(im)
+
+    # Subtle soft archival studio radial accents (pure PIL ellipses, fast at 30fps!)
+    dr.ellipse([(cx - 340, cy - 340), (cx + 340, cy + 340)], fill=(238, 235, 226))
+    dr.ellipse([(cx - 210, cy - 210), (cx + 210, cy + 210)], fill=(233, 231, 222))
+
+    # --- BEAT 1 (0.0 – 2.2s): Clean Bright Word-by-Word Spring Pop ---
+    if L < 2.2:
+        hook_words = words[:4]
+        while len(hook_words) < 4:
+            hook_words.append(["DESAIN", "KELAS", "STUDIO", "RESMI"][len(hook_words)])
+        dr.rounded_rectangle([(cx - 84, 240), (cx + 84, 248)], radius=4, fill=(215, 212, 204))
+        dr.rounded_rectangle([(cx - 84, 240), (cx - 84 + int(168 * min(1.0, L / 2.0)), 248)], radius=4, fill=CYPRESS)
+        y_rows = [cy - 92, cy + 16]
+        for row_idx in range(2):
+            pair = hook_words[row_idx * 2 : row_idx * 2 + 2]
+            shown = []
+            for ci, w in enumerate(pair):
+                w_idx = row_idx * 2 + ci
+                if L >= 0.12 + w_idx * 0.42:
+                    shown.append(w)
+            if shown:
+                t_last = 0.12 + (row_idx * 2 + len(shown) - 1) * 0.42
+                eb = _ease_out_back((L - t_last) / 0.34)
+                y_off = int((1.0 - min(1.0, eb)) * 32)
+                fnt = fonts["serif_it"] if row_idx == 1 else fonts["disp_clean"]
+                col = CYPRESS if row_idx == 1 else INK
+                draw_centered_tracked(dr, cx, y_rows[row_idx] + y_off, " ".join(shown), col, fnt, tracking=-0.5)
+        return im
+
+    # --- BEAT 2 (2.2 – 4.2s): Emblem Pill Snap + Macro Camera Zoom ---
+    if L < 4.2:
+        p = (L - 2.2) / 2.0
+        enter = _ease_out_back(p / 0.32)
+        zoom = _ease_in_out_cubic((p - 0.55) / 0.45)
+        draw_centered_tracked(dr, cx, cy - 124, "KENALKAN", MUT, fonts["mono_sm"], tracking=4.0)
+        pw = int((470 + zoom * 240) * (0.82 + 0.18 * min(1.1, enter)))
+        ph = int((112 + zoom * 56) * (0.82 + 0.18 * min(1.1, enter)))
+        dr.rounded_rectangle([(cx - pw // 2, cy - ph // 2), (cx + pw // 2, cy + ph // 2)], radius=ph // 2, fill=CYPRESS)
+        draw_kaze_mark(dr, cx - pw // 2 + 44, cy - 22, 44, WHITE)
+        draw_centered_tracked(dr, cx + 34, cy - 22, clean_brand[:14], WHITE, fonts["disp_sm"], tracking=2.0)
+        draw_centered_tracked(dr, cx, cy + ph // 2 + 36, "ANTI-CANVA EDITORIAL STUDIO · ID", MUT, fonts["mono_sm"], tracking=2.5)
+        return im
+
+    # --- BEAT 3 (4.2 – 6.5s): Floating Phone Studio Mockup + Flanking Kinetic Words ---
+    if L < 6.5:
+        p = (L - 4.2) / 2.3
+        rise = _ease_out_expo(p / 0.36)
+        drift = int(math.sin(p * math.pi) * 14)
+        draw_centered_tracked(dr, cx, 130 + int((1.0 - rise) * 40), "SATU STUDIO.", INK, fonts["disp_sm"], tracking=-1.0)
+        draw_centered_tracked(dr, cx, H - 175 - int((1.0 - rise) * 35), "Semua berkelas.", CYPRESS, fonts["serif_it"], tracking=-0.5)
+
+        pw, ph = 380, 720
+        px = cx - pw // 2
+        py = cy - ph // 2 + 12 + int((1.0 - rise) * 440) - drift
+        dr.rounded_rectangle([(px - 10, py - 10), (px + pw + 10, py + ph + 10)], radius=56, fill=(22, 22, 26))
+        dr.rounded_rectangle([(px, py), (px + pw, py + ph)], radius=48, fill=WHITE)
+        dr.rounded_rectangle([(cx - 52, py + 14), (cx + 52, py + 34)], radius=10, fill=INK)
+        dr.rectangle([(px + 12, py + 54), (px + pw - 12, py + 132)], fill=CYPRESS)
+        draw_kaze_mark(dr, px + 30, py + 76, 30, WHITE)
+        dr.text((px + 74, py + 82), clean_brand[:14], fill=WHITE, font=fonts["mono_md"])
+        dr.rounded_rectangle([(px + 24, py + 156), (px + pw - 24, py + 450)], radius=20, fill=(14, 48, 36))
+        dr.ellipse([(cx - 88, py + 215), (cx + 88, py + 391)], outline=GOLD, width=2)
+        draw_centered_tracked(dr, cx, py + 286, "Editorial 35mm", WHITE, fonts["serif_sm"], tracking=0.0)
+        dr.rounded_rectangle([(px + 24, py + 474), (px + pw - 24, py + 530)], radius=12, fill=(236, 232, 222))
+        draw_centered_tracked(dr, cx, py + 492, "CANVA EDITABLE .PPTX", MUT, fonts["mono_sm"], tracking=1.5)
+        dr.rounded_rectangle([(px + 24, py + 550), (px + pw - 24, py + 622)], radius=36, fill=CYPRESS)
+        draw_centered_tracked(dr, cx, py + 576, "EXPORT HD BERSIH", WHITE, fonts["mono_sm"], tracking=2.0)
+        return im
+
+    # --- BEAT 4 (6.5 – 8.0s): Diagonal Sweeping Cypress Ribbon + Floating Preview Card ---
+    if L < 8.0:
+        p = (L - 6.5) / 1.5
+        sw = _ease_in_out_cubic(p)
+        shift = int(-280 + sw * (W + 560))
+        dr.polygon(
+            [(shift - 440, H - 140), (shift - 220, H - 140), (shift + 420, 140), (shift + 200, 140)],
+            fill=CYPRESS,
+        )
+        dr.line([(shift - 330, H - 140), (shift + 310, 140)], fill=GOLD, width=5)
+        card_x = int(-220 + sw * (W + 440))
+        card_y = int(H * 0.66 - sw * (H * 0.32))
+        cw, ch = 460, 210
+        dr.rounded_rectangle([(card_x - cw // 2, card_y - ch // 2), (card_x + cw // 2, card_y + ch // 2)], radius=30, fill=WHITE, outline=GOLD, width=3)
+        dr.rounded_rectangle([(card_x - cw // 2 + 26, card_y - ch // 2 + 34), (card_x - cw // 2 + 110, card_y - ch // 2 + 118)], radius=20, fill=CYPRESS)
+        draw_kaze_mark(dr, card_x - cw // 2 + 44, card_y - ch // 2 + 52, 46, WHITE)
+        card_title = "37+ Koleksi 35mm" if clean_brand == "KAZEPLAY" else clean_title.rsplit(" ", 1)[0][:18]
+        dr.text((card_x - cw // 2 + 130, card_y - ch // 2 + 40), card_title, fill=INK, font=fonts["card_h"])
+        dr.text((card_x - cw // 2 + 130, card_y - ch // 2 + 80), f"{clean_brand[:16]} · Studio", fill=MUT, font=fonts["card_s"])
+        dr.text((card_x - cw // 2 + 28, card_y + ch // 2 - 48), "● 37+ KOLEKSI & CANVA .PPTX", fill=GOLD, font=fonts["mono_sm"])
+        return im
+
+    # --- BEAT 5 (8.0 – 10.6s): Interactive 3-Card UI Stack + Animated Cursor Tap + Focus ---
+    if L < 10.6:
+        p = (L - 8.0) / 2.6
+        enter_p = _ease_out_expo(p / 0.34)
+        focus_p = _ease_out_expo(max(0.0, (p - 0.46) / 0.18))
+        pad_x = 52
+        cw = W - pad_x * 2
+        # Top Search Bar
+        dr.rounded_rectangle([(pad_x, 140), (W - pad_x, 224)], radius=42, fill=(255, 255, 255), outline=(224, 220, 212), width=2)
+        dr.ellipse([(pad_x + 28, 168), (pad_x + 56, 196)], fill=CYPRESS)
+        dr.text((pad_x + 76, 168), f"Cari di {clean_brand[:18]}...", fill=MUT, font=fonts["card_s"])
+
+        cards_ui = [
+            ("01 · STUDIO", "37+ Koleksi Editorial 35mm", "Menu, Event ID, Undangan & Deck"),
+            ("02 · PILIHAN", "Canva Editable .PPTX", "Semua teks & layer bebas diedit"),
+            ("03 · OTOMATIS", "QR Menu & 9 Pro Tools", "Sertifikat, Undangan /u & CV ATS"),
+        ]
+        ys = [295, 515, 735]
+        for idx, (k, ttl, sub) in enumerate(cards_ui):
+            is_target = idx == 1
+            c_ent = _ease_out_expo(max(0.0, (p - idx * 0.08) / 0.32))
+            yy = ys[idx] + int((1.0 - c_ent) * 80)
+            grow = int(16 * focus_p) if is_target else int(-12 * focus_p)
+            x0, x1 = pad_x - grow, W - pad_x + grow
+            y0, y1 = yy - (grow // 2), yy + 178 + (grow // 2)
+            bg_c = (255, 255, 255) if is_target else ((242, 239, 233) if focus_p > 0.3 else WHITE)
+            bdr_c = CYPRESS if (is_target and focus_p > 0.15) else (224, 220, 210)
+            bw = 4 if (is_target and focus_p > 0.15) else 2
+            dr.rounded_rectangle([(x0, y0), (x1, y1)], radius=30, fill=bg_c, outline=bdr_c, width=bw)
+            ic_bg = CYPRESS if is_target else (234, 230, 220)
+            dr.rounded_rectangle([(x0 + 28, y0 + 38), (x0 + 124, y0 + 134)], radius=24, fill=ic_bg)
+            if is_target:
+                draw_kaze_mark(dr, x0 + 52, y0 + 62, 48, WHITE)
+            else:
+                draw_centered_tracked(dr, x0 + 76, y0 + 74, f"0{idx + 1}", CYPRESS, fonts["mono_md"], tracking=1.0)
+            t_col = INK if (is_target or focus_p < 0.35) else (160, 156, 148)
+            dr.text((x0 + 148, y0 + 30), k, fill=GOLD if is_target else MUT, font=fonts["mono_sm"])
+            dr.text((x0 + 148, y0 + 60), ttl, fill=t_col, font=fonts["card_h"])
+            dr.text((x0 + 148, y0 + 102), sub, fill=MUT if (is_target or focus_p < 0.35) else (182, 178, 170), font=fonts["card_s"])
+            if is_target and focus_p > 0.25:
+                r_chk = int(24 * focus_p)
+                ck_x, ck_y = x1 - 56, (y0 + y1) // 2
+                dr.ellipse([(ck_x - r_chk, ck_y - r_chk), (ck_x + r_chk, ck_y + r_chk)], fill=CYPRESS)
+                dr.line([(ck_x - 9, ck_y), (ck_x - 2, ck_y + 7), (ck_x + 10, ck_y - 7)], fill=WHITE, width=4)
+
+        # Animated Vector Pointer Cursor + Tap Ripple
+        cm = _ease_in_out_cubic(max(0.0, (p - 0.14) / 0.32))
+        cur_x = int(W * 0.84 - cm * (W * 0.30))
+        cur_y = int(H * 0.78 - cm * (H * 0.27))
+        if 0.46 <= p < 0.78:
+            rr = int(18 + ((p - 0.46) / 0.32) * 78)
+            dr.ellipse([(cur_x - rr, cur_y - rr), (cur_x + rr, cur_y + rr)], outline=CYPRESS, width=4)
+        if p > 0.1:
+            pts = [(cur_x, cur_y), (cur_x, cur_y + 46), (cur_x + 12, cur_y + 35), (cur_x + 22, cur_y + 52), (cur_x + 30, cur_y + 48), (cur_x + 20, cur_y + 31), (cur_x + 36, cur_y + 29)]
+            dr.polygon(pts, fill=INK, outline=WHITE)
+        return im
+
+    # --- BEAT 6 (10.6 – 12.4s): Full-Bleed Deep Cypress Takeover + Pill CTA Morph ---
+    if L < 12.4:
+        p = (L - 10.6) / 1.8
+        wipe = _ease_out_expo(p / 0.28)
+        morph = _ease_in_out_cubic(max(0.0, (p - 0.55) / 0.32))
+        rad = int(max(W, H) * 0.9 * wipe)
+        dr.ellipse([(cx - rad, cy - rad), (cx + rad, cy + rad)], fill=CYPRESS)
+        if morph < 0.7:
+            draw_centered_tracked(dr, cx, cy - 150, "COBA GRATIS DI BROWSER", GOLD, fonts["mono_sm"], tracking=3.5)
+            draw_centered_tracked(dr, cx, cy - 100, "Siap naik kelas?", WHITE, fonts["serif_it"], tracking=-0.5)
+        pill_w = int(460 - (460 - 124) * morph)
+        pill_h = 124
+        dr.rounded_rectangle([(cx - pill_w // 2, cy + 10), (cx + pill_w // 2, cy + 10 + pill_h)], radius=62, fill=WHITE)
+        if morph < 0.45:
+            draw_centered_tracked(dr, cx, cy + 56, clean_cta[:20], CYPRESS, fonts["mono_md"], tracking=2.0)
+        else:
+            draw_centered_tracked(dr, cx, cy + 44, "→", CYPRESS, fonts["disp_sm"], tracking=0.0)
+        return im
+
+    # --- BEAT 7 (12.4 – 14.0s): Pure Archival Emblem Closer + Sonic Chime ---
+    p = (L - 12.4) / 1.6
+    pop = _ease_out_back(p / 0.38)
+    ring_r = int(68 + _ease_out_expo(p / 0.72) * 180)
+    dr.ellipse([(cx - ring_r, cy - 60 - ring_r), (cx + ring_r, cy - 60 + ring_r)], outline=GOLD, width=3)
+    bs = int(76 * (0.65 + 0.35 * min(1.12, pop)))
+    dr.rounded_rectangle([(cx - bs, cy - 60 - bs), (cx + bs, cy - 60 + bs)], radius=38, fill=CYPRESS)
+    draw_kaze_mark(dr, cx - 34, cy - 94, 68, WHITE)
+    draw_centered_tracked(dr, cx, cy + 68, clean_brand, INK, fonts["disp_sm"], tracking=1.0)
+    draw_centered_tracked(dr, cx, cy + 134, clean_cta, CYPRESS, fonts["mono_md"], tracking=3.0)
+    draw_centered_tracked(dr, cx, H - 110, "KAZEPLAY · EDITORIAL DESIGN HOUSE", MUT, fonts["mono_sm"], tracking=3.0)
+    return im
+
+
 def _hex_to_rgb_tuple(hex_color: str, fallback: Tuple[int, int, int]) -> Tuple[int, int, int]:
     h = str(hex_color or "").strip().lstrip("#")
     if len(h) == 6:
@@ -462,15 +757,16 @@ def generate_motion_graphic_ad_video(
     subtitle: str,
     brand: str = "KAZEPLAY",
     cta: str = "KAZEPLAY.VERCEL.APP",
-    style_preset: str = "apple_kinetic",
+    style_preset: str = "kazeplay_kinetic",
     accent_hex: str = "",
     out_path: Optional[str] = None,
-    duration_sec: float = 8.0,
+    duration_sec: float = 10.0,
 ) -> Dict[str, Any]:
     """
     Render a genuine 30fps Kinetic Motion Graphics 9:16 MP4 commercial ad (no static photos!).
-    Streams animated frames with ease-out-expo typography reveals, Swiss grid wipes, animated
-    accent beams, and synthesized 120 BPM editorial audio straight into ffmpeg H.264 MP4.
+    Default `kazeplay_kinetic` delivers the original 7-beat interactive showcase (word-by-word spring pop,
+    emblem macro zoom, floating phone studio mockup, sweeping ribbon card, interactive card tap + focus,
+    cypress CTA pill morph & emblem chime reveal) with synthesized UI SFX + lounge bed.
     """
     ffmpeg_bin = _find_ffmpeg()
     if not ffmpeg_bin:
@@ -480,7 +776,7 @@ def generate_motion_graphic_ad_video(
     from core.editorial_renderer import draw_centered_tracked, draw_kaze_mark, draw_tracked_text, load_font, wrap_lines
 
     os.makedirs(MEDIA_DIR, exist_ok=True)
-    preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["apple_kinetic"])
+    preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["kazeplay_kinetic"])
     accent = _hex_to_rgb_tuple(accent_hex, preset["accent"])
     W, H, FPS = 720, 1280, 30
     total_frames = int(duration_sec * FPS)
@@ -489,21 +785,32 @@ def generate_motion_graphic_ad_video(
     f_mono_sm = load_font(15, bold=True, mono=True)
     f_mono_md = load_font(20, bold=True, mono=True)
     f_disp = load_font(62, bold=True, display=True)
+    f_disp_clean = load_font(54, bold=True, display=False)
+    f_disp_sm = load_font(42, bold=True, display=False)
     f_serif_lg = load_font(78, serif=True, italic=False)
-    f_serif_it = load_font(78, serif=True, italic=True)
+    f_serif_it = load_font(72, serif=True, italic=True)
+    f_serif_sm = load_font(40, serif=True, italic=True)
     f_body = load_font(24, bold=False)
     f_card_h = load_font(26, bold=True)
     f_card_s = load_font(20, bold=False)
+    fonts_pack = {
+        "mono_sm": f_mono_sm, "mono_md": f_mono_md, "disp": f_disp, "disp_clean": f_disp_clean, "disp_sm": f_disp_sm,
+        "serif_lg": f_serif_lg, "serif_it": f_serif_it, "serif_sm": f_serif_sm,
+        "body": f_body, "card_h": f_card_h, "card_s": f_card_s,
+    }
 
     clean_brand = (brand or "KAZEPLAY").strip().upper()[:28]
-    clean_title = (title or "DESAIN KELAS PERUSAHAAN").strip()[:64]
+    clean_title = (title or "DESAIN BIASA MASIH PASARAN?").strip()[:64]
     clean_sub = (subtitle or "Edit langsung di browser atau Canva Editable (.PPTX).").strip()[:140]
     clean_cta = (cta or "KAZEPLAY.VERCEL.APP").strip().upper()[:32]
-    words = [w for w in clean_title.upper().split() if w][:6] or ["KAZEPLAY", "STUDIO"]
+    words = [w for w in clean_title.upper().split() if w][:6] or ["DESAIN", "BIASA", "MASIH", "PASARAN?"]
 
     tmp_dir = tempfile.mkdtemp(prefix="kp_mg_")
     try:
-        wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec)
+        if style_preset == "kazeplay_kinetic":
+            wav_path = _synth_kinetic_sfx_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec)
+        else:
+            wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec)
         err_path = os.path.join(tmp_dir, "ffmpeg.err")
         cmd = [
             ffmpeg_bin, "-y", "-loglevel", "error",
@@ -520,6 +827,15 @@ def generate_motion_graphic_ad_video(
             assert proc.stdin is not None
 
             for fi in range(total_frames):
+                if style_preset == "kazeplay_kinetic":
+                    im = _render_kazeplay_kinetic_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title,
+                        clean_sub=clean_sub, clean_cta=clean_cta,
+                        words=words, fonts=fonts_pack,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
                 t = fi / float(FPS)
                 if t < 2.0:
                     beat_idx = min(len(words) - 1, int((t / 2.0) * len(words)))

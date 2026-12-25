@@ -99,6 +99,7 @@ class Settings:
 
     radar_interval_minutes: int = 180
     social_promo_interval_hours: int = 12
+    promo_hours_wib: List[int] = field(default_factory=lambda: [9, 13, 19])
     reconcile_interval_minutes: int = 5
     backup_interval_hours: int = 24
     auto_post_enabled: bool = True
@@ -152,6 +153,10 @@ def get_settings(env_path: str | None = None) -> Settings:
         affiliate_umkm_gear_url=os.environ.get("AFFILIATE_UMKM_GEAR_URL", "").strip(),
         radar_interval_minutes=max(15, _as_int(os.environ.get("RADAR_INTERVAL_MINUTES"), 180)),
         social_promo_interval_hours=max(1, _as_int(os.environ.get("SOCIAL_PROMO_INTERVAL_HOURS"), 12)),
+        promo_hours_wib=[
+            h for h in (_as_int(x, -1) for x in _as_csv(os.environ.get("PROMO_HOURS_WIB", "9,13,19")))
+            if 0 <= h <= 23
+        ] or [9, 13, 19],
         reconcile_interval_minutes=max(1, _as_int(os.environ.get("RECONCILE_INTERVAL_MINUTES"), 5)),
         backup_interval_hours=max(1, _as_int(os.environ.get("BACKUP_INTERVAL_HOURS"), 24)),
         auto_post_enabled=_as_bool(os.environ.get("AUTO_POST_ENABLED"), True),

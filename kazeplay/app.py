@@ -259,7 +259,7 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         if err is not None:
             return err
         rep = build_monthly_report(db, year_month)
-        bank_lbl = f"{cfg.bank_settlement_name} {cfg.bank_settlement_account} a.n. {cfg.bank_settlement_holder}".strip()
+        bank_lbl = f"E-Wallet 081366948415 / Binance Pay".strip()
         return Response(render_monthly_html_statement(rep, cfg.brand_name, bank_lbl), mimetype="text/html")
 
     @app.route("/api/hq/action", methods=["POST"])
@@ -919,7 +919,6 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 time.sleep(cfg.reconcile_interval_minutes * 60)
 
         def _radar_and_promo_loop():
-            last_promo_ts = 0.0
             last_backup_ts = 0.0
             time.sleep(10)
             while True:
@@ -937,12 +936,6 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 except Exception as exc:
                     logger.debug("Monthly design evolution tick skipped: %s", exc)
                 try:
-                    if cfg.auto_post_enabled and (now - last_promo_ts) >= cfg.social_promo_interval_hours * 3600:
-                        bot.broadcast_seasonal_promo()
-                        last_promo_ts = now
-                except Exception as exc:
-                    logger.debug("Seasonal promo cycle skipped: %s", exc)
-                try:
                     if (now - last_backup_ts) >= cfg.backup_interval_hours * 3600:
                         bp = db.create_consistent_backup()
                         if cfg.telegram_admin_chat_id:
@@ -956,9 +949,29 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                     logger.debug("Backup cycle skipped: %s", exc)
                 time.sleep(cfg.radar_interval_minutes * 60)
 
+        def _prime_time_motion_promo_loop():
+            """Broadcast KazePlay 7-Beat Motion Graphics MP4 across all 7 channels at exact WIB prime hours (default 09:00, 13:00, 19:00 WIB)."""
+            from datetime import datetime, timedelta, timezone as _tz
+            wib_tz = _tz(timedelta(hours=7))
+            time.sleep(20)
+            while True:
+                try:
+                    if cfg.auto_post_enabled and cfg.promo_hours_wib:
+                        now_wib = datetime.now(wib_tz)
+                        if now_wib.hour in cfg.promo_hours_wib:
+                            slot_key = now_wib.strftime("%Y-%m-%d-%H")
+                            if db.get_runtime_kv("last_motion_promo_slot_wib", "") != slot_key:
+                                db.set_runtime_kv("last_motion_promo_slot_wib", slot_key)
+                                logger.info("Prime-time %02d:00 WIB -> broadcasting KazePlay 7-Beat Motion Graphics to all 7 channels!", now_wib.hour)
+                                bot.broadcast_seasonal_promo(slot_hour_wib=now_wib.hour)
+                except Exception as exc:
+                    logger.debug("Prime-time motion promo tick skipped: %s", exc)
+                time.sleep(60)
+
         threading.Thread(target=bot.poll_forever, name="kazeplay-tg-bot", daemon=True).start()
         threading.Thread(target=_reconcile_and_expiry_loop, name="kazeplay-reconcile", daemon=True).start()
         threading.Thread(target=_radar_and_promo_loop, name="kazeplay-radar-promo", daemon=True).start()
+        threading.Thread(target=_prime_time_motion_promo_loop, name="kazeplay-prime-motion", daemon=True).start()
 
     return app
 
