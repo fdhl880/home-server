@@ -399,8 +399,10 @@ function renderProducts() {
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
-          <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')">
-            <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" />
+          <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
+            <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
+            <div class="p-art-shield" aria-hidden="true"></div>
+            ${!isUnlocked && !isFree ? '<span class="p-wm-pill">🔒 PROTECTED PREVIEW</span>' : ''}
           </div>
           <div class="p-body">
             <div class="p-meta-top">

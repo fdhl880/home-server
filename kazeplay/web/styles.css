@@ -152,8 +152,10 @@ img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 .p-card { background: var(--surface); border: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; transition: border-color .2s, transform .2s, box-shadow .2s; }
 .p-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--ink); }
 .p-card.hero-pick { border-color: var(--ink); }
-.p-art-wrap { position: relative; aspect-ratio: 1 / 1; overflow: hidden; cursor: pointer; background: #0e0e10; }
-.p-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.p-art-wrap { position: relative; aspect-ratio: 1 / 1; overflow: hidden; cursor: pointer; background: #0e0e10; user-select: none; -webkit-user-select: none; }
+.p-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.p-art-shield { position: absolute; inset: 0; z-index: 3; background: transparent; }
+.p-wm-pill { position: absolute; right: 10px; bottom: 10px; z-index: 4; background: rgba(14,14,16,0.78); border: 1px solid rgba(212,184,134,0.45); color: #faf9f6; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; padding: 3px 7px; pointer-events: none; backdrop-filter: blur(4px); }
 .p-card:hover .p-art-wrap img { transform: scale(1.03); }
 
 .p-body { padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
