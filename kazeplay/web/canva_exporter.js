@@ -1001,10 +1001,66 @@
         const lh = Math.round(lw * ((logoImg && logoImg.height ? logoImg.height : 1) / (logoImg && logoImg.width ? logoImg.width : 1)));
         const clampedH = Math.min(lh, Math.round(CY * 0.18));
         const lp = String(cfg.logoPos || 'top-right');
-        const lx = lp.endsWith('left') ? Math.round(CX * 0.06) : (lp === 'top-center' ? Math.round((CX - lw) / 2) : Math.round(CX * 0.94 - lw));
-        const ly = lp.startsWith('bottom') ? Math.round(CY * 0.88 - clampedH) : Math.round(CY * 0.09);
-        spTreeItems.push(makePptxPicXml(shapeId++, 'Company Logo (Pindah/Resize di Canva)', rIdLogo, lx, ly, lw, clampedH, 'rect', 1));
+        const oxEmu = Math.round((Number(cfg.logoOffsetX || 0) / 1080) * CX);
+        const oyEmu = Math.round((Number(cfg.logoOffsetY || 0) / 1080) * CY);
+        const lx = (lp.endsWith('left') ? Math.round(CX * 0.06) : (lp === 'top-center' ? Math.round((CX - lw) / 2) : Math.round(CX * 0.94 - lw))) + oxEmu;
+        const ly = (lp.startsWith('bottom') ? Math.round(CY * 0.88 - clampedH) : Math.round(CY * 0.09)) + oyEmu;
+        spTreeItems.push(makePptxPicXml(shapeId++, 'Company Logo (Pindah/Resize di Canva)', rIdLogo, Math.max(0, lx), Math.max(0, ly), lw, clampedH, 'rect', 1));
       }
+
+      // Sync Canva Pro Interactive Freeform Layers (Text Boxes, Promo Badges, Shapes, Extra Uploaded Photos!)
+      const extraMediaFiles = [];
+      const freeLayers = Array.isArray(cfg.freeLayers) ? cfg.freeLayers : [];
+      freeLayers.forEach((fl, fi) => {
+        if (!fl || fl.hidden) return;
+        const fw = Math.round(Math.max(0.04, fl.w || 0.25) * CX);
+        const fh = Math.round(Math.max(0.02, fl.h || 0.08) * CY);
+        const fx = Math.round((fl.cx || 0.5) * CX - fw / 2);
+        const fy = Math.round((fl.cy || 0.5) * CY - fh / 2);
+        const alpha = fl.opacity == null ? 1 : Math.max(0.05, Math.min(1, fl.opacity));
+        const rot = Number(fl.rot || 0);
+
+        if (fl.type === 'image' && fl.imgDataUrl) {
+          const eb = dataUrlToBytes(fl.imgDataUrl);
+          if (eb) {
+            const isJpg = String(fl.imgDataUrl).startsWith('data:image/jpeg');
+            const ext = isJpg ? 'jpg' : 'png';
+            const fname = `extra_${fi + 1}.${ext}`;
+            const rid = `rId${nextRel++}`;
+            slideRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${fname}"/>`);
+            extraMediaFiles.push({ name: `ppt/media/${fname}`, bytes: eb });
+            const geom = fl.mask === 'circle' ? 'ellipse' : (fl.mask === 'rounded' ? 'roundRect' : (fl.mask === 'arch' ? 'round2SameRect' : 'rect'));
+            spTreeItems.push(makePptxPicXml(shapeId++, `Foto Tambahan ${fi + 1}`, rid, fx, fy, fw, fh, geom, alpha));
+          }
+        } else if (fl.type === 'shape') {
+          const sh = fl.shape || 'rect';
+          const geom = sh === 'ellipse' || sh === 'seal' ? 'ellipse' : (sh === 'diamond' ? 'diamond' : (sh === 'star8' ? 'star8' : (sh === 'roundRect' ? 'roundRect' : 'rect')));
+          const fillHex = fl.bgColor ? cleanHex(fl.bgColor, '') : '';
+          const strokeHex = fl.borderColor ? cleanHex(fl.borderColor, '') : '';
+          spTreeItems.push(makePptxShapeXml(shapeId++, `Canva Shape ${fi + 1}`, fx, fy, fw, fh, fillHex, alpha, strokeHex, fl.borderW || 2, geom, rot));
+          if (sh === 'seal' && fl.text) {
+            spTreeItems.push(makePptxTextXml(shapeId++, `Seal Text ${fi + 1}`, fx, fy, fw, fh, {
+              text: String(fl.text).toUpperCase(), color: cleanHex(fl.borderColor, 'FAF4E4'),
+              sizePt: 13, font: 'Space Mono', bold: true, align: 'center', valign: 'ctr', rotDeg: rot,
+            }));
+          }
+        } else {
+          // 'text' or 'badge'
+          if (fl.bgColor && !String(fl.bgColor).startsWith('rgba(')) {
+            const bgGeom = (fl.radius || 0) >= 12 ? 'roundRect' : 'rect';
+            spTreeItems.push(makePptxShapeXml(shapeId++, `Badge BG ${fi + 1}`, fx, fy, fw, fh, cleanHex(fl.bgColor, '0E0E10'), alpha, fl.borderColor ? cleanHex(fl.borderColor, '') : '', fl.borderW || 1.5, bgGeom, rot));
+          } else if (fl.bgColor && String(fl.bgColor).startsWith('rgba(')) {
+            spTreeItems.push(makePptxShapeXml(shapeId++, `Text BG ${fi + 1}`, fx, fy, fw, fh, '0E0E10', 0.68 * alpha, '', 0, 'roundRect', rot));
+          }
+          const ptSz = Math.max(10, Math.round((fl.fontSize || 28) * 0.62));
+          const mapFont = fl.font === 'Instrument Serif' ? 'Playfair Display' : (fl.font === 'JetBrains Mono' ? 'Space Mono' : (fl.font || 'Plus Jakarta Sans'));
+          spTreeItems.push(makePptxTextXml(shapeId++, `Canva Text ${fi + 1}`, fx, fy, fw, fh, {
+            text: String(fl.text || ''), color: cleanHex(fl.color, 'FAF9F6'),
+            sizePt: ptSz, font: mapFont, bold: Boolean(fl.bold), italic: Boolean(fl.italic),
+            align: fl.align || 'center', valign: 'ctr', rotDeg: rot,
+          }));
+        }
+      });
 
       const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
@@ -1089,6 +1145,7 @@
       if (bgUsed && bgBytes) files.push({ name: 'ppt/media/bg.jpg', bytes: bgBytes });
       if (artUsed && artBytes) files.push({ name: 'ppt/media/art.png', bytes: artBytes });
       if (logoBytes) files.push({ name: 'ppt/media/logo.png', bytes: logoBytes });
+      extraMediaFiles.forEach((ef) => files.push(ef));
 
       return buildZipBlob(files);
     }
@@ -1258,10 +1315,61 @@ ${slideOverrides.join('\n')}
         const lh = Math.round(lw * ((logoImg && logoImg.height ? logoImg.height : 1) / (logoImg && logoImg.width ? logoImg.width : 1)));
         const clampedH = Math.min(lh, Math.round(H * 0.18));
         const lp = String(cfg.logoPos || 'top-right');
-        const lx = lp.endsWith('left') ? Math.round(W * 0.06) : (lp === 'top-center' ? Math.round((W - lw) / 2) : Math.round(W * 0.94 - lw));
-        const ly = lp.startsWith('bottom') ? Math.round(H * 0.88 - clampedH) : Math.round(H * 0.09);
+        const oxPx = Math.round((Number(cfg.logoOffsetX || 0) / 1080) * W);
+        const oyPx = Math.round((Number(cfg.logoOffsetY || 0) / 1080) * H);
+        const lx = (lp.endsWith('left') ? Math.round(W * 0.06) : (lp === 'top-center' ? Math.round((W - lw) / 2) : Math.round(W * 0.94 - lw))) + oxPx;
+        const ly = (lp.startsWith('bottom') ? Math.round(H * 0.88 - clampedH) : Math.round(H * 0.09)) + oyPx;
         logoTag = `<image href="${logoDataUrl}" x="${lx}" y="${ly}" width="${lw}" height="${clampedH}" preserveAspectRatio="xMidYMid meet"/>`;
       }
+
+      // Sync Canva Pro Interactive Freeform Layers into Multi-Layer SVG!
+      const freeSvgNodes = [];
+      const freeLayers = Array.isArray(cfg.freeLayers) ? cfg.freeLayers : [];
+      freeLayers.forEach((fl, fi) => {
+        if (!fl || fl.hidden) return;
+        const bw = Math.max(8, Math.round((fl.w || 0.25) * W));
+        const bh = Math.max(8, Math.round((fl.h || 0.08) * H));
+        const cx = Math.round((fl.cx || 0.5) * W);
+        const cy = Math.round((fl.cy || 0.5) * H);
+        const x = Math.round(cx - bw / 2);
+        const y = Math.round(cy - bh / 2);
+        const op = fl.opacity == null ? 1 : Math.max(0.05, Math.min(1, fl.opacity));
+        const rot = fl.rot ? ` transform="rotate(${fl.rot} ${cx} ${cy})"` : '';
+        if (fl.type === 'image' && fl.imgDataUrl) {
+          if (fl.mask === 'circle') {
+            defs.push(`<clipPath id="flcp${fi}"><ellipse cx="${cx}" cy="${cy}" rx="${bw / 2}" ry="${bh / 2}"/></clipPath>`);
+            freeSvgNodes.push(`<image href="${fl.imgDataUrl}" x="${x}" y="${y}" width="${bw}" height="${bh}" opacity="${op}" clip-path="url(#flcp${fi})" preserveAspectRatio="xMidYMid slice"${rot}/>`);
+          } else {
+            freeSvgNodes.push(`<image href="${fl.imgDataUrl}" x="${x}" y="${y}" width="${bw}" height="${bh}" opacity="${op}" preserveAspectRatio="xMidYMid slice"${rot}/>`);
+          }
+        } else if (fl.type === 'shape') {
+          const fill = fl.bgColor || 'none';
+          const stroke = fl.borderColor || 'none';
+          const sw = fl.borderW || 2;
+          if (fl.shape === 'ellipse' || fl.shape === 'seal') {
+            freeSvgNodes.push(`<ellipse cx="${cx}" cy="${cy}" rx="${bw / 2}" ry="${bh / 2}" fill="${fill}" fill-opacity="${op}" stroke="${stroke}" stroke-width="${sw}"${rot}/>`);
+          } else if (fl.shape === 'diamond') {
+            freeSvgNodes.push(`<polygon points="${cx},${y} ${x + bw},${cy} ${cx},${y + bh} ${x},${cy}" fill="${fill}" fill-opacity="${op}" stroke="${stroke}" stroke-width="${sw}"${rot}/>`);
+          } else {
+            const rx = Math.min(bw / 2, bh / 2, fl.radius || 0);
+            freeSvgNodes.push(`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="${rx}" fill="${fill}" fill-opacity="${op}" stroke="${stroke}" stroke-width="${sw}"${rot}/>`);
+          }
+        } else {
+          const gParts = [];
+          if (fl.bgColor) {
+            const rx = (fl.radius || 0) >= 90 ? Math.round(Math.min(bw, bh) / 2) : Math.min(bw / 2, bh / 2, fl.radius || 0);
+            gParts.push(`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="${rx}" fill="${fl.bgColor}" stroke="${fl.borderColor || 'none'}" stroke-width="${fl.borderW || 1.5}"/>`);
+          }
+          const pxSz = Math.max(12, Math.round((fl.fontSize || 28) * (Math.min(W, H) / 1080)));
+          const anchor = fl.align === 'left' ? 'start' : (fl.align === 'right' ? 'end' : 'middle');
+          const tx = fl.align === 'left' ? x + 14 : (fl.align === 'right' ? x + bw - 14 : cx);
+          const lines = String(fl.text || '').split('\n');
+          const startY = cy - ((lines.length - 1) * pxSz * 0.58) + pxSz * 0.34;
+          const tspans = lines.map((ln, li) => `<tspan x="${tx}" dy="${li === 0 ? 0 : Math.round(pxSz * 1.16)}">${xmlEsc(ln)}</tspan>`).join('');
+          gParts.push(`<text x="${tx}" y="${Math.round(startY)}" fill="${fl.color || '#FAF9F6'}" font-family="${xmlEsc(fl.font || 'Plus Jakarta Sans')}, sans-serif" font-size="${pxSz}" font-weight="${fl.bold ? 700 : 400}" font-style="${fl.italic ? 'italic' : 'normal'}" text-anchor="${anchor}">${tspans}</text>`);
+          freeSvgNodes.push(`<g id="canva-free-${fi + 1}" opacity="${op}"${rot}>${gParts.join('')}</g>`);
+        }
+      });
 
       const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- KazePlay Verified Commercial License: ${xmlEsc(exportSeal || 'KP-VERIFIED')} | Multi-Layer Editable Vector -->
@@ -1273,6 +1381,7 @@ ${slideOverrides.join('\n')}
     ${nodes.join('\n    ')}
   </g>
   ${logoTag ? `<g id="layer-logo">${logoTag}</g>` : ''}
+  ${freeSvgNodes.length ? `<g id="layer-canva-pro-custom">\n    ${freeSvgNodes.join('\n    ')}\n  </g>` : ''}
 </svg>`;
       return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     }

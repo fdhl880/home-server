@@ -8,6 +8,7 @@ let CURRENT_STUDIO_RATIO = 'feed';
 let CURRENT_STUDIO_ACCENT = '#D4AF37';
 let CURRENT_STUDIO_ACCENT_TOUCHED = false;
 let CURRENT_STUDIO_LOGO = '';
+let CURRENT_STUDIO_LOGO_ASPECT = 1;
 let CURRENT_STUDIO_PRODUCT_PHOTO = '';
 let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
@@ -446,9 +447,47 @@ function openStudioEditor(sku) {
   const unlocked = isSkuUnlocked(sku, prod.price_idr);
 
   document.getElementById('stTitleTop').textContent = prod.name;
-  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZEPLAY — LIVE EDITORIAL STUDIO';
+  document.getElementById('stBadgeTop').textContent = isWeb ? 'LIVE WEBSITE BUILDER — EDIT DI TEMPAT' : 'KAZEPLAY — CANVA PRO STUDIO WORKSPACE';
   document.getElementById('stGraphicWrap').style.display = isWeb ? 'none' : 'grid';
   document.getElementById('stWebWrap').style.display = isWeb ? 'grid' : 'none';
+
+  // Populate Live Template Switcher dropdown inside Studio (38+ graphic templates!)
+  const tmplSel = document.getElementById('cpTemplateSwitch');
+  if (tmplSel && !isWeb) {
+    const graphicProds = (BOOTSTRAP?.products || []).filter((p) => p.category !== 'WEBSITE_TEMPLATE');
+    tmplSel.innerHTML = graphicProds.map(
+      (p) => `<option value="${esc(p.sku)}" ${p.sku === sku ? 'selected' : ''}>${esc(p.name)}</option>`
+    ).join('');
+  }
+  if (!isWeb && window.KazeCanvaPro) {
+    window.KazeCanvaPro.init({
+      onChange: () => rerenderStudioCanvas(),
+      getLogoInfo: () => ({
+        hasLogo: Boolean(CURRENT_STUDIO_LOGO),
+        aspect: CURRENT_STUDIO_LOGO_ASPECT || 1,
+        logoPos: document.getElementById('edLogoPos')?.value || 'top-right',
+        logoBadge: document.getElementById('edLogoBadge')?.value || 'none',
+        logoSize: Number(document.getElementById('edLogoSize')?.value || 84),
+        logoOffsetX: Number(document.getElementById('edLogoOffX')?.value || 0),
+        logoOffsetY: Number(document.getElementById('edLogoOffY')?.value || 0),
+      }),
+      updateLogo: (patch) => {
+        if (patch.logoSize != null) {
+          const el = document.getElementById('edLogoSize'); if (el) el.value = patch.logoSize;
+          const v = document.getElementById('edLogoSizeVal'); if (v) v.textContent = String(patch.logoSize);
+        }
+        if (patch.logoOffsetX != null) {
+          const el = document.getElementById('edLogoOffX'); if (el) el.value = patch.logoOffsetX;
+          const v = document.getElementById('edLogoOffXVal'); if (v) v.textContent = String(patch.logoOffsetX);
+        }
+        if (patch.logoOffsetY != null) {
+          const el = document.getElementById('edLogoOffY'); if (el) el.value = patch.logoOffsetY;
+          const v = document.getElementById('edLogoOffYVal'); if (v) v.textContent = String(patch.logoOffsetY);
+        }
+        rerenderStudioCanvas();
+      },
+    });
+  }
 
   const topBtn = document.getElementById('stUnlockOrDownloadBtn');
   topBtn.textContent = unlocked
@@ -529,6 +568,12 @@ function openStudioEditor(sku) {
     setVal('edLogoBadge', 'none');
     setVal('edLogoSize', 84);
     const lsv = document.getElementById('edLogoSizeVal'); if (lsv) lsv.textContent = '84';
+    setVal('edLogoOffX', 0);
+    setVal('edLogoOffY', 0);
+    const oxv0 = document.getElementById('edLogoOffXVal'); if (oxv0) oxv0.textContent = '0';
+    const oyv0 = document.getElementById('edLogoOffYVal'); if (oyv0) oyv0.textContent = '0';
+    const qrChk0 = document.getElementById('edShowQr'); if (qrChk0) qrChk0.checked = false;
+    setVal('edQrUrl', '');
     setVal('edPhotoMode', 'frame');
     setVal('edFont', def.font || 'serif');
     const initSz = arch === 'cv_ats' || arch === 'budget_planner' ? 68 : 72;
@@ -549,12 +594,37 @@ function openStudioEditor(sku) {
 }
 
 function setStudioTab(tabKey) {
-  document.querySelectorAll('.studio-tabs .st-tab').forEach((b) => b.classList.toggle('active', b.dataset.sttab === tabKey));
-  const map = { text: 'stTabText', brand: 'stTabBrand', style: 'stTabStyle' };
+  document.querySelectorAll('.cp-rail .cp-rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.sttab === tabKey));
+  const map = {
+    text: 'stTabText',
+    elements: 'stTabElements',
+    brand: 'stTabBrand',
+    photo: 'stTabPhoto',
+    layers: 'stTabLayers',
+    style: 'stTabStyle',
+  };
   Object.entries(map).forEach(([k, id]) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', k === tabKey);
   });
+}
+
+function handleStudioExtraImage(input) {
+  const f = input.files && input.files[0];
+  if (!f || !window.KazeCanvaPro) return;
+  const mask = document.getElementById('cpExtraImgMask')?.value || 'rounded';
+  const r = new FileReader();
+  r.onload = (e) => {
+    window.KazeCanvaPro.addImageLayer(e.target.result, f.name, mask);
+    input.value = '';
+  };
+  r.readAsDataURL(f);
+}
+
+function switchStudioTemplate(newSku) {
+  if (!newSku || newSku === CURRENT_STUDIO_SKU) return;
+  openStudioEditor(newSku);
+  setStudioTab('style');
 }
 
 function setStudioRatio(ratio) {
@@ -577,6 +647,12 @@ function handleStudioLogo(input) {
   const r = new FileReader();
   r.onload = (e) => {
     CURRENT_STUDIO_LOGO = e.target.result;
+    const probe = new Image();
+    probe.onload = () => {
+      CURRENT_STUDIO_LOGO_ASPECT = (probe.naturalWidth || 1) / (probe.naturalHeight || 1);
+      rerenderStudioCanvas();
+    };
+    probe.src = CURRENT_STUDIO_LOGO;
     const th = document.getElementById('edLogoThumb');
     if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
     const st = document.getElementById('edLogoStatus');
@@ -669,6 +745,9 @@ function applyStudioBrandProfile() {
     setVal('edQrUrl', p.qrUrl || '');
     if (p.logoDataUrl) {
       CURRENT_STUDIO_LOGO = p.logoDataUrl;
+      const probe = new Image();
+      probe.onload = () => { CURRENT_STUDIO_LOGO_ASPECT = (probe.naturalWidth || 1) / (probe.naturalHeight || 1); rerenderStudioCanvas(); };
+      probe.src = CURRENT_STUDIO_LOGO;
       const th = document.getElementById('edLogoThumb'); if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
       const st = document.getElementById('edLogoStatus'); if (st) { st.textContent = 'Logo profil aktif'; st.style.color = '#d4b886'; }
     }
@@ -724,6 +803,9 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     logoOffsetY: Number(document.getElementById('edLogoOffY')?.value || 0),
     showQr: Boolean(document.getElementById('edShowQr')?.checked),
     qrUrl: (document.getElementById('edQrUrl')?.value || '').trim(),
+    freeLayers: window.KazeCanvaPro ? window.KazeCanvaPro.getLayers() : [],
+    canvasFilter: window.KazeCanvaPro ? window.KazeCanvaPro.getFilterKey() : 'none',
+    canvasFilterCss: window.KazeCanvaPro ? window.KazeCanvaPro.getFilterCss() : 'none',
     unlocked: isUnlocked,
   });
 }
