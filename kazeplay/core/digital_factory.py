@@ -780,6 +780,7 @@ def generate_promo_card_png(
     style: str = "EDITORIAL_GOLD",
     bg_image_path: Optional[str] = None,
     is_light_artwork: bool = False,
+    sku: str = "",
 ) -> Optional[str]:
     """
     Generate agency-grade 1080x1080 studio & advertising cards via Pillow.
@@ -826,6 +827,15 @@ def generate_promo_card_png(
         if os.path.exists(cand_ad):
             art_path = cand_ad
             light_art = cand_light
+
+    if sku:
+        from core.editorial_renderer import render_museum_symbolic_png
+        sym_out = render_museum_symbolic_png(
+            sku=sku, width=1080, height=1080, title=title, subtitle=subtitle,
+            badge=badge, cta=price_text or "BUKA KAZEPLAY.VERCEL.APP", out_path=target,
+        )
+        if sym_out:
+            return sym_out
 
     if art_path and os.path.exists(art_path):
         from core.editorial_renderer import infer_editorial_direction, render_editorial_square
@@ -1162,10 +1172,12 @@ def generate_vertical_reel_ad_png(
     badge: str = "SPONSORED • KAZEPLAY",
     cta_text: str = "KLIK LINK DI BIO / SWIPE UP",
     out_path: Optional[str] = None,
+    bg_image_path: Optional[str] = None,
+    sku: str = "",
 ) -> Optional[str]:
     """
-    Generate crisp 1080x1920 Vertical 9:16 Ad Poster ready for TikTok, IG Reels, IG Story,
-    YouTube Shorts, and WhatsApp Status using real photorealistic studio artwork + frosted glass.
+    Generate crisp 1080x1920 Vertical 9:16 Poster ready for TikTok, IG Reels, IG Story,
+    YouTube Shorts, and WhatsApp Status — matches SKU symbolic fine-art or exact SKU artwork 1-to-1!
     """
     try:
         from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -1174,21 +1186,34 @@ def generate_vertical_reel_ad_png(
 
     os.makedirs(MEDIA_DIR, exist_ok=True)
     target = out_path or os.path.join(MEDIA_DIR, "reel_ad_latest.png")
-    blob = f"{title} {subtitle} {badge}".lower()
-    if any(k in blob for k in ("flash sale", "harbolnas", "11.11", "12.12", "big sale", "mega sale")):
-        cand_name, light_art, acc = "tpl_harbolnas_sale.webp", False, (234, 88, 12)
-    elif any(k in blob for k in ("mlbb", "esport", "turnamen", "valorant", "free fire", "pubg", "tournament")):
-        cand_name, light_art, acc = "tpl_esports_cyber.webp", False, (225, 29, 72)
-    elif any(k in blob for k in ("kopi", "cafe", "kafe", "kedai", "makan", "kuliner", "resto", "umkm", "boba")):
-        cand_name, light_art, acc = "tpl_umkm_cafe.webp", True, (217, 79, 26)
-    elif any(k in blob for k in ("ramadhan", "lebaran", "hampers", "bukber", "takjil")):
-        cand_name, light_art, acc = "tpl_ramadhan_lebaran.webp", False, (180, 134, 48)
-    elif any(k in blob for k in ("pensi", "konser", "musik", "festival")):
-        cand_name, light_art, acc = "tpl_pensi_pemuda.webp", False, (192, 38, 211)
-    else:
-        cand_name, light_art, acc = "tpl_newyear_2027.webp", False, (212, 168, 67)
+    if sku:
+        from core.editorial_renderer import render_museum_symbolic_png
+        sym_out = render_museum_symbolic_png(
+            sku=sku, width=1080, height=1920, title=title, subtitle=subtitle,
+            badge=badge, cta=cta_text, out_path=target,
+        )
+        if sym_out:
+            return sym_out
 
-    art_path = os.path.join(TEMPLATES_ART_DIR, cand_name)
+    if bg_image_path and os.path.exists(bg_image_path):
+        art_path = bg_image_path
+    else:
+        blob = f"{title} {subtitle} {badge}".lower()
+        if any(k in blob for k in ("flash sale", "harbolnas", "11.11", "12.12", "big sale", "mega sale")):
+            cand_name = "tpl_harbolnas_sale.webp"
+        elif any(k in blob for k in ("mlbb", "esport", "turnamen", "valorant", "free fire", "pubg", "tournament")):
+            cand_name = "tpl_esports_cyber.webp"
+        elif any(k in blob for k in ("kopi", "cafe", "kafe", "kedai", "makan", "kuliner", "resto", "umkm", "boba")):
+            cand_name = "tpl_umkm_cafe.webp"
+        elif any(k in blob for k in ("ramadhan", "lebaran", "hampers", "bukber", "takjil")):
+            cand_name = "tpl_ramadhan_lebaran.webp"
+        elif any(k in blob for k in ("merdeka", "17 agustus", "hut ri", "lomba")):
+            cand_name = "tpl_merdeka_82.webp"
+        elif any(k in blob for k in ("pensi", "konser", "musik", "festival")):
+            cand_name = "tpl_pensi_pemuda.webp"
+        else:
+            cand_name = "tpl_newyear_2027.webp"
+        art_path = os.path.join(TEMPLATES_ART_DIR, cand_name)
     from core.editorial_renderer import render_editorial_vertical
 
     return render_editorial_vertical(
@@ -1409,7 +1434,7 @@ def _build_website_template_files(sku: str) -> Dict[str, str]:
     }
 
 
-PACK_BUILD_VERSION = "v2027.08-picasso-museum"
+PACK_BUILD_VERSION = "v2027.09-picasso-complete"
 
 
 def _pack_is_current(zip_path: str) -> bool:
@@ -1485,6 +1510,7 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 style=theme["style"],
                 bg_image_path=art_file if (art_file and os.path.exists(art_file)) else None,
                 is_light_artwork=is_light_art,
+                sku=sku,
             )
             story_png = generate_vertical_reel_ad_png(
                 title=theme["sample_title"],
@@ -1492,29 +1518,32 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                 badge=theme["tag"],
                 cta_text=theme["sample_cta"],
                 out_path=os.path.join(MEDIA_DIR, f"story_{sku}.png"),
+                bg_image_path=art_file if (art_file and os.path.exists(art_file)) else None,
+                sku=sku,
             )
             canva_note = (
                 f"\nLink Canva Bonus: {prod['canva_url']}\n"
                 if prod.get("canva_url")
-                else "\n(Semua file SVG & PPTX bisa langsung di-import ke Canva Gratis/Figma/PowerPoint, atau edit offline 8 gaya agensi lewat 00_BUKA_EDITOR_STUDIO_PRO.html!)\n"
+                else "\n(Semua file SVG & PPTX bisa langsung di-import ke Canva Gratis/Figma/PowerPoint, atau edit bebas tanpa watermark lewat 00_BUKA_EDITOR_STUDIO_PRO.html!)\n"
             )
             readme = (
                 f"============================================================\n"
-                f"KAZEPLAY STUDIO PRO v7.0 — {prod['name']}\n"
+                f"KAZEPLAY MUSEUM STUDIO PRO — {prod['name']}\n"
                 f"SKU: {sku} | Format: {prod['format_label']}\n"
                 f"============================================================\n"
                 f"{canva_note}\n"
-                f"ISI LENGKAP PAKET AGENSI KAMU:\n"
-                f"1. 00_BUKA_EDITOR_STUDIO_PRO.html -> Editor offline 8 Gaya Agensi x 12 Palet\n"
-                f"   (Bento 2.0, Liquid Glass, Swiss Editorial, Magazine, Kinetic, Split, Arch, Minimal)\n"
-                f"   dengan artwork HD tertanam — klik export PNG HD / Print PDF A4 tanpa Canva Pro!\n"
-                f"2. 01_Deck_Presentasi_8Slide_Agency.pptx -> PowerPoint 8 slide 16:9 dengan 6 layout\n"
-                f"   berbeda & cover artwork HD tertanam (PowerPoint / Google Slides / WPS / Canva).\n"
-                f"3. 02_IG_Feed_Bento_1080x1080.svg -> Vektor multi-layer editable (Canva/Figma).\n"
-                f"4. 03_IG_Story_TikTok_1080x1920.svg & Poster_A4_SiapCetak.svg -> Siap cetak 300 DPI.\n"
-                f"5. Bonus Khusus Niche (CV ATS A4 / Buku Worksheet 4 Hal / Excel Budget CSV / Web RSVP / Caption)\n"
-                f"6. Siap Upload PNG HD (IG Feed 1080x1080 & Story/TikTok 1080x1920).\n\n"
-                f"Terima kasih sudah berbelanja di KazePlay Studio!\n"
+                f"ISI LENGKAP PAKET MUSEUM FINE-ART KAMU:\n"
+                f"1. 00_BUKA_EDITOR_STUDIO_PRO.html -> Studio Editor Offline (Bebas Watermark!):\n"
+                f"   Edit teks, upload Logo Perusahaan (5 posisi + bingkai), isi Alamat/Lokasi,\n"
+                f"   No. WA, IG, Auto-QR Scan WA/Maps, ganti Foto Produk, lalu 1-klik export\n"
+                f"   Canva Editable (.PPTX), Vector (.SVG), PNG HD 1080p, atau Cetak PDF A4!\n"
+                f"2. 01_Deck_Presentasi_8Slide_Agency.pptx -> PowerPoint 8 slide 16:9 editable\n"
+                f"   di Canva, PowerPoint, Google Slides & WPS.\n"
+                f"3. 02_IG_Feed_Bento_1080x1080.svg -> Vektor Fine-Art multi-layer editable.\n"
+                f"4. 03_IG_Story_TikTok_1080x1920.svg & 03_Poster_A4_SiapCetak.svg -> Vektor 300 DPI.\n"
+                f"5. Bonus Khusus Niche (CV ATS A4 / Worksheet 4 Hal / Budget CSV / Web RSVP / Caption).\n"
+                f"6. 06 & 07 Siap Upload PNG HD (IG Feed 1080x1080 & Story/TikTok 1080x1920).\n\n"
+                f"Website & Bantuan: https://kazeplay.vercel.app | kazeplayid@gmail.com\n"
             )
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
                 zf.writestr("_kazeplay_manifest.json", json.dumps({"version": PACK_BUILD_VERSION, "sku": sku}, indent=2))
@@ -1537,9 +1566,9 @@ def ensure_product_packs(db: Any, force_rebuild: bool = False) -> Dict[str, str]
                         "1. Simpan KODE ORDER LUNAS kamu (format: KP26xxxxxxxxxx).\n"
                         "2. Di HP atau Laptop mana pun, buka https://kazeplay.vercel.app\n"
                         "   lalu klik tombol 'Pro Pass · 30 Hari' di pojok kanan atas.\n"
-                        "3. Masukkan Kode Order kamu -> server otomatis memverifikasi\n"
-                        "   pembayaran QRIS dan membuka SEMUA 37+ Koleksi Editorial,\n"
-                        "   4 Website Live, 4 Otomatisasi Pro & Drop Tren Harian selama 30 hari!\n"
+                        "3. Masukkan Kode Order (KP...) atau Token Lisensi (KAZE1...) kamu -> server\n"
+                        "   otomatis memverifikasi kriptografi HMAC-SHA256 dan membuka SEMUA 41+ Karya Seni\n"
+                        "   (21 Event Indonesia), 4 Website Live, 9 Otomatisasi Pro & Drop Tren selama 30 hari!\n"
                         "4. Tanpa perpanjangan otomatis — perpanjang Rp 49.000 hanya saat butuh.\n"
                         "5. Di dalam ZIP ini juga sudah disertakan SEMUA 4 Website\n"
                         "   Full Source Code + seluruh Bonus CV ATS, Worksheet, Budget & RSVP!\n"

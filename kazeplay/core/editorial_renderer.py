@@ -9,6 +9,7 @@ ZERO Windows system Arial/Segoe/Georgia fonts, ZERO AI neon boxes, ZERO clutter!
 from __future__ import annotations
 
 from functools import lru_cache
+import math
 import os
 import random
 from typing import Dict, List, Optional, Tuple
@@ -259,6 +260,154 @@ def infer_editorial_direction(style: str, title: str, badge: str) -> str:
     return "A24_CINEMA"
 
 
+def _fit_cta(text: str, max_chars: int = 24) -> str:
+    """Clean word-boundary CTA truncation so button labels NEVER clip mid-word like 'YEAR-E' or 'RP 4'."""
+    s = " ".join(str(text or "BUKA STUDIO").upper().split())
+    if len(s) <= max_chars:
+        return s
+    cut = s[:max_chars].rsplit(" ", 1)[0].rstrip(" ·•-|&/")
+    return cut if len(cut) >= 6 else s[:max_chars].rstrip(" ·•-|&/")
+
+
+def render_museum_symbolic_png(
+    *,
+    sku: str,
+    width: int,
+    height: int,
+    title: str,
+    subtitle: str,
+    badge: str,
+    cta: str,
+    out_path: str,
+) -> Optional[str]:
+    """Render 100% authentic museum symbolic fine-art PNG (1080x1080 or 1080x1920) matching KazeFineArt & SVGs 1-to-1!"""
+    s = str(sku or "").upper()
+    themes = {
+        "PACK_NATAL_YEAREND": ((8, 25, 19), (250, 244, 228), (200, 191, 168), (212, 184, 134)),
+        "PACK_IDUL_ADHA_SANTRI": ((243, 238, 226), (15, 49, 36), (78, 72, 64), (181, 74, 40)),
+        "PACK_DEEPAVALI_DIWALI": ((28, 8, 20), (250, 244, 228), (226, 200, 168), (242, 183, 56)),
+        "PACK_NYEPI_GALUNGAN": ((244, 239, 228), (17, 18, 20), (88, 84, 76), (154, 118, 64)),
+        "PACK_WAISAK_VESAK": ((12, 20, 34), (250, 244, 228), (184, 196, 216), (229, 198, 117)),
+        "PACK_PASKAH_EASTER": ((247, 244, 236), (28, 27, 24), (92, 88, 79), (181, 141, 67)),
+    }
+    if s not in themes:
+        return None
+    bg, ink, mut, acc = themes[s]
+    img = Image.new("RGB", (width, height), bg)
+    d = ImageDraw.Draw(img)
+    sc = min(width, height) / 1080.0
+    m = int(54 * sc)
+    cx = width // 2
+    cy = int(height * (0.37 if height > width else 0.36))
+
+    # Crisp museum outer hairline + top masthead
+    d.rectangle([(m, m), (width - m, height - m)], outline=acc, width=max(1, int(2 * sc)))
+    draw_kaze_mark(d, m + int(26 * sc), m + int(24 * sc), int(26 * sc), ink)
+    draw_tracked_text(d, (m + int(64 * sc), m + int(28 * sc)), _fit_cta(badge or s, 42), acc, load_font(max(13, int(15 * sc)), bold=True, mono=True), tracking=2.0)
+    fmt_lbl = "STORY 9:16" if height > width else "FEED 1:1"
+    fw = measure_tracked(d, fmt_lbl, load_font(max(12, int(14 * sc)), bold=True, mono=True), tracking=2.0)
+    draw_tracked_text(d, (width - m - int(26 * sc) - fw, m + int(28 * sc)), fmt_lbl, mut, load_font(max(12, int(14 * sc)), bold=True, mono=True), tracking=2.0)
+    d.line([(m + int(24 * sc), m + int(64 * sc)), (width - m - int(24 * sc), m + int(64 * sc))], fill=acc, width=1)
+
+    # Pure Mathematical Symbolic Fine-Art Centerpiece (1-to-1 with KazeFineArt!)
+    if s == "PACK_NATAL_YEAREND":
+        for i in range(72):
+            a = (i * 2.0 * math.pi) / 72.0
+            pk = abs(math.cos(a * 2.0)) ** 3.2
+            r_in = (38 + (i % 2) * 14) * sc
+            r_out = (145 + pk * 175) * sc
+            col = (245, 226, 176) if i % 9 == 0 else ((212, 184, 134) if i % 3 == 0 else (68, 88, 72))
+            d.line([(cx + int(math.cos(a) * r_in), cy + int(math.sin(a) * r_in)), (cx + int(math.cos(a) * r_out), cy + int(math.sin(a) * r_out))], fill=col, width=max(1, int((2.6 if i % 9 == 0 else 1.1) * sc)))
+        d.ellipse([(cx - int(138 * sc), cy - int(138 * sc)), (cx + int(138 * sc), cy + int(138 * sc))], outline=acc, width=1)
+        pts = [(cx + int(math.cos(i * math.pi / 4.0) * ((96 if i % 2 == 0 else 20) * sc)), cy + int(math.sin(i * math.pi / 4.0) * ((96 if i % 2 == 0 else 20) * sc))) for i in range(8)]
+        d.polygon(pts, fill=(250, 244, 228))
+        d.ellipse([(cx - int(10 * sc), cy - int(10 * sc)), (cx + int(10 * sc), cy + int(10 * sc))], fill=bg, outline=acc, width=2)
+    elif s == "PACK_IDUL_ADHA_SANTRI":
+        # Ikko Tanaka 6-Tile Sacred Geometry Panel centered cleanly
+        ts = int(170 * sc)
+        gx0, gy0 = cx - int(ts * 1.5), cy - ts
+        # Row 1: Cypress Dome, Terracotta Fan, Obsidian Rub el Hizb
+        d.rectangle([(gx0, gy0), (gx0 + ts, gy0 + ts)], fill=(15, 49, 36))
+        d.pieslice([(gx0, gy0 + ts // 2), (gx0 + ts, gy0 + int(ts * 1.5))], 180, 360, fill=(201, 164, 92))
+        d.rectangle([(gx0 + ts, gy0), (gx0 + ts * 2, gy0 + ts)], fill=(181, 74, 40))
+        d.pieslice([(gx0 + ts, gy0), (gx0 + ts * 3, gy0 + ts * 2)], 180, 270, fill=(243, 238, 226))
+        d.rectangle([(gx0 + ts * 2, gy0), (gx0 + ts * 3, gy0 + ts)], fill=(20, 20, 22))
+        rcx, rcy, rr = gx0 + int(ts * 2.5), gy0 + ts // 2, int(ts * 0.30)
+        d.rectangle([(rcx - rr, rcy - rr), (rcx + rr, rcy + rr)], outline=(243, 238, 226), width=2)
+        d.polygon([(rcx, rcy - int(rr * 1.38)), (rcx + int(rr * 1.38), rcy), (rcx, rcy + int(rr * 1.38)), (rcx - int(rr * 1.38), rcy)], outline=(201, 164, 92), width=2)
+        d.ellipse([(rcx - int(rr * 0.55), rcy - int(rr * 0.55)), (rcx + int(rr * 0.55), rcy + int(rr * 0.55))], fill=(181, 74, 40))
+        # Row 2: Gold Stripes, Cypress Hilal Crescent, Terracotta Inverted Arch
+        d.rectangle([(gx0, gy0 + ts), (gx0 + ts, gy0 + ts * 2)], fill=(201, 164, 92))
+        for sy in range(gy0 + ts, gy0 + ts * 2, max(12, int(24 * sc))):
+            d.rectangle([(gx0, sy), (gx0 + ts, min(gy0 + ts * 2, sy + int(12 * sc)))], fill=(15, 49, 36))
+        d.rectangle([(gx0 + ts, gy0 + ts), (gx0 + ts * 2, gy0 + ts * 2)], fill=(15, 49, 36))
+        hcx, hcy = gx0 + int(ts * 1.5), gy0 + int(ts * 1.5)
+        d.ellipse([(hcx - int(ts * 0.34), hcy - int(ts * 0.34)), (hcx + int(ts * 0.34), hcy + int(ts * 0.34))], fill=(243, 238, 226))
+        d.ellipse([(hcx - int(ts * 0.22), hcy - int(ts * 0.42)), (hcx + int(ts * 0.42), hcy + int(ts * 0.22))], fill=(15, 49, 36))
+        d.rectangle([(gx0 + ts * 2, gy0 + ts), (gx0 + ts * 3, gy0 + ts * 2)], fill=(181, 74, 40))
+        d.pieslice([(gx0 + ts * 2, gy0 + ts // 2), (gx0 + ts * 3, gy0 + int(ts * 1.5))], 0, 180, fill=(20, 20, 22))
+    elif s == "PACK_DEEPAVALI_DIWALI":
+        for i in range(16):
+            a = (i * 2.0 * math.pi) / 16.0
+            col = (242, 183, 56) if i % 2 == 0 else (232, 74, 127)
+            r_in, r_mid, r_out = 78 * sc, 165 * sc, 232 * sc
+            pts = [
+                (cx + int(math.cos(a) * r_in), cy + int(math.sin(a) * r_in)),
+                (cx + int(math.cos(a + 0.14) * r_mid), cy + int(math.sin(a + 0.14) * r_mid)),
+                (cx + int(math.cos(a) * r_out), cy + int(math.sin(a) * r_out)),
+                (cx + int(math.cos(a - 0.14) * r_mid), cy + int(math.sin(a - 0.14) * r_mid)),
+            ]
+            d.polygon(pts, outline=col, width=max(2, int(2.4 * sc)))
+        d.pieslice([(cx - int(74 * sc), cy - int(48 * sc)), (cx + int(74 * sc), cy + int(100 * sc))], 0, 180, fill=(242, 183, 56))
+        d.polygon([(cx, cy - int(78 * sc)), (cx + int(30 * sc), cy + int(12 * sc)), (cx, cy + int(22 * sc)), (cx - int(30 * sc), cy + int(12 * sc))], fill=(250, 244, 228))
+    elif s == "PACK_NYEPI_GALUNGAN":
+        for i in range(8):
+            a = (i * 2.0 * math.pi) / 8.0
+            col = (17, 18, 20) if i % 2 == 0 else (201, 164, 92)
+            d.polygon([(cx + int(math.cos(a) * 218 * sc), cy + int(math.sin(a) * 218 * sc)), (cx + int(math.cos(a + 0.28) * 90 * sc), cy + int(math.sin(a + 0.28) * 90 * sc)), (cx + int(math.cos(a - 0.28) * 90 * sc), cy + int(math.sin(a - 0.28) * 90 * sc))], fill=col)
+        d.ellipse([(cx - int(94 * sc), cy - int(94 * sc)), (cx + int(94 * sc), cy + int(94 * sc))], fill=(17, 18, 20))
+        d.ellipse([(cx - int(58 * sc), cy - int(58 * sc)), (cx + int(58 * sc), cy + int(58 * sc))], fill=(201, 164, 92))
+        d.ellipse([(cx - int(24 * sc), cy - int(24 * sc)), (cx + int(24 * sc), cy + int(24 * sc))], fill=bg)
+    elif s == "PACK_WAISAK_VESAK":
+        d.ellipse([(cx - int(164 * sc), cy - int(174 * sc)), (cx + int(164 * sc), cy + int(154 * sc))], fill=(229, 198, 117))
+        d.pieslice([(cx - int(116 * sc), cy - int(110 * sc)), (cx + int(116 * sc), cy + int(206 * sc))], 180, 360, fill=bg)
+        d.rectangle([(cx - int(10 * sc), cy - int(166 * sc)), (cx + int(10 * sc), cy - int(100 * sc))], fill=bg)
+    else:  # PACK_PASKAH_EASTER
+        d.pieslice([(cx - int(142 * sc), cy - int(132 * sc)), (cx + int(142 * sc), cy + int(152 * sc))], 180, 360, outline=acc, width=3)
+        d.line([(cx - int(142 * sc), cy + int(10 * sc)), (cx - int(142 * sc), cy + int(146 * sc))], fill=acc, width=3)
+        d.line([(cx + int(142 * sc), cy + int(10 * sc)), (cx + int(142 * sc), cy + int(146 * sc))], fill=acc, width=3)
+        d.ellipse([(cx - int(74 * sc), cy - int(54 * sc)), (cx + int(74 * sc), cy + int(94 * sc))], fill=(232, 199, 123))
+        d.rectangle([(cx - int(11 * sc), cy - int(96 * sc)), (cx + int(11 * sc), cy + int(104 * sc))], fill=acc)
+        d.rectangle([(cx - int(66 * sc), cy - int(42 * sc)), (cx + int(66 * sc), cy - int(20 * sc))], fill=acc)
+
+    # Clean museum Instrument Serif title + subtitle + zero-clip footer!
+    hf_reg = load_font(max(44, int(74 * sc)), serif=True, italic=False)
+    hf_ita = load_font(max(44, int(74 * sc)), serif=True, italic=True)
+    t_lines = wrap_lines(d, title, hf_reg, width - m * 2 - int(72 * sc), 2, tracking=-1.0)
+    y_t = int(height * (0.61 if height > width else 0.62))
+    for idx, ln in enumerate(t_lines):
+        draw_centered_tracked(d, cx, y_t, ln, ink if idx == 0 else acc, hf_ita if idx == 1 else hf_reg, tracking=-0.8)
+        y_t += int(78 * sc)
+
+    d.line([(cx - int(110 * sc), y_t + int(14 * sc)), (cx + int(110 * sc), y_t + int(14 * sc))], fill=acc, width=2)
+    y_s = y_t + int(34 * sc)
+    sf = load_font(max(16, int(22 * sc)), bold=False)
+    for ln in wrap_lines(d, subtitle, sf, width - m * 2 - int(96 * sc), 2):
+        draw_centered_tracked(d, cx, y_s, ln, mut, sf, tracking=0.0)
+        y_s += int(32 * sc)
+
+    d.line([(m + int(24 * sc), height - m - int(68 * sc)), (width - m - int(24 * sc), height - m - int(68 * sc))], fill=acc, width=1)
+    cta_t = _fit_cta(cta, 32)
+    draw_tracked_text(d, (m + int(26 * sc), height - m - int(44 * sc)), cta_t, ink, load_font(max(13, int(15 * sc)), bold=True, mono=True), tracking=2.0)
+    rt = "KAZEPLAY.VERCEL.APP"
+    rw = measure_tracked(d, rt, load_font(max(13, int(14 * sc)), bold=True, mono=True), tracking=2.0)
+    draw_tracked_text(d, (width - m - int(26 * sc) - rw, height - m - int(44 * sc)), rt, acc, load_font(max(13, int(14 * sc)), bold=True, mono=True), tracking=2.0)
+
+    img = apply_subtle_grain(img, strength=5)
+    img.save(out_path, format="PNG", compress_level=4)
+    return out_path
+
+
 def render_editorial_square(
     *,
     direction: str,
@@ -329,9 +478,9 @@ def render_editorial_square(
         foot_y = 958
         d.line([(72, foot_y - 14), (1008, foot_y - 14)], fill=rule, width=1)
         draw_tracked_text(d, (72, foot_y + 10), "KAZEPLAY.VERCEL.APP", ink, load_font(17, bold=True, mono=True), tracking=2.0)
-        d.text((72, foot_y + 38), "Edit langsung di browser  ·  QRIS auto-lunas 3 detik", fill=mut, font=load_font(18, bold=False))
+        d.text((72, foot_y + 38), "Edit langsung di browser & Canva .PPTX  ·  41+ Karya Seni", fill=mut, font=load_font(18, bold=False))
 
-        cta_clean = (cta or "BUKA STUDIO").upper()[:24]
+        cta_clean = _fit_cta(cta or "BUKA STUDIO", 22)
         cf = load_font(16, bold=True, mono=True)
         cw = measure_tracked(d, cta_clean, cf, tracking=2.2) + 46
         d.rectangle([(1008 - cw, foot_y + 8), (1008, foot_y + 58)], fill=ink)
@@ -389,9 +538,9 @@ def render_editorial_square(
         d.line([(44, bar_y), (1036, bar_y)], fill=rule, width=1)
         d.line([(44, bar_y + 150), (1036, bar_y + 150)], fill=rule, width=1)
         specs = [
-            ("01", "37+ Editorial Kits", "Menu, Undangan, Event, CV"),
-            ("02", "4 Live Websites", "Edit di tempat, deploy Rp 0"),
-            ("03", "Daily Trend Drops", "Otomatis ikut film & viral ID"),
+            ("01", "41+ Karya Seni", "21 Event ID, Menu, CV"),
+            ("02", "4 Website Live", "Edit & deploy gratis Rp 0"),
+            ("03", "9 Pro Tools", "QR Menu, Cert, Undangan /u"),
         ]
         col_w = (1036 - 44) // 3
         for idx, (num, head, desc) in enumerate(specs):
@@ -407,7 +556,7 @@ def render_editorial_square(
         draw_tracked_text(d, (292, 876), "/ 30 hari", warm, load_font(38, serif=True, italic=True), tracking=0.0)
         d.text((78, 934), "Akses penuh lintas HP & Laptop  ·  Tanpa perpanjangan otomatis", fill=mut, font=load_font(17, bold=False))
 
-        cta_t = (cta or "AKTIFKAN PRO PASS").upper()[:24]
+        cta_t = _fit_cta(cta or "AKTIFKAN PRO PASS", 22)
         cf = load_font(16, bold=True, mono=True)
         cw = measure_tracked(d, cta_t, cf, tracking=2.2) + 52
         d.rectangle([(1002 - cw, 870), (1002, 928)], fill=ink)
@@ -457,7 +606,7 @@ def render_editorial_square(
             d.text((72, y), ln, fill=(216, 212, 206), font=load_font(22, bold=False))
             y += 32
 
-        cta_t = (cta or "BUKA STUDIO").upper()[:22]
+        cta_t = _fit_cta(cta or "BUKA STUDIO", 22)
         cf = load_font(15, bold=True, mono=True)
         cw = measure_tracked(d, cta_t, cf, tracking=2.4) + 46
         d.rectangle([(1008 - cw, 858), (1008, 908)], outline=(250, 248, 244), width=1)
@@ -485,7 +634,7 @@ def render_editorial_square(
         d = ImageDraw.Draw(img)
 
         # Wide-tracked quiet Kinfolk masthead centered at top
-        draw_centered_tracked(d, 540, 56, "KAZE  ATELIER", ink, load_font(22, serif=True, italic=False), tracking=12.0)
+        draw_centered_tracked(d, 540, 56, "K A Z E P L A Y", ink, load_font(22, serif=True, italic=False), tracking=12.0)
         draw_centered_tracked(d, 540, 96, (badge or "ARCHIVAL EDITION").upper()[:36], bronze, load_font(14, bold=False, mono=True), tracking=3.2)
 
         # Monumental uncropped 35mm editorial photo inset cleanly with generous archival margins (0px print corners!)
@@ -514,7 +663,7 @@ def render_editorial_square(
 
         # Quiet gallery monograph link footer (zero bulky black button!)
         d.line([(120, 964), (960, 964)], fill=rule, width=1)
-        ft = f"{(cta or 'EDIT DI STUDIO').upper()[:26]}   |   KAZEPLAY.VERCEL.APP"
+        ft = f"{_fit_cta(cta or 'EDIT DI STUDIO', 24)}   |   KAZEPLAY.VERCEL.APP"
         draw_centered_tracked(d, 540, 986, ft, ink, load_font(15, bold=True, mono=True), tracking=2.6)
 
         img = apply_subtle_grain(img, strength=7)
@@ -574,7 +723,7 @@ def render_editorial_square(
 
         # Quiet espresso footer bar
         d.rectangle([(72, 938), (560, 996)], fill=espresso)
-        cta_t = (cta or "EDIT MENU INI DI BROWSER").upper()[:28]
+        cta_t = _fit_cta(cta or "EDIT MENU INI DI BROWSER", 26)
         draw_centered_tracked(d, 316, 958, cta_t, cream, load_font(16, bold=True, mono=True), tracking=2.2)
 
         draw_tracked_text(d, (604, 946), "KAZEPLAY.VERCEL.APP", espresso, load_font(17, bold=True, mono=True), tracking=2.0)
@@ -709,11 +858,11 @@ def render_editorial_vertical(
         y += 39
 
     cta_y = min(max(y + 42, 1400), 1470)
-    cta_t = (cta or "KAZEPLAY.VERCEL.APP").upper()[:28]
+    cta_t = _fit_cta(cta or "KAZEPLAY.VERCEL.APP", 26)
     d.rectangle([(76, cta_y), (940, cta_y + 78)], fill=(250, 248, 244))
-    draw_centered_tracked(d, 508, cta_y + 27, cta_t, (12, 12, 14), load_font(21, bold=True, mono=True), tracking=3.2)
+    draw_centered_tracked(d, 508, cta_y + 27, cta_t, (12, 12, 14), load_font(21, bold=True, mono=True), tracking=3.0)
 
-    draw_tracked_text(d, (76, cta_y + 104), "EDIT DI BROWSER  ·  QRIS AUTO-LUNAS 3 DETIK", (184, 180, 174), load_font(17, bold=False, mono=True), tracking=2.4)
+    draw_tracked_text(d, (76, cta_y + 104), "EDIT DI BROWSER & CANVA .PPTX  ·  KAZEPLAY.VERCEL.APP", (184, 180, 174), load_font(16, bold=False, mono=True), tracking=2.2)
     img = apply_subtle_grain(img, strength=9)
     img.save(out_path, format="PNG", compress_level=4)
     return out_path

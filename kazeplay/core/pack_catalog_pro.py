@@ -61,15 +61,15 @@ SKU_RICH_SPECS: Dict[str, Dict[str, Any]] = {
         "bg": "#0B0B0C", "surface": "#151518", "ink": "#F7F5F0", "muted": "#9E9B95", "accent": "#D4B886",
         "tag": "KazePlay Pro Pass · 30 HARI PENUH",
         "title": "KazePlay Pro Pass 30 HARI",
-        "sub": "Akses penuh 37+ Koleksi Editorial 35mm, 4 Website Live, 4 Otomatisasi Pro & Drop Tren Harian selama 30 hari",
+        "sub": "Akses penuh 41+ Karya Seni Dunia (21 Event Indonesia), 4 Website Live & 9 Otomatisasi Pro selama 30 hari",
         "meta": "RP 49.000 / 30 HARI · LINTAS HP & LAPTOP · TANPA AUTO-DEBIT",
-        "cta": "AKTIFKAN PRO PASS · Rp 49.000",
+        "cta": "AKTIFKAN PRO PASS 49K",
         "layout": "bento",
-        "cards": [("37+ Koleksi 35mm", "17 Event Nasional, Menu Kedai Tokyo, Undangan Kinfolk, Skincare & CV ATS."), ("4 Otomatisasi Pro", "E-Sertifikat Massal, Undangan Web /u, AI Kalender 30 Hari & Bingkai Shopee."), ("4 Website Live", "Website UMKM Order WA, Link-in-Bio, Portofolio & Event Hub siap online Rp 0.")],
-        "steps": [("Pilih Koleksi", "Buka studio dari 37+ sistem visual editorial"), ("Edit di Browser", "Ubah teks, logo, font & foto tanpa Canva Pro"), ("Riset Tren Live", "Akses drop tema film & pop-culture Indonesia harian"), ("Export 5 Format", "PNG HD, PDF Cetak A4, JPG, SVG Vektor & PPTX")],
-        "tiers": [("Satuan Kit", "Rp 19.000", "1 Paket Editorial + Editor Web + PPTX 8 Slide"), ("KazePlay Pro Pass", "Rp 49.000 / 30 Hari", "SEMUA 37+ Kit + 4 Website + 4 Pro Tools + Drop Tren!"), ("All-Media Ads", "Rp 59.000", "Broadcast Iklan Serentak ke 7 Kanal + TikTok Video 9:16")],
-        "metrics": [("37+", "Sistem Visual 35mm"), ("30 Hari", "Akses Penuh Cross-Device"), ("Rp 0", "Biaya Hosting Website")],
-        "checklist": ["Akses penuh seluruh 37+ koleksi desain & 4 website selama 30 hari", "Akses penuh 4 Layanan Otomatisasi Pro tanpa batas cetak", "Drop tema tren film & pop-culture Indonesia otomatis harian", "Berlaku lintas HP & Laptop cukup masukkan Kode Order Lunas"],
+        "cards": [("41+ Karya Seni Dunia", "21 Event Indonesia, Menu Kedai Tokyo, Undangan Kinfolk, Skincare & CV ATS."), ("9 Otomatisasi Pro", "E-Sertifikat Massal, Undangan Web /u, QR Menu /m, AI Kalender & Bingkai Shopee."), ("4 Website Live", "Website UMKM Order WA, Link-in-Bio, Portofolio & Event Hub siap online Rp 0.")],
+        "steps": [("Pilih Koleksi", "Buka studio dari 41+ karya seni & 21 event Indonesia"), ("Edit di Browser", "Ubah teks, logo, alamat, QR & foto tanpa Canva Pro"), ("Riset Tren Live", "Akses drop tema film & pop-culture Indonesia harian"), ("Export 5 Format", "PNG HD, PDF Cetak A4, JPG, SVG Vektor & Canva .PPTX")],
+        "tiers": [("Satuan Kit", "Rp 19.000", "1 Paket Museum + Offline Studio + Canva .PPTX 8 Slide"), ("KazePlay Pro Pass", "Rp 49.000 / 30 Hari", "SEMUA 41+ Karya + 4 Website + 9 Pro Tools + Drop Tren!"), ("Agency White-Label", "Rp 149.000 / 30 Hari", "0% Watermark & 0% Branding KazePlay di seluruh file klien")],
+        "metrics": [("41+", "Karya Seni & 21 Event"), ("30 Hari", "Akses Penuh Cross-Device"), ("Rp 0", "Biaya Hosting Website")],
+        "checklist": ["Akses penuh seluruh 41+ karya seni & 4 website selama 30 hari", "Akses penuh 9 Layanan Otomatisasi Pro tanpa batas cetak", "Drop tema tren film & pop-culture Indonesia otomatis harian", "Berlaku lintas HP & Laptop cukup masukkan Kode Order / Token KAZE1"],
     },
     "PACK_FREE_STARTER": {
         "bg": "#FAF7F2", "surface": "#FFFFFF", "ink": "#0F172A", "muted": "#475569", "accent": "#10B981",
@@ -80,10 +80,10 @@ SKU_RICH_SPECS: Dict[str, Dict[str, Any]] = {
         "cta": "ORDER CEPAT WA • 0812-3456-7890",
         "layout": "liquid",
         "cards": [("IG Feed 1080×1080", "Desain promosi bersih untuk katalog & flash sale harian."), ("Story / TikTok 9:16", "Format vertikal tajam sesuai zona aman IG Story & Reels."), ("PPTX 8 Slide", "Deck presentasi rapi untuk proposal usaha & tugas.")],
-        "steps": [("Buka Editor", "Buka file HTML studio di Chrome/Safari"), ("Ubah Teks", "Masukkan nama toko, harga & nomor WA"), ("Pilih Gaya", "Coba 8 layout agensi & 12 palet warna"), ("Export HD", "Klik Download PNG HD / PDF siap cetak")],
-        "tiers": [("Starter Gratis", "Rp 0", "Sampel lengkap siap pakai tanpa watermark"), ("Paket UMKM Pro", "Rp 22.000", "Menu, pricelist, stiker & katalog lengkap"), ("Sultan All-Access", "Rp 99.000", "Semua 38 paket + 4 website selamanya")],
+        "steps": [("Buka Editor", "Buka file HTML studio di Chrome/Safari"), ("Ubah Teks", "Masukkan nama toko, harga & nomor WA"), ("Pasang Logo & QR", "Upload logo perusahaan, lokasi & QR WA"), ("Export HD", "Klik Download PNG HD, Canva .PPTX atau PDF A4")],
+        "tiers": [("Starter Gratis", "Rp 0", "Sampel lengkap siap pakai tanpa watermark"), ("Paket UMKM Pro", "Rp 22.000", "Menu, pricelist, stiker & katalog lengkap"), ("KazePlay Pro Pass", "Rp 49.000 / 30 Hr", "Semua 41+ karya + 4 website + 9 otomatisasi pro")],
         "metrics": [("Rp 0", "Gratis Buktikan Kualitas"), ("30 Detik", "Langsung Jadi Poster HD"), ("100%", "Bebas Watermark")],
-        "checklist": ["Editor Studio Offline dengan 8 gaya layout agensi 2026", "Deck presentasi PowerPoint 8 slide editable", "3 file SVG vektor tajam (IG Feed, Story 9:16, Poster A4)", "Bonus daftar caption promosi & hashtag Indonesia"],
+        "checklist": ["Studio Offline Museum Fine-Art (Logo, Lokasi, QR & Canva .PPTX)", "Deck presentasi PowerPoint 8 slide editable", "3 file SVG vektor tajam (IG Feed, Story 9:16, Poster A4)", "Bonus daftar caption promosi & hashtag Indonesia"],
     },
     "PACK_NEWYEAR_2027": {
         "bg": "#0B132B", "surface": "#141F3D", "ink": "#FAF7F0", "muted": "#CBD5E1", "accent": "#D4AF37",
@@ -751,7 +751,7 @@ def build_agency_pptx_bytes(theme: Dict[str, Any], art_path: Optional[str] = Non
     total = len(slides_rich)
 
     def _txt(shape_id: int, name: str, x: int, y: int, cx: int, cy: int, text: str, sz: int, color: str, bold: bool = False, align: str = "l", serif: bool = False) -> str:
-        font_face = "Georgia" if serif else "Segoe UI"
+        font_face = "Playfair Display" if serif else "Plus Jakarta Sans"
         b_attr = ' b="1"' if bold else ""
         paras = []
         for ln in str(text or "").split("\n"):
@@ -1011,8 +1011,8 @@ def build_agency_pptx_bytes(theme: Dict[str, Any], art_path: Optional[str] = Non
         '<a:accent5><a:srgbClr val="6366F1"/></a:accent5><a:accent6><a:srgbClr val="EF4444"/></a:accent6>'
         '<a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="64748B"/></a:folHlink>'
         '</a:clrScheme><a:fontScheme name="AgencyFonts">'
-        '<a:majorFont><a:latin typeface="Georgia"/></a:majorFont>'
-        '<a:minorFont><a:latin typeface="Segoe UI"/></a:minorFont>'
+        '<a:majorFont><a:latin typeface="Playfair Display"/></a:majorFont>'
+        '<a:minorFont><a:latin typeface="Plus Jakarta Sans"/></a:minorFont>'
         '</a:fontScheme><a:fmtScheme name="AgencyFmt"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>'
         '<a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>'
         '<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>'
