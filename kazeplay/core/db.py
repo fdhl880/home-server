@@ -1368,23 +1368,46 @@ class KazePlayDB:
             )
             conn.commit()
 
-    def reset_test_orders(self) -> Dict[str, Any]:
-        """Cleanly reset test orders, ad campaigns & Vault sold archive back to fresh production state (keeps all 42 products)."""
+    def reset_test_orders(self, sku: str = "") -> Dict[str, Any]:
+        """Cleanly reset test orders, sold_count, proof hashes & Vault sold_archive back to fresh ED-27A state."""
+        sku_u = str(sku or "").strip().upper()
         with _DB_LOCK, contextlib.closing(self.connect()) as conn:
-            orders_del = conn.execute("DELETE FROM orders").rowcount
-            ads_del = conn.execute("DELETE FROM ad_campaigns").rowcount
-            for tbl in ("sold_editions", "sku_vault"):
-                try:
-                    conn.execute(f"DELETE FROM {tbl}")
-                except Exception:
-                    pass
-            for k in ("broadcast_film_idx", "last_order_test"):
-                try:
-                    conn.execute("DELETE FROM runtime_kv WHERE k=?", (k,))
-                except Exception:
-                    pass
+            if sku_u:
+                orders_del = conn.execute("DELETE FROM orders WHERE UPPER(sku_or_pkg)=?", (sku_u,)).rowcount
+                ads_del = 0
+                conn.execute("UPDATE products SET sold_count=0 WHERE UPPER(sku)=?", (sku_u,))
+                row = conn.execute("SELECT v FROM runtime_kv WHERE k='vault_inventory_json'").fetchone()
+                if row and row["v"]:
+                    try:
+                        vst = json.loads(row["v"])
+                        if isinstance(vst, dict):
+                            (vst.get("editions") or {}).pop(sku_u, None)
+                            vst["sold_archive"] = [
+                                item for item in (vst.get("sold_archive") or [])
+                                if str(item.get("sku") or "").upper() != sku_u
+                            ]
+                            conn.execute(
+                                "INSERT OR REPLACE INTO runtime_kv (k, v, updated_at) VALUES (?, ?, ?)",
+                                ("vault_inventory_json", json.dumps(vst, ensure_ascii=False), int(time.time())),
+                            )
+                    except Exception:
+                        pass
+            else:
+                orders_del = conn.execute("DELETE FROM orders").rowcount
+                ads_del = conn.execute("DELETE FROM ad_campaigns").rowcount
+                conn.execute("UPDATE products SET sold_count=0")
+                for tbl in ("sold_editions", "sku_vault"):
+                    try:
+                        conn.execute(f"DELETE FROM {tbl}")
+                    except Exception:
+                        pass
+                for k in ("vault_inventory_json", "seen_proof_hashes_json", "broadcast_film_idx", "last_order_test"):
+                    try:
+                        conn.execute("DELETE FROM runtime_kv WHERE k=?", (k,))
+                    except Exception:
+                        pass
             conn.commit()
-        return {"ok": True, "orders_cleared": int(orders_del or 0), "ads_cleared": int(ads_del or 0)}
+        return {"ok": True, "sku": sku_u or "ALL", "orders_cleared": int(orders_del or 0), "ads_cleared": int(ads_del or 0)}
 
     def create_consistent_backup(self, backup_dir: str = BACKUPS_DIR, keep_last: int = 7) -> str:
         """Online crash-safe SQLite backup (zero DB corruption even under live traffic)."""

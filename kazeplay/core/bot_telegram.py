@@ -570,14 +570,17 @@ class KazePlayTelegramBot:
             res = self.broadcast_all_5_films()
             self.send_message(chat_id, f"📡 Broadcast 5 Film Full HD selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
         elif cmd == "/reset_test" and self._is_admin(chat_id):
-            rst = self.db.reset_test_orders()
+            sku_arg = parts[1].strip().upper() if len(parts) >= 2 else ""
+            rst = self.db.reset_test_orders(sku=sku_arg)
             rebuilt = ensure_product_packs(self.db, force_rebuild=True)
+            scope_lbl = f"SKU <code>{html.escape(sku_arg)}</code>" if sku_arg else "SEMUA order uji & Vault"
             self.send_message(
                 chat_id,
-                f"🧹 <b>RESET DATA UJI & REBUILD PACK SELESAI!</b>\n"
+                f"🧹 <b>RESET DATA UJI &amp; REBUILD PACK SELESAI!</b>\n"
+                f"• Cakupan: <b>{scope_lbl}</b>\n"
                 f"• Order uji dibersihkan: <b>{rst.get('orders_cleared', 0)}</b>\n"
-                f"• Vault & edisi di-reset ke stok baru <b>ED-27A</b>\n"
-                f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art (Offline Studio + SVG + PPTX + PNG HD)!",
+                f"• Vault &amp; edisi di-reset ke stok baru <b>ED-27A</b> (<code>sold_count=0</code>)\n"
+                f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art!",
             )
         elif cmd == "/rebuild_packs" and self._is_admin(chat_id):
             rebuilt = ensure_product_packs(self.db, force_rebuild=True)
