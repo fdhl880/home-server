@@ -532,6 +532,178 @@ def _synth_kinetic_sfx_wav(out_wav: str, duration_sec: float = 12.0, sample_rate
     return out_wav
 
 
+_RADIAL_AURA_CACHE: Dict[Tuple[int, int, str], Any] = {}
+
+
+def _get_radial_aura_rgba(
+    W: int,
+    H: int,
+    key: str,
+    inner_rgba: Tuple[int, int, int, int],
+    mid_rgba: Tuple[int, int, int, int],
+    radius_mul: float = 0.65,
+    off_x_frac: float = 0.0,
+    off_y_frac: float = 0.0,
+):
+    """Fast cached smooth Gaussian radial aura (computed at 1/6 res and bicubic upsampled)."""
+    from PIL import Image
+
+    ck = (W, H, key)
+    if ck in _RADIAL_AURA_CACHE:
+        return _RADIAL_AURA_CACHE[ck]
+    sw, sh = max(64, W // 6), max(64, H // 6)
+    cx = sw * (0.5 + off_x_frac)
+    cy = sh * (0.5 + off_y_frac)
+    max_r = max(sw, sh) * radius_mul
+    im = Image.new("RGBA", (sw, sh), (255, 255, 255, 0))
+    px = im.load()
+    for y in range(sh):
+        dy = y - cy
+        for x in range(sw):
+            dx = x - cx
+            d = math.hypot(dx, dy) / max(1.0, max_r)
+            if d >= 1.0:
+                continue
+            if d < 0.45:
+                k = d / 0.45
+                r = int(inner_rgba[0] + (mid_rgba[0] - inner_rgba[0]) * k)
+                g = int(inner_rgba[1] + (mid_rgba[1] - inner_rgba[1]) * k)
+                b = int(inner_rgba[2] + (mid_rgba[2] - inner_rgba[2]) * k)
+                a = int(inner_rgba[3] + (mid_rgba[3] - inner_rgba[3]) * k)
+            else:
+                k = (d - 0.45) / 0.55
+                smooth = 1.0 - (k * k * (3.0 - 2.0 * k))
+                r, g, b = mid_rgba[0], mid_rgba[1], mid_rgba[2]
+                a = int(mid_rgba[3] * smooth)
+            px[x, y] = (r, g, b, a)
+    up = im.resize((W, H), Image.Resampling.BICUBIC)
+    _RADIAL_AURA_CACHE[ck] = up
+    return up
+
+
+def _paste_rgba_scaled_alpha(base_rgba, overlay_rgba, alpha_mul: float) -> None:
+    if alpha_mul <= 0.01:
+        return
+    if alpha_mul >= 0.99:
+        base_rgba.alpha_composite(overlay_rgba)
+        return
+    r, g, b, a = overlay_rgba.split()
+    a = a.point(lambda v: int(v * alpha_mul))
+    from PIL import Image
+    base_rgba.alpha_composite(Image.merge("RGBA", (r, g, b, a)))
+
+
+def _draw_kaze_modern_emblem_rgba(
+    size: int,
+    main_rgb: Tuple[int, int, int] = (14, 14, 16),
+    inner_rgb: Tuple[int, int, int] = (250, 249, 246),
+    rim_rgb: Optional[Tuple[int, int, int]] = (212, 184, 134),
+):
+    """Supersampled 2x canonical KazePlay obsidian & champagne-gold geometric emblem (1:1 with favicon.svg)."""
+    from PIL import Image, ImageDraw
+
+    ss = max(16, int(size) * 2)
+    im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(im)
+    rw = max(2, int(ss * 0.032)) if rim_rgb else 0
+    dr.rounded_rectangle(
+        [(0, 0), (ss - 1, ss - 1)],
+        radius=int(ss * 0.24),
+        fill=(*main_rgb, 255),
+        outline=((*rim_rgb, 255) if rim_rgb else None),
+        width=rw,
+    )
+
+    u = ss * 0.56
+    ox = (ss - u) / 2.0
+    oy = (ss - u) / 2.0
+    px = lambda nx: ox + u * (nx - 22.5) / 55.0
+    py = lambda ny: oy + u * (ny - 22.0) / 56.0
+    col = (*inner_rgb, 255)
+    dr.polygon([(px(22.5), py(22)), (px(35.0), py(22)), (px(35.0), py(78)), (px(22.5), py(78))], fill=col)
+    dr.polygon(
+        [(px(62.0), py(22)), (px(77.5), py(22)), (px(56.8), py(50)), (px(77.5), py(78)), (px(62.0), py(78)), (px(41.3), py(50))],
+        fill=col,
+    )
+    dr.polygon([(px(66.8), py(41.2)), (px(77.5), py(50)), (px(66.8), py(58.8))], fill=col)
+    return im.resize((max(8, int(size)), max(8, int(size))), Image.Resampling.LANCZOS)
+
+
+_SPECIMEN_ART_CACHE: Dict[Tuple[str, int, int], Any] = {}
+
+
+def _load_specimen_cover_rgba(filename: str, w: int, h: int, radius: int = 10):
+    """Load real 35mm KazePlay studio photography cropped aspect-cover with crisp rounded corners."""
+    from PIL import Image, ImageDraw
+
+    ck = (filename, w, h)
+    if ck in _SPECIMEN_ART_CACHE:
+        return _SPECIMEN_ART_CACHE[ck]
+    path = os.path.join(TEMPLATES_ART_DIR, filename)
+    if not os.path.exists(path):
+        return None
+    src = Image.open(path).convert("RGBA")
+    ir, cr = src.width / float(max(1, src.height)), w / float(max(1, h))
+    if ir > cr:
+        nw = int(src.height * cr)
+        left = (src.width - nw) // 2
+        src = src.crop((left, 0, left + nw, src.height))
+    else:
+        nh = int(src.width / cr)
+        top = (src.height - nh) // 2
+        src = src.crop((0, top, src.width, top + nh))
+    resized = src.resize((max(4, w), max(4, h)), Image.Resampling.LANCZOS)
+    mask = Image.new("L", (resized.width, resized.height), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([(0, 0), (resized.width - 1, resized.height - 1)], radius=radius, fill=255)
+    out = Image.new("RGBA", resized.size, (0, 0, 0, 0))
+    out.paste(resized, (0, 0), mask)
+    _SPECIMEN_ART_CACHE[ck] = out
+    return out
+
+
+def _draw_gloved_hand_rgba(scale: float = 1.0, pressed: bool = False):
+    """Supersampled crisp ivory gloved pointer hand cursor with obsidian outline & bronze ripple."""
+    from PIL import Image, ImageDraw
+
+    mul = scale * (0.88 if pressed else 1.0)
+    bw = max(32, int(68 * mul * 2))
+    bh = max(36, int(78 * mul * 2))
+    im = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(im)
+    ox, oy = bw * 0.38, bh * 0.16
+    u = mul * 2.0
+    if pressed:
+        rr = int(20 * u)
+        dr.ellipse([(ox - rr, oy - rr * 0.4), (ox + rr, oy + rr * 1.6)], outline=(154, 118, 64, 155), width=max(2, int(2.5 * u)))
+    pts = [
+        (ox + 0 * u, oy + 0 * u),
+        (ox + 4 * u, oy + 2 * u),
+        (ox + 4 * u, oy + 14 * u),
+        (ox + 9 * u, oy + 15 * u),
+        (ox + 14 * u, oy + 17 * u),
+        (ox + 18 * u, oy + 21 * u),
+        (ox + 18 * u, oy + 30 * u),
+        (ox + 12 * u, oy + 36 * u),
+        (ox + 0 * u, oy + 36 * u),
+        (ox - 7 * u, oy + 28 * u),
+        (ox - 11 * u, oy + 19 * u),
+        (ox - 8 * u, oy + 16 * u),
+        (ox - 3 * u, oy + 19 * u),
+        (ox - 3 * u, oy + 2 * u),
+    ]
+    dr.polygon(pts, fill=(250, 249, 246, 255), outline=(14, 14, 16, 255))
+    dr.line(pts + [pts[0]], fill=(14, 14, 16, 255), width=max(2, int(2.3 * u)), joint="curve")
+    return im.resize((bw // 2, bh // 2), Image.Resampling.LANCZOS)
+
+
+def _cubic_bezier_pt(p0, p1, p2, p3, t: float) -> Tuple[float, float]:
+    u = 1.0 - t
+    return (
+        u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+        u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+    )
+
+
 def _render_kazeplay_kinetic_frame(
     fi: int,
     total_frames: int,
@@ -545,200 +717,517 @@ def _render_kazeplay_kinetic_frame(
     words: List[str],
     fonts: Dict[str, Any],
 ):
-    """Render one frame of the original 7-beat KazePlay Interactive Signature Motion Graphics ad."""
-    from PIL import Image, ImageDraw
-    from core.editorial_renderer import draw_centered_tracked, draw_kaze_mark
+    """
+    Render one frame of the After-Effects-Grade 7-Scene KazePlay Luxury Editorial Showcase:
+      - Authentic KazePlay palette: Archival Ivory #FAF9F6, Obsidian #0E0E10, Antique Bronze #9A7640 / Champagne Gold #D4B886
+      - Scene 1 (0.00-1.85s): Single-line horizontal elastic word-by-word bronze->obsidian pop + staggered peel exit
+      - Scene 2 (1.85-4.25s): Inline 'Kenalkan [K] kazeplay' + REAL GaussianBlur rack-focus camera zoom
+      - Scene 3 (4.25-5.95s): Volumetric champagne-bronze aura + Titanium phone (real 35mm Studio UI) + 3D bokeh pills
+      - Scene 4 (5.95-7.05s): Progressive round-cap Obsidian + Champagne-Gold S-Bezier ribbon + 35mm specimen card
+      - Scene 5 (7.05-9.05s): Live typing search + scrolling list + REAL GaussianBlur DOF + gloved hand click
+      - Scene 6 (9.05-10.55s): Full-bleed Obsidian #0E0E10 cut + ivory pill-to-circle CTA collapse morph with champagne trail
+      - Scene 7 (10.55-14.00s): Archival ivory ink-seed drop -> elastic [K] unfold -> champagne & rose-bronze mist finale
+    """
+    from PIL import Image, ImageDraw, ImageFilter
+    from core.editorial_renderer import load_font
 
-    IVORY = (245, 242, 235)
-    CYPRESS = (18, 60, 45)
-    GOLD = (200, 164, 100)
+    IVORY = (250, 249, 246)
+    SURFACE = (255, 255, 255)
     INK = (14, 14, 16)
-    WHITE = (250, 249, 246)
-    MUT = (108, 104, 96)
+    BRONZE = (154, 118, 64)
+    GOLD = (212, 184, 134)
+    MUT = (110, 108, 104)
+    LINE = (228, 224, 216)
 
     L = (fi / float(max(1, total_frames))) * 14.0
     cx, cy = W // 2, H // 2
-    im = Image.new("RGB", (W, H), IVORY)
-    dr = ImageDraw.Draw(im)
+    is_wide = W >= H
+    S = min(W, H) / 540.0
+    is_self = clean_brand.upper() == "KAZEPLAY"
+    brand_lower = "kazeplay" if is_self else clean_brand.lower()[:16]
 
-    # Subtle soft archival studio radial accents (pure PIL ellipses, fast at 30fps!)
-    dr.ellipse([(cx - 340, cy - 340), (cx + 340, cy + 340)], fill=(238, 235, 226))
-    dr.ellipse([(cx - 210, cy - 210), (cx + 210, cy + 210)], fill=(233, 231, 222))
+    base = Image.new("RGBA", (W, H), (*IVORY, 255))
 
-    # --- BEAT 1 (0.0 – 2.2s): Clean Bright Word-by-Word Spring Pop ---
-    if L < 2.2:
-        hook_words = words[:4]
+    # =========================================================================
+    # SCENE 1 (0.00s – 1.85s): Single-Line Word-by-Word Bronze->Obsidian + Peel Exit
+    # =========================================================================
+    if L < 1.85:
+        wash_a = 0.28 * (1.0 - _ease_in_out_cubic(max(0.0, (L - 0.55) / 0.65)))
+        aura = _get_radial_aura_rgba(W, H, "champ_s1", (196, 158, 96, 86), (226, 206, 170, 44), 0.85, -0.08, 0.08)
+        _paste_rgba_scaled_alpha(base, aura, wash_a / 0.28)
+
+        hook_words = ["Butuh", "desain", "kelas", "dunia?"] if is_self else [w.capitalize() for w in words[:4]]
         while len(hook_words) < 4:
-            hook_words.append(["DESAIN", "KELAS", "STUDIO", "RESMI"][len(hook_words)])
-        dr.rounded_rectangle([(cx - 84, 240), (cx + 84, 248)], radius=4, fill=(215, 212, 204))
-        dr.rounded_rectangle([(cx - 84, 240), (cx - 84 + int(168 * min(1.0, L / 2.0)), 248)], radius=4, fill=CYPRESS)
-        y_rows = [cy - 92, cy + 16]
-        for row_idx in range(2):
-            pair = hook_words[row_idx * 2 : row_idx * 2 + 2]
-            shown = []
-            for ci, w in enumerate(pair):
-                w_idx = row_idx * 2 + ci
-                if L >= 0.12 + w_idx * 0.42:
-                    shown.append(w)
-            if shown:
-                t_last = 0.12 + (row_idx * 2 + len(shown) - 1) * 0.42
-                eb = _ease_out_back((L - t_last) / 0.34)
-                y_off = int((1.0 - min(1.0, eb)) * 32)
-                fnt = fonts["serif_it"] if row_idx == 1 else fonts["disp_clean"]
-                col = CYPRESS if row_idx == 1 else INK
-                draw_centered_tracked(dr, cx, y_rows[row_idx] + y_off, " ".join(shown), col, fnt, tracking=-0.5)
-        return im
+            hook_words.append(["Butuh", "desain", "kelas", "dunia?"][len(hook_words)])
 
-    # --- BEAT 2 (2.2 – 4.2s): Emblem Pill Snap + Macro Camera Zoom ---
-    if L < 4.2:
-        p = (L - 2.2) / 2.0
-        enter = _ease_out_back(p / 0.32)
-        zoom = _ease_in_out_cubic((p - 0.55) / 0.45)
-        draw_centered_tracked(dr, cx, cy - 124, "KENALKAN", MUT, fonts["mono_sm"], tracking=4.0)
-        pw = int((470 + zoom * 240) * (0.82 + 0.18 * min(1.1, enter)))
-        ph = int((112 + zoom * 56) * (0.82 + 0.18 * min(1.1, enter)))
-        dr.rounded_rectangle([(cx - pw // 2, cy - ph // 2), (cx + pw // 2, cy + ph // 2)], radius=ph // 2, fill=CYPRESS)
-        draw_kaze_mark(dr, cx - pw // 2 + 44, cy - 22, 44, WHITE)
-        draw_centered_tracked(dr, cx + 34, cy - 22, clean_brand[:14], WHITE, fonts["disp_sm"], tracking=2.0)
-        draw_centered_tracked(dr, cx, cy + ph // 2 + 36, "ANTI-CANVA EDITORIAL STUDIO · ID", MUT, fonts["mono_sm"], tracking=2.5)
-        return im
+        f_hook = load_font(max(20, int((44 if is_wide else 31) * S)), bold=True)
+        f_hook_it = load_font(max(24, int((52 if is_wide else 36) * S)), serif=True, italic=True)
+        tmp_d = ImageDraw.Draw(base)
+        space_w = tmp_d.textlength(" ", font=f_hook) * 1.15
+        word_fonts = [f_hook_it if i == len(hook_words) - 1 else f_hook for i in range(len(hook_words))]
+        wws = [tmp_d.textlength(w, font=word_fonts[i]) for i, w in enumerate(hook_words)]
+        total_w = sum(wws) + space_w * (len(hook_words) - 1)
+        cur_x = cx - total_w / 2.0
 
-    # --- BEAT 3 (4.2 – 6.5s): Floating Phone Studio Mockup + Flanking Kinetic Words ---
-    if L < 6.5:
-        p = (L - 4.2) / 2.3
-        rise = _ease_out_expo(p / 0.36)
-        drift = int(math.sin(p * math.pi) * 14)
-        draw_centered_tracked(dr, cx, 130 + int((1.0 - rise) * 40), "SATU STUDIO.", INK, fonts["disp_sm"], tracking=-1.0)
-        draw_centered_tracked(dr, cx, H - 175 - int((1.0 - rise) * 35), "Semua berkelas.", CYPRESS, fonts["serif_it"], tracking=-0.5)
+        for idx, word in enumerate(hook_words):
+            t_in = 0.08 + idx * 0.21
+            age = L - t_in
+            ww = wws[idx]
+            wf = word_fonts[idx]
+            is_last = idx == len(hook_words) - 1
+            if age > 0:
+                enter_p = _ease_out_back(min(1.0, age / 0.28))
+                to_ink = max(0.0, min(1.0, (age - 0.16) / 0.28))
+                exit_age = L - (1.28 + idx * 0.09)
+                exit_p = _ease_in_out_cubic(min(1.0, exit_age / 0.26)) if exit_age > 0 else 0.0
+                alpha = max(0.0, min(1.0, age / 0.12)) * (1.0 - exit_p)
+                if alpha > 0.02:
+                    if exit_age > 0:
+                        base_c = BRONZE if is_last else INK
+                        col = tuple(int(base_c[c] + (182 - base_c[c]) * exit_p) for c in range(3))
+                    else:
+                        col = BRONZE if is_last else tuple(int(BRONZE[c] + (INK[c] - BRONZE[c]) * to_ink) for c in range(3))
+                    w_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                    wd = ImageDraw.Draw(w_layer)
+                    y_off = int((1.0 - min(1.0, enter_p)) * 18 * S - exit_p * 18 * S)
+                    wd.text((int(cur_x), int(cy - wf.size * 0.56 + y_off)), word, fill=(*col, int(255 * alpha)), font=wf)
+                    blur_r = max(0.0, (1.0 - min(1.0, age / 0.15)) * 3.5 + exit_p * 3.2) * S
+                    if blur_r > 0.35:
+                        w_layer = w_layer.filter(ImageFilter.GaussianBlur(radius=blur_r))
+                    base.alpha_composite(w_layer)
+            cur_x += ww + space_w
+        return base.convert("RGB")
 
-        pw, ph = 380, 720
+    # =========================================================================
+    # SCENE 2 (1.85s – 4.25s): "Kenalkan [K] kazeplay" + REAL Rack-Focus Blur Zoom!
+    # =========================================================================
+    if L < 4.25:
+        p = L - 1.85
+        aura = _get_radial_aura_rgba(W, H, "champ_s2", (196, 158, 96, 52), (226, 206, 170, 22), 0.80)
+        _paste_rgba_scaled_alpha(base, aura, max(0.0, 1.0 - p / 1.1))
+
+        meet_in = 1.0 - ((1.0 - max(0.0, min(1.0, p / 0.36))) ** 3)
+        split_p = _ease_out_back(max(0.0, min(1.0, (p - 0.48) / 0.46))) if p > 0.48 else 0.0
+        zoom_t = max(0.0, min(1.0, (p - 1.38) / 1.02))
+        cam_zoom = 1.0 + _ease_in_out_cubic(zoom_t) * 1.88
+        text_blur = zoom_t * 11.8 * S
+        emblem_blur = max(0.0, (zoom_t - 0.65) / 0.35) * 6.0 * S
+        fade_out = 1.0 - max(0.0, (zoom_t - 0.78) / 0.22)
+
+        fsz = max(24, int((52 if is_wide else 36) * S * cam_zoom))
+        f_lead = load_font(max(28, int(fsz * 1.18)), serif=True, italic=True)
+        f_lock = load_font(fsz, bold=True)
+        td = ImageDraw.Draw(base)
+        lead = "Kenalkan"
+        w_lead = td.textlength(lead, font=f_lead)
+        w_brand = td.textlength(brand_lower, font=f_lock)
+        icon_sz = int(fsz * 1.04)
+        gap = int(20 * S * cam_zoom)
+
+        full_w = w_lead + gap + icon_sz + gap + w_brand
+        sp_clamped = max(0.0, min(1.12, split_p))
+        final_lead_c = -full_w / 2.0 + w_lead / 2.0
+        final_icon_c = -full_w / 2.0 + w_lead + gap + icon_sz / 2.0
+        final_brand_c = full_w / 2.0 - w_brand / 2.0
+
+        cam_pan = final_icon_c * _ease_in_out_cubic(zoom_t)
+        lead_cx = cx + final_lead_c * sp_clamped - cam_pan
+        icon_cx = cx + final_icon_c * sp_clamped - cam_pan
+        brand_cx = cx + final_brand_c * sp_clamped - cam_pan
+
+        txt_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        txd = ImageDraw.Draw(txt_layer)
+        a_lead = int(255 * max(0.0, min(1.0, meet_in * fade_out)))
+        txd.text((int(lead_cx - w_lead / 2), int(cy - f_lead.size * 0.56 + (1.0 - meet_in) * 12 * S)), lead, fill=(*BRONZE, a_lead), font=f_lead)
+        if p > 0.46:
+            a_br = int(255 * max(0.0, min(1.0, ((p - 0.46) / 0.25) * fade_out)))
+            txd.text((int(brand_cx - w_brand / 2), int(cy - fsz * 0.56)), brand_lower, fill=(*INK, a_br), font=f_lock)
+        if text_blur > 0.4:
+            txt_layer = txt_layer.filter(ImageFilter.GaussianBlur(radius=text_blur))
+        base.alpha_composite(txt_layer)
+
+        if p > 0.44:
+            ic_p = max(0.08, _ease_out_back(min(1.0, (p - 0.44) / 0.38)))
+            cur_ic_sz = max(10, int(icon_sz * ic_p))
+            emb = _draw_kaze_modern_emblem_rgba(cur_ic_sz, INK, IVORY, GOLD)
+            if ic_p < 0.99:
+                emb = emb.rotate((1.0 - min(1.0, ic_p)) * 28.0, resample=Image.Resampling.BICUBIC, expand=True)
+            if fade_out < 0.99:
+                r, g, b, a = emb.split()
+                emb = Image.merge("RGBA", (r, g, b, a.point(lambda v: int(v * fade_out))))
+            ic_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            ic_layer.paste(emb, (int(icon_cx - emb.width / 2), int(cy - emb.height / 2)), emb)
+            if emblem_blur > 0.4:
+                ic_layer = ic_layer.filter(ImageFilter.GaussianBlur(radius=emblem_blur))
+            base.alpha_composite(ic_layer)
+        return base.convert("RGB")
+
+    # =========================================================================
+    # SCENE 3 (4.25s – 5.95s): Volumetric Champagne Orb + Titanium Phone (Real 35mm Studio UI) + 3D Bokeh
+    # =========================================================================
+    if L < 5.95:
+        p = (L - 4.25) / 1.70
+        orb_in = 1.0 - ((1.0 - min(1.0, p / 0.25)) ** 3)
+        phone_rise = _ease_out_expo(min(1.0, p / 0.44))
+        txt_in = 1.0 - ((1.0 - max(0.0, min(1.0, (p - 0.20) / 0.30))) ** 3)
+
+        orb = _get_radial_aura_rgba(W, H, "champ_orb_s3", (154, 118, 64, 218), (212, 184, 134, 138), 0.56 if is_wide else 0.66)
+        _paste_rgba_scaled_alpha(base, orb, orb_in)
+        dr = ImageDraw.Draw(base)
+
+        flank_l = "Satu studio" if is_self else "Satu klik"
+        flank_r = "Semua jadi." if is_self else "Langsung siap."
+        f_flank = load_font(max(16, int(23 * S)), bold=True)
+        f_flank_it = load_font(max(20, int(30 * S)), serif=True, italic=True)
+        if is_wide and txt_in > 0.02:
+            wl = dr.textlength(flank_l, font=f_flank)
+            a_fl = int(255 * txt_in)
+            dr.text((int(cx - 128 * S - wl - (1.0 - txt_in) * 18 * S), int(cy - 14 * S)), flank_l, fill=(*INK, a_fl), font=f_flank)
+            dr.text((int(cx + 128 * S + (1.0 - txt_in) * 18 * S), int(cy - 18 * S)), flank_r, fill=(*INK, a_fl), font=f_flank_it)
+        elif not is_wide and txt_in > 0.02:
+            combo = f"{flank_l} · {flank_r}"
+            wc = dr.textlength(combo, font=f_flank)
+            dr.text((int(cx - wc / 2), int(H * 0.13 + (1.0 - txt_in) * 16 * S)), combo, fill=(*INK, int(255 * txt_in)), font=f_flank)
+
+        pw, ph = int(190 * S), int(384 * S)
         px = cx - pw // 2
-        py = cy - ph // 2 + 12 + int((1.0 - rise) * 440) - drift
-        dr.rounded_rectangle([(px - 10, py - 10), (px + pw + 10, py + ph + 10)], radius=56, fill=(22, 22, 26))
-        dr.rounded_rectangle([(px, py), (px + pw, py + ph)], radius=48, fill=WHITE)
-        dr.rounded_rectangle([(cx - 52, py + 14), (cx + 52, py + 34)], radius=10, fill=INK)
-        dr.rectangle([(px + 12, py + 54), (px + pw - 12, py + 132)], fill=CYPRESS)
-        draw_kaze_mark(dr, px + 30, py + 76, 30, WHITE)
-        dr.text((px + 74, py + 82), clean_brand[:14], fill=WHITE, font=fonts["mono_md"])
-        dr.rounded_rectangle([(px + 24, py + 156), (px + pw - 24, py + 450)], radius=20, fill=(14, 48, 36))
-        dr.ellipse([(cx - 88, py + 215), (cx + 88, py + 391)], outline=GOLD, width=2)
-        draw_centered_tracked(dr, cx, py + 286, "Editorial 35mm", WHITE, fonts["serif_sm"], tracking=0.0)
-        dr.rounded_rectangle([(px + 24, py + 474), (px + pw - 24, py + 530)], radius=12, fill=(236, 232, 222))
-        draw_centered_tracked(dr, cx, py + 492, "CANVA EDITABLE .PPTX", MUT, fonts["mono_sm"], tracking=1.5)
-        dr.rounded_rectangle([(px + 24, py + 550), (px + pw - 24, py + 622)], radius=36, fill=CYPRESS)
-        draw_centered_tracked(dr, cx, py + 576, "EXPORT HD BERSIH", WHITE, fonts["mono_sm"], tracking=2.0)
-        return im
+        target_py = int(H * (0.27 if is_wide else 0.26))
+        py = int(target_py + (1.0 - phone_rise) * (H * 0.76))
 
-    # --- BEAT 4 (6.5 – 8.0s): Diagonal Sweeping Cypress Ribbon + Floating Preview Card ---
-    if L < 8.0:
-        p = (L - 6.5) / 1.5
-        sw = _ease_in_out_cubic(p)
-        shift = int(-280 + sw * (W + 560))
-        dr.polygon(
-            [(shift - 440, H - 140), (shift - 220, H - 140), (shift + 420, 140), (shift + 200, 140)],
-            fill=CYPRESS,
-        )
-        dr.line([(shift - 330, H - 140), (shift + 310, 140)], fill=GOLD, width=5)
-        card_x = int(-220 + sw * (W + 440))
-        card_y = int(H * 0.66 - sw * (H * 0.32))
-        cw, ch = 460, 210
-        dr.rounded_rectangle([(card_x - cw // 2, card_y - ch // 2), (card_x + cw // 2, card_y + ch // 2)], radius=30, fill=WHITE, outline=GOLD, width=3)
-        dr.rounded_rectangle([(card_x - cw // 2 + 26, card_y - ch // 2 + 34), (card_x - cw // 2 + 110, card_y - ch // 2 + 118)], radius=20, fill=CYPRESS)
-        draw_kaze_mark(dr, card_x - cw // 2 + 44, card_y - ch // 2 + 52, 46, WHITE)
-        card_title = "37+ Koleksi 35mm" if clean_brand == "KAZEPLAY" else clean_title.rsplit(" ", 1)[0][:18]
-        dr.text((card_x - cw // 2 + 130, card_y - ch // 2 + 40), card_title, fill=INK, font=fonts["card_h"])
-        dr.text((card_x - cw // 2 + 130, card_y - ch // 2 + 80), f"{clean_brand[:16]} · Studio", fill=MUT, font=fonts["card_s"])
-        dr.text((card_x - cw // 2 + 28, card_y + ch // 2 - 48), "● 37+ KOLEKSI & CANVA .PPTX", fill=GOLD, font=fonts["mono_sm"])
-        return im
+        # Soft obsidian phone shadow
+        sh_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(sh_layer).rounded_rectangle([(px - 4, py + 10), (px + pw + 4, py + ph + 14)], radius=int(32 * S), fill=(14, 14, 16, 94))
+        sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(radius=14 * S))
+        base.alpha_composite(sh_layer)
+        dr = ImageDraw.Draw(base)
 
-    # --- BEAT 5 (8.0 – 10.6s): Interactive 3-Card UI Stack + Animated Cursor Tap + Focus ---
-    if L < 10.6:
-        p = (L - 8.0) / 2.6
-        enter_p = _ease_out_expo(p / 0.34)
-        focus_p = _ease_out_expo(max(0.0, (p - 0.46) / 0.18))
-        pad_x = 52
-        cw = W - pad_x * 2
-        # Top Search Bar
-        dr.rounded_rectangle([(pad_x, 140), (W - pad_x, 224)], radius=42, fill=(255, 255, 255), outline=(224, 220, 212), width=2)
-        dr.ellipse([(pad_x + 28, 168), (pad_x + 56, 196)], fill=CYPRESS)
-        dr.text((pad_x + 76, 168), f"Cari di {clean_brand[:18]}...", fill=MUT, font=fonts["card_s"])
+        # Titanium bezel + inner archival ivory KazePlay Studio screen
+        dr.rounded_rectangle([(px, py), (px + pw, py + ph)], radius=int(30 * S), fill=(14, 14, 16, 255), outline=(60, 58, 53, 255), width=max(1, int(2 * S)))
+        sx, sy, sw, sh = px + int(7 * S), py + int(7 * S), pw - int(14 * S), ph - int(14 * S)
+        dr.rounded_rectangle([(sx, sy), (sx + sw, sy + sh)], radius=int(24 * S), fill=(*IVORY, 255))
+        dr.rounded_rectangle([(sx + int(6 * S), sy + int(6 * S)), (sx + sw - int(6 * S), sy + int(92 * S))], radius=int(18 * S), fill=(*INK, 255))
+        dr.rounded_rectangle([(cx - int(24 * S), sy + int(11 * S)), (cx + int(24 * S), sy + int(21 * S))], radius=int(5 * S), fill=(30, 30, 34, 255))
+        p_emb = _draw_kaze_modern_emblem_rgba(int(32 * S), IVORY, INK, None)
+        base.paste(p_emb, (cx - p_emb.width // 2, sy + int(31 * S)), p_emb)
+        dr = ImageDraw.Draw(base)
+        f_micro = load_font(max(7, int(8 * S)), bold=True, mono=True)
+        lbl_hdr = "KAZEPLAY STUDIO · 35MM"
+        dr.text((int(cx - dr.textlength(lbl_hdr, font=f_micro) / 2), sy + int(72 * S)), lbl_hdr, fill=(*GOLD, 255), font=f_micro)
 
-        cards_ui = [
-            ("01 · STUDIO", "37+ Koleksi Editorial 35mm", "Menu, Event ID, Undangan & Deck"),
-            ("02 · PILIHAN", "Canva Editable .PPTX", "Semua teks & layer bebas diedit"),
-            ("03 · OTOMATIS", "QR Menu & 9 Pro Tools", "Sertifikat, Undangan /u & CV ATS"),
-        ]
-        ys = [295, 515, 735]
-        for idx, (k, ttl, sub) in enumerate(cards_ui):
-            is_target = idx == 1
-            c_ent = _ease_out_expo(max(0.0, (p - idx * 0.08) / 0.32))
-            yy = ys[idx] + int((1.0 - c_ent) * 80)
-            grow = int(16 * focus_p) if is_target else int(-12 * focus_p)
-            x0, x1 = pad_x - grow, W - pad_x + grow
-            y0, y1 = yy - (grow // 2), yy + 178 + (grow // 2)
-            bg_c = (255, 255, 255) if is_target else ((242, 239, 233) if focus_p > 0.3 else WHITE)
-            bdr_c = CYPRESS if (is_target and focus_p > 0.15) else (224, 220, 210)
-            bw = 4 if (is_target and focus_p > 0.15) else 2
-            dr.rounded_rectangle([(x0, y0), (x1, y1)], radius=30, fill=bg_c, outline=bdr_c, width=bw)
-            ic_bg = CYPRESS if is_target else (234, 230, 220)
-            dr.rounded_rectangle([(x0 + 28, y0 + 38), (x0 + 124, y0 + 134)], radius=24, fill=ic_bg)
-            if is_target:
-                draw_kaze_mark(dr, x0 + 52, y0 + 62, 48, WHITE)
-            else:
-                draw_centered_tracked(dr, x0 + 76, y0 + 74, f"0{idx + 1}", CYPRESS, fonts["mono_md"], tracking=1.0)
-            t_col = INK if (is_target or focus_p < 0.35) else (160, 156, 148)
-            dr.text((x0 + 148, y0 + 30), k, fill=GOLD if is_target else MUT, font=fonts["mono_sm"])
-            dr.text((x0 + 148, y0 + 60), ttl, fill=t_col, font=fonts["card_h"])
-            dr.text((x0 + 148, y0 + 102), sub, fill=MUT if (is_target or focus_p < 0.35) else (182, 178, 170), font=fonts["card_s"])
-            if is_target and focus_p > 0.25:
-                r_chk = int(24 * focus_p)
-                ck_x, ck_y = x1 - 56, (y0 + y1) // 2
-                dr.ellipse([(ck_x - r_chk, ck_y - r_chk), (ck_x + r_chk, ck_y + r_chk)], fill=CYPRESS)
-                dr.line([(ck_x - 9, ck_y), (ck_x - 2, ck_y + 7), (ck_x + 10, ck_y - 7)], fill=WHITE, width=4)
-
-        # Animated Vector Pointer Cursor + Tap Ripple
-        cm = _ease_in_out_cubic(max(0.0, (p - 0.14) / 0.32))
-        cur_x = int(W * 0.84 - cm * (W * 0.30))
-        cur_y = int(H * 0.78 - cm * (H * 0.27))
-        if 0.46 <= p < 0.78:
-            rr = int(18 + ((p - 0.46) / 0.32) * 78)
-            dr.ellipse([(cur_x - rr, cur_y - rr), (cur_x + rr, cur_y + rr)], outline=CYPRESS, width=4)
-        if p > 0.1:
-            pts = [(cur_x, cur_y), (cur_x, cur_y + 46), (cur_x + 12, cur_y + 35), (cur_x + 22, cur_y + 52), (cur_x + 30, cur_y + 48), (cur_x + 20, cur_y + 31), (cur_x + 36, cur_y + 29)]
-            dr.polygon(pts, fill=INK, outline=WHITE)
-        return im
-
-    # --- BEAT 6 (10.6 – 12.4s): Full-Bleed Deep Cypress Takeover + Pill CTA Morph ---
-    if L < 12.4:
-        p = (L - 10.6) / 1.8
-        wipe = _ease_out_expo(p / 0.28)
-        morph = _ease_in_out_cubic(max(0.0, (p - 0.55) / 0.32))
-        rad = int(max(W, H) * 0.9 * wipe)
-        dr.ellipse([(cx - rad, cy - rad), (cx + rad, cy + rad)], fill=CYPRESS)
-        if morph < 0.7:
-            draw_centered_tracked(dr, cx, cy - 150, "COBA GRATIS DI BROWSER", GOLD, fonts["mono_sm"], tracking=3.5)
-            draw_centered_tracked(dr, cx, cy - 100, "Siap naik kelas?", WHITE, fonts["serif_it"], tracking=-0.5)
-        pill_w = int(460 - (460 - 124) * morph)
-        pill_h = 124
-        dr.rounded_rectangle([(cx - pill_w // 2, cy + 10), (cx + pill_w // 2, cy + 10 + pill_h)], radius=62, fill=WHITE)
-        if morph < 0.45:
-            draw_centered_tracked(dr, cx, cy + 56, clean_cta[:20], CYPRESS, fonts["mono_md"], tracking=2.0)
+        # Real 35mm Editorial Artwork Preview inside the Phone Screen (zero maps!)
+        ax, ay, aw, ah = sx + int(8 * S), sy + int(100 * S), sw - int(16 * S), int(120 * S)
+        spec_art = _load_specimen_cover_rgba("art_kyoto_espresso.webp", aw, ah, radius=int(10 * S))
+        if spec_art is not None:
+            base.alpha_composite(spec_art, (ax, ay))
         else:
-            draw_centered_tracked(dr, cx, cy + 44, "→", CYPRESS, fonts["disp_sm"], tracking=0.0)
-        return im
+            dr.rounded_rectangle([(ax, ay), (ax + aw, ay + ah)], radius=int(10 * S), fill=(28, 27, 25, 255))
+        # Dark editorial bottom gradient scrim so italic caption is razor-legible
+        scrim = Image.new("RGBA", (aw, ah), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(scrim)
+        for sy_i in range(int(ah * 0.42), ah):
+            frac = (sy_i - ah * 0.42) / max(1.0, ah * 0.58)
+            sd.line([(0, sy_i), (aw, sy_i)], fill=(14, 14, 16, int(225 * frac)))
+        smask = Image.new("L", (aw, ah), 0)
+        ImageDraw.Draw(smask).rounded_rectangle([(0, 0), (aw - 1, ah - 1)], radius=int(10 * S), fill=255)
+        scrim_c = Image.new("RGBA", (aw, ah), (0, 0, 0, 0))
+        scrim_c.paste(scrim, (0, 0), smask)
+        base.alpha_composite(scrim_c, (ax, ay))
+        dr = ImageDraw.Draw(base)
+        dr.rectangle([(ax + int(6 * S), ay + int(6 * S)), (ax + aw - int(6 * S), ay + ah - int(6 * S))], outline=(*GOLD, 140), width=1)
+        f_pser = load_font(max(12, int(16 * S)), serif=True, italic=True)
+        dr.text((ax + int(10 * S), ay + ah - int(26 * S)), "Editorial Monograph" if is_self else brand_lower, fill=(*IVORY, 255), font=f_pser)
 
-    # --- BEAT 7 (12.4 – 14.0s): Pure Archival Emblem Closer + Sonic Chime ---
-    p = (L - 12.4) / 1.6
-    pop = _ease_out_back(p / 0.38)
-    ring_r = int(68 + _ease_out_expo(p / 0.72) * 180)
-    dr.ellipse([(cx - ring_r, cy - 60 - ring_r), (cx + ring_r, cy - 60 + ring_r)], outline=GOLD, width=3)
-    bs = int(76 * (0.65 + 0.35 * min(1.12, pop)))
-    dr.rounded_rectangle([(cx - bs, cy - 60 - bs), (cx + bs, cy - 60 + bs)], radius=38, fill=CYPRESS)
-    draw_kaze_mark(dr, cx - 34, cy - 94, 68, WHITE)
-    draw_centered_tracked(dr, cx, cy + 68, clean_brand, INK, fonts["disp_sm"], tracking=1.0)
-    draw_centered_tracked(dr, cx, cy + 134, clean_cta, CYPRESS, fonts["mono_md"], tracking=3.0)
-    draw_centered_tracked(dr, cx, H - 110, "KAZEPLAY · EDITORIAL DESIGN HOUSE", MUT, fonts["mono_sm"], tracking=3.0)
-    return im
+        for ci, lbl_chip in enumerate(["EDIT TEKS & WARNA", "EXPORT CANVA .PPTX"]):
+            cy0 = sy + int((228 + ci * 34) * S)
+            bg_c = (*INK, 255) if ci == 0 else (*SURFACE, 255)
+            fg_c = (*IVORY, 255) if ci == 0 else (*INK, 255)
+            dot_c = (*GOLD, 255) if ci == 0 else (*BRONZE, 255)
+            dr.rounded_rectangle([(sx + int(8 * S), cy0), (sx + sw - int(8 * S), cy0 + int(26 * S))], radius=int(6 * S), fill=bg_c, outline=((*LINE, 255) if ci == 1 else None))
+            dr.ellipse([(sx + int(16 * S), cy0 + int(9 * S)), (sx + int(24 * S), cy0 + int(17 * S))], fill=dot_c)
+            dr.text((sx + int(30 * S), cy0 + int(8 * S)), lbl_chip, fill=fg_c, font=f_micro)
+
+        # Out-of-Focus 3D Ivory & Champagne Bokeh Capsules
+        bokeh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        bk_p1 = Image.new("RGBA", (int(40 * S), int(22 * S)), (0, 0, 0, 0))
+        ImageDraw.Draw(bk_p1).rounded_rectangle([(2, 4), (int(36 * S), int(16 * S))], radius=int(6 * S), fill=(250, 249, 246, 238))
+        bk_p1 = bk_p1.rotate(24, resample=Image.Resampling.BICUBIC, expand=True)
+        bokeh.paste(bk_p1, (int(cx - 16 * S + p * 24 * S), int(target_py - 44 * S - p * 18 * S)), bk_p1)
+        if p > 0.34:
+            bk_p2 = Image.new("RGBA", (int(46 * S), int(26 * S)), (0, 0, 0, 0))
+            ImageDraw.Draw(bk_p2).rounded_rectangle([(2, 4), (int(42 * S), int(20 * S))], radius=int(8 * S), fill=(212, 184, 134, 224))
+            bk_p2 = bk_p2.rotate(-32, resample=Image.Resampling.BICUBIC, expand=True)
+            bokeh.paste(bk_p2, (int(px - 18 * S - (p - 0.34) * 28 * S), int(target_py + 122 * S - (p - 0.34) * 34 * S)), bk_p2)
+        bokeh = bokeh.filter(ImageFilter.GaussianBlur(radius=2.6 * S))
+        base.alpha_composite(bokeh)
+        return base.convert("RGB")
+
+    # =========================================================================
+    # SCENE 4 (5.95s – 7.05s): Progressive Obsidian-Gold S-Bezier Ribbon + 35mm Specimen Card
+    # =========================================================================
+    if L < 7.05:
+        p = (L - 5.95) / 1.10
+        draw_end = 1.0 - ((1.0 - min(1.0, p / 0.68)) ** 3)
+        draw_start = _ease_in_out_cubic(max(0.0, (p - 0.55) / 0.45)) * 0.32
+
+        rib_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        rd = ImageDraw.Draw(rib_layer)
+        p0 = (-W * 0.08, H * 0.76)
+        p1 = (W * 0.32, H * 0.68)
+        p2 = (W * 0.58, H * 0.44)
+        p3 = (W * 0.94, H * 0.16)
+        rad_r = int(46 * S)
+        steps = 64
+        if draw_end > draw_start + 0.005:
+            pts_b = [_cubic_bezier_pt(p0, p1, p2, p3, draw_start + (draw_end - draw_start) * (si / float(steps))) for si in range(steps + 1)]
+            for bx, by in pts_b:
+                rd.ellipse([(int(bx - rad_r), int(by - rad_r)), (int(bx + rad_r), int(by + rad_r))], fill=(*INK, 255))
+            rd.line(pts_b, fill=(*GOLD, 255), width=max(2, int(3.5 * S)), joint="curve")
+        base.alpha_composite(rib_layer)
+
+        card_p = _ease_out_back(max(0.0, min(1.0, (p - 0.06) / 0.56)))
+        card_x = int(cx + (1.0 - min(1.0, card_p)) * 46 * S)
+        card_y = int(cy + 6 * S + (1.0 - min(1.0, card_p)) * 18 * S)
+        champ_aura = _get_radial_aura_rgba(W, H, "champ_card_s4", (154, 118, 64, 92), (212, 184, 134, 38), 0.34, 0.0, 0.05)
+        base.alpha_composite(champ_aura)
+
+        cw = int((360 if is_wide else 300) * S * (0.86 + 0.14 * min(1.05, card_p)))
+        ch = int(116 * S * (0.86 + 0.14 * min(1.05, card_p)))
+        x0, y0 = card_x - cw // 2, card_y - ch // 2
+        dr = ImageDraw.Draw(base)
+        dr.rounded_rectangle([(x0, y0), (x0 + cw, y0 + ch)], radius=int(12 * S), fill=(*SURFACE, 255), outline=(*LINE, 255), width=max(1, int(1.5 * S)))
+
+        tsz = int(76 * S)
+        card_art = _load_specimen_cover_rgba("art_sculptural_fragrance.webp", tsz, tsz, radius=int(8 * S))
+        if card_art is not None:
+            base.alpha_composite(card_art, (x0 + int(18 * S), card_y - tsz // 2))
+            c_emb = _draw_kaze_modern_emblem_rgba(int(22 * S), INK, IVORY, GOLD)
+            base.paste(c_emb, (x0 + int(18 * S) + tsz - c_emb.width + int(4 * S), card_y + tsz // 2 - c_emb.height + int(4 * S)), c_emb)
+        else:
+            c_emb = _draw_kaze_modern_emblem_rgba(int(48 * S), INK, IVORY, GOLD)
+            base.paste(c_emb, (x0 + int(22 * S), card_y - c_emb.height // 2), c_emb)
+
+        dr = ImageDraw.Draw(base)
+        f_ck = load_font(max(8, int(9 * S)), bold=True, mono=True)
+        f_ch = load_font(max(13, int(16 * S)), bold=True)
+        f_cs = load_font(max(10, int(11.5 * S)), bold=False)
+        ct_txt = "38+ Sistem Visual 35mm" if is_self else clean_title[:24]
+        cs_txt = "Edit di Browser · Export Canva .PPTX" if is_self else f"{brand_lower} · Kampanye Resmi"
+        dr.text((x0 + int(108 * S), card_y - int(32 * S)), "STUDIO ARCHIVE · 2027" if is_self else "KAZEPLAY MEDIA NETWORK", fill=(*BRONZE, 255), font=f_ck)
+        dr.text((x0 + int(108 * S), card_y - int(12 * S)), ct_txt, fill=(*INK, 255), font=f_ch)
+        dr.text((x0 + int(108 * S), card_y + int(12 * S)), cs_txt, fill=(*MUT, 255), font=f_cs)
+        px_dot, py_dot = x0 + cw - int(24 * S), y0 + int(26 * S)
+        dr.ellipse([(px_dot - int(6.5 * S), py_dot - int(6.5 * S)), (px_dot + int(6.5 * S), py_dot + int(6.5 * S))], fill=(*BRONZE, 255))
+        dr.ellipse([(px_dot - int(2.3 * S), py_dot - int(2.3 * S)), (px_dot + int(2.3 * S), py_dot + int(2.3 * S))], fill=(*IVORY, 255))
+        return base.convert("RGB")
+
+    # =========================================================================
+    # SCENE 5 (7.05s – 9.05s): Live Typing Search + Scrolling List + REAL Blur DOF + Gloved Hand Click!
+    # =========================================================================
+    if L < 9.05:
+        p = (L - 7.05) / 2.00
+        scroll_p = _ease_in_out_cubic(max(0.0, min(1.0, (p - 0.18) / 0.34)))
+        focus_p = 1.0 - ((1.0 - max(0.0, min(1.0, (p - 0.46) / 0.22))) ** 3)
+        click_down = 0.68 <= p <= 0.80
+        clicked = p >= 0.70
+
+        champ_s5 = _get_radial_aura_rgba(W, H, "champ_s5", (196, 158, 96, 94), (226, 206, 170, 42), 0.62)
+        _paste_rgba_scaled_alpha(base, champ_s5, 0.72 + focus_p * 0.28)
+
+        list_w = int((420 if is_wide else 336) * S)
+        row_h = int(66 * S)
+        gap_y = int(14 * S)
+        scroll_shift = scroll_p * (row_h + gap_y) * 0.85
+        base_top_y = cy - int(108 * S) - scroll_shift
+
+        f_sb = load_font(max(11, int(13 * S)), bold=True)
+        f_rh = load_font(max(12, int(15 * S)), bold=True)
+        f_rs = load_font(max(10, int(11 * S)), bold=False)
+
+        items = (
+            [
+                ("Menu & Brand Kit 35mm", "Kopi, Kuliner, Skincare & Flagship UMKM"),
+                ("17 Event Nasional & Kampanye", "Ramadhan, Lebaran, Merdeka 82 & Pensi"),
+                ("Canva Editable (.PPTX Layer)", "Semua teks, foto & bentuk bebas diedit 1:1"),
+                ("QR Menu /m & 9 Otomatisasi Pro", "Sertifikat Massal, Undangan /u & CV ATS"),
+            ]
+            if is_self
+            else [
+                (f"{clean_brand[:16]} — Signature", "Kualitas pilihan & pelayanan cepat"),
+                ("Promo Terbatas Minggu Ini", "Harga khusus pelanggan tercepat"),
+                (clean_title[:28], f"Penawaran resmi {brand_lower} · Klik langsung"),
+                ("Terverifikasi KazePlay Media", "Tayang serentak di 7 kanal aktif"),
+            ]
+        )
+        search_str = "Cari desain brand & Canva..." if is_self else f"Cari promo {brand_lower}..."
+
+        def _paint_row(target_img, idx: int, elevated: bool) -> int:
+            ry = int(base_top_y + 68 * S + idx * (row_h + gap_y))
+            sc = (1.0 + focus_p * 0.10) if elevated else (1.0 - focus_p * 0.04)
+            rw_cur = int(list_w * sc)
+            rh_cur = int(row_h * sc)
+            rx0 = cx - rw_cur // 2
+            ry0 = ry + row_h // 2 - rh_cur // 2
+            d_loc = ImageDraw.Draw(target_img)
+            bdr = (*BRONZE, 230) if (elevated and focus_p > 0.2) else (*LINE, 255)
+            d_loc.rounded_rectangle([(rx0, ry0), (rx0 + rw_cur, ry0 + rh_cur)], radius=int(10 * S * sc), fill=(*SURFACE, 255), outline=bdr, width=max(1, int(2 * S)))
+            ic_cx, ic_cy = rx0 + int(30 * S * sc), ry0 + rh_cur // 2
+            ic_r = int(15 * S * sc)
+            d_loc.rounded_rectangle([(ic_cx - ic_r, ic_cy - ic_r), (ic_cx + ic_r, ic_cy + ic_r)], radius=int(6 * S * sc), fill=(247, 243, 235, 255) if elevated else (242, 239, 233, 255))
+            if elevated:
+                r_emb = _draw_kaze_modern_emblem_rgba(int(22 * S * sc), INK, IVORY, GOLD)
+                target_img.paste(r_emb, (ic_cx - r_emb.width // 2, ic_cy - r_emb.height // 2), r_emb)
+                d_loc = ImageDraw.Draw(target_img)
+            else:
+                dr5 = max(2, int(4.5 * S * sc))
+                d_loc.ellipse([(ic_cx - dr5, ic_cy - dr5), (ic_cx + dr5, ic_cy + dr5)], fill=(*MUT, 255))
+            d_loc.text((rx0 + int(56 * S * sc), ic_cy - int(18 * S * sc)), items[idx][0], fill=(*INK, 255), font=f_rh)
+            d_loc.text((rx0 + int(56 * S * sc), ic_cy + int(2 * S * sc)), items[idx][1], fill=(*MUT, 255), font=f_rs)
+            bx = rx0 + rw_cur - int(28 * S * sc)
+            by = ic_cy - int(9 * S * sc)
+            bm_col = (*BRONZE, 255) if (elevated and clicked) else (184, 178, 166, 255)
+            d_loc.polygon(
+                [
+                    (bx - int(6 * S * sc), by),
+                    (bx + int(6 * S * sc), by),
+                    (bx + int(6 * S * sc), by + int(18 * S * sc)),
+                    (bx, by + int(13 * S * sc)),
+                    (bx - int(6 * S * sc), by + int(18 * S * sc)),
+                ],
+                fill=bm_col,
+            )
+            return ry + row_h // 2
+
+        bg_ui = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        bg_d = ImageDraw.Draw(bg_ui)
+        sby = int(base_top_y)
+        bg_d.rounded_rectangle([(cx - list_w // 2, sby), (cx + list_w // 2, sby + int(48 * S))], radius=int(24 * S), fill=(*SURFACE, 255), outline=(*BRONZE, 150), width=max(1, int(1.5 * S)))
+        od_x, od_y = cx - list_w // 2 + int(24 * S), sby + int(24 * S)
+        bg_d.ellipse([(od_x - int(6.5 * S), od_y - int(6.5 * S)), (od_x + int(6.5 * S), od_y + int(6.5 * S))], fill=(*BRONZE, 255))
+        bg_d.ellipse([(od_x - int(2.5 * S), od_y - int(2.5 * S)), (od_x + int(2.5 * S), od_y + int(2.5 * S))], fill=(*IVORY, 255))
+        typed_n = max(1, int(min(1.0, p / 0.36) * len(search_str)))
+        bg_d.text((cx - list_w // 2 + int(42 * S), sby + int(15 * S)), search_str[:typed_n], fill=(*INK, 255), font=f_sb)
+
+        for r_i in (0, 1, 3):
+            _paint_row(bg_ui, r_i, False)
+
+        blur_dof = focus_p * 6.5 * S
+        if blur_dof > 0.35:
+            bg_ui = bg_ui.filter(ImageFilter.GaussianBlur(radius=blur_dof))
+        _paste_rgba_scaled_alpha(base, bg_ui, 1.0 - focus_p * 0.22)
+
+        hero_cy = int(base_top_y + 68 * S + 2 * (row_h + gap_y) + row_h // 2)
+        if focus_p > 0.05:
+            h_sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            hw_s = int(list_w * (1.0 + focus_p * 0.10))
+            hh_s = int(row_h * (1.0 + focus_p * 0.10))
+            ImageDraw.Draw(h_sh).rounded_rectangle(
+                [(cx - hw_s // 2, hero_cy - hh_s // 2 + int(6 * S)), (cx + hw_s // 2, hero_cy + hh_s // 2 + int(10 * S))],
+                radius=int(12 * S),
+                fill=(14, 14, 16, int(58 * focus_p)),
+            )
+            h_sh = h_sh.filter(ImageFilter.GaussianBlur(radius=14 * S))
+            base.alpha_composite(h_sh)
+        target_cy = _paint_row(base, 2, True)
+
+        if p > 0.22:
+            hm = 1.0 - ((1.0 - min(1.0, (p - 0.22) / 0.38)) ** 3)
+            tx = cx + int((list_w * 1.10) / 2 - 30 * S)
+            ty = target_cy + int(2 * S)
+            sx0 = cx + int(list_w * 0.65)
+            sy0 = H + int(30 * S)
+            hx = int(sx0 + (tx - sx0) * hm)
+            hy = int(sy0 + (ty - sy0) * hm)
+            hand = _draw_gloved_hand_rgba(1.05 * S, pressed=click_down)
+            base.paste(hand, (hx - int(hand.width * 0.38), hy - int(hand.height * 0.16)), hand)
+        return base.convert("RGB")
+
+    # =========================================================================
+    # SCENE 6 (9.05s – 10.55s): Full-Bleed Deep Obsidian + Ivory Pill-to-Circle Collapse Morph
+    # =========================================================================
+    if L < 10.55:
+        p = (L - 9.05) / 1.50
+        im6 = Image.new("RGBA", (W, H), (*INK, 255))
+        vg = _get_radial_aura_rgba(W, H, "obs_vignette_s6", (154, 118, 64, 72), (154, 118, 64, 16), 0.56)
+        im6.alpha_composite(vg)
+        d6 = ImageDraw.Draw(im6)
+
+        pill_in = min(1.08, _ease_out_back(min(1.0, p / 0.24)))
+        collapse_p = _ease_in_out_cubic(max(0.0, min(1.0, (p - 0.38) / 0.26)))
+        pulse_p = 1.0 + math.sin(((p - 0.66) / 0.34) * math.pi) * 0.08 if p > 0.66 else 1.0
+        sc = pill_in * pulse_p
+
+        full_w = int(262 * S * sc)
+        circ_d = int(68 * S * sc)
+        cur_w = int(full_w - (full_w - circ_d) * collapse_p)
+
+        if 0.05 < collapse_p < 0.95:
+            tr_a = int(92 * math.sin(collapse_p * math.pi))
+            pad_t = int(14 * S)
+            d6.rounded_rectangle(
+                [(cx - cur_w // 2 - pad_t, cy - circ_d // 2 - int(5 * S)), (cx + cur_w // 2 + pad_t, cy + circ_d // 2 + int(5 * S))],
+                radius=(circ_d + int(10 * S)) // 2,
+                fill=(*GOLD, tr_a),
+            )
+
+        d6.rounded_rectangle([(cx - cur_w // 2, cy - circ_d // 2), (cx + cur_w // 2, cy + circ_d // 2)], radius=circ_d // 2, fill=(*IVORY, 255))
+
+        if collapse_p < 0.48:
+            cta_lbl = "Buka Studio" if is_self else "Pesan Sekarang"
+            f_cta = load_font(max(13, int(18 * S * sc)), bold=True)
+            d6.text((cx - cur_w // 2 + int(28 * S * sc), int(cy - f_cta.size * 0.56)), cta_lbl, fill=(*INK, 255), font=f_cta)
+            bx = cx + cur_w // 2 - circ_d // 2
+            br = int(19 * S * sc)
+            d6.ellipse([(bx - br, cy - br), (bx + br, cy + br)], fill=(*BRONZE, 255))
+            aw = max(2, int(2.6 * S * sc))
+            d6.line([(bx - int(6 * S * sc), cy), (bx + int(6 * S * sc), cy)], fill=(*IVORY, 255), width=aw)
+            d6.line([(bx + int(1 * S * sc), cy - int(5 * S * sc)), (bx + int(6.5 * S * sc), cy), (bx + int(1 * S * sc), cy + int(5 * S * sc))], fill=(*IVORY, 255), width=aw)
+        else:
+            aw = max(3, int(4.4 * S * sc))
+            d6.line([(cx - int(10 * S * sc), cy), (cx + int(10 * S * sc), cy)], fill=(*INK, 255), width=aw)
+            d6.line([(cx + int(2 * S * sc), cy - int(8 * S * sc)), (cx + int(10.5 * S * sc), cy), (cx + int(2 * S * sc), cy + int(8 * S * sc))], fill=(*INK, 255), width=aw)
+        return im6.convert("RGB")
+
+    # =========================================================================
+    # SCENE 7 (10.55s – 14.00s): Archival Ivory Seed-Drop -> Elastic [K] Unfold -> Champagne Mist Finale!
+    # =========================================================================
+    p = (L - 10.55) / 3.45
+    if p > 0.44:
+        mist_p = 1.0 - ((1.0 - min(1.0, (p - 0.44) / 0.42)) ** 3)
+        mist_g = _get_radial_aura_rgba(W, H, "mist_gold_s7", (212, 184, 134, 118), (226, 206, 170, 44), 0.25, -0.04, -0.03)
+        mist_r = _get_radial_aura_rgba(W, H, "mist_rose_s7", (198, 154, 123, 98), (218, 192, 174, 36), 0.22, 0.04, 0.02)
+        _paste_rgba_scaled_alpha(base, mist_g, mist_p)
+        _paste_rgba_scaled_alpha(base, mist_r, mist_p)
+
+    if p < 0.14:
+        sp = p / 0.14
+        drop_y = int(cy - (1.0 - _ease_out_back(sp)) * 42 * S)
+        seed = Image.new("RGBA", (int(28 * S), int(28 * S)), (0, 0, 0, 0))
+        ImageDraw.Draw(seed).ellipse([(int(6 * S), int(9 * S)), (int(22 * S), int(19 * S))], fill=(*INK, 255))
+        seed = seed.rotate(-26, resample=Image.Resampling.BICUBIC, expand=True)
+        base.paste(seed, (cx - seed.width // 2, drop_y - seed.height // 2), seed)
+        return base.convert("RGB")
+
+    unfold = max(0.1, _ease_out_back(min(1.0, (p - 0.14) / 0.24)))
+    emb_f = _draw_kaze_modern_emblem_rgba(int(68 * S * unfold), INK, IVORY, GOLD)
+    if unfold < 0.99:
+        emb_f = emb_f.rotate((1.0 - min(1.0, unfold)) * 22.0, resample=Image.Resampling.BICUBIC, expand=True)
+    emb_y = int(cy - 18 * S)
+    base.paste(emb_f, (cx - emb_f.width // 2, emb_y - emb_f.height // 2), emb_f)
+
+    if p > 0.32:
+        ta = 1.0 - ((1.0 - min(1.0, (p - 0.32) / 0.28)) ** 3)
+        dr = ImageDraw.Draw(base)
+        f_bn = load_font(max(14, int(18 * S)), bold=True, mono=True)
+        f_ur = load_font(max(10, int(12 * S)), bold=True, mono=True)
+        spaced_brand = " ".join(list(brand_lower.upper()))
+        wb = dr.textlength(spaced_brand, font=f_bn)
+        url_str = clean_cta.lower()
+        wu = dr.textlength(url_str, font=f_ur)
+        y_off = int((1.0 - ta) * 10 * S)
+        dr.text((int(cx - wb / 2), int(cy + 34 * S + y_off)), spaced_brand, fill=(*INK, int(255 * ta)), font=f_bn)
+        dr.text((int(cx - wu / 2), int(cy + 64 * S + y_off)), url_str, fill=(*BRONZE, int(255 * ta)), font=f_ur)
+
+    return base.convert("RGB")
 
 
 def _hex_to_rgb_tuple(hex_color: str, fallback: Tuple[int, int, int]) -> Tuple[int, int, int]:
@@ -760,13 +1249,15 @@ def generate_motion_graphic_ad_video(
     style_preset: str = "kazeplay_kinetic",
     accent_hex: str = "",
     out_path: Optional[str] = None,
-    duration_sec: float = 10.0,
+    duration_sec: float = 14.0,
+    aspect: str = "16:9",
 ) -> Dict[str, Any]:
     """
-    Render a genuine 30fps Kinetic Motion Graphics 9:16 MP4 commercial ad (no static photos!).
-    Default `kazeplay_kinetic` delivers the original 7-beat interactive showcase (word-by-word spring pop,
-    emblem macro zoom, floating phone studio mockup, sweeping ribbon card, interactive card tap + focus,
-    cypress CTA pill morph & emblem chime reveal) with synthesized UI SFX + lounge bed.
+    Render a genuine 30fps After-Effects-Grade Kinetic Motion Graphics MP4 commercial ad.
+    Default `kazeplay_kinetic` delivers the 7-scene luminous white showcase with REAL GaussianBlur
+    rack-focus depth of field, progressive cubic-Bezier ribbon draw, blurred 3D bokeh parallax,
+    live typing list + gloved hand cursor click, pill-to-circle CTA collapse morph, and watercolor
+    mist emblem reveal (supports both 16:9 Cinema 960x540 and 9:16 Vertical Reels 540x960).
     """
     ffmpeg_bin = _find_ffmpeg()
     if not ffmpeg_bin:
@@ -778,9 +1269,12 @@ def generate_motion_graphic_ad_video(
     os.makedirs(MEDIA_DIR, exist_ok=True)
     preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["kazeplay_kinetic"])
     accent = _hex_to_rgb_tuple(accent_hex, preset["accent"])
-    W, H, FPS = 720, 1280, 30
+    if aspect == "9:16":
+        W, H, FPS = 540, 960, 30
+    else:
+        W, H, FPS = 960, 540, 30
     total_frames = int(duration_sec * FPS)
-    target_mp4 = out_path or os.path.join(MEDIA_DIR, f"motion_ad_{style_preset}.mp4")
+    target_mp4 = out_path or os.path.join(MEDIA_DIR, f"motion_ad_{style_preset}_{aspect.replace(':', 'x')}.mp4")
 
     f_mono_sm = load_font(15, bold=True, mono=True)
     f_mono_md = load_font(20, bold=True, mono=True)

@@ -233,34 +233,41 @@
 
     <!-- Live Motion Graphics Ad Player -->
     <section class="sec-block" id="motion-player">
-      <span class="sec-kicker">SIGNATURE MOTION GRAPHICS · 7-BEAT INTERACTIVE COMMERCIAL</span>
-      <h2 class="sec-title">Iklan motion graphics interaktif untuk KazePlay &amp; brand Anda.</h2>
-      <p class="sec-lead">Konsep 7-beat orisinal KazePlay: tipografi kinetik spring-pop, emblem zoom, mockup ponsel melayang, sapuan pita visual, interaksi kartu fokus + tap kursor, hingga transisi tombol CTA penuh. Uji mode iklan KazePlay sendiri atau ketik nama brand Anda di studio kampanye!</p>
+      <span class="sec-kicker">AFTER-EFFECTS GRADE MOTION ENGINE · REAL DEPTH-OF-FIELD RACK FOCUS</span>
+      <h2 class="sec-title">Iklan motion graphics sinematik untuk KazePlay &amp; brand Anda.</h2>
+      <p class="sec-lead">Koreografi 7-adegan presisi tinggi: word-by-word color-shift reveal, rack-focus camera blur zoom, floating smartphone + bokeh 3D, kurva pita Bezier dinamis, UI list scroll dengan Gaussian depth-of-field + klik kursor, pill-to-circle CTA morph, hingga mist emblem finale.</p>
       <div class="campaign-grid" style="align-items:center;">
         <div class="card-box">
-          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">01 · PILIH SKRIPT DEMO</div>
-          <div id="motionModeTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-            <button type="button" class="r-pill active" onclick="setMotionMode('kazeplay', this)">Iklan KazePlay Sendiri</button>
-            <button type="button" class="r-pill" onclick="setMotionMode('client', this)">Iklan Brand / Produk Kamu</button>
+          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">01 · MODE IKLAN &amp; FORMAT RASIO</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+            <div id="motionModeTabs" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="r-pill active" onclick="setMotionMode('kazeplay', this)">Iklan KazePlay Sendiri</button>
+              <button type="button" class="r-pill" onclick="setMotionMode('client', this)">Iklan Brand / Produk Kamu</button>
+            </div>
+            <div id="motionAspectTabs" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="r-pill active" onclick="setMotionAspect('16:9', this)">16:9 Cinema (Utama)</button>
+              <button type="button" class="r-pill" onclick="setMotionAspect('9:16', this)">9:16 Reels / TikTok</button>
+            </div>
           </div>
           <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">02 · GAYA MOTION GRAPHICS</div>
           <div id="motionPresets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-            <button type="button" class="r-pill active" onclick="setMotionPreset('kazeplay_kinetic', this)">KazePlay Interactive 7-Beat (Utama)</button>
+            <button type="button" class="r-pill active" onclick="setMotionPreset('kazeplay_kinetic', this)">KazePlay Studio Showcase (Utama)</button>
             <button type="button" class="r-pill" onclick="setMotionPreset('apple_kinetic', this)">Apple Kinetic Type</button>
             <button type="button" class="r-pill" onclick="setMotionPreset('dumbar_grid', this)">Studio Dumbar Swiss Grid</button>
             <button type="button" class="r-pill" onclick="setMotionPreset('linear_3d', this)">Linear Obsidian 3D</button>
             <button type="button" class="r-pill" onclick="setMotionPreset('editorial_film', this)">A24 Editorial Motion</button>
           </div>
-          <div class="mono" style="font-size:11px;color:var(--muted);">Preset aktif: <b id="motionSel">KazePlay Interactive 7-Beat (Utama)</b> · 14 dtk 9:16</div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">Preset aktif: <b id="motionSel">KazePlay Studio Showcase (Utama)</b> · 14 dtk 60fps</div>
           <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn btn-ghost" onclick="toggleMotion()">Play / Pause</button>
+            <button type="button" class="btn btn-ghost" onclick="restartMotion()">Ulangi ↺</button>
             <button type="button" class="btn btn-ghost" onclick="toggleMotionSound(this)">Suara UI: OFF</button>
-            <button type="button" class="btn btn-ghost" onclick="recordMotion()">Rekam Video .webm</button>
+            <button type="button" class="btn btn-ghost" onclick="recordMotion()">Unduh Video .webm</button>
             <button type="button" class="btn btn-primary" onclick="accMotionPreset()">Pilih Gaya Ini</button>
           </div>
           <div id="motionAccMsg" class="mono" style="font-size:11px;color:var(--emerald);margin-top:10px;"></div>
         </div>
-        <div class="preview-dock" style="position:static;text-align:center;"><canvas id="motionCanvas" width="360" height="640" style="width:100%;max-width:300px;height:auto;pointer-events:auto;border:1px solid #32323a;"></canvas></div>
+        <div class="preview-dock" style="position:static;text-align:center;padding:18px;"><canvas id="motionCanvas" width="960" height="540" style="width:100%;max-width:560px;height:auto;pointer-events:auto;border:1px solid #32323a;background:#faf9f6;border-radius:3px;"></canvas></div>
       </div>
     </section>
 

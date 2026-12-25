@@ -239,8 +239,10 @@ class KazePlayTelegramBot:
                     subtitle=camp["body"][:130],
                     brand=camp.get("advertiser_name") or "KAZEPLAY MITRA",
                     cta=tracked_url.replace("https://", "")[:30] or "KAZEPLAY.VERCEL.APP",
-                    style_preset="apple_kinetic",
+                    style_preset=camp.get("motion_preset") or "kazeplay_kinetic",
                     out_path=os.path.join(MEDIA_DIR, f"{camp['campaign_id']}_motion.mp4"),
+                    duration_sec=14.0,
+                    aspect="16:9",
                 )
                 if mres.get("ok") and mres.get("video_path"):
                     motion_mp4 = mres["video_path"]
@@ -937,7 +939,8 @@ class KazePlayTelegramBot:
                 brand="KAZEPLAY",
                 cta="KAZEPLAY.VERCEL.APP",
                 style_preset="kazeplay_kinetic",
-                duration_sec=10.0,
+                duration_sec=14.0,
+                aspect="16:9",
             )
             if vres.get("ok") and vres.get("video_path"):
                 vid_path = vres["video_path"]

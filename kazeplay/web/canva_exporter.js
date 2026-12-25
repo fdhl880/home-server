@@ -218,9 +218,31 @@
         return { layers, bgBase: 'F7F4EC' };
       }
 
-      // 2. PACK_SULTAN_ALL_ACCESS & PACK_AGENCY_WHITELABEL — Area17 Emerald Prism / Titanium Monograph
-      if (sku === 'PACK_SULTAN_ALL_ACCESS' || sku === 'PACK_AGENCY_WHITELABEL') {
-        const isAgency = sku === 'PACK_AGENCY_WHITELABEL';
+      // 2A. PACK_AGENCY_WHITELABEL — Distinct Architectural Obsidian & Burnished Gold B2B Monograph
+      if (sku === 'PACK_AGENCY_WHITELABEL') {
+        const gold = cleanHex((cfg.accent && !['#0E0E10', '#0A0A0B', '#111112', '#000000'].includes(String(cfg.accent).toUpperCase())) ? cfg.accent : '#D4B886', 'D4B886');
+        addRect(0, 0, 1, 1, '0D0D0F', 1);
+        addRect(0.048, 0.048, 0.904, 0.904, '', 0, gold, 1.3);
+        addText(0.075, 0.07, 0.56, 0.038, badge, { color: gold, sizePt: 10.5, font: monoF, bold: true });
+        addText(0.64, 0.07, 0.285, 0.038, 'COMMERCIAL LICENSE', { color: '9E9B95', sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addRect(0.71, 0.20, 0.19, 0.19, '', 0, gold, 1.5, 'ellipse');
+        addText(0.71, 0.23, 0.19, 0.13, 'B2B AGENCY\n0% Mark', { color: 'FAF8F3', sizePt: 13, font: serifF, italic: true, align: 'center', valign: 'ctr' });
+        ['01 / ZERO FOOTER KAZEPLAY DI /u & /m', '02 / EXPORT PDF & PPTX ATAS NAMA AGENSI', '03 / UNLIMITED KLIEN · 30 HARI PENUH'].forEach((sp, i) => {
+          addText(0.075, 0.22 + i * 0.045, 0.58, 0.036, sp, { color: 'D4CFC5', sizePt: 10, font: monoF, bold: true });
+        });
+        addText(0.075, 0.56, 0.85, 0.035, sub.toUpperCase(), { color: gold, sizePt: 10, font: monoF, bold: true });
+        const tLines = title.split('\n');
+        addText(0.075, 0.605, 0.85, 0.10, tLines[0] || 'Studio Kamu.', { color: 'FAF8F3', sizePt: 48, font: serifF });
+        if (tLines[1]) addText(0.075, 0.695, 0.85, 0.10, tLines.slice(1).join(' '), { color: gold, sizePt: 48, font: serifF, italic: true });
+        addRect(0.075, 0.845, 0.85, 0.002, gold, 0.45);
+        addText(0.075, 0.865, 0.52, 0.065, cfg.cta || 'Rp 149.000 / 30 hari', { color: 'FAF8F3', sizePt: 22, font: serifF });
+        addText(0.60, 0.88, 0.325, 0.04, brand, { color: gold, sizePt: 10, font: monoF, bold: true, align: 'right' });
+        return { layers, bgBase: '0D0D0F' };
+      }
+
+      // 2B. PACK_SULTAN_ALL_ACCESS — Area17 Emerald Prism Pro Pass Monograph
+      if (sku === 'PACK_SULTAN_ALL_ACCESS') {
+        const isAgency = false;
         const gold = cleanHex(cfg.accent, 'D4B886');
         addPhoto(0, 0, 1, 1);
         addRect(0, 0, 1, 1, '080A09', 0.48);
@@ -241,23 +263,27 @@
         return { layers, bgBase: '080A09' };
       }
 
-      // 3. PACK_FREE_STARTER — First Light Orbital Monolith on Archival Cream
+      // 3. PACK_FREE_STARTER — Stripe Press / Criterion Specimen Edition N° 00 (35mm Linen Monograph)
       if (sku === 'PACK_FREE_STARTER') {
-        const sph = cleanHex(cfg.accent, '123C2D');
-        addRect(0, 0, 1, 1, 'F6F3EC', 1);
-        addText(0.065, 0.052, 0.58, 0.035, badge, { color: '78756E', sizePt: 10.5, font: monoF, bold: true });
-        addText(0.65, 0.052, 0.285, 0.035, cta, { color: '78756E', sizePt: 10.5, font: monoF, bold: true, align: 'right' });
-        addRect(0.065, 0.095, 0.87, 0.0015, 'DCD7CC', 1);
-        addRect(0.19, 0.17, 0.62, 0.62, '', 0, 'C8CFC9', 1.0, 'ellipse');
-        addRect(0.25, 0.23, 0.50, 0.50, '', 0, 'B8C4BC', 1.0, 'ellipse');
-        addRect(0.31, 0.29, 0.38, 0.38, sph, 1, '', 0, 'ellipse');
-        addText(0.32, 0.36, 0.36, 0.04, 'FIRST LIGHT · 2027', { color: 'C9B583', sizePt: 9.5, font: monoF, bold: true, align: 'center' });
-        addText(0.32, 0.405, 0.36, 0.18, title, { color: 'F7F4EC', sizePt: 38, font: serifF, italic: true, align: 'center', valign: 'ctr' });
-        addRect(0.065, 0.86, 0.87, 0.0015, 'DCD7CC', 1);
-        addText(0.065, 0.885, 0.28, 0.06, brand, { color: '0E0E10', sizePt: 12, font: sansF, bold: true });
-        addText(0.35, 0.88, 0.40, 0.08, sub, { color: '57534E', sizePt: 10.5, font: sansF });
-        addText(0.76, 0.885, 0.175, 0.065, 'CANVA PPTX · SVG\nPNG HD · PDF A4', { color: '78756E', sizePt: 9.5, font: monoF, bold: true, align: 'right' });
-        return { layers, bgBase: 'F6F3EC' };
+        const cyp = cleanHex(cfg.accent, '123C2D');
+        addRect(0, 0, 1, 1, 'F4F0E6', 1);
+        addText(0.065, 0.055, 0.58, 0.035, badge, { color: '6E6A63', sizePt: 10, font: monoF, bold: true });
+        addText(0.65, 0.055, 0.285, 0.035, cta, { color: cyp, sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addRect(0.065, 0.095, 0.87, 0.002, '0E0E10', 1);
+        addText(0.065, 0.21, 0.40, 0.032, 'EDITION N° 00 · FIRST LIGHT', { color: '9A7640', sizePt: 9.5, font: monoF, bold: true });
+        const tLines = title.split('\n');
+        addText(0.065, 0.255, 0.41, 0.11, tLines[0] || 'Starter', { color: '0E0E10', sizePt: 48, font: serifF });
+        if (tLines[1]) addText(0.065, 0.345, 0.41, 0.11, tLines.slice(1).join(' '), { color: cyp, sizePt: 48, font: serifF, italic: true });
+        addRect(0.065, 0.485, 0.33, 0.0015, 'D5CFC2', 1);
+        addText(0.065, 0.515, 0.40, 0.24, sub, { color: '4B4843', sizePt: 12.5, font: sansF });
+        // Right Gallery-Matted 35mm Fine-Art Photograph Plate
+        addRect(0.49, 0.19, 0.445, 0.59, 'FAF8F3', 1, 'D4CFC3', 1.2);
+        addPhoto(0.506, 0.206, 0.413, 0.51);
+        addText(0.506, 0.735, 0.36, 0.03, 'PLATE 00 — 35MM LINEN ARCHIVE', { color: '6E6A63', sizePt: 9, font: monoF, bold: true });
+        addRect(0.065, 0.87, 0.87, 0.0015, '0E0E10', 1);
+        addText(0.065, 0.90, 0.42, 0.04, brand, { color: '0E0E10', sizePt: 10.5, font: monoF, bold: true });
+        addText(0.52, 0.90, 0.415, 0.04, 'CANVA PPTX · SVG · PNG HD · PDF A4', { color: '6E6A63', sizePt: 9.5, font: monoF, bold: true, align: 'right' });
+        return { layers, bgBase: 'F4F0E6' };
       }
 
       // 4. PACK_NEWYEAR_2027 — Vogue Nocturne Editorial Champagne
@@ -338,30 +364,28 @@
         return { layers, bgBase: '0B0A0C' };
       }
 
-      // 9. PACK_IDUL_ADHA_SANTRI — Split Cypress Left + Terracotta Rub el Hizb Right
+      // 9. PACK_IDUL_ADHA_SANTRI — Split Cypress Left + Full-Bleed Sunlit 35mm Alabaster Arch Right
       if (sku === 'PACK_IDUL_ADHA_SANTRI') {
-        const gold = cleanHex(cfg.accent, 'D8BA7C');
-        addRect(0, 0, 0.46, 1, '122B22', 1);
-        addRect(0.46, 0, 0.54, 1, '8F3F26', 1);
-        addText(0.05, 0.055, 0.36, 0.035, badge, { color: 'D4B886', sizePt: 10, font: monoF, bold: true });
+        const gold = cleanHex(cfg.accent, 'D4B886');
+        addRect(0, 0, 0.48, 1, '10271E', 1);
+        addPhoto(0.48, 0, 0.52, 1);
+        addRect(0.48, 0, 0.52, 1, '10271E', 0.36);
+        addRect(0.50, 0.048, 0.46, 0.904, '', 0, gold, 1.2);
+        addText(0.055, 0.055, 0.37, 0.035, badge, { color: gold, sizePt: 10, font: monoF, bold: true });
         const tLines = title.split('\n');
-        addText(0.05, 0.11, 0.36, 0.10, tLines[0] || 'Idul Adha', { color: 'F5F1E6', sizePt: 42, font: serifF });
-        if (tLines[1]) addText(0.05, 0.195, 0.36, 0.10, tLines.slice(1).join(' '), { color: gold, sizePt: 42, font: serifF, italic: true });
-        addRect(0.05, 0.32, 0.36, 0.002, 'D4B886', 0.55);
-        addText(0.05, 0.35, 0.36, 0.24, sub, { color: 'C9D6CE', sizePt: 13, font: sansF });
+        addText(0.055, 0.185, 0.37, 0.10, tLines[0] || 'Idul Adha', { color: 'FAF6EE', sizePt: 44, font: serifF });
+        if (tLines[1]) addText(0.055, 0.275, 0.37, 0.10, tLines.slice(1).join(' '), { color: gold, sizePt: 44, font: serifF, italic: true });
+        addRect(0.055, 0.40, 0.30, 0.002, gold, 0.55);
+        addText(0.055, 0.43, 0.37, 0.24, sub, { color: 'CBD8D1', sizePt: 12.5, font: sansF });
         const ctas = cta.split(/[·•]/).map((x) => x.trim()).filter(Boolean).slice(0, 3);
         ctas.forEach((c, i) => {
-          addText(0.05, 0.77 + i * 0.04, 0.36, 0.035, `0${i + 1} / ${c}`, { color: 'D4B886', sizePt: 9.5, font: monoF, bold: true });
+          addText(0.055, 0.77 + i * 0.042, 0.37, 0.035, `0${i + 1} / ${c}`, { color: gold, sizePt: 9.5, font: monoF, bold: true });
         });
-        addText(0.05, 0.915, 0.36, 0.035, brand, { color: '8AA89C', sizePt: 9.5, font: monoF, bold: true });
-        // Right Rub el Hizb Sacred Octagram
-        addText(0.49, 0.055, 0.46, 0.035, 'RUB EL HIZB · SACRED SYMMETRY', { color: 'F5DFC6', sizePt: 10, font: monoF, bold: true });
-        addRect(0.55, 0.32, 0.36, 0.36, '', 0, 'FFF8EC', 1.6, 'rect');
-        addRect(0.55, 0.32, 0.36, 0.36, '', 0, 'FFF8EC', 1.6, 'diamond');
-        addRect(0.62, 0.39, 0.22, 0.22, '122B22', 1, 'E5C685', 1.8, 'ellipse');
-        addRect(0.655, 0.425, 0.15, 0.15, '', 0, 'FFF8EC', 1.1, 'ellipse');
-        addText(0.49, 0.915, 0.46, 0.035, 'CANVA EDITABLE', { color: 'F5DFC6', sizePt: 10, font: monoF, bold: true, align: 'right' });
-        return { layers, bgBase: '122B22' };
+        addText(0.055, 0.915, 0.37, 0.035, brand, { color: '8FA89C', sizePt: 9.5, font: monoF, bold: true });
+        addRect(0.62, 0.38, 0.24, 0.24, '', 0, 'FAF6EE', 1.3, 'rect');
+        addRect(0.62, 0.38, 0.24, 0.24, '', 0, 'FAF6EE', 1.3, 'diamond');
+        addText(0.52, 0.905, 0.42, 0.035, '1448H · RUB EL HIZB ARCHIVE', { color: 'FAF6EE', sizePt: 9.5, font: monoF, bold: true, align: 'right' });
+        return { layers, bgBase: '10271E' };
       }
 
       // 10. PACK_KARTINI_GURU_IBU — Full-Bleed Indigo Batik + Centered Stationery Plate
@@ -379,24 +403,25 @@
         return { layers, bgBase: '162138' };
       }
 
-      // 11. PACK_WISUDA_GRAD — Cambridge Royal Cobalt Monograph + White-Matted Photo
+      // 11. PACK_WISUDA_GRAD — Oxford / Yale Midnight Sculptural Convocation Monograph
       if (sku === 'PACK_WISUDA_GRAD') {
-        const gold = cleanHex(cfg.accent, 'D8BC7A');
-        addRect(0, 0, 1, 1, '0C215A', 1);
-        addText(0.065, 0.052, 0.56, 0.035, badge, { color: '9BB0E3', sizePt: 10, font: monoF, bold: true });
-        addText(0.64, 0.052, 0.295, 0.035, 'CLASS · MMXXVII', { color: '9BB0E3', sizePt: 10, font: monoF, bold: true, align: 'right' });
-        addRect(0.065, 0.095, 0.87, 0.0015, '40568F', 1);
-        addText(0.06, 0.11, 0.88, 0.18, 'MMXXVII', { color: '1C3473', sizePt: 112, font: serifF, align: 'center' });
-        addText(0.10, 0.19, 0.80, 0.10, title.replace(/\n/g, ' '), { color: 'FAF8F2', sizePt: 52, font: serifF, align: 'center' });
-        addText(0.10, 0.30, 0.80, 0.055, sub, { color: gold, sizePt: 19, font: serifF, italic: true, align: 'center' });
-        addRect(0.13, 0.42, 0.74, 0.44, 'F7F5EE', 1);
-        addPhoto(0.148, 0.438, 0.704, 0.404);
-        addRect(0.64, 0.795, 0.21, 0.045, '0C215A', 1);
-        addText(0.64, 0.795, 0.21, 0.045, cta, { color: gold, sizePt: 9, font: monoF, bold: true, align: 'center', valign: 'ctr' });
-        addRect(0.065, 0.905, 0.87, 0.0015, '40568F', 1);
-        addText(0.065, 0.922, 0.56, 0.035, brand, { color: '9BB0E3', sizePt: 10, font: monoF, bold: true });
-        addText(0.65, 0.922, 0.285, 0.035, 'KAZEPLAY', { color: '9BB0E3', sizePt: 10, font: monoF, bold: true, align: 'right' });
-        return { layers, bgBase: '0C215A' };
+        const gold = cleanHex((cfg.accent && !['#1E3A8A', '#0C215A', '#0E0E10', '#1D4ED8'].includes(String(cfg.accent).toUpperCase())) ? cfg.accent : '#D8BC7A', 'D8BC7A');
+        addRect(0, 0, 1, 1, '0B1A42', 1);
+        addRect(0.042, 0.042, 0.916, 0.916, '', 0, gold, 1.4);
+        addRect(0.054, 0.054, 0.892, 0.892, '', 0, '5E5C60', 0.9);
+        addText(0.075, 0.072, 0.56, 0.035, badge, { color: '9EB4E4', sizePt: 10, font: monoF, bold: true });
+        addText(0.64, 0.072, 0.285, 0.035, 'HONORIS · MMXXVII', { color: gold, sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addRect(0.42, 0.22, 0.16, 0.16, '', 0, gold, 1.6, 'ellipse');
+        addText(0.42, 0.25, 0.16, 0.10, '27', { color: gold, sizePt: 34, font: serifF, italic: true, align: 'center', valign: 'ctr' });
+        addText(0.08, 0.43, 0.84, 0.12, title.replace(/\n/g, ' '), { color: 'FAF8F2', sizePt: 58, font: serifF, align: 'center' });
+        addRect(0.39, 0.565, 0.22, 0.002, gold, 0.55);
+        addText(0.10, 0.59, 0.80, 0.06, sub, { color: gold, sizePt: 21, font: serifF, italic: true, align: 'center' });
+        addRect(0.14, 0.70, 0.72, 0.13, 'FAF7F0', 1, gold, 1.4);
+        addText(0.16, 0.72, 0.68, 0.04, 'OFFICIAL GRADUATION EDITION · 4 FORMATS INCLUDED', { color: '0B1A42', sizePt: 9.5, font: monoF, bold: true, align: 'center' });
+        addText(0.16, 0.765, 0.68, 0.045, cta, { color: '8F6B2E', sizePt: 11, font: monoF, bold: true, align: 'center' });
+        addText(0.075, 0.905, 0.50, 0.035, brand, { color: '9EB4E4', sizePt: 10, font: monoF, bold: true });
+        addText(0.60, 0.905, 0.325, 0.035, 'KAZEPLAY ARCHIVE', { color: gold, sizePt: 10, font: monoF, bold: true, align: 'right' });
+        return { layers, bgBase: '0B1A42' };
       }
 
       // 12. PACK_PENSI_PEMUDA — Liquid Chrome Brutalist Concert Poster
@@ -413,43 +438,39 @@
         return { layers, bgBase: '0B0B0D' };
       }
 
-      // 13. PACK_HARBOLNAS_SALE — Studio Dumbar Kinetic 70% + White Swiss Archive Ticket
+      // 13. PACK_HARBOLNAS_SALE — Full-Bleed 35mm Obsidian Flagship Bag + Studio Dumbar 70%
       if (sku === 'PACK_HARBOLNAS_SALE') {
         const red = cleanHex(cfg.accent, 'DF3C24');
-        addRect(0, 0, 1, 1, '0B0B0D', 1);
-        addText(0.065, 0.052, 0.56, 0.035, 'DOUBLE DATE CURATED DROP · 11.11 / 12.12', { color: '8E8B85', sizePt: 10, font: monoF, bold: true });
-        addText(0.64, 0.052, 0.295, 0.035, brand, { color: '8E8B85', sizePt: 10, font: monoF, bold: true, align: 'right' });
-        addRect(0.065, 0.095, 0.87, 0.0015, '26262C', 1);
-        addRect(0.065, 0.25, 0.36, 0.035, red, 1);
-        addText(0.075, 0.25, 0.34, 0.035, badge.slice(0, 30), { color: 'FFFFFF', sizePt: 10, font: monoF, bold: true, valign: 'ctr' });
+        addPhoto(0, 0, 1, 1);
+        addRect(0, 0, 0.56, 1, '09090B', 0.62);
+        addRect(0, 0.66, 1, 0.34, '09090B', 0.80);
+        addText(0.065, 0.055, 0.56, 0.035, 'DOUBLE DATE ARCHIVE · 11.11 / 12.12', { color: 'D4D0C8', sizePt: 10, font: monoF, bold: true });
+        addText(0.64, 0.055, 0.295, 0.035, brand, { color: 'FAF8F3', sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addRect(0.065, 0.19, 0.34, 0.034, red, 1);
+        addText(0.075, 0.19, 0.32, 0.034, badge.slice(0, 28), { color: 'FAF9F6', sizePt: 9.5, font: monoF, bold: true, valign: 'ctr' });
         const pct = (String(sub || title).match(/\d+%/) || ['70%'])[0];
-        addText(0.06, 0.33, 0.54, 0.22, pct, { color: red, sizePt: 118, font: impF, bold: true });
-        addText(0.065, 0.56, 0.52, 0.04, 'KINETIC RETAIL SYSTEM · NO CLUTTER', { color: 'D4D0C8', sizePt: 11, font: monoF, bold: true });
-        // Right White Swiss Archive Ticket
-        addRect(0.625, 0.23, 0.31, 0.44, 'FAF8F3', 1);
-        addRect(0.625, 0.23, 0.31, 0.01, red, 1);
-        addText(0.645, 0.255, 0.27, 0.03, 'OFFICIAL ARCHIVE TAG', { color: '6E6C68', sizePt: 9, font: monoF, bold: true });
-        addText(0.645, 0.29, 0.27, 0.13, '11·11\n12·12', { color: '0B0B0D', sizePt: 34, font: serifF });
-        addText(0.645, 0.44, 0.27, 0.14, sub.replace(/^\d+%\s*\|\s*/, ''), { color: '57534E', sizePt: 10.5, font: sansF });
-        addRect(0.065, 0.84, 0.87, 0.0015, '26262C', 1);
-        addText(0.065, 0.865, 0.87, 0.085, title.replace(/\n/g, ' '), { color: 'FAF8F3', sizePt: 40, font: serifF, italic: true });
-        return { layers, bgBase: '0B0B0D' };
+        addText(0.06, 0.245, 0.50, 0.22, pct, { color: 'FAF9F6', sizePt: 112, font: impF, bold: true });
+        addText(0.065, 0.455, 0.45, 0.038, 'OFF · CURATED DROP', { color: red, sizePt: 10.5, font: monoF, bold: true });
+        addRect(0.065, 0.80, 0.87, 0.0015, 'FAF8F3', 0.28);
+        addText(0.065, 0.825, 0.87, 0.09, title.replace(/\n/g, ' '), { color: 'FAF8F3', sizePt: 44, font: serifF, italic: true });
+        addText(0.065, 0.92, 0.87, 0.035, cta, { color: 'C8C4BC', sizePt: 9.5, font: monoF, bold: true });
+        return { layers, bgBase: '09090B' };
       }
 
-      // 14. PACK_NATAL_YEAREND — Solstice Pine Polaris Astrolabe
+      // 14. PACK_NATAL_YEAREND — Diptyque / Kinfolk Full-Bleed 35mm Nordic Brass Candle & Crystal Caustics
       if (sku === 'PACK_NATAL_YEAREND') {
         const gold = cleanHex(cfg.accent, 'E0C382');
-        addRect(0, 0, 1, 1, '0B1A13', 1);
-        addPhoto(0, 0, 1, 1, 'rect', 0.26);
-        addRect(0.048, 0.048, 0.904, 0.904, '', 0, gold, 1.2);
-        addText(0.075, 0.07, 0.85, 0.035, badge, { color: gold, sizePt: 10, font: monoF, bold: true });
-        addRect(0.28, 0.21, 0.44, 0.44, '', 0, gold, 1.1, 'ellipse');
-        addRect(0.35, 0.28, 0.30, 0.30, '', 0, gold, 1.1, 'ellipse');
-        addRect(0.38, 0.31, 0.24, 0.24, 'FFF9E8', 1, '', 0, 'star4');
-        addText(0.12, 0.70, 0.76, 0.035, 'POLARIS · CAHAYA PENGHUJUNG TAHUN', { color: 'C6B792', sizePt: 10, font: monoF, bold: true, align: 'center' });
-        addText(0.08, 0.77, 0.84, 0.10, title.replace(/\n/g, ' '), { color: 'FAF7EE', sizePt: 44, font: serifF, align: 'center' });
-        addText(0.08, 0.895, 0.84, 0.04, cta, { color: gold, sizePt: 10, font: monoF, bold: true, align: 'center' });
-        return { layers, bgBase: '0B1A13' };
+        addPhoto(0, 0, 1, 1);
+        addRect(0, 0, 1, 0.24, '08120E', 0.52);
+        addRect(0, 0.64, 1, 0.36, '08120E', 0.82);
+        addRect(0.045, 0.045, 0.91, 0.91, '', 0, gold, 1.2);
+        addText(0.072, 0.068, 0.58, 0.035, badge, { color: gold, sizePt: 10, font: monoF, bold: true });
+        addText(0.66, 0.068, 0.268, 0.035, '25 · 12 · 2027', { color: 'E8DFCE', sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addText(0.10, 0.69, 0.80, 0.032, 'SOLSTICE EDITION · HAMPERS & YEAR-END GALA', { color: gold, sizePt: 9.5, font: monoF, bold: true, align: 'center' });
+        addText(0.08, 0.735, 0.84, 0.11, title.replace(/\n/g, ' '), { color: 'FAF7EE', sizePt: 48, font: serifF, italic: true, align: 'center' });
+        addRect(0.32, 0.865, 0.36, 0.0015, gold, 0.45);
+        addText(0.08, 0.888, 0.84, 0.038, cta, { color: 'DFD5BE', sizePt: 9.5, font: monoF, bold: true, align: 'center' });
+        return { layers, bgBase: '08120E' };
       }
 
       // 15. PACK_UNDANGAN_NIKAH — Full-Bleed Cotton Wax Seal + Rotated On-Card Calligraphy
@@ -466,39 +487,37 @@
         return { layers, bgBase: 'E8E0D4' };
       }
 
-      // 16. PACK_AQIQAH_KHITANAN — Cotton-Rag Cypress Arch Left + Letterpress Right
+      // 16. PACK_AQIQAH_KHITANAN — Full-Bleed 35mm Sunlit Olive & Deckle-Edge Cotton Paper Letterpress
       if (sku === 'PACK_AQIQAH_KHITANAN') {
         const cyp = cleanHex(cfg.accent, '153328');
-        addRect(0, 0, 1, 1, 'F5F1E8', 1);
-        addRect(0.04, 0.04, 0.92, 0.92, '', 0, 'D5CEBE', 1.2);
-        addText(0.065, 0.062, 0.87, 0.035, badge, { color: '7A7265', sizePt: 10, font: monoF, bold: true });
-        addRect(0.065, 0.17, 0.39, 0.66, cyp, 1, '', 0, 'round2SameRect');
-        addRect(0.082, 0.188, 0.356, 0.624, '', 0, 'DAC084', 1.1, 'round2SameRect');
-        addText(0.12, 0.34, 0.28, 0.10, '☾', { color: 'E5C685', sizePt: 38, font: serifF, align: 'center' });
-        addText(0.50, 0.25, 0.435, 0.035, 'WALIMATUL AQIQAH · DOA RESTU', { color: '9A7640', sizePt: 9.5, font: monoF, bold: true });
-        addText(0.50, 0.30, 0.435, 0.22, title, { color: '18241E', sizePt: 38, font: serifF, italic: true });
-        addText(0.50, 0.54, 0.435, 0.22, sub, { color: '57534E', sizePt: 15, font: serifF, italic: true });
-        addText(0.50, 0.80, 0.435, 0.04, cta, { color: cyp, sizePt: 10, font: monoF, bold: true });
-        addText(0.065, 0.915, 0.87, 0.035, brand, { color: '7A7265', sizePt: 10, font: monoF, bold: true });
-        return { layers, bgBase: 'F5F1E8' };
+        addPhoto(0, 0, 1, 1);
+        addText(0.055, 0.045, 0.56, 0.032, badge, { color: '4A4338', sizePt: 9.5, font: monoF, bold: true });
+        addText(0.62, 0.045, 0.325, 0.032, 'COTTON-RAG LETTERPRESS', { color: '4A4338', sizePt: 9.5, font: monoF, bold: true, align: 'right' });
+        addText(0.34, 0.23, 0.41, 0.045, '☾', { color: '9A7640', sizePt: 22, font: serifF, align: 'center' });
+        addText(0.34, 0.295, 0.41, 0.03, 'WALIMATUL AQIQAH · DOA RESTU', { color: '8F6B2E', sizePt: 9, font: monoF, bold: true, align: 'center' });
+        addText(0.34, 0.34, 0.41, 0.19, title, { color: '18241E', sizePt: 36, font: serifF, italic: true, align: 'center' });
+        addRect(0.47, 0.545, 0.15, 0.0015, '8F6B2E', 0.55);
+        addText(0.34, 0.57, 0.41, 0.18, sub, { color: '4B463F', sizePt: 13.5, font: serifF, italic: true, align: 'center' });
+        addText(0.34, 0.77, 0.41, 0.035, cta, { color: cyp, sizePt: 9, font: monoF, bold: true, align: 'center' });
+        addText(0.055, 0.925, 0.48, 0.03, brand, { color: '575046', sizePt: 9, font: monoF, bold: true });
+        return { layers, bgBase: 'E8DFCE' };
       }
 
-      // 17. PACK_ULANG_TAHUN_PARTY — Parisian Blush + Yves Klein Ultramarine Arch Right + Giant 17
+      // 17. PACK_ULANG_TAHUN_PARTY — Vogue Living Parisian Soirée (Full-Bleed 35mm Cake & Candle)
       if (sku === 'PACK_ULANG_TAHUN_PARTY') {
-        const ykb = cleanHex(cfg.accent, '1638D6');
-        addRect(0, 0, 1, 1, 'F4F1EC', 1);
-        addText(0.065, 0.055, 0.50, 0.035, badge, { color: '6E6C68', sizePt: 10, font: monoF, bold: true });
-        addText(0.58, 0.055, 0.355, 0.035, 'PARISIAN GALLERY EDITION', { color: '6E6C68', sizePt: 10, font: monoF, bold: true, align: 'right' });
-        addRect(0.515, 0.17, 0.42, 0.66, ykb, 1, '', 0, 'round2SameRect');
-        addText(0.53, 0.36, 0.39, 0.28, String(cfg.monogram || '17'), { color: 'FAF9F6', sizePt: 112, font: serifF, italic: true, align: 'center', valign: 'ctr' });
+        const gold = cleanHex(cfg.accent, 'E5C685');
+        addPhoto(0, 0, 1, 1);
+        addRect(0, 0, 1, 0.22, '0E0C0A', 0.52);
+        addRect(0, 0.60, 1, 0.40, '0E0C0A', 0.80);
+        addRect(0.045, 0.045, 0.91, 0.91, '', 0, gold, 1.2);
+        addText(0.072, 0.068, 0.54, 0.035, badge, { color: 'FAF6EE', sizePt: 10, font: monoF, bold: true });
+        addText(0.62, 0.068, 0.308, 0.035, `N° ${String(cfg.monogram || '17')} · PARISIAN SOIRÉE`, { color: gold, sizePt: 10, font: monoF, bold: true, align: 'right' });
         const parts = sub.split('•').map((x) => x.trim());
-        addText(0.065, 0.28, 0.42, 0.035, (parts[0] || 'SABTU, 18 APRIL 2027').toUpperCase(), { color: ykb, sizePt: 10, font: monoF, bold: true });
-        addText(0.065, 0.325, 0.42, 0.22, title, { color: '111112', sizePt: 42, font: serifF, italic: true });
-        addText(0.065, 0.565, 0.42, 0.12, parts.slice(1).join(' · ') || 'Rooftop Senja · Dresscode: Ivory & Cobalt', { color: '57534E', sizePt: 13.5, font: sansF });
-        addRect(0.065, 0.72, 0.38, 0.048, '', 0, ykb, 1.4);
-        addText(0.075, 0.72, 0.36, 0.048, cta, { color: ykb, sizePt: 9.5, font: monoF, bold: true, valign: 'ctr' });
-        addText(0.065, 0.915, 0.87, 0.035, brand, { color: '6E6C68', sizePt: 10, font: monoF, bold: true });
-        return { layers, bgBase: 'F4F1EC' };
+        addText(0.10, 0.655, 0.80, 0.032, parts.slice(0, 2).join(' · ').toUpperCase(), { color: gold, sizePt: 9.5, font: monoF, bold: true, align: 'center' });
+        addText(0.08, 0.695, 0.84, 0.16, title, { color: 'FAF8F3', sizePt: 46, font: serifF, italic: true, align: 'center' });
+        addRect(0.35, 0.865, 0.30, 0.0015, gold, 0.45);
+        addText(0.10, 0.888, 0.80, 0.038, cta, { color: 'E5DFD3', sizePt: 9.5, font: monoF, bold: true, align: 'center' });
+        return { layers, bgBase: '0E0C0A' };
       }
 
       // 18. PACK_UMKM_CAFE — Top 52% Kyoto Espresso Photo + Bottom 48% Obsidian Menu Ledger
@@ -540,25 +559,27 @@
         return { layers, bgBase: 'EFEBE2' };
       }
 
-      // 20. PACK_BARBER_DISTRO — Matte Obsidian + Crimson Precision + Vertical IRON BLADE
+      // 20. PACK_BARBER_DISTRO — Aesop x Tokyo Atelier Full-Bleed 35mm Damascus Shears & Basalt Grooming Menu
       if (sku === 'PACK_BARBER_DISTRO') {
-        const red = cleanHex(cfg.accent, 'DC2626');
-        addRect(0, 0, 1, 1, '0B0B0D', 1);
-        addRect(0.45, 0.18, 0.08, 0.08, '', 0, red, 1.3, 'ellipse');
-        addRect(0.065, 0.22, 0.66, 0.0015, 'FFFFFF', 0.14);
-        addText(0.065, 0.052, 0.65, 0.035, badge, { color: '8E8B85', sizePt: 10, font: monoF, bold: true });
-        addText(0.76, 0.40, 0.36, 0.14, brand.slice(0, 14), { color: '27272C', sizePt: 52, font: impF, bold: true, rotDeg: 90 });
-        addText(0.065, 0.56, 0.66, 0.035, cta, { color: red, sizePt: 10, font: monoF, bold: true });
-        addText(0.065, 0.598, 0.68, 0.16, title.toUpperCase(), { color: 'FAF9F6', sizePt: 42, font: impF, bold: true });
+        const gold = cleanHex(cfg.accent === '#DC2626' ? '#D4B886' : cfg.accent, 'D4B886');
+        addPhoto(0, 0, 1, 1);
+        addRect(0, 0.50, 1, 0.50, '0A0A0C', 0.82);
+        addRect(0.045, 0.045, 0.91, 0.91, '', 0, gold, 1.1);
+        addText(0.072, 0.068, 0.58, 0.035, badge, { color: gold, sizePt: 10, font: monoF, bold: true });
+        addText(0.66, 0.068, 0.268, 0.035, brand, { color: 'D4D0C8', sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addText(0.072, 0.545, 0.85, 0.032, cta, { color: gold, sizePt: 9.5, font: monoF, bold: true });
+        const tLines = title.split('\n');
+        addText(0.072, 0.585, 0.85, 0.095, tLines[0] || 'Precision', { color: 'FAF9F6', sizePt: 46, font: serifF });
+        if (tLines[1]) addText(0.072, 0.665, 0.85, 0.095, tLines.slice(1).join(' '), { color: gold, sizePt: 46, font: serifF, italic: true });
         const rows = sub.split(/[•\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 3);
         (rows.length ? rows : ['SIGNATURE HAIRCUT | 40K', 'HOT TOWEL SHAVE | 25K', 'FULL STYLING SET | 60K']).forEach((r, i) => {
           const [nm, pr] = r.split('|');
-          const ry = 0.785 + i * 0.052;
-          addText(0.065, ry, 0.48, 0.038, (nm || r).trim().toUpperCase(), { color: 'D4D0C8', sizePt: 10.5, font: monoF, bold: true });
-          addText(0.56, ry, 0.145, 0.038, (pr || '40K').trim().toUpperCase(), { color: 'FAF9F6', sizePt: 10.5, font: monoF, bold: true, align: 'right' });
-          addRect(0.065, ry + 0.038, 0.64, 0.0012, 'FFFFFF', 0.15);
+          const ry = 0.775 + i * 0.048;
+          addRect(0.072, ry - 0.008, 0.856, 0.0012, gold, 0.24);
+          addText(0.072, ry, 0.62, 0.035, (nm || r).trim().toUpperCase(), { color: 'E4E0D8', sizePt: 10.5, font: monoF, bold: true });
+          addText(0.70, ry, 0.228, 0.035, (pr || '40K').trim().toUpperCase(), { color: gold, sizePt: 10.5, font: monoF, bold: true, align: 'right' });
         });
-        return { layers, bgBase: '0B0B0D' };
+        return { layers, bgBase: '0A0A0C' };
       }
 
       // 21. PACK_PROPERTI_KOS — Architectural Digest Masthead RESIDENCE over Bali Villa
@@ -646,25 +667,26 @@
         return { layers, bgBase: '09090B' };
       }
 
-      // 26. PACK_MEDIA_KIT_INFLUENCER — Left 44% Cream Talent Dossier + Right 56% Concert Photo
+      // 26. PACK_MEDIA_KIT_INFLUENCER — Vogue Business Obsidian & Champagne Gold Talent Monograph
       if (sku === 'PACK_MEDIA_KIT_INFLUENCER') {
-        const vio = cleanHex(cfg.accent, '6D28D9');
-        addRect(0, 0, 0.44, 1, 'F6F3EC', 1);
-        addPhoto(0.44, 0, 0.56, 1);
-        addText(0.048, 0.055, 0.34, 0.035, badge, { color: vio, sizePt: 10, font: monoF, bold: true });
+        const gold = cleanHex(cfg.accent === '#6D28D9' ? '#D4B886' : cfg.accent, 'D4B886');
+        addRect(0, 0, 0.48, 1, '0E0E10', 1);
+        addPhoto(0.48, 0, 0.52, 1);
+        addRect(0.50, 0.048, 0.46, 0.904, '', 0, gold, 1.1);
+        addText(0.055, 0.055, 0.37, 0.035, badge, { color: gold, sizePt: 10, font: monoF, bold: true });
         const tLines = title.split('\n');
-        addText(0.048, 0.16, 0.34, 0.09, tLines[0] || 'Media', { color: '111112', sizePt: 46, font: serifF });
-        if (tLines[1]) addText(0.048, 0.245, 0.34, 0.09, tLines.slice(1).join(' '), { color: vio, sizePt: 46, font: serifF, italic: true });
+        addText(0.055, 0.175, 0.37, 0.10, tLines[0] || 'Media', { color: 'FAF9F6', sizePt: 48, font: serifF });
+        if (tLines[1]) addText(0.055, 0.265, 0.37, 0.10, tLines.slice(1).join(' '), { color: gold, sizePt: 48, font: serifF, italic: true });
         const stats = sub.split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
         (stats.length ? stats : ['48.5K | FOLLOWERS', '6.8% | ENGAGEMENT', '350K | REELS REACH']).forEach((st, i) => {
           const [v, l] = st.split('|');
-          const sy = 0.48 + i * 0.105;
-          addRect(0.048, sy, 0.344, 0.0015, 'D8D2C5', 1);
-          addText(0.048, sy + 0.015, 0.18, 0.06, (v || st).trim(), { color: '111112', sizePt: 26, font: serifF });
-          addText(0.22, sy + 0.03, 0.172, 0.035, (l || 'METRIC').trim().toUpperCase(), { color: '6E6C68', sizePt: 9, font: monoF, bold: true, align: 'right' });
+          const sy = 0.49 + i * 0.105;
+          addRect(0.055, sy, 0.37, 0.0015, gold, 0.32);
+          addText(0.055, sy + 0.015, 0.20, 0.06, (v || st).trim(), { color: 'FAF9F6', sizePt: 28, font: serifF });
+          addText(0.24, sy + 0.03, 0.185, 0.035, (l || 'METRIC').trim().toUpperCase(), { color: gold, sizePt: 9, font: monoF, bold: true, align: 'right' });
         });
-        addText(0.048, 0.915, 0.36, 0.035, brand, { color: '6E6C68', sizePt: 9.5, font: monoF, bold: true });
-        return { layers, bgBase: 'F6F3EC' };
+        addText(0.055, 0.915, 0.38, 0.035, brand, { color: '9E9B95', sizePt: 9.5, font: monoF, bold: true });
+        return { layers, bgBase: '0E0E10' };
       }
 
       // 27. PACK_ESPORTS_TOURNEY — Vermilion Left Spine + Upper Stadium Photo + GARUDA MATCHDAY
@@ -691,27 +713,27 @@
         return { layers, bgBase: '0B0B0D' };
       }
 
-      // 28. PACK_STUDENT_PPT_CV — ETH Swiss Graph Paper + Giant 01 + Bauhaus Dialectics Figure
+      // 28. PACK_STUDENT_PPT_CV — Pentagram x ETH Layered Archival 16:9 Presentation Deck Mockup
       if (sku === 'PACK_STUDENT_PPT_CV') {
         const red = cleanHex(cfg.accent, 'C84B31');
-        addRect(0, 0, 1, 1, 'F2EFE6', 1);
-        addText(0.065, 0.05, 0.56, 0.035, badge, { color: '57534E', sizePt: 10, font: monoF, bold: true });
-        addText(0.64, 0.05, 0.295, 0.035, cta, { color: '57534E', sizePt: 10, font: monoF, bold: true, align: 'right' });
-        addRect(0.065, 0.095, 0.87, 0.002, '141416', 1);
-        addText(0.065, 0.19, 0.38, 0.16, '01', { color: '141416', sizePt: 88, font: serifF });
-        addText(0.065, 0.36, 0.42, 0.035, 'TESIS · ANTITESIS · SINTESIS', { color: red, sizePt: 10.5, font: monoF, bold: true });
-        const pts = sub.split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
-        pts.forEach((pt, i) => addText(0.065, 0.415 + i * 0.042, 0.42, 0.038, pt.toUpperCase(), { color: '2C2B29', sizePt: 10, font: monoF, bold: true }));
-        // Right Framed Bauhaus Dialectics Figure
-        addRect(0.51, 0.21, 0.425, 0.48, 'FAF8F2', 1, '141416', 1.4);
-        addText(0.528, 0.228, 0.38, 0.03, 'FIG. 01 — DIALEKTIKA ILMU', { color: '57534E', sizePt: 9, font: monoF, bold: true });
-        addRect(0.57, 0.34, 0.22, 0.22, 'C84B31', 1, '', 0, 'ellipse');
-        addRect(0.69, 0.35, 0.16, 0.16, '173A8A', 1);
-        addRect(0.66, 0.46, 0.14, 0.14, 'D9A738', 1, '', 0, 'ellipse');
-        addRect(0.065, 0.74, 0.87, 0.0015, '141416', 1);
-        addText(0.065, 0.76, 0.58, 0.16, title, { color: '141416', sizePt: 38, font: serifF });
-        addText(0.64, 0.915, 0.295, 0.035, brand, { color: '6E6C68', sizePt: 9.5, font: monoF, bold: true, align: 'right' });
-        return { layers, bgBase: 'F2EFE6' };
+        addRect(0, 0, 1, 1, '161618', 1);
+        addText(0.065, 0.052, 0.56, 0.035, badge, { color: 'B8B3A8', sizePt: 10, font: monoF, bold: true });
+        addText(0.64, 0.052, 0.295, 0.035, cta, { color: 'D4B886', sizePt: 10, font: monoF, bold: true, align: 'right' });
+        // Back Slide 02
+        addRect(0.275, 0.15, 0.66, 0.37, 'EAE5D9', 1, 'C8C2B4', 1.2);
+        addText(0.30, 0.172, 0.38, 0.03, '02 / METODOLOGI & ANALISIS DATA', { color: '57534E', sizePt: 9, font: monoF, bold: true });
+        addText(0.70, 0.172, 0.21, 0.03, '+42.8% GROWTH', { color: red, sizePt: 9, font: monoF, bold: true, align: 'right' });
+        // Front Hero Slide 01
+        addRect(0.065, 0.41, 0.78, 0.44, 'FAF8F2', 1, '141416', 1.4);
+        addRect(0.065, 0.41, 0.012, 0.44, red, 1);
+        addText(0.105, 0.435, 0.38, 0.03, 'SLIDE 01 · TESIS & STRATEGI', { color: '6E6C68', sizePt: 9.5, font: monoF, bold: true });
+        addText(0.50, 0.435, 0.31, 0.03, 'CANVA & POWERPOINT 16:9', { color: red, sizePt: 9.5, font: monoF, bold: true, align: 'right' });
+        addRect(0.105, 0.468, 0.705, 0.0015, '141416', 1);
+        addText(0.105, 0.485, 0.12, 0.14, '01', { color: '141416', sizePt: 56, font: serifF });
+        addText(0.22, 0.49, 0.58, 0.16, title, { color: '141416', sizePt: 34, font: serifF, italic: true });
+        addText(0.105, 0.76, 0.70, 0.055, sub.toUpperCase(), { color: '2C2B29', sizePt: 9, font: monoF, bold: true });
+        addText(0.065, 0.915, 0.56, 0.035, brand, { color: '9E9A90', sizePt: 9.5, font: monoF, bold: true });
+        return { layers, bgBase: '161618' };
       }
 
       // 29. PACK_PROPOSAL_SPONSOR — 52/48 Split Obsidian Pitch Dossier + Mountain Dusk Photo
@@ -734,63 +756,56 @@
         return { layers, bgBase: '0D0E11' };
       }
 
-      // 30. PACK_WORKSHEET_ANAK — Cobalt Frame + Terracotta Spine + 3 Bauhaus Shapes (● A, ▲ B, ■ C)
+      // 30. PACK_WORKSHEET_ANAK — Muji x Kinfolk Kids Tactile Montessori Publication (35mm Beechwood Blocks)
       if (sku === 'PACK_WORKSHEET_ANAK') {
-        const terr = cleanHex(cfg.accent, 'D94E34');
-        addRect(0, 0, 1, 1, '23408E', 1);
-        addRect(0.042, 0.042, 0.916, 0.916, 'F7F1E3', 1);
-        addRect(0.042, 0.042, 0.028, 0.916, terr, 1);
-        addText(0.105, 0.072, 0.42, 0.035, 'EDUKASI PAUD · TK', { color: '23408E', sizePt: 10.5, font: monoF, bold: true });
-        addText(0.54, 0.072, 0.375, 0.035, 'PRINTABLE A4 BOOK', { color: '23408E', sizePt: 10.5, font: monoF, bold: true, align: 'right' });
-        // 3 Giant Bauhaus Gouache Shapes
-        addRect(0.12, 0.19, 0.21, 0.21, 'D94E34', 1, '', 0, 'ellipse');
-        addText(0.12, 0.19, 0.21, 0.21, 'A', { color: 'F7F1E3', sizePt: 58, font: impF, bold: true, align: 'center', valign: 'ctr' });
-        addRect(0.395, 0.19, 0.22, 0.21, 'E5A92B', 1, '', 0, 'triangle');
-        addText(0.395, 0.24, 0.22, 0.15, 'B', { color: '18215C', sizePt: 54, font: impF, bold: true, align: 'center', valign: 'ctr' });
-        addRect(0.68, 0.19, 0.21, 0.21, '23408E', 1);
-        addText(0.68, 0.19, 0.21, 0.21, 'C', { color: 'F7F1E3', sizePt: 58, font: impF, bold: true, align: 'center', valign: 'ctr' });
-        // Counting visual strip
-        addRect(0.115, 0.535, 0.042, 0.042, '2E7D5B', 1, '', 0, 'ellipse');
-        addRect(0.17, 0.535, 0.042, 0.042, '2E7D5B', 1, '', 0, 'ellipse');
-        addText(0.22, 0.525, 0.05, 0.06, '+', { color: '18215C', sizePt: 26, font: impF, bold: true, align: 'center', valign: 'ctr' });
-        addRect(0.275, 0.535, 0.042, 0.042, 'D94E34', 1, '', 0, 'ellipse');
-        addText(0.325, 0.525, 0.05, 0.06, '=', { color: '18215C', sizePt: 26, font: impF, bold: true, align: 'center', valign: 'ctr' });
-        addRect(0.385, 0.525, 0.062, 0.062, '', 0, '18215C', 1.8);
-        // Bottom Bold Display Title
-        addText(0.105, 0.64, 0.80, 0.25, title.toUpperCase(), { color: '18215C', sizePt: 40, font: impF, bold: true });
-        addText(0.105, 0.905, 0.81, 0.035, sub.toUpperCase(), { color: '57534E', sizePt: 9.5, font: monoF, bold: true });
-        return { layers, bgBase: '23408E' };
-      }
-
-      // 31. PACK_BIMBEL_WEBINAR — Harvard Navy + Antique Gold Vertical Spine + White-Matted Study Photo
-      if (sku === 'PACK_BIMBEL_WEBINAR') {
-        const gold = cleanHex(cfg.accent, 'C99E48');
-        addRect(0, 0, 1, 1, '0E1C44', 1);
-        addRect(0, 0, 0.042, 1, gold, 1);
-        addText(-0.12, 0.24, 0.28, 0.04, 'LECTURE SERIES · N° 027', { color: '0E1C44', sizePt: 10, font: monoF, bold: true, align: 'center', rotDeg: -90 });
-        addText(0.088, 0.055, 0.52, 0.035, badge, { color: '9BB0E3', sizePt: 10, font: monoF, bold: true });
-        addText(0.62, 0.055, 0.315, 0.035, cta, { color: gold, sizePt: 10, font: monoF, bold: true, align: 'right' });
-        addRect(0.088, 0.10, 0.847, 0.0015, 'FFFFFF', 0.18);
-        addRect(0.57, 0.18, 0.365, 0.56, 'FAF8F3', 1);
-        addPhoto(0.582, 0.192, 0.341, 0.49);
-        addText(0.584, 0.695, 0.33, 0.03, 'FIG. 02 — STUDY LIGHT', { color: '0E1C44', sizePt: 9, font: monoF, bold: true });
-        addText(0.088, 0.21, 0.45, 0.035, 'JENDELA PENCERAHAN ILMU', { color: gold, sizePt: 10, font: monoF, bold: true });
-        addText(0.088, 0.255, 0.45, 0.22, title, { color: 'FAF8F2', sizePt: 40, font: serifF, italic: true });
-        const items = sub.split('•').map((x) => x.trim()).filter(Boolean);
-        ['JADWAL', 'KUOTA', 'FORMAT'].forEach((k, i) => {
-          const sy = 0.67 + i * 0.055;
-          addRect(0.088, sy, 0.44, 0.0012, 'FFFFFF', 0.18);
-          addText(0.088, sy + 0.01, 0.14, 0.035, k, { color: '8EA6DA', sizePt: 9.5, font: monoF, bold: true });
-          addText(0.23, sy + 0.01, 0.298, 0.035, (items[i] || 'TERSEDIA').toUpperCase(), { color: 'FAF8F2', sizePt: 9.5, font: monoF, bold: true, align: 'right' });
+        const terra = cleanHex(cfg.accent, 'C84B31');
+        addRect(0, 0, 1, 1, 'F5F1E8', 1);
+        addRect(0, 0, 0.018, 1, terra, 1);
+        addText(0.068, 0.055, 0.52, 0.035, badge, { color: '57534E', sizePt: 10, font: monoF, bold: true });
+        addText(0.60, 0.055, 0.34, 0.035, 'PRINTABLE A4 BOOK', { color: terra, sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addRect(0.068, 0.148, 0.872, 0.415, 'FAF8F3', 1, 'D4CDC0', 1.2);
+        addPhoto(0.08, 0.16, 0.848, 0.391);
+        [['A', 'C84B31'], ['a', '23408E'], ['B', 'C99335'], ['b', '2E7D5B'], ['C', 'C84B31'], ['c', '23408E']].forEach(([ch, col], i) => {
+          const tx = 0.068 + i * 0.148;
+          addRect(tx, 0.60, 0.134, 0.075, 'FCF9F2', 1, 'CFC7B8', 1.1);
+          addRect(tx, 0.60, 0.134, 0.006, col, 1);
+          addText(tx, 0.606, 0.134, 0.068, ch, { color: '1C1917', sizePt: 26, font: serifF, align: 'center', valign: 'ctr' });
         });
-        addText(0.088, 0.915, 0.84, 0.035, brand, { color: '8EA6DA', sizePt: 10, font: monoF, bold: true });
-        return { layers, bgBase: '0E1C44' };
+        addText(0.068, 0.705, 0.872, 0.16, title, { color: '1C1917', sizePt: 44, font: serifF, italic: true });
+        addRect(0.068, 0.89, 0.872, 0.0015, 'D8D1C4', 1);
+        addText(0.068, 0.91, 0.60, 0.035, sub.toUpperCase(), { color: '57534E', sizePt: 9.5, font: monoF, bold: true });
+        addText(0.68, 0.91, 0.26, 0.035, 'CANVA PPTX · PDF A4', { color: terra, sizePt: 9.5, font: monoF, bold: true, align: 'right' });
+        return { layers, bgBase: 'F5F1E8' };
       }
 
-      // 32. PACK_CV_ATS_PRO — Stone Outer Mat + 2-Column Swiss Monograph Sheet
+      // 31. PACK_BIMBEL_WEBINAR — Harvard / Monocle Editorial Masterclass Monograph
+      if (sku === 'PACK_BIMBEL_WEBINAR') {
+        const gold = cleanHex((cfg.accent && !['#1D4ED8', '#1E3A8A', '#0E0E10', '#0D1321'].includes(String(cfg.accent).toUpperCase())) ? cfg.accent : '#D4B886', 'D4B886');
+        addRect(0, 0, 1, 1, '0D1321', 1);
+        addRect(0, 0, 0.012, 1, gold, 1);
+        addText(0.065, 0.055, 0.56, 0.035, badge, { color: 'A8B2C8', sizePt: 10, font: monoF, bold: true });
+        addText(0.63, 0.055, 0.305, 0.035, 'LECTURE SERIES · N° 027', { color: gold, sizePt: 10, font: monoF, bold: true, align: 'right' });
+        addRect(0.065, 0.095, 0.87, 0.0015, 'FFFFFF', 0.16);
+        addRect(0.54, 0.18, 0.395, 0.56, 'F6F3EC', 1, gold, 1.1);
+        addPhoto(0.553, 0.193, 0.369, 0.495);
+        addText(0.553, 0.70, 0.36, 0.03, 'LIVE ZOOM · E-SERTIFIKAT', { color: '18181B', sizePt: 9, font: monoF, bold: true });
+        addText(0.065, 0.21, 0.44, 0.032, 'JENDELA PENCERAHAN ILMU', { color: gold, sizePt: 9.5, font: monoF, bold: true });
+        addText(0.065, 0.255, 0.44, 0.24, title, { color: 'FAF8F2', sizePt: 44, font: serifF, italic: true });
+        const items = sub.split('•').map((x) => x.trim()).filter(Boolean);
+        addRect(0.065, 0.785, 0.87, 0.0015, gold, 0.45);
+        ['01 / JADWAL', '02 / KUOTA', '03 / FORMAT'].forEach((k, i) => {
+          const cxCol = 0.065 + i * 0.295;
+          addText(cxCol, 0.805, 0.28, 0.028, k, { color: gold, sizePt: 9, font: monoF, bold: true });
+          addText(cxCol, 0.835, 0.28, 0.038, (items[i] || 'TERSEDIA').slice(0, 26), { color: 'FAF8F2', sizePt: 11, font: sansF, bold: true });
+        });
+        addText(0.065, 0.92, 0.54, 0.032, brand, { color: '8D98B0', sizePt: 9.5, font: monoF, bold: true });
+        return { layers, bgBase: '0D1321' };
+      }
+
+      // 32. PACK_CV_ATS_PRO — Monocle Dark-Charcoal Studio Desk + Elevated Swiss Monograph Sheet
       if (sku === 'PACK_CV_ATS_PRO' || arch === 'cv_ats') {
-        addRect(0, 0, 1, 1, 'E6E2D9', 1);
-        addRect(0.045, 0.045, 0.91, 0.91, 'FAF9F5', 1, 'CFC8BC', 1.2);
+        addRect(0, 0, 1, 1, '191817', 1);
+        addRect(0.055, 0.055, 0.89, 0.89, 'FCFBF7', 1, 'D8D2C5', 1.2);
         addText(0.09, 0.085, 0.82, 0.035, badge, { color: '8F6B2E', sizePt: 10, font: monoF, bold: true });
         addText(0.09, 0.12, 0.82, 0.085, title.replace(/\n/g, ' '), { color: '111112', sizePt: 38, font: serifF });
         addText(0.09, 0.21, 0.82, 0.045, sub, { color: '57534E', sizePt: 13, font: sansF });
@@ -811,10 +826,10 @@
         return { layers, bgBase: 'E6E2D9' };
       }
 
-      // 33. PACK_BUDGET_PLANNER — Muji Dot-Grid Border + Rice-Paper Kakeibo Sheet + Red Hanko Stamp
+      // 33. PACK_BUDGET_PLANNER — Muji Dark-Stone Studio Desk + Floating Rice-Paper Kakeibo Sheet
       if (sku === 'PACK_BUDGET_PLANNER' || arch === 'budget_planner') {
-        addRect(0, 0, 1, 1, 'EBE6DA', 1);
-        addRect(0.05, 0.05, 0.90, 0.90, 'FBF9F3', 1, '2B2926', 1.5);
+        addRect(0, 0, 1, 1, '1D1C19', 1);
+        addRect(0.055, 0.055, 0.89, 0.89, 'FAF7F0', 1, 'D4CDC0', 1.4);
         addRect(0.82, 0.085, 0.085, 0.085, '', 0, '9F3A2C', 1.8);
         addText(0.82, 0.09, 0.085, 0.075, '2027\nA4', { color: '9F3A2C', sizePt: 10.5, font: monoF, bold: true, align: 'center', valign: 'ctr' });
         addText(0.09, 0.088, 0.70, 0.035, badge, { color: '1B4D3E', sizePt: 10, font: monoF, bold: true });

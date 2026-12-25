@@ -518,12 +518,13 @@ class SocialHub:
                 from core.video_factory import generate_motion_graphic_ad_video
 
                 vres = generate_motion_graphic_ad_video(
-                    title=self._plain_text(title)[:56] or "Desain biasa masih pasaran?",
+                    title=self._plain_text(title)[:56] or "Butuh desain kelas dunia?",
                     subtitle=self._plain_text(text)[:110],
                     brand="KAZEPLAY",
                     cta="KAZEPLAY.VERCEL.APP",
                     style_preset="kazeplay_kinetic",
-                    duration_sec=10.0,
+                    duration_sec=14.0,
+                    aspect="9:16",
                 )
                 if vres.get("ok") and vres.get("video_path"):
                     vid_file = vres["video_path"]

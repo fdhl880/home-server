@@ -1,5 +1,7 @@
-// KazePlay Media Network — Standalone Corporate Advertising, 7-Beat Signature Kinetic Motion Graphics
-// & Mandatory Transfer-Proof E-Wallet / Binance Pay Checkout Engine (Zero Holder Name, 3D Printed Receipt)
+// KazePlay Media Network — After-Effects-Grade 60FPS Motion Graphics Engine (16:9 Cinema & 9:16 Reels)
+// With Real Optical Depth-of-Field Rack Focus (`ctx.filter = blur`), Progressive Bezier Ribbon Draw,
+// 3D Bokeh Parallax, Live Typing UI List + Gloved Hand Cursor Click, Pill-to-Circle CTA Morph,
+// & Mandatory Transfer-Proof E-Wallet / Binance Pay Checkout (Zero Holder Name, 3D Printed Receipt)
 let AD_BOOT = null;
 let SELECTED_AD_PKG = 'AD_PRO_SOCIAL';
 let AD_PREVIEW_MODE = 'tg';
@@ -26,11 +28,11 @@ const PKG_METRICS = {
   },
   AD_PRO_SOCIAL: {
     kicker: '02 / PALING DIMINATI', tag: '7 KANAL + MOTION', reach: '14K – 26K', chLabel: '7 Kanal', dur: '24 Jam', featured: true,
-    bullets: ['Semua 7 Kanal: TikTok Video Motion 9:16, X, IG, FB, Telegram Pin, Discord & Bluesky', 'PIN 24 jam di Channel Telegram @Kazeplayid', 'Auto-render Video Motion Graphics 9:16 + Poster 35mm', 'Laporan klik real-time via tautan /r/[ID]'],
+    bullets: ['Semua 7 Kanal: TikTok Video Motion, X, IG, FB, Telegram Pin, Discord & Bluesky', 'PIN 24 jam di Channel Telegram @Kazeplayid', 'Auto-render Video Motion Graphics Sinematik + Poster 35mm', 'Laporan klik real-time via tautan /r/[ID]'],
   },
   AD_SULTAN_7D: {
     kicker: '03 / FULL SPOTLIGHT', tag: '7 HARI + WEB', reach: '32K – 60K', chLabel: '7 Kanal + Web', dur: '7 Hari', featured: false,
-    bullets: ['Seluruh jaringan media + Video Motion 9:16 TikTok & X', 'PIN Telegram + Banner Spotlight 7 Hari penuh di kazeplay.vercel.app', 'Prioritas penayangan & laporan klik lengkap'],
+    bullets: ['Seluruh jaringan media + Video Motion Sinematik TikTok & X', 'PIN Telegram + Banner Spotlight 7 Hari penuh di kazeplay.vercel.app', 'Prioritas penayangan & laporan klik lengkap'],
   },
 };
 
@@ -83,9 +85,7 @@ function selectAdPackage(code, scrollToForm) {
   renderRateCards();
   renderPackageSelector();
   updateRoiBar();
-  if (scrollToForm) {
-    document.getElementById('studio-kampanye')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  if (scrollToForm) document.getElementById('studio-kampanye')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderRateCards() {
@@ -152,7 +152,7 @@ function updateAdPreview() {
   if (AD_PREVIEW_MODE === 'ig') {
     mount.innerHTML = `<div style="background:#fff;color:#0e0e10;width:100%;max-width:340px;border:1px solid #2e2e36;"><div style="padding:10px 12px;font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;border-bottom:1px solid #ece8e0;"><span>kazeplay.studio · Sponsored</span><span>•••</span></div><img src="${esc(img)}" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;" /><div style="padding:12px;font-size:12px;line-height:1.5;"><strong>${esc(brand)}</strong> ${esc(title)} — ${esc(body.slice(0, 120))}</div></div>`;
   } else if (AD_PREVIEW_MODE === 'tt') {
-    mount.innerHTML = `<div class="tiktok-mock"><img src="${esc(img)}" alt="" /><div class="tiktok-mock-ov"><div class="mono" style="font-size:9px;letter-spacing:.14em;color:#d4b886;background:rgba(9,9,11,0.72);padding:4px 8px;width:fit-content;">● MOTION REEL 9:16 · SPONSORED</div><div><div class="serif" style="font-size:22px;line-height:1.05;color:#fff;margin-bottom:6px;">${esc(title.slice(0, 48))}</div><div style="font-size:10.5px;color:#d4d4d8;line-height:1.4;margin-bottom:10px;">${esc(body.slice(0, 88))}</div><div class="mono" style="background:#faf9f6;color:#0e0e10;font-size:9.5px;font-weight:700;text-align:center;padding:6px 8px;letter-spacing:.08em;">KUNJUNGI ${esc(brand.toUpperCase().slice(0, 18))} ↗</div></div></div></div>`;
+    mount.innerHTML = `<div class="tiktok-mock"><img src="${esc(img)}" alt="" /><div class="tiktok-mock-ov"><div class="mono" style="font-size:9px;letter-spacing:.14em;color:#d4b886;background:rgba(9,9,11,0.72);padding:4px 8px;width:fit-content;">● MOTION REEL · SPONSORED</div><div><div class="serif" style="font-size:22px;line-height:1.05;color:#fff;margin-bottom:6px;">${esc(title.slice(0, 48))}</div><div style="font-size:10.5px;color:#d4d4d8;line-height:1.4;margin-bottom:10px;">${esc(body.slice(0, 88))}</div><div class="mono" style="background:#faf9f6;color:#0e0e10;font-size:9.5px;font-weight:700;text-align:center;padding:6px 8px;letter-spacing:.08em;">KUNJUNGI ${esc(brand.toUpperCase().slice(0, 18))} ↗</div></div></div></div>`;
   } else if (AD_PREVIEW_MODE === 'dc') {
     mount.innerHTML = `<div style="background:#1e1f22;border-left:4px solid #d4b886;padding:16px;width:100%;display:flex;gap:14px;align-items:center;"><div style="flex:1;"><div class="mono" style="font-size:10px;color:#d4b886;letter-spacing:.1em;">KAZEPLAY PARTNER DISCORD</div><div style="font-weight:800;color:#faf9f6;font-size:14.5px;margin:4px 0;">[SPONSORED] ${esc(title)}</div><div style="font-size:12px;color:#cbd5e1;line-height:1.5;">${esc(body.slice(0, 160))}</div><div class="mono" style="font-size:10px;color:#94a3b8;margin-top:8px;">${esc(url.slice(0, 42))}</div></div><img src="${esc(img)}" style="width:82px;height:82px;object-fit:cover;flex-shrink:0;" /></div>`;
   } else if (AD_PREVIEW_MODE === 'web') {
@@ -443,10 +443,13 @@ function showInvoiceStep(inv) {
   }, 3000);
 }
 
-// ================= KAZEPLAY 7-BEAT SIGNATURE KINETIC MOTION GRAPHICS ENGINE (60FPS + WEBAUDIO SFX) =================
+// =====================================================================================
+// AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
+// =====================================================================================
 const MOTION = {
   preset: 'kazeplay_kinetic',
-  mode: 'kazeplay', // 'kazeplay' (iklan KazePlay sendiri) | 'client' (iklan brand/produk mitra)
+  mode: 'kazeplay',
+  aspect: '16:9',
   playing: true,
   sound: false,
   t0: performance.now(),
@@ -454,19 +457,33 @@ const MOTION = {
   raf: 0,
   lastBeatCue: -1,
   audioCtx: null,
+  heroArt: null,
+  cardArt: null,
 };
+// Preload authentic 35mm KazePlay studio specimens for live Phone & Card showcase (zero map slop!)
+(function preloadMotionSpecimens() {
+  if (typeof Image === 'undefined') return;
+  const a1 = new Image(); a1.crossOrigin = 'anonymous';
+  a1.onload = () => { MOTION.heroArt = a1; };
+  a1.src = '/assets/templates/art_kyoto_espresso.webp';
+  const a2 = new Image(); a2.crossOrigin = 'anonymous';
+  a2.onload = () => { MOTION.cardArt = a2; };
+  a2.src = '/assets/templates/art_sculptural_fragrance.webp';
+})();
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp01(x)));
-const easeOutBack = (x) => {
+const easeOutExpo = (x) => { const t = clamp01(x); return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t); };
+const easeOutCubic = (x) => { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); };
+const easeInOutCubic = (x) => { const t = clamp01(x); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOutBack = (x, overshoot = 1.65) => {
   const t = clamp01(x);
-  const c1 = 1.70158, c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  const c3 = overshoot + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + overshoot * Math.pow(t - 1, 2);
 };
-const easeInOutCubic = (x) => {
-  const t = clamp01(x);
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-};
+function lerpColor(rgbA, rgbB, t) {
+  const k = clamp01(t);
+  return `rgb(${Math.round(rgbA[0] + (rgbB[0] - rgbA[0]) * k)},${Math.round(rgbA[1] + (rgbB[1] - rgbA[1]) * k)},${Math.round(rgbA[2] + (rgbB[2] - rgbA[2]) * k)})`;
+}
 
 function playMotionSfx(kind) {
   if (!MOTION.sound) return;
@@ -475,57 +492,69 @@ function playMotionSfx(kind) {
     const ac = MOTION.audioCtx;
     if (ac.state === 'suspended') ac.resume();
     const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.connect(gain);
-    gain.connect(ac.destination);
+    const osc = ac.createOscillator(), gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
     if (kind === 'pop') {
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(680, now + 0.065);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-      osc.start(now); osc.stop(now + 0.09);
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(740, now + 0.06);
+      gain.gain.setValueAtTime(0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now); osc.stop(now + 0.085);
     } else if (kind === 'click') {
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(920, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
+      osc.frequency.setValueAtTime(1040, now);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.042);
       gain.gain.setValueAtTime(0.11, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-      osc.start(now); osc.stop(now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.start(now); osc.stop(now + 0.055);
     } else if (kind === 'whoosh') {
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(160, now);
-      osc.frequency.exponentialRampToValueAtTime(420, now + 0.16);
-      osc.frequency.exponentialRampToValueAtTime(130, now + 0.34);
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(440, now + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(120, now + 0.34);
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.linearRampToValueAtTime(0.08, now + 0.12);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
       osc.start(now); osc.stop(now + 0.36);
     } else if (kind === 'chime') {
-      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
         const o2 = ac.createOscillator(), g2 = ac.createGain();
-        o2.type = 'sine'; o2.frequency.setValueAtTime(freq, now + idx * 0.055);
-        g2.gain.setValueAtTime(0.055, now + idx * 0.055);
-        g2.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.38);
+        o2.type = 'sine'; o2.frequency.setValueAtTime(freq, now + idx * 0.05);
+        g2.gain.setValueAtTime(0.05, now + idx * 0.05);
+        g2.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.44);
         o2.connect(g2); g2.connect(ac.destination);
-        o2.start(now + idx * 0.055); o2.stop(now + idx * 0.055 + 0.4);
+        o2.start(now + idx * 0.05); o2.stop(now + idx * 0.05 + 0.46);
       });
     }
   } catch (_) {}
 }
 
-function drawKazeEmblem(ctx, x, y, sz, col) {
+// Crisp KazePlay Canonical Obsidian & Champagne-Gold Emblem (1-to-1 with favicon.svg!)
+function drawKazeModernMark(ctx, cx, cy, size, mainColor = '#0E0E10', innerColor = '#FAF9F6', rimColor = '') {
+  const r = size / 2;
   ctx.save();
-  ctx.fillStyle = col;
-  const px = (nx) => x + sz * (nx - 22.5) / 55.0;
-  const py = (ny) => y + sz * (ny - 22.0) / 56.0;
+  ctx.translate(cx, cy);
+  ctx.fillStyle = mainColor;
   ctx.beginPath();
-  ctx.moveTo(px(22.5), py(22)); ctx.lineTo(px(35), py(22)); ctx.lineTo(px(35), py(78)); ctx.lineTo(px(22.5), py(78));
+  ctx.roundRect(-r, -r, size, size, size * 0.24);
+  ctx.fill();
+  if (rimColor) {
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = Math.max(1, size * 0.032);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = innerColor;
+  const u = size * 0.56;
+  const px = (nx) => -u / 2 + u * (nx - 22.5) / 55.0;
+  const py = (ny) => -u / 2 + u * (ny - 22.0) / 56.0;
+  ctx.beginPath();
+  ctx.moveTo(px(22.5), py(22)); ctx.lineTo(px(35.0), py(22)); ctx.lineTo(px(35.0), py(78)); ctx.lineTo(px(22.5), py(78));
   ctx.closePath(); ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(px(62), py(22)); ctx.lineTo(px(77.5), py(22)); ctx.lineTo(px(56.8), py(50)); ctx.lineTo(px(77.5), py(78));
-  ctx.lineTo(px(62), py(78)); ctx.lineTo(px(41.3), py(50));
+  ctx.moveTo(px(62.0), py(22)); ctx.lineTo(px(77.5), py(22)); ctx.lineTo(px(56.8), py(50)); ctx.lineTo(px(77.5), py(78));
+  ctx.lineTo(px(62.0), py(78)); ctx.lineTo(px(41.3), py(50));
   ctx.closePath(); ctx.fill();
   ctx.beginPath();
   ctx.moveTo(px(66.8), py(41.2)); ctx.lineTo(px(77.5), py(50)); ctx.lineTo(px(66.8), py(58.8));
@@ -533,52 +562,765 @@ function drawKazeEmblem(ctx, x, y, sz, col) {
   ctx.restore();
 }
 
+// Helper: aspect-cover image draw inside rounded rect without distortion
+function drawCoverRounded(ctx, img, x, y, w, h, rad) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return false;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
+  const ir = img.naturalWidth / img.naturalHeight, cr = w / h;
+  let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+  if (ir > cr) { sw = img.naturalHeight * cr; sx = (img.naturalWidth - sw) / 2; }
+  else { sh = img.naturalWidth / cr; sy = (img.naturalHeight - sh) / 2; }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  ctx.restore();
+  return true;
+}
+
+// Crisp White Gloved Pointer Hand Cursor with Dark Outline & Champagne Ripple
+function drawGlovedHandCursor(ctx, x, y, scale = 1.0, pressed = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale * (pressed ? 0.88 : 1.0), scale * (pressed ? 0.88 : 1.0));
+  if (pressed) {
+    ctx.strokeStyle = 'rgba(154, 118, 64, 0.58)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(2, 0, 22, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.shadowColor = 'rgba(14, 14, 16, 0.24)';
+  ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+  ctx.fillStyle = '#FAF9F6';
+  ctx.strokeStyle = '#0E0E10';
+  ctx.lineWidth = 2.2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(4, -1, 4, 4);
+  ctx.lineTo(4, 14);
+  ctx.quadraticCurveTo(8, 12, 9, 16);
+  ctx.quadraticCurveTo(13, 14, 14, 18);
+  ctx.quadraticCurveTo(18, 17, 18, 22);
+  ctx.lineTo(18, 29);
+  ctx.quadraticCurveTo(18, 36, 9, 36);
+  ctx.lineTo(1, 36);
+  ctx.quadraticCurveTo(-5, 36, -8, 27);
+  ctx.lineTo(-11, 20);
+  ctx.quadraticCurveTo(-12, 16, -8, 16);
+  ctx.quadraticCurveTo(-5, 16, -3, 20);
+  ctx.lineTo(-3, 4);
+  ctx.quadraticCurveTo(-3, -1, 0, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Evaluate point on Cubic Bezier at t in [0..1] and draw progressive sub-curve cleanly
+function cubicPt(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return [
+    u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+    u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+  ];
+}
+
+function drawProgressiveBezierRibbon(ctx, p0, p1, p2, p3, tStart, tEnd, width, color) {
+  const steps = 44;
+  const s0 = clamp01(tStart), s1 = clamp01(tEnd);
+  if (s1 <= s0 + 0.002) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = s0 + (s1 - s0) * (i / steps);
+    const [x, y] = cubicPt(p0, p1, p2, p3, t);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 function motionData() {
   if (MOTION.mode === 'kazeplay') {
     return {
       isSelf: true,
-      hookWords: ['Desain', 'biasa...', 'masih', 'pasaran?'],
+      hookWords: ['Butuh', 'desain', 'kelas', 'dunia?'],
       introLead: 'Kenalkan',
-      brand: 'KazePlay',
-      flankTop: 'Satu studio.',
-      flankBot: 'Semua berkelas.',
-      ribbonCardTitle: '37+ Koleksi 35mm',
-      ribbonCardSub: 'Anti-Canva · Siap Edit',
-      searchLabel: 'Cari kebutuhan brand kamu...',
-      cards: [
-        { k: '01 · STUDIO', title: '37+ Koleksi 35mm', sub: 'Menu, Event ID, Undangan & Deck' },
-        { k: '02 · TERLARIS', title: 'Canva Editable .PPTX', sub: 'Semua teks & layer langsung diedit' },
-        { k: '03 · OTOMATIS', title: 'QR Menu & 9 Pro Tools', sub: 'Sertifikat, Undangan /u, CV ATS' },
+      brandLower: 'kazeplay',
+      flankLeft: 'Satu studio',
+      flankRight: 'Semua jadi.',
+      searchTyping: 'Cari desain brand & Canva...',
+      listItems: [
+        { title: 'Menu & Brand Kit 35mm', sub: 'Kopi, Kuliner, Skincare & Flagship UMKM' },
+        { title: '17 Event Nasional & Kampanye', sub: 'Ramadhan, Lebaran, Merdeka 82 & Pensi' },
+        { title: 'Canva Editable (.PPTX Layer)', sub: 'Semua teks, foto & bentuk bebas diedit 1:1' },
+        { title: 'QR Menu /m & 9 Otomatisasi Pro', sub: 'Sertifikat Massal, Undangan /u & CV ATS' },
       ],
-      cta: 'Buka Studio →',
+      ctaText: 'Buka Studio',
       url: 'kazeplay.vercel.app',
-      title: 'Berhenti pakai template pasaran.',
+      title: 'Butuh desain kelas dunia?',
     };
   }
-  const b = (document.getElementById('adName')?.value || 'Kopi Senja').trim().slice(0, 22);
-  const t = (document.getElementById('adTitle')?.value || 'Grand Opening Buy 1 Get 1').trim().slice(0, 54);
-  const u = (document.getElementById('adUrl')?.value || 'kazeplay.vercel.app').replace(/^https?:\/\//i, '').slice(0, 28);
-  const wArr = t.split(/\s+/).filter(Boolean).slice(0, 4);
-  while (wArr.length < 4) wArr.push('Sekarang!');
+  const b = (document.getElementById('adName')?.value || 'Kopi Senja').trim().slice(0, 18);
+  const t = (document.getElementById('adTitle')?.value || 'Promo Spesial Minggu Ini').trim().slice(0, 44);
+  const u = (document.getElementById('adUrl')?.value || 'kazeplay.vercel.app').replace(/^https?:\/\//i, '').slice(0, 26);
+  const ws = t.split(/\s+/).filter(Boolean).slice(0, 4);
+  while (ws.length < 4) ws.push(['Promo', 'Spesial', 'Hari', 'Ini?'][ws.length]);
   return {
     isSelf: false,
-    hookWords: wArr,
-    introLead: 'Hadir dari',
-    brand: b,
-    flankTop: 'Promo pilihan.',
-    flankBot: 'Langsung pesan.',
-    ribbonCardTitle: t.slice(0, 24),
-    ribbonCardSub: b + ' · Penawaran Resmi',
-    searchLabel: 'Promo ' + b + '...',
-    cards: [
-      { k: '01 · PROMO', title: t.slice(0, 24), sub: 'Berlaku minggu ini — slot terbatas' },
-      { k: '02 · REKOMENDASI', title: 'Pesan Cepat via Link', sub: 'Respon langsung tanpa antre' },
-      { k: '03 · VERIFIED', title: b + ' Official', sub: 'Distribusi 7 Kanal KazePlay' },
+    hookWords: ws,
+    introLead: 'Kenalkan',
+    brandLower: b.toLowerCase(),
+    flankLeft: 'Satu klik',
+    flankRight: 'Langsung siap.',
+    searchTyping: `Cari promo ${b}...`,
+    listItems: [
+      { title: `${b} — Signature`, sub: 'Kualitas pilihan & pelayanan cepat' },
+      { title: 'Promo Terbatas Minggu Ini', sub: 'Harga khusus pelanggan tercepat' },
+      { title: t.slice(0, 28), sub: `Penawaran resmi ${b} · Klik langsung` },
+      { title: 'Terverifikasi KazePlay Media', sub: 'Tayang serentak di 7 kanal aktif' },
     ],
-    cta: 'Pesan Sekarang →',
+    ctaText: 'Pesan Sekarang',
     url: u || 'kazeplay.vercel.app',
     title: t,
   };
+}
+
+function drawKazePlayAfterEffectsShowcase(ctx, W, H, t) {
+  const D = motionData();
+  const L = t % 14.0;
+  const cx = W / 2, cy = H / 2;
+  const isWide = W >= H;
+  const S = Math.min(W, H) / 540; // unified optical scale factor
+
+  // 100% Authentic KazePlay Luxury Editorial Palette (synced with styles.css)
+  const IVORY_HEX = '#FAF9F6';
+  const SURFACE_HEX = '#FFFFFF';
+  const INK_HEX = '#0E0E10';
+  const INK_RGB = [14, 14, 16];
+  const BRONZE_HEX = '#9A7640';
+  const BRONZE_RGB = [154, 118, 64];
+  const GOLD_HEX = '#D4B886';
+  const MUTED_HEX = '#6E6C68';
+  const LINE_HEX = '#E4E0D8';
+
+  // Synchronized subtle UI audio cues
+  const cue = L < 0.30 ? 0 : L < 0.54 ? 1 : L < 0.78 ? 2 : L < 1.02 ? 3 : L < 2.38 ? 4 : L < 4.30 ? 5 : L < 6.00 ? 6 : L < 8.15 ? 7 : L < 9.10 ? 8 : L < 10.60 ? 9 : 10;
+  if (MOTION.playing && cue !== MOTION.lastBeatCue) {
+    MOTION.lastBeatCue = cue;
+    if (cue <= 3) playMotionSfx('pop');
+    else if (cue === 4 || cue === 7 || cue === 8) playMotionSfx('click');
+    else if (cue === 5 || cue === 6) playMotionSfx('whoosh');
+    else if (cue === 9) playMotionSfx('chime');
+  }
+
+  // Base warm archival ivory gallery canvas (#FAF9F6)
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = IVORY_HEX;
+  ctx.fillRect(0, 0, W, H);
+
+  const drawAmbientChampagneWash = (alpha, radiusMul = 0.78, offX = 0, offY = 0) => {
+    if (alpha <= 0.002) return;
+    const g = ctx.createRadialGradient(cx + offX, cy + offY, 8, cx + offX, cy + offY, Math.max(W, H) * radiusMul);
+    g.addColorStop(0, `rgba(196, 158, 96, ${alpha})`);
+    g.addColorStop(0.50, `rgba(218, 194, 148, ${alpha * 0.52})`);
+    g.addColorStop(1, 'rgba(250, 249, 246, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  };
+
+  // =========================================================================
+  // SCENE 1 (0.00s – 1.85s): Single-Line Elastic Word-by-Word Bronze->Obsidian + Peel Exit
+  // =========================================================================
+  if (L < 1.85) {
+    const washAlpha = 0.24 * (1 - easeInOutCubic((L - 0.55) / 0.65));
+    drawAmbientChampagneWash(washAlpha, 0.85, -W * 0.08, H * 0.08);
+
+    const fontSize = Math.round((isWide ? 44 : 31) * S);
+    const serifSize = Math.round(fontSize * 1.18);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    const fontForIdx = (idx) => (idx === D.hookWords.length - 1
+      ? `italic 400 ${serifSize}px "Instrument Serif", Georgia, serif`
+      : `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`);
+
+    ctx.font = fontForIdx(0);
+    const spaceW = ctx.measureText(' ').width * 1.12;
+    const wordWidths = D.hookWords.map((w, idx) => { ctx.font = fontForIdx(idx); return ctx.measureText(w).width; });
+    const totalW = wordWidths.reduce((a, b) => a + b, 0) + spaceW * (D.hookWords.length - 1);
+    let curX = cx - totalW / 2;
+
+    D.hookWords.forEach((word, i) => {
+      const tIn = 0.08 + i * 0.21;
+      const age = L - tIn;
+      const ww = wordWidths[i];
+      if (age > 0) {
+        const enterP = easeOutBack(age / 0.28, 1.45);
+        // Smooth luxury color shift: burnished bronze while newest -> deep obsidian ink once settled!
+        const toInk = clamp01((age - 0.16) / 0.28);
+        const exitAge = L - (1.28 + i * 0.09);
+        const exitP = exitAge > 0 ? easeInOutCubic(exitAge / 0.26) : 0;
+        const alpha = clamp01(age / 0.12) * (1 - exitP);
+
+        if (alpha > 0.01) {
+          ctx.save();
+          const blurPx = Math.max(0, (1 - clamp01(age / 0.16)) * 4 + exitP * 3.5);
+          ctx.filter = blurPx > 0.25 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
+          ctx.globalAlpha = alpha;
+          const yOff = (1 - clamp01(enterP)) * 16 * S - exitP * 16 * S;
+          const sc = 0.78 + 0.22 * enterP;
+          ctx.translate(curX + ww / 2, cy + yOff);
+          ctx.scale(sc, sc);
+          const isItalicLast = i === D.hookWords.length - 1;
+          ctx.font = fontForIdx(i);
+          ctx.fillStyle = exitAge > 0
+            ? lerpColor(isItalicLast ? BRONZE_RGB : INK_RGB, [182, 176, 166], exitP)
+            : (isItalicLast ? BRONZE_HEX : lerpColor(BRONZE_RGB, INK_RGB, toInk));
+          ctx.textAlign = 'center';
+          ctx.fillText(word, 0, isItalicLast ? 2 * S : 0);
+          ctx.restore();
+        }
+      }
+      curX += ww + spaceW;
+    });
+    return;
+  }
+
+  // =========================================================================
+  // SCENE 2 (1.85s – 4.25s): "Kenalkan  [K]  kazeplay" + REAL Rack-Focus Camera Blur Zoom!
+  // =========================================================================
+  if (L < 4.25) {
+    const p = L - 1.85;
+    drawAmbientChampagneWash(0.14 * (1 - clamp01(p / 1.1)), 0.8);
+
+    const meetIn = easeOutCubic(p / 0.36);
+    const splitP = easeOutBack((p - 0.48) / 0.46, 1.25);
+    const zoomT = clamp01((p - 1.38) / 1.02);
+    const camZoom = 1 + easeInOutCubic(zoomT) * 1.88;
+    const textBlur = zoomT * 12.8;
+    const emblemBlur = Math.max(0, (zoomT - 0.62) / 0.38) * 7.0;
+    const sceneFadeOut = 1 - clamp01((zoomT - 0.76) / 0.24);
+
+    const fSz = Math.round((isWide ? 52 : 36) * S);
+    const fLeadFont = `italic 400 ${Math.round(fSz * 1.18)}px "Instrument Serif", Georgia, serif`;
+    const fBrandFont = `800 ${fSz}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = fLeadFont; const wLead = ctx.measureText(D.introLead).width;
+    ctx.font = fBrandFont; const wBrand = ctx.measureText(D.brandLower).width;
+    const iconSz = Math.round(fSz * 1.04);
+    const gap = Math.round(20 * S);
+
+    const fullW = wLead + gap + iconSz + gap + wBrand;
+    const finalLeadCenter = -fullW / 2 + wLead / 2;
+    const finalIconCenter = -fullW / 2 + wLead + gap + iconSz / 2;
+    const finalBrandCenter = fullW / 2 - wBrand / 2;
+
+    const curLeadX = finalLeadCenter * clamp01(splitP);
+    const curIconX = finalIconCenter * clamp01(splitP);
+    const curBrandX = finalBrandCenter * clamp01(splitP);
+
+    ctx.save();
+    ctx.translate(cx - curIconX * easeInOutCubic(zoomT), cy);
+    ctx.scale(camZoom, camZoom);
+
+    // 1. Left Editorial Word ("Kenalkan" in Instrument Serif Italic) — genuinely blurs on camera push!
+    ctx.save();
+    ctx.filter = textBlur > 0.3 ? `blur(${textBlur.toFixed(1)}px)` : 'none';
+    ctx.globalAlpha = meetIn * sceneFadeOut;
+    ctx.fillStyle = BRONZE_HEX;
+    ctx.font = fLeadFont;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(D.introLead, curLeadX, (1 - meetIn) * 10 * S + 2 * S);
+    ctx.restore();
+
+    // 2. Right Brand Word ("kazeplay" in crisp Obsidian)
+    if (p > 0.46) {
+      const bAlpha = clamp01((p - 0.46) / 0.25) * sceneFadeOut;
+      ctx.save();
+      ctx.filter = textBlur > 0.3 ? `blur(${textBlur.toFixed(1)}px)` : 'none';
+      ctx.globalAlpha = bAlpha;
+      ctx.fillStyle = INK_HEX;
+      ctx.font = fBrandFont;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(D.brandLower, curBrandX, 0);
+      ctx.restore();
+    }
+
+    // 3. Center Canonical Obsidian + Champagne-Gold KazePlay [K] Emblem — razor-sharp focal anchor!
+    if (p > 0.44) {
+      const icP = easeOutBack((p - 0.44) / 0.38, 1.8);
+      ctx.save();
+      ctx.filter = emblemBlur > 0.3 ? `blur(${emblemBlur.toFixed(1)}px)` : 'none';
+      ctx.globalAlpha = clamp01((p - 0.44) / 0.14) * sceneFadeOut;
+      ctx.translate(curIconX, 0);
+      ctx.rotate((1 - clamp01(icP)) * -0.55);
+      ctx.scale(icP, icP);
+      drawKazeModernMark(ctx, 0, 0, iconSz, INK_HEX, IVORY_HEX, GOLD_HEX);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // SCENE 3 (4.25s – 5.95s): Volumetric Champagne-Bronze Studio Orb + Titanium Phone (Real 35mm Studio UI) + 3D Bokeh
+  // =========================================================================
+  if (L < 5.95) {
+    const p = (L - 4.25) / 1.70;
+    const orbIn = easeOutCubic(p / 0.25);
+    const phoneRise = easeOutExpo(p / 0.44);
+    const txtIn = easeOutCubic((p - 0.20) / 0.30);
+
+    // Rich warm studio champagne-bronze volumetric light orb blooming cleanly behind phone
+    const orbR = Math.max(W, H) * (isWide ? 0.56 : 0.66) * (0.85 + 0.15 * orbIn);
+    const og = ctx.createRadialGradient(cx, cy, orbR * 0.05, cx, cy, orbR);
+    og.addColorStop(0, 'rgba(154, 118, 64, 0.86)');
+    og.addColorStop(0.42, 'rgba(212, 184, 134, 0.56)');
+    og.addColorStop(0.75, 'rgba(232, 218, 190, 0.24)');
+    og.addColorStop(1, 'rgba(250, 249, 246, 0)');
+    ctx.fillStyle = og;
+    ctx.fillRect(0, 0, W, H);
+
+    // Horizontal Flanking Copy LEFT and RIGHT of the Smartphone (crisp high-contrast obsidian & serif italic!)
+    if (isWide) {
+      ctx.save();
+      ctx.globalAlpha = txtIn;
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = INK_HEX;
+      ctx.font = `800 ${Math.round(23 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(D.flankLeft, cx - 126 * S - (1 - txtIn) * 18 * S, cy - 6 * S);
+      ctx.font = `italic 400 ${Math.round(31 * S)}px "Instrument Serif", Georgia, serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(D.flankRight, cx + 126 * S + (1 - txtIn) * 18 * S, cy - 4 * S);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = txtIn;
+      ctx.font = `800 ${Math.round(27 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = INK_HEX;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${D.flankLeft} · ${D.flankRight}`, cx, H * 0.14 + (1 - txtIn) * 16 * S);
+      ctx.restore();
+    }
+
+    // Modern Titanium Smartphone Rising from Bottom Edge
+    const pw = Math.round(188 * S), ph = Math.round(380 * S);
+    const px = cx - pw / 2;
+    const targetPy = isWide ? H * 0.27 : H * 0.26;
+    const py = targetPy + (1 - phoneRise) * (H * 0.75);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(14, 14, 16, 0.34)';
+    ctx.shadowBlur = 38 * S; ctx.shadowOffsetY = 14 * S;
+    ctx.fillStyle = '#0E0E10';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 30 * S); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = '#3C3A35'; ctx.lineWidth = 1.6 * S;
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 30 * S); ctx.stroke();
+
+    // Inner Authentic KazePlay Mobile Studio Screen (ZERO maps, ZERO green!)
+    const sx = px + 7 * S, sy = py + 7 * S, sw = pw - 14 * S, sh = ph - 14 * S;
+    ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 24 * S); ctx.clip();
+    ctx.fillStyle = IVORY_HEX; ctx.fillRect(sx, sy, sw, sh);
+
+    // Obsidian Editorial Studio Header + Dynamic Island + [K] Mark
+    ctx.fillStyle = INK_HEX;
+    ctx.beginPath(); ctx.roundRect(sx + 6 * S, sy + 6 * S, sw - 12 * S, 86 * S, 18 * S); ctx.fill();
+    ctx.fillStyle = '#1E1E22';
+    ctx.beginPath(); ctx.roundRect(cx - 24 * S, sy + 11 * S, 48 * S, 10 * S, 5 * S); ctx.fill();
+    drawKazeModernMark(ctx, cx, sy + 49 * S, 32 * S, IVORY_HEX, INK_HEX);
+    ctx.font = `700 ${Math.round(7.5 * S)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = GOLD_HEX; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('KAZEPLAY STUDIO · 35MM', cx, sy + 78 * S);
+
+    // Live 35mm Editorial Artwork Preview inside the Phone Screen!
+    const artImg = (!D.isSelf && UPLOADED_BANNER_IMG) ? UPLOADED_BANNER_IMG : MOTION.heroArt;
+    const ax = sx + 8 * S, ay = sy + 100 * S, aw = sw - 16 * S, ah = 122 * S;
+    if (!drawCoverRounded(ctx, artImg, ax, ay, aw, ah, 10 * S)) {
+      ctx.fillStyle = '#1C1B19';
+      ctx.beginPath(); ctx.roundRect(ax, ay, aw, ah, 10 * S); ctx.fill();
+    }
+    // Crisp editorial dark scrim + typography overlay inside phone canvas preview
+    const pg = ctx.createLinearGradient(0, ay + ah * 0.35, 0, ay + ah);
+    pg.addColorStop(0, 'rgba(14,14,16,0)');
+    pg.addColorStop(1, 'rgba(14,14,16,0.88)');
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.roundRect(ax, ay, aw, ah, 10 * S); ctx.fill();
+    ctx.strokeStyle = 'rgba(212,184,134,0.45)'; ctx.lineWidth = 1 * S;
+    ctx.strokeRect(ax + 6 * S, ay + 6 * S, aw - 12 * S, ah - 12 * S);
+    ctx.fillStyle = GOLD_HEX; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.font = `700 ${Math.round(7 * S)}px "JetBrains Mono", monospace`;
+    ctx.fillText('EDITION N° 27 · CANVA .PPTX', ax + 11 * S, ay + ah - 24 * S);
+    ctx.fillStyle = IVORY_HEX;
+    ctx.font = `italic 400 ${Math.round(17 * S)}px "Instrument Serif", Georgia, serif`;
+    ctx.fillText(D.isSelf ? 'Editorial Monograph' : D.brandLower, ax + 11 * S, ay + ah - 8 * S);
+
+    // Studio Layer Action Chips at bottom of Phone Screen
+    ['EDIT TEKS & WARNA', 'EXPORT CANVA .PPTX'].forEach((lbl, ci) => {
+      const cy0 = sy + 230 * S + ci * 34 * S;
+      ctx.fillStyle = ci === 0 ? INK_HEX : SURFACE_HEX;
+      ctx.beginPath(); ctx.roundRect(sx + 8 * S, cy0, sw - 16 * S, 26 * S, 6 * S); ctx.fill();
+      if (ci === 1) {
+        ctx.strokeStyle = LINE_HEX; ctx.lineWidth = 1 * S; ctx.stroke();
+      }
+      ctx.fillStyle = ci === 0 ? GOLD_HEX : BRONZE_HEX;
+      ctx.beginPath(); ctx.arc(sx + 20 * S, cy0 + 13 * S, 3.8 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ci === 0 ? IVORY_HEX : INK_HEX;
+      ctx.font = `700 ${Math.round(8 * S)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, sx + 30 * S, cy0 + 13.5 * S);
+    });
+    ctx.restore();
+
+    // Floating Out-of-Focus 3D Ivory & Champagne Bokeh Capsules
+    ctx.save();
+    ctx.filter = `blur(${(2.4 * S).toFixed(1)}px)`;
+    ctx.fillStyle = 'rgba(250, 249, 246, 0.94)';
+    ctx.save();
+    ctx.translate(cx - 12 * S + p * 22 * S, targetPy - 40 * S - p * 18 * S);
+    ctx.rotate(-0.42);
+    ctx.beginPath(); ctx.roundRect(-13 * S, -6 * S, 26 * S, 12 * S, 6 * S); ctx.fill();
+    ctx.restore();
+    if (p > 0.35) {
+      ctx.fillStyle = 'rgba(212, 184, 134, 0.85)';
+      ctx.save();
+      ctx.translate(px - 4 * S - (p - 0.35) * 26 * S, targetPy + 128 * S - (p - 0.35) * 34 * S);
+      ctx.rotate(0.55);
+      ctx.beginPath(); ctx.roundRect(-16 * S, -8 * S, 32 * S, 16 * S, 8 * S); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // SCENE 4 (5.95s – 7.05s): Progressive Obsidian-Gold S-Bezier Ribbon + Gliding Studio Specimen Card
+  // =========================================================================
+  if (L < 7.05) {
+    const p = (L - 5.95) / 1.10;
+    const drawEnd = easeOutCubic(p / 0.68);
+    const drawStart = easeInOutCubic((p - 0.55) / 0.45) * 0.32;
+
+    // Thick Luxury Obsidian S-Curved Bezier Ribbon + Fine Champagne Silk Pinstripe
+    const p0 = [-W * 0.08, H * 0.76];
+    const p1 = [W * 0.32, H * 0.68];
+    const p2 = [W * 0.58, H * 0.44];
+    const p3 = [W * 0.94, H * 0.16];
+    drawProgressiveBezierRibbon(ctx, p0, p1, p2, p3, drawStart, drawEnd, Math.round(92 * S), INK_HEX);
+    drawProgressiveBezierRibbon(ctx, p0, p1, p2, p3, drawStart, drawEnd, Math.round(3.5 * S), GOLD_HEX);
+
+    // Warm Champagne-Bronze Diffused Ambient Glow Under the Floating Card
+    const cardP = easeOutBack((p - 0.06) / 0.56, 1.15);
+    const cardX = cx + (1 - clamp01(cardP)) * 46 * S;
+    const cardY = cy + 6 * S + (1 - clamp01(cardP)) * 18 * S;
+    const sg = ctx.createRadialGradient(cardX, cardY + 26 * S, 10, cardX, cardY + 26 * S, 185 * S);
+    sg.addColorStop(0, 'rgba(154, 118, 64, 0.34)');
+    sg.addColorStop(0.55, 'rgba(212, 184, 134, 0.14)');
+    sg.addColorStop(1, 'rgba(250, 249, 246, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Gliding Horizontal Editorial Specimen Card
+    const cw = Math.round((isWide ? 372 : 308) * S), ch = Math.round(116 * S);
+    ctx.save();
+    ctx.translate(cardX, cardY);
+    ctx.scale(0.84 + 0.16 * cardP, 0.84 + 0.16 * cardP);
+    ctx.shadowColor = 'rgba(14, 14, 16, 0.18)';
+    ctx.shadowBlur = 32 * S; ctx.shadowOffsetY = 14 * S;
+    ctx.fillStyle = SURFACE_HEX;
+    ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 12 * S); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = LINE_HEX; ctx.lineWidth = 1.4 * S;
+    ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 12 * S); ctx.stroke();
+
+    // Left 35mm Editorial Artwork Thumbnail inside floating card (real craft, zero GPS lines!)
+    const thumbSz = Math.round(78 * S);
+    const tx = -cw / 2 + 18 * S, ty = -thumbSz / 2;
+    const cardImg = (!D.isSelf && UPLOADED_BANNER_IMG) ? UPLOADED_BANNER_IMG : MOTION.cardArt;
+    if (!drawCoverRounded(ctx, cardImg, tx, ty, thumbSz, thumbSz, 8 * S)) {
+      drawKazeModernMark(ctx, tx + thumbSz / 2, 0, thumbSz * 0.72, INK_HEX, IVORY_HEX, GOLD_HEX);
+    } else {
+      drawKazeModernMark(ctx, tx + thumbSz - 10 * S, ty + thumbSz - 10 * S, 22 * S, INK_HEX, IVORY_HEX, GOLD_HEX);
+    }
+
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = BRONZE_HEX;
+    ctx.font = `700 ${Math.round(9.2 * S)}px "JetBrains Mono", monospace`;
+    ctx.fillText(D.isSelf ? 'STUDIO ARCHIVE · 2027' : 'KAZEPLAY MEDIA NETWORK', -cw / 2 + 110 * S, -26 * S);
+    ctx.fillStyle = INK_HEX;
+    ctx.font = `800 ${Math.round(16 * S)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillText(D.isSelf ? '38+ Sistem Visual 35mm' : D.title.slice(0, 22), -cw / 2 + 110 * S, -4 * S);
+    ctx.fillStyle = MUTED_HEX;
+    ctx.font = `500 ${Math.round(11.5 * S)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillText(D.isSelf ? 'Edit di Browser · Export Canva .PPTX' : `${D.brandLower} · Kampanye Resmi`, -cw / 2 + 110 * S, 18 * S);
+
+    // Antique Bronze Seal Dot
+    ctx.fillStyle = BRONZE_HEX;
+    ctx.beginPath(); ctx.arc(cw / 2 - 24 * S, -24 * S, 6.5 * S, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = IVORY_HEX;
+    ctx.beginPath(); ctx.arc(cw / 2 - 24 * S, -24 * S, 2.3 * S, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // SCENE 5 (7.05s – 9.05s): Live Typing Search + Scrolling List + REAL Blur DOF + Gloved Hand Click!
+  // =========================================================================
+  if (L < 9.05) {
+    const p = (L - 7.05) / 2.00;
+    const scrollP = easeInOutCubic((p - 0.18) / 0.34);
+    const focusP = easeOutCubic((p - 0.46) / 0.22);
+    const clickDown = p >= 0.68 && p <= 0.80;
+    const clicked = p >= 0.70;
+
+    drawAmbientChampagneWash(0.24 + focusP * 0.14, 0.62, 0, 0);
+
+    const listW = Math.round((isWide ? 416 : 332) * S);
+    const rowH = Math.round(64 * S);
+    const gapY = Math.round(14 * S);
+    const scrollShift = scrollP * (rowH + gapY) * 0.85;
+    const baseTopY = cy - 105 * S - scrollShift;
+
+    const drawListRow = (item, idx, elevated) => {
+      const ry = baseTopY + 68 * S + idx * (rowH + gapY);
+      const sc = elevated ? (1 + focusP * 0.10) : (1 - focusP * 0.04);
+      ctx.save();
+      ctx.translate(cx, ry + rowH / 2);
+      ctx.scale(sc, sc);
+      if (elevated) {
+        ctx.shadowColor = 'rgba(14, 14, 16, 0.18)';
+        ctx.shadowBlur = (18 + focusP * 24) * S;
+        ctx.shadowOffsetY = (6 + focusP * 9) * S;
+      } else {
+        ctx.shadowColor = 'rgba(14, 14, 16, 0.05)';
+        ctx.shadowBlur = 10 * S; ctx.shadowOffsetY = 3 * S;
+      }
+      ctx.fillStyle = SURFACE_HEX;
+      ctx.beginPath(); ctx.roundRect(-listW / 2, -rowH / 2, listW, rowH, 10 * S); ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = elevated && focusP > 0.2 ? BRONZE_HEX : LINE_HEX;
+      ctx.lineWidth = (elevated && focusP > 0.2 ? 1.8 : 1.1) * S;
+      ctx.beginPath(); ctx.roundRect(-listW / 2, -rowH / 2, listW, rowH, 10 * S); ctx.stroke();
+
+      // Left Architectural Icon Badge
+      ctx.fillStyle = elevated ? '#F7F3EB' : '#F2EFE9';
+      ctx.beginPath(); ctx.roundRect(-listW / 2 + 15 * S, -15 * S, 30 * S, 30 * S, 6 * S); ctx.fill();
+      if (elevated) {
+        drawKazeModernMark(ctx, -listW / 2 + 30 * S, 0, 22 * S, INK_HEX, IVORY_HEX, GOLD_HEX);
+      } else {
+        ctx.fillStyle = MUTED_HEX;
+        ctx.beginPath(); ctx.arc(-listW / 2 + 30 * S, 0, 4.5 * S, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Row Title & Subtitle
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = INK_HEX;
+      ctx.font = `700 ${Math.round(14.5 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText(item.title, -listW / 2 + 56 * S, -8 * S);
+      ctx.fillStyle = MUTED_HEX;
+      ctx.font = `500 ${Math.round(10.5 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText(item.sub, -listW / 2 + 56 * S, 10 * S);
+
+      // Right Bookmark Ribbon Icon (snaps to burnished antique bronze on click!)
+      const bx = listW / 2 - 28 * S, by = -9 * S;
+      ctx.fillStyle = (elevated && clicked) ? BRONZE_HEX : '#B8B2A6';
+      ctx.beginPath();
+      ctx.moveTo(bx - 6 * S, by);
+      ctx.lineTo(bx + 6 * S, by);
+      ctx.lineTo(bx + 6 * S, by + 18 * S);
+      ctx.lineTo(bx, by + 13 * S);
+      ctx.lineTo(bx - 6 * S, by + 18 * S);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return ry + rowH / 2;
+    };
+
+    // Pass 1: Background Search Bar + Unselected Rows (#0, #1, #3) with REAL Gaussian Blur DOF!
+    ctx.save();
+    const bgBlur = focusP * 6.5;
+    ctx.filter = bgBlur > 0.25 ? `blur(${bgBlur.toFixed(1)}px)` : 'none';
+    ctx.globalAlpha = 1 - focusP * 0.22;
+
+    const sbY = baseTopY;
+    ctx.fillStyle = SURFACE_HEX;
+    ctx.strokeStyle = 'rgba(154, 118, 64, 0.55)'; ctx.lineWidth = 1.4 * S;
+    ctx.beginPath(); ctx.roundRect(cx - listW / 2, sbY, listW, 48 * S, 24 * S); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = BRONZE_HEX;
+    ctx.beginPath(); ctx.arc(cx - listW / 2 + 24 * S, sbY + 24 * S, 6.5 * S, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = IVORY_HEX;
+    ctx.beginPath(); ctx.arc(cx - listW / 2 + 24 * S, sbY + 24 * S, 2.5 * S, 0, Math.PI * 2); ctx.fill();
+
+    const typedLen = Math.max(1, Math.floor(clamp01(p / 0.36) * D.searchTyping.length));
+    const typedStr = D.searchTyping.slice(0, typedLen);
+    ctx.fillStyle = INK_HEX;
+    ctx.font = `600 ${Math.round(13 * S)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(typedStr, cx - listW / 2 + 42 * S, sbY + 24 * S);
+    if (Math.floor(L * 5) % 2 === 0 && focusP < 0.4) {
+      const tw = ctx.measureText(typedStr).width;
+      ctx.fillStyle = BRONZE_HEX;
+      ctx.fillRect(cx - listW / 2 + 44 * S + tw, sbY + 14 * S, 2 * S, 20 * S);
+    }
+    ctx.strokeStyle = MUTED_HEX; ctx.lineWidth = 1.8 * S;
+    ctx.beginPath(); ctx.arc(cx + listW / 2 - 26 * S, sbY + 22 * S, 6 * S, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + listW / 2 - 21 * S, sbY + 27 * S); ctx.lineTo(cx + listW / 2 - 17 * S, sbY + 31 * S); ctx.stroke();
+
+    [0, 1, 3].forEach((idx) => drawListRow(D.listItems[idx], idx, false));
+    ctx.restore();
+
+    // Pass 2: Hero Target Row (#2: Canva Editable .PPTX Layer) — 100% RAZOR SHARP!
+    ctx.filter = 'none';
+    const targetCenterY = drawListRow(D.listItems[2], 2, true);
+
+    // Pass 3: White Gloved Hand Cursor gliding in from bottom-right & clicking the bookmark icon!
+    if (p > 0.22) {
+      const handMove = easeOutCubic((p - 0.22) / 0.38);
+      const targetX = cx + (listW * 1.10) / 2 - 30 * S;
+      const targetY = targetCenterY + 2 * S;
+      const startX = cx + listW * 0.65;
+      const startY = H + 30 * S;
+      const hx = startX + (targetX - startX) * handMove;
+      const hy = startY + (targetY - startY) * handMove;
+      drawGlovedHandCursor(ctx, hx, hy, 1.05 * S, clickDown);
+    }
+    return;
+  }
+
+  // =========================================================================
+  // SCENE 6 (9.05s – 10.55s): Hard Cut to Full-Bleed Deep Obsidian + Pill-to-Circle CTA Morph
+  // =========================================================================
+  if (L < 10.55) {
+    const p = (L - 9.05) / 1.50;
+    ctx.fillStyle = INK_HEX;
+    ctx.fillRect(0, 0, W, H);
+    // Subtle warm antique-bronze vignette glow in center of obsidian canvas
+    const vg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.56);
+    vg.addColorStop(0, 'rgba(154, 118, 64, 0.26)');
+    vg.addColorStop(0.55, 'rgba(154, 118, 64, 0.06)');
+    vg.addColorStop(1, 'rgba(14, 14, 16, 0)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    const pillIn = easeOutBack(p / 0.24, 1.35);
+    const collapseP = easeInOutCubic((p - 0.38) / 0.26);
+    const pulseP = p > 0.66 ? 1 + Math.sin(((p - 0.66) / 0.34) * Math.PI) * 0.08 : 1;
+
+    const fullPillW = Math.round(256 * S);
+    const circleD = Math.round(66 * S);
+    const curW = fullPillW - (fullPillW - circleD) * collapseP;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pillIn * pulseP, pillIn * pulseP);
+
+    // Translucent champagne motion-blur halo ring during horizontal collapse!
+    if (collapseP > 0.05 && collapseP < 0.95) {
+      ctx.fillStyle = `rgba(212, 184, 134, ${0.34 * Math.sin(collapseP * Math.PI)})`;
+      ctx.beginPath();
+      ctx.roundRect(-curW / 2 - 14 * S, -circleD / 2 - 6 * S, curW + 28 * S, circleD + 12 * S, (circleD + 12 * S) / 2);
+      ctx.fill();
+    }
+
+    // Main Crisp Warm Ivory Pill -> Circle
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 28 * S; ctx.shadowOffsetY = 10 * S;
+    ctx.fillStyle = IVORY_HEX;
+    ctx.beginPath(); ctx.roundRect(-curW / 2, -circleD / 2, curW, circleD, circleD / 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+    if (collapseP < 0.48) {
+      const txtA = 1 - collapseP / 0.48;
+      ctx.save();
+      ctx.globalAlpha = txtA;
+      ctx.fillStyle = INK_HEX;
+      ctx.font = `800 ${Math.round(18 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(D.ctaText, -curW / 2 + 28 * S, 1 * S);
+
+      const badgeX = curW / 2 - circleD / 2;
+      ctx.fillStyle = BRONZE_HEX;
+      ctx.beginPath(); ctx.arc(badgeX, 0, 19 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = IVORY_HEX; ctx.lineWidth = 2.6 * S; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(badgeX - 6 * S, 0); ctx.lineTo(badgeX + 6 * S, 0);
+      ctx.moveTo(badgeX + 1 * S, -5 * S); ctx.lineTo(badgeX + 6.5 * S, 0); ctx.lineTo(badgeX + 1 * S, 5 * S);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const arwA = clamp01((collapseP - 0.42) / 0.28);
+      ctx.save();
+      ctx.globalAlpha = arwA;
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 4.2 * S; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10 * S, 0); ctx.lineTo(10 * S, 0);
+      ctx.moveTo(2 * S, -8 * S); ctx.lineTo(10.5 * S, 0); ctx.lineTo(2 * S, 8 * S);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // SCENE 7 (10.55s – 14.00s): Archival Ivory Ink-Seed Drop -> Elastic [K] Unfold -> Champagne Mist Finale!
+  // =========================================================================
+  const p = (L - 10.55) / 3.45;
+
+  // Soft Warm Champagne-Gold & Rose-Bronze Watercolor Aura Mist blooming behind emblem!
+  if (p > 0.44) {
+    const mistP = easeOutCubic((p - 0.44) / 0.42);
+    ctx.save();
+    ctx.filter = `blur(${(28 * S).toFixed(1)}px)`;
+    ctx.globalAlpha = mistP * 0.44;
+    ctx.fillStyle = GOLD_HEX;
+    ctx.beginPath(); ctx.ellipse(cx - 26 * S, cy - 14 * S, 98 * S * mistP, 54 * S * mistP, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#C69A7B';
+    ctx.beginPath(); ctx.ellipse(cx + 28 * S, cy + 8 * S, 88 * S * mistP, 48 * S * mistP, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  if (p < 0.14) {
+    const sp = p / 0.14;
+    const dropY = cy - (1 - easeOutBack(sp, 2.2)) * 42 * S;
+    ctx.save();
+    ctx.translate(cx, dropY);
+    ctx.rotate(0.45);
+    ctx.fillStyle = INK_HEX;
+    ctx.beginPath(); ctx.ellipse(0, 0, 7.5 * S, 5 * S, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  const unfold = easeOutBack((p - 0.14) / 0.24, 1.65);
+  ctx.save();
+  ctx.translate(cx, cy - 18 * S);
+  ctx.scale(unfold, unfold);
+  ctx.rotate((1 - clamp01(unfold)) * -0.4);
+  drawKazeModernMark(ctx, 0, 0, Math.round(66 * S), INK_HEX, IVORY_HEX, GOLD_HEX);
+  ctx.restore();
+
+  if (p > 0.32) {
+    const tA = easeOutCubic((p - 0.32) / 0.28);
+    ctx.save();
+    ctx.globalAlpha = tA;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK_HEX;
+    ctx.font = `700 ${Math.round(18 * S)}px "JetBrains Mono", monospace`;
+    ctx.fillText(D.brandLower.toUpperCase().split('').join(' '), cx, cy + 38 * S + (1 - tA) * 10 * S);
+    ctx.fillStyle = BRONZE_HEX;
+    ctx.font = `600 ${Math.round(11.5 * S)}px "JetBrains Mono", monospace`;
+    ctx.fillText(D.url.toLowerCase(), cx, cy + 64 * S + (1 - tA) * 10 * S);
+    ctx.restore();
+  }
 }
 
 function mWrap(ctx, text, maxW) {
@@ -592,522 +1334,65 @@ function mWrap(ctx, text, maxW) {
   return out;
 }
 
-function drawKazePlaySignatureKinetic(ctx, W, H, t) {
-  const D = motionData();
-  const dur = 14.0;
-  const L = t % dur;
-  const cx = W / 2, cy = H / 2;
-
-  // Trigger synchronized WebAudio SFX once per beat milestone
-  const cueIdx = L < 0.45 ? 0 : L < 0.9 ? 1 : L < 1.35 ? 2 : L < 1.8 ? 3 : L < 2.25 ? 4 : L < 4.25 ? 5 : L < 6.55 ? 6 : L < 9.25 ? 7 : L < 10.65 ? 8 : L < 12.45 ? 9 : 10;
-  if (MOTION.playing && cueIdx !== MOTION.lastBeatCue) {
-    MOTION.lastBeatCue = cueIdx;
-    if (cueIdx <= 3) playMotionSfx('pop');
-    else if (cueIdx === 4 || cueIdx === 7 || cueIdx === 8) playMotionSfx('click');
-    else if (cueIdx === 5 || cueIdx === 6) playMotionSfx('whoosh');
-    else if (cueIdx === 9) playMotionSfx('chime');
-  }
-
-  // Palette: Warm Archival Cream + Deep Cypress + Antique Gold + Obsidian
-  const IVORY = '#F5F2EB';
-  const CYPRESS = '#123C2D';
-  const CYPRESS_HI = '#1D5C45';
-  const GOLD = '#C8A464';
-  const INK = '#0E0E10';
-
-  const drawSoftStudioBg = (glowStrength = 1) => {
-    ctx.fillStyle = IVORY;
-    ctx.fillRect(0, 0, W, H);
-    const g1 = ctx.createRadialGradient(cx, cy * 0.95, 10, cx, cy * 0.95, W * 0.85);
-    g1.addColorStop(0, `rgba(18, 60, 45, ${0.14 * glowStrength})`);
-    g1.addColorStop(0.55, `rgba(200, 164, 100, ${0.11 * glowStrength})`);
-    g1.addColorStop(1, 'rgba(245, 242, 235, 0)');
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, W, H);
-  };
-
-  // --- BEAT 1 (0.0 – 2.2s): Clean Soft-Glow Word-by-Word Kinetic Hook ---
-  if (L < 2.2) {
-    drawSoftStudioBg(1.0);
-    const step = 0.42;
-    const words = D.hookWords;
-    const exitP = easeInOutCubic((L - 1.85) / 0.35);
-    ctx.save();
-    ctx.globalAlpha = 1 - exitP;
-    ctx.translate(cx, cy - 10 - exitP * 28);
-    ctx.scale(1 + exitP * 0.12, 1 + exitP * 0.12);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    // 2 crisp lines (2 words per line) popping word-by-word with spring bounce
-    const pairs = [[words[0], words[1]], [words[2], words[3]]];
-    pairs.forEach((pair, row) => {
-      const yRow = (row - 0.5) * 56;
-      const lineStr = pair.join(' ');
-      ctx.font = row === 1 ? 'italic 400 44px "Instrument Serif", Georgia, serif' : '800 34px "Plus Jakarta Sans", sans-serif';
-      const totalW = ctx.measureText(lineStr).width;
-      let curX = -totalW / 2;
-      pair.forEach((w, col) => {
-        const idx = row * 2 + col;
-        const p = easeOutBack((L - 0.12 - idx * step) / 0.34);
-        const ww = ctx.measureText(w).width;
-        const sp = ctx.measureText(' ').width;
-        if (L >= 0.12 + idx * step) {
-          ctx.save();
-          ctx.translate(curX + ww / 2, yRow + (1 - clamp01(p)) * 18);
-          ctx.scale(0.75 + 0.25 * p, 0.75 + 0.25 * p);
-          ctx.fillStyle = idx === 3 ? CYPRESS : INK;
-          ctx.fillText(w, 0, 0);
-          ctx.restore();
-        }
-        curX += ww + sp;
-      });
-    });
-    // Minimal progress hairline pill at top
-    ctx.fillStyle = 'rgba(18,60,45,0.16)';
-    ctx.beginPath(); ctx.roundRect(-42, -165, 84, 4, 2); ctx.fill();
-    ctx.fillStyle = CYPRESS;
-    ctx.beginPath(); ctx.roundRect(-42, -165, 84 * clamp01(L / 2.0), 4, 2); ctx.fill();
-    ctx.restore();
-    return;
-  }
-
-  // --- BEAT 2 (2.2 – 4.2s): Brand Emblem Snap + Macro Camera Zoom-In ---
-  if (L < 4.2) {
-    const p = (L - 2.2) / 2.0;
-    const enter = easeOutBack(p / 0.32);
-    const zoom = easeInOutCubic((p - 0.52) / 0.48);
-    drawSoftStudioBg(1.15);
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    const camScale = 1.0 + zoom * 0.85;
-    ctx.scale(camScale, camScale);
-    ctx.globalAlpha = 1 - clamp01((p - 0.8) / 0.2);
-
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '700 13px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#78756E';
-    ctx.fillText(D.introLead.toUpperCase(), 0, -54 * clamp01(enter));
-
-    // Rounded Cypress Emblem Badge + Crisp Logotype
-    const pillW = Math.min(W * 0.82, 260);
-    ctx.save();
-    ctx.scale(0.8 + 0.2 * enter, 0.8 + 0.2 * enter);
-    ctx.fillStyle = CYPRESS;
-    ctx.shadowColor = 'rgba(18,60,45,0.22)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-    ctx.beginPath(); ctx.roundRect(-pillW / 2, -32, pillW, 64, 32); ctx.fill();
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-
-    drawKazeEmblem(ctx, -pillW / 2 + 22, -13, 26, '#FAF9F6');
-    ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#FAF9F6';
-    ctx.textAlign = 'left';
-    ctx.fillText(D.brand.slice(0, 14), -pillW / 2 + 62, 1);
-    ctx.restore();
-
-    ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#57534E';
-    ctx.textAlign = 'center';
-    ctx.fillText('Anti-Canva Editorial Studio · ID', 0, 56);
-    ctx.restore();
-    return;
-  }
-
-  // --- BEAT 3 (4.2 – 6.5s): Floating Phone Studio Mockup + Flanking Kinetic Copy ---
-  if (L < 6.5) {
-    const p = (L - 4.2) / 2.3;
-    const rise = easeOutExpo(p / 0.36);
-    const drift = Math.sin(p * Math.PI) * 8;
-    const outP = easeInOutCubic((p - 0.82) / 0.18);
-    drawSoftStudioBg(1.25);
-
-    // Subtle cypress halo behind phone
-    const hg = ctx.createRadialGradient(cx, cy + 10, 18, cx, cy + 10, 175);
-    hg.addColorStop(0, 'rgba(18, 60, 45, 0.24)');
-    hg.addColorStop(0.6, 'rgba(200, 164, 100, 0.14)');
-    hg.addColorStop(1, 'rgba(245, 242, 235, 0)');
-    ctx.fillStyle = hg; ctx.fillRect(0, 0, W, H);
-
-    ctx.save();
-    ctx.globalAlpha = 1 - outP;
-
-    // Top & Bottom Kinetic Flanking Words
-    const txtIn = easeOutExpo((p - 0.14) / 0.3);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = INK;
-    ctx.fillText(D.flankTop, cx, 78 + (1 - txtIn) * 24);
-    ctx.font = 'italic 400 34px "Instrument Serif", Georgia, serif';
-    ctx.fillStyle = CYPRESS;
-    ctx.fillText(D.flankBot, cx, H - 72 - (1 - txtIn) * 20);
-
-    // Floating Sleek Smartphone Mockup
-    const pw = 198, ph = 382;
-    const px = cx - pw / 2;
-    const py = cy - ph / 2 + 8 + (1 - rise) * 240 - drift;
-    ctx.save();
-    ctx.shadowColor = 'rgba(14,14,16,0.28)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 18;
-    ctx.fillStyle = '#0E0E10';
-    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 32); ctx.fill();
-    ctx.restore();
-    // Screen inner area
-    const sx = px + 9, sy = py + 9, sw = pw - 18, sh = ph - 18;
-    ctx.save();
-    ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 24); ctx.clip();
-    ctx.fillStyle = '#FAF8F3'; ctx.fillRect(sx, sy, sw, sh);
-    // Phone top notch + status
-    ctx.fillStyle = '#0E0E10'; ctx.beginPath(); ctx.roundRect(cx - 26, sy + 7, 52, 12, 6); ctx.fill();
-    // Mini Studio UI Header inside phone
-    ctx.fillStyle = CYPRESS; ctx.fillRect(sx, sy + 28, sw, 42);
-    drawKazeEmblem(ctx, sx + 12, sy + 40, 16, '#FAF9F6');
-    ctx.fillStyle = '#FAF9F6'; ctx.font = '700 10px "JetBrains Mono", monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(D.brand.toUpperCase().slice(0, 12), sx + 34, sy + 49);
-    // Mini Artwork Card inside phone (uses uploaded banner in client mode!)
-    const artY = sy + 82, artH = 158;
-    if (!D.isSelf && UPLOADED_BANNER_IMG) {
-      ctx.drawImage(UPLOADED_BANNER_IMG, sx + 10, artY, sw - 20, artH);
-    } else {
-      const ag = ctx.createLinearGradient(sx + 10, artY, sx + sw - 10, artY + artH);
-      ag.addColorStop(0, '#123C2D'); ag.addColorStop(1, '#091E16');
-      ctx.fillStyle = ag; ctx.beginPath(); ctx.roundRect(sx + 10, artY, sw - 20, artH, 10); ctx.fill();
-      ctx.strokeStyle = 'rgba(200,164,100,0.45)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(cx, artY + artH / 2, 46, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#FAF8F3'; ctx.textAlign = 'center';
-      ctx.font = 'italic 400 22px "Instrument Serif", Georgia, serif';
-      ctx.fillText(D.isSelf ? 'Editorial 35mm' : D.brand.slice(0, 14), cx, artY + artH / 2);
-    }
-    // Mini Live Edit Pills inside phone
-    ctx.fillStyle = '#EAE5D9'; ctx.beginPath(); ctx.roundRect(sx + 10, artY + artH + 12, sw - 20, 26, 6); ctx.fill();
-    ctx.fillStyle = '#57534E'; ctx.font = '600 9.5px "Plus Jakarta Sans", sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('Edit Teks · Export Canva .PPTX', sx + 18, artY + artH + 25);
-    ctx.fillStyle = CYPRESS; ctx.beginPath(); ctx.roundRect(sx + 10, artY + artH + 46, sw - 20, 32, 16); ctx.fill();
-    ctx.fillStyle = '#FAF9F6'; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
-    ctx.fillText('EXPORT HD TANPA WATERMARK', cx, artY + artH + 62);
-    ctx.restore();
-    ctx.restore();
-    return;
-  }
-
-  // --- BEAT 4 (6.5 – 8.0s): Bold Flowing Curved Brand Ribbon + Flying Preview Card ---
-  if (L < 8.0) {
-    const p = (L - 6.5) / 1.5;
-    const sweep = easeInOutCubic(p);
-    drawSoftStudioBg(1.0);
-
-    // Sweeping Curved Brand Ribbon crossing diagonally
-    ctx.save();
-    ctx.strokeStyle = CYPRESS;
-    ctx.lineWidth = 128;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    const xStart = -140 + sweep * (W + 180);
-    ctx.moveTo(xStart - 260, H * 0.78);
-    ctx.bezierCurveTo(xStart - 90, H * 0.54, xStart + 40, H * 0.42, xStart + 210, H * 0.22);
-    ctx.stroke();
-    // Gold thin pinstripe running along the ribbon center
-    ctx.strokeStyle = 'rgba(200,164,100,0.65)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
-
-    // Tilted Floating Feature Card gliding along the ribbon curve
-    const cardX = -110 + sweep * (W + 220);
-    const cardY = H * 0.66 - sweep * (H * 0.34);
-    const tilt = -0.22 + sweep * 0.16;
-    ctx.save();
-    ctx.translate(cardX, cardY);
-    ctx.rotate(tilt);
-    ctx.shadowColor = 'rgba(14,14,16,0.26)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 14;
-    ctx.fillStyle = '#FAF9F6';
-    ctx.beginPath(); ctx.roundRect(-118, -56, 236, 112, 18); ctx.fill();
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = GOLD; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(-118, -56, 236, 112, 18); ctx.stroke();
-    ctx.fillStyle = CYPRESS; ctx.beginPath(); ctx.roundRect(-100, -38, 44, 44, 12); ctx.fill();
-    drawKazeEmblem(ctx, -90, -28, 24, '#FAF9F6');
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillStyle = INK; ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(D.ribbonCardTitle.slice(0, 18), -44, -36);
-    ctx.fillStyle = '#6E6C68'; ctx.font = '500 11.5px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(D.ribbonCardSub.slice(0, 22), -44, -12);
-    ctx.fillStyle = GOLD; ctx.font = '700 10px "JetBrains Mono", monospace';
-    ctx.fillText('● LIVE STUDIO READY', -100, 24);
-    ctx.restore();
-    return;
-  }
-
-  // --- BEAT 5 (8.0 – 10.6s): Interactive UI Card Stack + Depth-of-Field Focus + Animated Cursor Tap ---
-  if (L < 10.6) {
-    const p = (L - 8.0) / 2.6;
-    const tapT = clamp01((p - 0.46) / 0.18); // Tap occurs around t = 9.2s!
-    const focusP = easeOutExpo(tapT);
-    const enterP = easeOutExpo(p / 0.34);
-    drawSoftStudioBg(0.95);
-
-    const padX = 28, cardW = W - padX * 2;
-    // Clean Search / Command Bar Header
-    ctx.save();
-    ctx.globalAlpha = clamp01(enterP) * (1 - focusP * 0.65);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(14,14,16,0.08)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
-    ctx.beginPath(); ctx.roundRect(padX, 68 + (1 - enterP) * 20, cardW, 44, 22); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = CYPRESS; ctx.beginPath(); ctx.arc(padX + 22, 90 + (1 - enterP) * 20, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6E6C68'; ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(D.searchLabel, padX + 40, 90 + (1 - enterP) * 20);
-    ctx.restore();
-
-    // 3 Stacked Studio Cards (Card #1 & #3 soften/recede on tap, Card #2 pops into crisp hero focus!)
-    const baseYs = [152, 266, 380];
-    [0, 2, 1].forEach((idx) => {
-      const card = D.cards[idx];
-      const isTarget = idx === 1;
-      const cEnter = easeOutExpo((p - idx * 0.08) / 0.32);
-      const yCard = baseYs[idx] + (1 - cEnter) * 44;
-      const sc = isTarget ? (1.0 + focusP * 0.065) : (1.0 - focusP * 0.05);
-      const alp = isTarget ? 1.0 : (1.0 - focusP * 0.68);
-
-      ctx.save();
-      ctx.globalAlpha = clamp01(cEnter) * alp;
-      ctx.translate(cx, yCard + 48);
-      ctx.scale(sc, sc);
-      if (isTarget) {
-        ctx.shadowColor = `rgba(18,60,45,${0.12 + focusP * 0.24})`;
-        ctx.shadowBlur = 16 + focusP * 22;
-        ctx.shadowOffsetY = 8 + focusP * 8;
-      } else {
-        ctx.shadowColor = 'rgba(14,14,16,0.06)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-      }
-      ctx.fillStyle = isTarget && focusP > 0.2 ? '#FFFFFF' : '#FAF9F6';
-      ctx.beginPath(); ctx.roundRect(-cardW / 2, -48, cardW, 96, 18); ctx.fill();
-      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-      ctx.strokeStyle = isTarget ? (focusP > 0.15 ? CYPRESS : '#D6D1C6') : '#E4DFD4';
-      ctx.lineWidth = isTarget && focusP > 0.15 ? 2.2 : 1.2;
-      ctx.beginPath(); ctx.roundRect(-cardW / 2, -48, cardW, 96, 18); ctx.stroke();
-
-      // Icon square
-      ctx.fillStyle = isTarget ? CYPRESS : '#EAE5DA';
-      ctx.beginPath(); ctx.roundRect(-cardW / 2 + 16, -26, 52, 52, 14); ctx.fill();
-      if (isTarget) {
-        drawKazeEmblem(ctx, -cardW / 2 + 29, -13, 26, '#FAF9F6');
-      } else {
-        ctx.fillStyle = CYPRESS; ctx.font = '800 14px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(`0${idx + 1}`, -cardW / 2 + 42, 0);
-      }
-
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillStyle = isTarget ? GOLD : '#8C887E';
-      ctx.font = '700 9.5px "JetBrains Mono", monospace';
-      ctx.fillText(card.k, -cardW / 2 + 80, -30);
-      ctx.fillStyle = INK;
-      ctx.font = '800 16px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(card.title, -cardW / 2 + 80, -14);
-      ctx.fillStyle = '#57534E';
-      ctx.font = '500 11.5px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(card.sub, -cardW / 2 + 80, 10);
-
-      // Selected Checkmark Badge appears on tap!
-      if (isTarget && focusP > 0.25) {
-        ctx.fillStyle = CYPRESS;
-        ctx.beginPath(); ctx.arc(cardW / 2 - 24, 0, 13 * focusP, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#FAF9F6'; ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(cardW / 2 - 29, 0); ctx.lineTo(cardW / 2 - 25, 4); ctx.lineTo(cardW / 2 - 18, -4);
-        ctx.stroke();
-      }
-      ctx.restore();
-    });
-
-    // Animated Vector Pointer Cursor gliding in & tapping Card #2!
-    const curMove = easeInOutCubic((p - 0.14) / 0.32);
-    const curX = W * 0.84 - curMove * (W * 0.30);
-    const curY = H * 0.78 - curMove * (H * 0.27);
-    const tapSquash = p >= 0.45 && p < 0.56 ? 0.84 : 1.0;
-
-    // Tap ripple ring
-    if (p >= 0.46 && p < 0.78) {
-      const rp0 = (p - 0.46) / 0.32;
-      ctx.strokeStyle = `rgba(18, 60, 45, ${0.55 * (1 - rp0)})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(curX, curY, 10 + rp0 * 44, 0, Math.PI * 2); ctx.stroke();
-    }
-    if (p > 0.1) {
-      ctx.save();
-      ctx.translate(curX, curY);
-      ctx.scale(tapSquash, tapSquash);
-      ctx.fillStyle = '#0E0E10';
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0); ctx.lineTo(0, 26); ctx.lineTo(7, 20); ctx.lineTo(13, 30); ctx.lineTo(17, 28); ctx.lineTo(11, 18); ctx.lineTo(20, 17);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-    return;
-  }
-
-  // --- BEAT 6 (10.6 – 12.4s): Full-Bleed Cypress Takeover + Pill CTA Morph into Circle Arrow ---
-  if (L < 12.4) {
-    const p = (L - 10.6) / 1.8;
-    const wipe = easeOutExpo(p / 0.28);
-    const morph = easeInOutCubic((p - 0.55) / 0.32);
-    const exitScale = easeInOutCubic((p - 0.84) / 0.16);
-
-    drawSoftStudioBg(0.8);
-    // Expanding Deep Cypress Full-Bleed Takeover
-    ctx.save();
-    ctx.fillStyle = CYPRESS;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(W, H) * 0.85 * wipe, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle radial spotlight inside cypress takeover
-    const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, W * 0.75);
-    cg.addColorStop(0, 'rgba(200,164,100,0.16)');
-    cg.addColorStop(1, 'rgba(18,60,45,0)');
-    ctx.fillStyle = cg; ctx.fillRect(0, 0, W, H);
-
-    // Kicker above CTA pill
-    ctx.globalAlpha = clamp01((p - 0.1) / 0.2) * (1 - morph);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '700 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = GOLD;
-    ctx.fillText(D.isSelf ? 'COBA GRATIS DI BROWSER' : 'PENAWARAN TERBATAS', cx, cy - 68);
-    ctx.font = 'italic 400 32px "Instrument Serif", Georgia, serif';
-    ctx.fillStyle = '#FAF9F6';
-    ctx.fillText(D.isSelf ? 'Siap naik kelas?' : D.brand.slice(0, 18), cx, cy - 34);
-
-    // Crisp White Pill CTA that smoothly morphs into a circular arrow button!
-    ctx.globalAlpha = 1 - exitScale;
-    const pillStartW = 228, pillEndW = 64, pillH = 64;
-    const curW = pillStartW - (pillStartW - pillEndW) * morph;
-    const popS = easeOutBack((p - 0.12) / 0.26) * (1 + exitScale * 0.5);
-    ctx.save();
-    ctx.translate(cx, cy + 34);
-    ctx.scale(popS, popS);
-    ctx.fillStyle = '#FAF9F6';
-    ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-    ctx.beginPath(); ctx.roundRect(-curW / 2, -pillH / 2, curW, pillH, pillH / 2); ctx.fill();
-    ctx.shadowBlur = 0;
-
-    if (morph < 0.45) {
-      ctx.globalAlpha = (1 - morph / 0.45) * (1 - exitScale);
-      ctx.fillStyle = CYPRESS;
-      ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(D.cta.slice(0, 20), 0, 1);
-    } else {
-      ctx.globalAlpha = clamp01((morph - 0.45) / 0.3) * (1 - exitScale);
-      ctx.fillStyle = CYPRESS;
-      ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('→', 0, 1);
-    }
-    ctx.restore();
-    ctx.restore();
-    return;
-  }
-
-  // --- BEAT 7 (12.4 – 14.0s): Pure Archival Emblem Closer + Sonic Chime ---
-  const p = (L - 12.4) / 1.6;
-  const pop = easeOutBack(p / 0.38);
-  const ringP = easeOutExpo(p / 0.72);
-  drawSoftStudioBg(0.85);
-
-  // Expanding thin antique-gold chime ring
-  ctx.strokeStyle = `rgba(200,164,100,${0.65 * (1 - ringP)})`;
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy - 28, 34 + ringP * 92, 0, Math.PI * 2); ctx.stroke();
-
-  ctx.save();
-  ctx.translate(cx, cy - 28);
-  ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
-  ctx.fillStyle = CYPRESS;
-  ctx.shadowColor = 'rgba(18,60,45,0.22)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-  ctx.beginPath(); ctx.roundRect(-38, -38, 76, 76, 22); ctx.fill();
-  ctx.shadowBlur = 0;
-  drawKazeEmblem(ctx, -18, -18, 36, '#FAF9F6');
-  ctx.restore();
-
-  const txtA = easeOutExpo((p - 0.16) / 0.35);
-  ctx.globalAlpha = txtA;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = INK;
-  ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(D.brand, cx, cy + 44);
-  ctx.fillStyle = CYPRESS_HI;
-  ctx.font = '700 12px "JetBrains Mono", monospace';
-  ctx.fillText(D.url.toUpperCase(), cx, cy + 74);
-  ctx.fillStyle = '#78756E';
-  ctx.font = '600 10px "JetBrains Mono", monospace';
-  ctx.fillText('KAZEPLAY · EDITORIAL DESIGN HOUSE', cx, H - 44);
-  ctx.globalAlpha = 1;
-}
-
 function drawMotion(ctx, W, H, t, preset) {
   if (preset === 'kazeplay_kinetic') {
-    drawKazePlaySignatureKinetic(ctx, W, H, t);
+    drawKazePlayAfterEffectsShowcase(ctx, W, H, t);
     return;
   }
   const T = motionData();
   const L = t % 6;
+  ctx.filter = 'none';
   ctx.clearRect(0, 0, W, H); ctx.textBaseline = 'top';
+  const S = Math.min(W, H) / 540;
   if (preset === 'apple_kinetic') {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const words = T.title.split(/\s+/);
     words.forEach((w, i) => {
-      const p = easeOutExpo((L - 0.3 - i * 0.28) / 0.7);
+      const p = easeOutExpo((L - 0.25 - i * 0.24) / 0.65);
       const out = clamp01((L - 5) / 0.8);
       ctx.globalAlpha = p * (1 - out);
-      ctx.font = `700 ${Math.min(64, W / (Math.max(5, w.length) * 0.62))}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = `800 ${Math.round(52 * S)}px "Plus Jakarta Sans", sans-serif`;
       ctx.fillStyle = i % 3 === 2 ? '#d4b886' : '#f5f5f7';
-      ctx.textAlign = 'left'; ctx.save(); ctx.translate(W * 0.1, H * 0.16 + i * (H * 0.085));
-      ctx.scale(0.9 + 0.1 * p, 0.9 + 0.1 * p); ctx.fillText(w, 0, (1 - p) * 24); ctx.restore();
+      ctx.textAlign = 'left'; ctx.save();
+      ctx.translate(W * 0.1, H * 0.16 + i * (58 * S));
+      ctx.scale(0.9 + 0.1 * p, 0.9 + 0.1 * p);
+      ctx.fillText(w, 0, (1 - p) * 20); ctx.restore();
     });
-    ctx.globalAlpha = easeOutExpo((L - 2.8) / 0.6) * (1 - clamp01((L - 5) / 0.8));
-    ctx.fillStyle = '#f5f5f7'; ctx.font = '700 14px "JetBrains Mono", monospace';
-    ctx.fillText(T.brand.toUpperCase(), W * 0.1, H * 0.86); ctx.globalAlpha = 1;
+    ctx.globalAlpha = easeOutExpo((L - 2.6) / 0.6) * (1 - clamp01((L - 5) / 0.8));
+    ctx.fillStyle = '#f5f5f7'; ctx.font = `700 ${Math.round(14 * S)}px "JetBrains Mono", monospace`;
+    ctx.fillText(T.brandLower.toUpperCase(), W * 0.1, H * 0.85); ctx.globalAlpha = 1;
   } else if (preset === 'dumbar_grid') {
     ctx.fillStyle = '#0c0c0e'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,.08)';
     for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo((W / 6) * i, 0); ctx.lineTo((W / 6) * i, H); ctx.stroke(); }
-    const bar = easeOutExpo(L / 0.8); ctx.fillStyle = '#df3c24'; ctx.fillRect(0, H * 0.3, W * bar, H * 0.11);
+    const bar = easeOutExpo(L / 0.8); ctx.fillStyle = '#df3c24'; ctx.fillRect(0, H * 0.28, W * bar, H * 0.12);
     ctx.fillStyle = '#faf8f3'; ctx.textAlign = 'left';
-    const sl = easeOutExpo((L - 0.4) / 0.8); ctx.save(); ctx.beginPath(); ctx.rect(0, H * 0.45, W, H * 0.3); ctx.clip();
-    ctx.font = `800 ${W * 0.11}px "Plus Jakarta Sans", sans-serif`;
-    mWrap(ctx, T.title.toUpperCase(), W * 0.84).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W * 0.08, H * 0.46 + i * W * 0.12 + (1 - sl) * 80));
-    ctx.restore();
-    for (let y = H * 0.3; y < H * 0.41; y += 8) { ctx.fillStyle = `rgba(12,12,14,${0.6 + 0.4 * Math.sin(L * 6 + y)})`; ctx.fillRect(0, y, W, 2); }
-    ctx.fillStyle = '#8e8b85'; ctx.font = '700 12px "JetBrains Mono", monospace'; ctx.fillText(T.brand.toUpperCase() + ' · SWISS KINETIC', W * 0.08, H * 0.08);
-    ctx.fillStyle = '#faf8f3'; ctx.fillRect(W * 0.08, H * 0.88, W * 0.84 * easeOutExpo((L - 2) / 0.7), 3);
+    const sl = easeOutExpo((L - 0.4) / 0.8);
+    ctx.font = `800 ${Math.round(44 * S)}px "Plus Jakarta Sans", sans-serif`;
+    mWrap(ctx, T.title.toUpperCase(), W * 0.84).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W * 0.08, H * 0.45 + i * (48 * S) + (1 - sl) * 60));
+    for (let y = H * 0.28; y < H * 0.40; y += 8) { ctx.fillStyle = `rgba(12,12,14,${0.6 + 0.4 * Math.sin(L * 6 + y)})`; ctx.fillRect(0, y, W, 2); }
+    ctx.fillStyle = '#8e8b85'; ctx.font = `700 ${Math.round(12 * S)}px "JetBrains Mono", monospace`; ctx.fillText(T.brandLower.toUpperCase() + ' · SWISS KINETIC', W * 0.08, H * 0.08);
   } else if (preset === 'linear_3d') {
-    const g = ctx.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.4, W); g.addColorStop(0, '#1b1b22'); g.addColorStop(1, '#09090b'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(W / 2, H * 0.4);
+    const g = ctx.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, Math.max(W, H)); g.addColorStop(0, '#1b1b22'); g.addColorStop(1, '#09090b'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(W / 2, H * 0.38);
     for (let i = 4; i >= 0; i--) {
       const a = L * 0.6 + i * 0.5; const sc = 0.55 + 0.1 * i; ctx.save();
-      ctx.transform(Math.cos(a) * sc, Math.sin(a) * 0.35 * sc, -Math.sin(a) * 0.35 * sc, Math.cos(a) * sc, 0, i * 18);
-      ctx.strokeStyle = `rgba(212,184,134,${0.15 + i * 0.12})`; ctx.lineWidth = 1.5; ctx.strokeRect(-W * 0.3, -W * 0.3, W * 0.6, W * 0.6); ctx.restore();
+      ctx.transform(Math.cos(a) * sc, Math.sin(a) * 0.35 * sc, -Math.sin(a) * 0.35 * sc, Math.cos(a) * sc, 0, i * 14 * S);
+      ctx.strokeStyle = `rgba(212,184,134,${0.15 + i * 0.12})`; ctx.lineWidth = 1.5; ctx.strokeRect(-140 * S, -140 * S, 280 * S, 280 * S); ctx.restore();
     }
     ctx.restore();
-    ctx.fillStyle = '#fafafa'; ctx.textAlign = 'center'; ctx.font = `700 ${W * 0.09}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillStyle = '#fafafa'; ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(34 * S)}px "Plus Jakarta Sans", sans-serif`;
     const p = easeOutExpo((L - 0.5) / 0.9); ctx.globalAlpha = p;
-    mWrap(ctx, T.title, W * 0.8).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W / 2, H * 0.66 + i * W * 0.1 + (1 - p) * 20)); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.roundRect(W * 0.25, H * 0.9, W * 0.5, 38, 19); ctx.fill();
-    ctx.fillStyle = '#09090b'; ctx.font = '700 12px "JetBrains Mono", monospace'; ctx.fillText(T.cta.replace(' →', ''), W / 2, H * 0.9 + 12);
+    mWrap(ctx, T.title, W * 0.8).slice(0, 2).forEach((ln, i) => ctx.fillText(ln, W / 2, H * 0.66 + i * (38 * S) + (1 - p) * 18)); ctx.globalAlpha = 1;
   } else {
     ctx.fillStyle = '#f4efe4'; ctx.fillRect(0, 0, W, H);
     const bars = H * 0.09 * easeOutExpo(L / 0.8); ctx.fillStyle = '#0e0e10'; ctx.fillRect(0, 0, W, bars); ctx.fillRect(0, H - bars, W, bars);
-    ctx.fillStyle = '#9a7640'; ctx.font = '700 12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
-    ctx.globalAlpha = easeOutExpo((L - 0.8) / 0.6); ctx.fillText(T.brand.toUpperCase() + ' PRESENTS', W / 2, H * 0.3); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#9a7640'; ctx.font = `700 ${Math.round(12 * S)}px "JetBrains Mono", monospace`; ctx.textAlign = 'center';
+    ctx.globalAlpha = easeOutExpo((L - 0.6) / 0.6); ctx.fillText(T.brandLower.toUpperCase() + ' PRESENTS', W / 2, H * 0.28); ctx.globalAlpha = 1;
     ctx.fillStyle = '#141416';
-    ctx.font = `italic 400 ${W * 0.13}px "Instrument Serif", Georgia, serif`;
-    mWrap(ctx, T.title, W * 0.82).slice(0, 3).forEach((ln, i) => { ctx.globalAlpha = easeOutExpo((L - 1 - i * 0.2) / 1); ctx.fillText(ln, W / 2, H * 0.38 + i * W * 0.14); });
+    ctx.font = `italic 400 ${Math.round(48 * S)}px "Instrument Serif", Georgia, serif`;
+    mWrap(ctx, T.title, W * 0.82).slice(0, 2).forEach((ln, i) => { ctx.globalAlpha = easeOutExpo((L - 0.9 - i * 0.2) / 1); ctx.fillText(ln, W / 2, H * 0.40 + i * (54 * S)); });
     ctx.globalAlpha = 1;
-    for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; ctx.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5); }
   }
 }
 
@@ -1119,6 +1404,22 @@ function motionLoop(now) {
   MOTION.raf = requestAnimationFrame(motionLoop);
 }
 
+function setMotionAspect(aspect, btn) {
+  MOTION.aspect = aspect;
+  const c = document.getElementById('motionCanvas');
+  if (c) {
+    if (aspect === '9:16') {
+      c.width = 540; c.height = 960;
+      c.style.maxWidth = '300px';
+    } else {
+      c.width = 960; c.height = 540;
+      c.style.maxWidth = '560px';
+    }
+  }
+  MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
+  document.querySelectorAll('#motionAspectTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+}
+
 function setMotionPreset(p, btn) {
   MOTION.preset = p; MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
   document.querySelectorAll('#motionPresets .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
@@ -1128,6 +1429,10 @@ function setMotionPreset(p, btn) {
 function setMotionMode(mode, btn) {
   MOTION.mode = mode; MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
   document.querySelectorAll('#motionModeTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+}
+
+function restartMotion() {
+  MOTION.t0 = performance.now(); MOTION.frozen = 0; MOTION.playing = true; MOTION.lastBeatCue = -1;
 }
 
 function toggleMotionSound(btn) {
@@ -1144,7 +1449,7 @@ function toggleMotion() {
 function accMotionPreset() {
   localStorage.setItem('kp_motion_preset', MOTION.preset);
   const m = document.getElementById('motionAccMsg');
-  if (m) m.textContent = `Gaya "${MOTION.preset}" disimpan sebagai pilihan kampanye kamu.`;
+  if (m) m.textContent = `Gaya "${MOTION.preset}" (${MOTION.aspect}) dipilih untuk kampanye kamu.`;
 }
 
 function recordMotion() {
@@ -1154,14 +1459,14 @@ function recordMotion() {
   const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' });
   const durMs = MOTION.preset === 'kazeplay_kinetic' ? 14000 : 6000;
   const m = document.getElementById('motionAccMsg');
-  if (m) m.textContent = `Merekam video motion graphics (${Math.round(durMs / 1000)} detik)...`;
+  if (m) m.textContent = `Merekam video motion graphics HD (${Math.round(durMs / 1000)} detik)...`;
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
-    a.download = `kazeplay_motion_${MOTION.preset}_${MOTION.mode}.webm`;
+    a.download = `kazeplay_motion_${MOTION.preset}_${MOTION.aspect.replace(':', 'x')}.webm`;
     a.click();
-    if (m) m.textContent = 'Video preview .webm berhasil diunduh!';
+    if (m) m.textContent = 'Video HD .webm berhasil diunduh!';
   };
   MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
   rec.start();

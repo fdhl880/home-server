@@ -136,10 +136,10 @@ window.KazeStudio = (function () {
     },
     PACK_ULANG_TAHUN_PARTY: {
       archetype: 'wedding_invite', defaultRatio: 'feed',
-      badge: "INVITATION D'ANNIVERSAIRE · PARISIAN EDITION",
+      badge: "INVITATION D'ANNIVERSAIRE · SOIRÉE N° 17",
       title: "Alya's Sweet\nSeventeen.",
-      sub: 'Sabtu, 18 April 2027 • 16.00 WIB • Rooftop Senja • Dresscode: Ivory & Cobalt',
-      cta: 'DRESSCODE: IVORY & COBALT · RSVP WA', brand: 'SWEET 17 · PRIVATE DINNER', font: 'serif', accent: '#1638D6',
+      sub: 'Sabtu, 18 April 2027 • 16.00 WIB • Rooftop Senja • Dresscode: Ivory & Black',
+      cta: 'PRIVATE DINNER · RSVP WHATSAPP', brand: 'VOGUE LIVING SOIRÉE', font: 'serif', accent: '#E5C685',
       monogram: '17',
     },
 
@@ -160,10 +160,10 @@ window.KazeStudio = (function () {
     },
     PACK_BARBER_DISTRO: {
       archetype: 'menu_pricelist', defaultRatio: 'feed',
-      badge: 'GENTLEMEN GROOMING · DISTRO',
-      title: 'PRECISION\nCUT & CRAFT',
+      badge: 'FORMULATION N° 09 · GROOMING & DISTRO',
+      title: 'Precision\nCut & Craft.',
       sub: 'SIGNATURE HAIRCUT | 40K • HOT TOWEL SHAVE | 25K • FULL STYLING SET | 60K',
-      cta: 'SURGICAL BLADE · TOKYO CUT', brand: 'IRON BLADE', font: 'impact', accent: '#DC2626',
+      cta: 'DAMASCUS STEEL · TOKYO ATELIER', brand: 'IRON BLADE ATELIER', font: 'serif', accent: '#D4B886',
     },
     PACK_PROPERTI_KOS: {
       archetype: 'menu_pricelist', defaultRatio: 'feed',
@@ -207,7 +207,7 @@ window.KazeStudio = (function () {
       badge: 'TALENT DOSSIER · 2027',
       title: 'Media\nKit.',
       sub: '48.5K | FOLLOWERS • 6.8% | ENGAGEMENT • 350K | REELS REACH',
-      cta: 'ENDORSE & COLLAB · WA 0812-XXXX', brand: '5 SLIDE PPTX · RATE CARD · COLLAB', font: 'serif', accent: '#6D28D9',
+      cta: 'ENDORSE & COLLAB · WA 0812-XXXX', brand: '5 SLIDE PPTX · RATE CARD · COLLAB', font: 'serif', accent: '#D4B886',
     },
     PACK_ESPORTS_TOURNEY: {
       archetype: 'esports_hud', defaultRatio: 'feed',
@@ -241,10 +241,10 @@ window.KazeStudio = (function () {
     },
     PACK_WORKSHEET_ANAK: {
       archetype: 'worksheet', defaultRatio: 'feed',
-      badge: 'EDUKASI PAUD · TK · PRINTABLE A4',
-      title: 'BELAJAR\nHURUF &\nANGKA',
-      sub: 'TRACING A-Z · BERHITUNG · FLASHCARD CUT-OUT · 8 HALAMAN A4',
-      cta: 'MONTESSORI VISUAL', brand: 'KAZEPLAY KIDS', font: 'impact', accent: '#D94E34',
+      badge: 'MONTESSORI EDITION · PAUD & TK · A4',
+      title: 'Belajar Huruf\n& Berhitung.',
+      sub: 'TRACING A–Z · BERHITUNG VISUAL · FLASHCARD · 8 HALAMAN A4',
+      cta: 'REGGIO EMILIA · PRINTABLE A4', brand: 'KAZEPLAY MONTESSORI', font: 'serif', accent: '#C84B31',
     },
     PACK_BUDGET_PLANNER: {
       archetype: 'budget_planner', defaultRatio: 'feed',
@@ -509,54 +509,51 @@ window.KazeStudio = (function () {
     applySubtleCanvasGrain(ctx, W, H, 0.04);
   }
 
-  // ==================== ARCHETYPE 2: MONOCLE / SWISS EXECUTIVE ARCHIVAL CV ATS ====================
+  // ==================== ARCHETYPE 2: MONOCLE / SWISS EXECUTIVE DESK CV ATS ====================
   function drawCvAts(ctx, W, H, cfg, s) {
-    const acc = '#8F6B2E';
-    const m = Math.round(44 * s);
-    // Warm museum stone mat + archival paper sheet (ZERO bright blue Word boxes!)
-    ctx.fillStyle = '#E6E2D9';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#FAF9F5';
-    ctx.fillRect(m, m, W - m * 2, H - m * 2);
-    ctx.strokeStyle = '#CFC8BC';
-    ctx.lineWidth = 1.5 * s;
-    ctx.strokeRect(m, m, W - m * 2, H - m * 2);
+    const acc = '#9A7640';
+    const m = Math.round(58 * s);
+    // Warm architectural dark-charcoal studio desk backdrop so the cotton-rag CV floats with tangible luxury depth!
+    const deskG = ctx.createLinearGradient(0, 0, W, H);
+    deskG.addColorStop(0, '#22211F'); deskG.addColorStop(1, '#121214');
+    ctx.fillStyle = deskG; ctx.fillRect(0, 0, W, H);
+    drawPaperSheet(ctx, m, m, W - m * 2, H - m * 2, '#FCFBF7', '#D8D2C5', s, 0.52);
 
     const pad = m + 52 * s;
     const cw = W - pad * 2;
-    let y = m + 48 * s;
+    let y = m + 46 * s;
 
     // Editorial Masthead (Monocle / Swiss Monograph)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = `700 ${Math.round(15 * s)}px "JetBrains Mono", monospace`;
+    ctx.font = `700 ${Math.round(14 * s)}px "JetBrains Mono", monospace`;
     ctx.fillStyle = acc;
-    ctx.fillText((cfg.badge || 'CURRICULUM VITAE · ATS VERIFIED').toUpperCase().slice(0, 46), pad, y);
-    y += 30 * s;
+    ctx.fillText((cfg.badge || 'CURRICULUM VITAE · ATS VERIFIED').toUpperCase().slice(0, 44), pad, y);
+    y += 28 * s;
 
-    const nameSz = Math.round((cfg.titleSize || 66) * s * (cfg.ratio === 'ppt' ? 0.78 : 0.92));
+    const nameSz = Math.round((cfg.titleSize || 74) * s * (cfg.ratio === 'ppt' ? 0.78 : 0.96));
     ctx.font = `400 ${nameSz}px "Instrument Serif", Georgia, serif`;
-    ctx.fillStyle = '#111112';
+    ctx.fillStyle = '#0E0E10';
     ctx.fillText(String(cfg.title || 'Rizky Pratama').replace(/\n/g, ' '), pad, y);
-    y += Math.round(nameSz * 1.04);
+    y += Math.round(nameSz * 1.02);
 
-    ctx.font = `500 ${Math.round(20 * s)}px "Plus Jakarta Sans", sans-serif`;
+    ctx.font = `500 ${Math.round(21 * s)}px "Plus Jakarta Sans", sans-serif`;
     ctx.fillStyle = '#57534E';
     wrapLines(ctx, cfg.sub, cw).slice(0, 2).forEach((ln) => {
       ctx.fillText(ln, pad, y);
-      y += 28 * s;
+      y += 29 * s;
     });
-    y += 18 * s;
+    y += 16 * s;
 
-    // Signature 2px Obsidian Architectural Masthead Rule
-    ctx.fillStyle = '#111112';
+    // Signature 2.5px Obsidian Architectural Masthead Rule
+    ctx.fillStyle = '#0E0E10';
     ctx.fillRect(pad, y, cw, Math.max(2, 2.5 * s));
-    y += 34 * s;
+    y += 32 * s;
 
     const drawSecHead = (num, label, x, yy, w) => {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(15 * s)}px "JetBrains Mono", monospace`;
+      ctx.font = `700 ${Math.round(14.5 * s)}px "JetBrains Mono", monospace`;
       ctx.fillStyle = acc;
       ctx.fillText(`${num} / ${label}`, x, yy);
       ctx.fillStyle = '#DDD7CB';
@@ -649,27 +646,24 @@ window.KazeStudio = (function () {
     applySubtleCanvasGrain(ctx, W, H, 0.035);
   }
 
-  // ==================== ARCHETYPE 3: MUJI / KAKEIBO DOT-GRID RICE PAPER LEDGER ====================
+  // ==================== ARCHETYPE 3: MUJI / KAKEIBO TACTILE DESK RICE-PAPER LEDGER ====================
   function drawBudgetPlanner(ctx, W, H, cfg, s) {
     const acc = '#1B4D3E';
-    const m = Math.round(48 * s);
-    // Warm Muji dot-grid stone canvas
-    ctx.fillStyle = '#EBE6DA';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#C4BEB0';
-    const step = Math.max(18, Math.round(24 * s));
+    const m = Math.round(58 * s);
+    // Warm architectural dark-stone studio desk with subtle dot-grid mat so rice-paper ledger floats!
+    const bgD = ctx.createLinearGradient(0, 0, W, H);
+    bgD.addColorStop(0, '#262420'); bgD.addColorStop(1, '#151412');
+    ctx.fillStyle = bgD; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(212,184,134,0.12)';
+    const step = Math.max(20, Math.round(26 * s));
     for (let gx = step; gx < W; gx += step) {
       for (let gy = step; gy < H; gy += step) {
         ctx.fillRect(gx, gy, 2, 2);
       }
     }
 
-    // Crisp Kakeibo Rice-Paper Ledger Sheet
-    ctx.fillStyle = 'rgba(251,249,243,0.95)';
-    ctx.fillRect(m, m, W - m * 2, H - m * 2);
-    ctx.strokeStyle = '#2B2926';
-    ctx.lineWidth = 1.5 * s;
-    ctx.strokeRect(m, m, W - m * 2, H - m * 2);
+    // Crisp Floating Kakeibo Rice-Paper Ledger Sheet with Physical Drop Shadow
+    drawPaperSheet(ctx, m, m, W - m * 2, H - m * 2, '#FAF7F0', '#D4CDC0', s, 0.52);
 
     const pad = m + 48 * s, cw = W - pad * 2;
     let y = m + 46 * s;
@@ -1524,6 +1518,12 @@ window.KazeStudio = (function () {
     { label: 'Auto (Karya Asli Koleksi)', src: '', light: null },
     { label: 'Emerald Optical Prism Marble (Pro Pass)', src: '/assets/templates/art_emerald_prism.webp', light: false },
     { label: 'Alabaster Moorish Arch Sunbeams (Ramadhan)', src: '/assets/templates/art_alabaster_arch.webp', light: false },
+    { label: 'Mediterranean Olive & Travertine Card (Aqiqah)', src: '/assets/templates/art_olive_limestone.webp', light: true },
+    { label: 'Parisian Twilight Soirée Cake (Sweet 17)', src: '/assets/templates/art_parisian_soiree.webp', light: false },
+    { label: 'Damascus Shears & Amber Apothecary (Barber)', src: '/assets/templates/art_barber_shears.webp', light: false },
+    { label: 'Nordic Brass Solstice Candle & Fir (Natal)', src: '/assets/templates/art_solstice_candle.webp', light: false },
+    { label: 'Obsidian Boutique Bag & Vermilion Tag (Sale)', src: '/assets/templates/art_flagship_bag.webp', light: false },
+    { label: 'Beechwood Montessori Blocks & Linen (Kids)', src: '/assets/templates/art_montessori_blocks.webp', light: true },
     { label: 'Chiaroscuro Velvet Roses (Valentine)', src: '/assets/templates/art_chiaroscuro_roses.webp', light: false },
     { label: 'Handmade Cotton Wax Seal (Undangan)', src: '/assets/templates/art_wax_seal.webp', light: true },
     { label: 'Kyoto Wabi-Sabi Espresso (Cafe/Menu)', src: '/assets/templates/art_kyoto_espresso.webp', light: false },
@@ -1532,7 +1532,7 @@ window.KazeStudio = (function () {
     { label: 'Couture Indigo Batik Silk (Kartini/Ibu)', src: '/assets/templates/art_couture_batik.webp', light: false },
     { label: 'Bali Brutalist Twilight Villa (Properti)', src: '/assets/templates/art_bali_villa.webp', light: false },
     { label: 'Liquid Chrome Basalt Sculpture (Pensi)', src: '/assets/templates/art_liquid_chrome.webp', light: false },
-    { label: 'Fluted Brushed Titanium Carbon (Auto/Barber)', src: '/assets/templates/art_titanium_carbon.webp', light: false },
+    { label: 'Fluted Brushed Titanium Carbon (Auto/B2B)', src: '/assets/templates/art_titanium_carbon.webp', light: false },
     { label: 'Vogue Midnight Champagne (Tahun Baru)', src: '/assets/templates/tpl_newyear_2027.webp', light: false },
     { label: 'Rattan Hamper & Nastar Sunlit (Lebaran)', src: '/assets/templates/tpl_ramadhan_lebaran.webp', light: true },
     { label: 'Imperial Plum Blossom & Silk (Imlek)', src: '/assets/templates/tpl_imlek_lunar.webp', light: false },
@@ -2285,554 +2285,601 @@ window.KazeStudio = (function () {
     ctx.restore();
   }
 
+  // ==================== SWISS / PENTAGRAM ARCHIVAL MICRO-CRAFT HELPERS ====================
+  function drawRegistrationMarks(ctx, x, y, w, h, col, s) {
+    const arm = Math.max(7, Math.round(11 * s));
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(1, 1.2 * s);
+    [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([px, py, dx, dy]) => {
+      ctx.beginPath();
+      ctx.moveTo(px, py + dy * arm); ctx.lineTo(px, py); ctx.lineTo(px + dx * arm, py);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawPaperSheet(ctx, x, y, w, h, fill, borderCol, s, shadowAlpha = 0.28) {
+    ctx.save();
+    ctx.shadowColor = `rgba(8, 8, 10, ${shadowAlpha})`;
+    ctx.shadowBlur = 42 * s;
+    ctx.shadowOffsetY = 18 * s;
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    if (borderCol) {
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = Math.max(1, 1.3 * s);
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
   function drawCatalogMatchedMasterpiece(ctx, W, H, cfg, s, logoImg, bgImg) {
     const sku = String(cfg.sku || '');
     const pad = Math.round(W * 0.065);
     const cx = W / 2, cy = H / 2;
     const titleLines = String(cfg.title || '').split('\n').filter(Boolean);
 
-    // 1. PACK_FREE_STARTER — First Light Orbital Monolith on Archival Cream
+    // 1. PACK_FREE_STARTER — Stripe Press / Criterion Collection Specimen Edition N° 00 (35mm Linen Monograph)
     if (sku === 'PACK_FREE_STARTER') {
-      const sphCol = cfg.accent || '#123C2D';
-      ctx.fillStyle = '#F6F3EC';
+      const cyp = cfg.accent || '#123C2D';
+      ctx.fillStyle = '#F4F0E6';
       ctx.fillRect(0, 0, W, H);
-      ctx.font = `700 ${Math.round(13.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#78756E';
+      drawRegistrationMarks(ctx, pad * 0.56, pad * 0.56, W - pad * 1.12, H - pad * 1.12, 'rgba(14,14,16,0.28)', s);
+
+      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#6E6A63';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || '00 / OPEN ARCHIVE · KOMPAS KREATOR').toUpperCase().slice(0, 42), pad, pad * 0.8);
-      ctx.textAlign = 'right';
-      ctx.fillText((cfg.cta || 'FREE EDITION · RP 0').toUpperCase().slice(0, 26), W - pad, pad * 0.8);
-      ctx.strokeStyle = '#DCD7CC'; ctx.lineWidth = 1.2 * s;
-      ctx.beginPath(); ctx.moveTo(pad, pad * 1.32); ctx.lineTo(W - pad, pad * 1.32); ctx.stroke();
+      ctx.fillText((cfg.badge || '00 / OPEN ARCHIVE · SPECIMEN').toUpperCase().slice(0, 40), pad, pad * 0.85);
+      ctx.textAlign = 'right'; ctx.fillStyle = cyp;
+      ctx.fillText((cfg.cta || 'FREE EDITION · RP 0').toUpperCase().slice(0, 26), W - pad, pad * 0.85);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(pad, pad * 1.32, W - pad * 2, 1.5 * s);
 
-      // Concentric Compass / Orbital Rings
-      const R = Math.min(W, H) * 0.27;
-      const ocY = H * 0.48;
-      ctx.strokeStyle = 'rgba(18,60,45,0.14)'; ctx.lineWidth = 1.2 * s;
-      [R * 0.78, R * 1.06, R * 1.32].forEach((rrad) => {
-        ctx.beginPath(); ctx.arc(cx, ocY, rrad, 0, Math.PI * 2); ctx.stroke();
-      });
-      ctx.beginPath();
-      ctx.moveTo(cx - R * 1.48, ocY); ctx.lineTo(cx + R * 1.48, ocY);
-      ctx.moveTo(cx, ocY - R * 1.45); ctx.lineTo(cx, ocY + R * 1.45);
-      ctx.stroke();
+      // Left Architectural Typography Column
+      const splitX = Math.round(W * 0.48);
+      const lw = splitX - pad - 24 * s;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#9A7640';
+      ctx.fillText('EDITION N° 00 · FIRST LIGHT', pad, H * 0.21);
 
-      // Radial Deep-Forest Sphere Monolith
-      const g = ctx.createRadialGradient(cx - R * 0.25, ocY - R * 0.28, R * 0.08, cx, ocY, R * 0.72);
-      g.addColorStop(0, '#225944');
-      g.addColorStop(0.65, sphCol);
-      g.addColorStop(1, '#081F17');
-      ctx.save();
-      ctx.shadowColor = 'rgba(8,31,23,0.28)'; ctx.shadowBlur = 38 * s; ctx.shadowOffsetY = 18 * s;
-      ctx.beginPath(); ctx.arc(cx, ocY, R * 0.72, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
-      ctx.restore();
-
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#C9B583';
-      ctx.fillText('FIRST LIGHT · 2027', cx, ocY - R * 0.34);
-      const hSz = Math.round((cfg.titleSize || 68) * s * 0.88);
-      ctx.font = `italic 400 ${hSz}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#F7F4EC';
-      const ls = wrapLines(ctx, cfg.title, R * 1.26).slice(0, 2);
-      ls.forEach((ln, idx) => ctx.fillText(ln, cx, ocY + (idx - (ls.length - 1) / 2) * hSz * 0.92 + 6 * s));
-
-      // Orbiting fine dots
-      [[cx - R * 0.96, ocY + R * 0.44, 4.5], [cx + R * 1.02, ocY - R * 0.56, 3.5]].forEach(([dx, dy, dr]) => {
-        ctx.beginPath(); ctx.arc(dx, dy, dr * s, 0, Math.PI * 2); ctx.fillStyle = '#123C2D'; ctx.fill();
+      const hSz = Math.round((cfg.titleSize || 76) * s * 1.12);
+      const lns = wrapLines(ctx, cfg.title, lw + 36 * s).slice(0, 2);
+      let y = H * 0.255;
+      lns.forEach((ln, idx) => {
+        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === lns.length - 1 ? cyp : '#0E0E10';
+        ctx.fillText(ln, pad, y);
+        y += Math.round(hSz * 0.94);
       });
 
-      const fy = H - pad * 1.95;
-      ctx.strokeStyle = '#DCD7CC'; ctx.lineWidth = 1.2 * s;
-      ctx.beginPath(); ctx.moveTo(pad, fy); ctx.lineTo(W - pad, fy); ctx.stroke();
+      y += 22 * s;
+      ctx.fillStyle = '#D5CFC2'; ctx.fillRect(pad, y, lw * 0.82, 1.2 * s);
+      y += 24 * s;
+      ctx.font = `400 ${Math.round(17 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#4B4843';
+      wrapLines(ctx, cfg.sub, lw).slice(0, 4).forEach((ln) => {
+        ctx.fillText(ln, pad, y); y += 26 * s;
+      });
+
+      // Right Gallery-Matted 35mm Fine-Art Photograph Plate
+      const phX = splitX + 8 * s, phY = H * 0.19, phW = W - pad - phX, phH = H * 0.59;
+      drawPaperSheet(ctx, phX, phY, phW, phH, '#FAF8F3', '#D4CFC3', s, 0.20);
+      drawPhotoBox(ctx, logoImg || bgImg, phX + 16 * s, phY + 16 * s, phW - 32 * s, phH - 68 * s);
+      ctx.font = `700 ${Math.round(10.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#6E6A63'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('PLATE 00 — 35MM LINEN ARCHIVE', phX + 16 * s, phY + phH - 26 * s);
+      ctx.fillStyle = cyp; ctx.beginPath(); ctx.arc(phX + phW - 24 * s, phY + phH - 26 * s, 5 * s, 0, Math.PI * 2); ctx.fill();
+
+      // Bottom Swiss Colophon Ledger
+      const fy = H - pad * 1.85;
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(pad, fy, W - pad * 2, 1.2 * s);
       drawKazeMarkCanvas(ctx, pad, fy + 22 * s, 26 * s, '#0E0E10');
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(16 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(13.5 * s)}px "JetBrains Mono", monospace`;
       ctx.fillStyle = '#0E0E10';
-      ctx.fillText(cfg.brand.slice(0, 24), pad + 38 * s, fy + 20 * s);
-      ctx.font = `400 ${Math.round(14.5 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = '#57534E';
-      wrapLines(ctx, cfg.sub, W * 0.44).slice(0, 2).forEach((ln, idx) => ctx.fillText(ln, W * 0.36, fy + 18 * s + idx * 20 * s));
-      ctx.textAlign = 'right';
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#78756E';
-      ctx.fillText('CANVA PPTX · SVG', W - pad, fy + 20 * s);
-      ctx.fillText('PNG HD · PDF A4', W - pad, fy + 38 * s);
-      applySubtleCanvasGrain(ctx, W, H, 0.035);
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 26), pad + 38 * s, fy + 35 * s);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#6E6A63';
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillText('CANVA PPTX · SVG · PNG HD · PDF A4', W - pad, fy + 35 * s);
+      applySubtleCanvasGrain(ctx, W, H, 0.038);
       return true;
     }
 
-    // 2. PACK_IDUL_ADHA_SANTRI — Cypress & Terracotta Rub el Hizb Split
+    // 2. PACK_IDUL_ADHA_SANTRI — Deep Cypress Monograph + Sunlit 35mm Alabaster Arch Photography
     if (sku === 'PACK_IDUL_ADHA_SANTRI') {
-      const splitX = Math.round(W * 0.46);
-      ctx.fillStyle = '#122B22'; ctx.fillRect(0, 0, splitX, H);
-      ctx.fillStyle = '#8F3F26'; ctx.fillRect(splitX, 0, W - splitX, H);
+      const splitX = Math.round(W * 0.48);
+      const gold = cfg.accent || '#D4B886';
+      ctx.fillStyle = '#10271E'; ctx.fillRect(0, 0, splitX, H);
+      drawPhotoBox(ctx, logoImg || bgImg, splitX, 0, W - splitX, H);
+      // Warm museum dusk tint on right architectural photo + subtle Rub el Hizb sacred filigree
+      const gR = ctx.createLinearGradient(splitX, 0, W, H);
+      gR.addColorStop(0, 'rgba(16,39,30,0.48)'); gR.addColorStop(0.55, 'rgba(116,58,34,0.22)'); gR.addColorStop(1, 'rgba(14,22,18,0.68)');
+      ctx.fillStyle = gR; ctx.fillRect(splitX, 0, W - splitX, H);
 
-      // Left Cypress Editorial Column
-      const lp = Math.round(W * 0.05);
+      const lp = Math.round(W * 0.055), lw = splitX - lp * 1.8;
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#D4B886';
-      ctx.fillText((cfg.badge || '1448 HIJRIAH · QURBAN').toUpperCase().slice(0, 30), lp, pad * 0.85);
-      const hSz = Math.round((cfg.titleSize || 74) * s * 0.92);
-      const lines = wrapLines(ctx, cfg.title, splitX - lp * 2).slice(0, 3);
-      let y = pad * 1.55;
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold;
+      ctx.fillText((cfg.badge || '1448 HIJRIAH · QURBAN').toUpperCase().slice(0, 28), lp, pad * 0.85);
+      ctx.fillStyle = 'rgba(212,184,134,0.35)'; ctx.fillRect(lp, pad * 1.32, lw, 1.2 * s);
+
+      const hSz = Math.round((cfg.titleSize || 76) * s * 0.96);
+      const lines = wrapLines(ctx, cfg.title, lw).slice(0, 3);
+      let y = H * 0.19;
       lines.forEach((ln, idx) => {
         ctx.font = idx === lines.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-        ctx.fillStyle = idx === lines.length - 1 ? (cfg.accent || '#D8BA7C') : '#F5F1E6';
+        ctx.fillStyle = idx === lines.length - 1 ? gold : '#FAF6EE';
         ctx.fillText(ln, lp, y);
         y += Math.round(hSz * 0.96);
       });
-      y += 20 * s;
-      ctx.fillStyle = 'rgba(212,184,134,0.45)'; ctx.fillRect(lp, y, splitX - lp * 2, 1.2 * s);
+      y += 22 * s;
+      ctx.fillStyle = 'rgba(212,184,134,0.42)'; ctx.fillRect(lp, y, lw * 0.72, 1.2 * s);
       y += 24 * s;
-      ctx.font = `400 ${Math.round(17 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = '#C9D6CE';
-      wrapLines(ctx, cfg.sub, splitX - lp * 2).slice(0, 4).forEach((ln) => { ctx.fillText(ln, lp, y); y += 26 * s; });
+      ctx.font = `400 ${Math.round(16.5 * s)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#CBD8D1';
+      wrapLines(ctx, cfg.sub, lw).slice(0, 4).forEach((ln) => { ctx.fillText(ln, lp, y); y += 26 * s; });
 
-      const ctas = String(cfg.cta || '01 / POSTER QURBAN • 02 / KUPON • 03 / PPTX').split(/[·•]/).map((x) => x.trim()).filter(Boolean);
-      let by = H - pad * 2.5;
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
+      const ctas = String(cfg.cta || 'POSTER QURBAN A4 • KUPON • SLIDE KAJIAN').split(/[·•]/).map((x) => x.trim()).filter(Boolean);
+      let by = H - pad * 2.55;
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
       ctas.slice(0, 3).forEach((item, idx) => {
-        ctx.fillStyle = '#D4B886';
+        ctx.fillStyle = 'rgba(212,184,134,0.20)'; ctx.fillRect(lp, by - 8 * s, lw, 1);
+        ctx.fillStyle = gold;
         ctx.fillText(`0${idx + 1} / ${item.toUpperCase().slice(0, 26)}`, lp, by);
-        by += 24 * s;
+        by += 28 * s;
       });
-      ctx.fillStyle = '#8AA89C';
-      ctx.fillText(cfg.brand.toUpperCase().slice(0, 28), lp, H - pad * 0.9);
+      ctx.fillStyle = '#8FA89C';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 28), lp, H - pad * 0.85);
 
-      // Right Terracotta Rub el Hizb Sacred Octagram
-      const rx = splitX + (W - splitX) / 2, ry = H * 0.5;
-      const rw = Math.min(W - splitX, H) * 0.44;
-      if (bgImg) {
-        ctx.save(); ctx.globalAlpha = 0.24; drawPhotoBox(ctx, bgImg, splitX, 0, W - splitX, H); ctx.restore();
-      }
+      // Right Delicate Gold Architectural Border + Subtle Fine-Line Octagram Seal
+      ctx.strokeStyle = 'rgba(229,198,133,0.48)'; ctx.lineWidth = 1.3 * s;
+      ctx.strokeRect(splitX + 22 * s, pad * 0.72, W - splitX - 44 * s, H - pad * 1.44);
+      const rx = splitX + (W - splitX) / 2, ry = H * 0.50, rw = Math.min(W - splitX, H) * 0.21;
       ctx.save();
       ctx.translate(rx, ry);
-      ctx.strokeStyle = 'rgba(255,248,236,0.65)'; ctx.lineWidth = 1.6 * s;
-      [0, Math.PI / 4].forEach((ang) => {
-        ctx.save(); ctx.rotate(ang); ctx.strokeRect(-rw, -rw, rw * 2, rw * 2); ctx.restore();
-      });
-      ctx.beginPath(); ctx.arc(0, 0, rw * 0.62, 0, Math.PI * 2); ctx.fillStyle = '#122B22'; ctx.fill();
-      ctx.strokeStyle = '#E5C685'; ctx.lineWidth = 2 * s; ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, rw * 0.42, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,248,236,0.45)'; ctx.stroke();
+      ctx.strokeStyle = 'rgba(250,246,238,0.58)'; ctx.lineWidth = 1.3 * s;
+      [0, Math.PI / 4].forEach((ang) => { ctx.save(); ctx.rotate(ang); ctx.strokeRect(-rw, -rw, rw * 2, rw * 2); ctx.restore(); });
+      ctx.beginPath(); ctx.arc(0, 0, rw * 0.45, 0, Math.PI * 2); ctx.strokeStyle = gold; ctx.lineWidth = 1.6 * s; ctx.stroke();
       ctx.restore();
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#F5DFC6'; ctx.textAlign = 'left';
-      ctx.fillText('RUB EL HIZB · SACRED SYMMETRY', splitX + 26 * s, pad * 0.85);
-      ctx.textAlign = 'right';
-      ctx.fillText('CANVA EDITABLE', W - 26 * s, H - pad * 0.9);
+
+      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#FAF6EE'; ctx.textAlign = 'right';
+      ctx.fillText('1448H · RUB EL HIZB ARCHIVE', W - 36 * s, H - pad * 1.05);
       applySubtleCanvasGrain(ctx, W, H, 0.045);
       return true;
     }
 
-    // 3. PACK_WISUDA_GRAD — Cambridge Royal Cobalt Monograph + Ghost MMXXVII
+    // 3. PACK_WISUDA_GRAD — Oxford / Yale Midnight Sculptural Convocation Monograph (ZERO duplicate ribbon book!)
     if (sku === 'PACK_WISUDA_GRAD') {
-      ctx.fillStyle = '#0C215A'; ctx.fillRect(0, 0, W, H);
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#9BB0E3'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || 'ACADEMIC CONVOCATION MONOGRAPH').toUpperCase().slice(0, 38), pad, pad * 0.8);
-      ctx.textAlign = 'right'; ctx.fillText('CLASS · MMXXVII', W - pad, pad * 0.8);
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.2 * s;
-      ctx.beginPath(); ctx.moveTo(pad, pad * 1.3); ctx.lineTo(W - pad, pad * 1.3); ctx.stroke();
+      const gold = (cfg.accent && !['#1E3A8A', '#0C215A', '#0E0E10', '#1D4ED8'].includes(String(cfg.accent).toUpperCase())) ? cfg.accent : '#D8BC7A';
+      // Deep Oxford nocturnal gradient with warm subtle top studio halo
+      const bgG = ctx.createRadialGradient(cx, H * 0.34, 20, cx, H * 0.45, Math.max(W, H) * 0.78);
+      bgG.addColorStop(0, '#142C6B');
+      bgG.addColorStop(0.55, '#0B1A42');
+      bgG.addColorStop(1, '#060E26');
+      ctx.fillStyle = bgG; ctx.fillRect(0, 0, W, H);
 
-      // Ghost Monumental MMXXVII
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.font = `400 ${Math.round(156 * s)}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillText('MMXXVII', cx, H * 0.12);
+      // Double Architectural Gold Foil Diploma Frame
+      ctx.strokeStyle = 'rgba(216,188,122,0.52)'; ctx.lineWidth = 1.5 * s;
+      ctx.strokeRect(pad * 0.62, pad * 0.62, W - pad * 1.24, H - pad * 1.24);
+      ctx.strokeStyle = 'rgba(216,188,122,0.22)'; ctx.lineWidth = 1 * s;
+      ctx.strokeRect(pad * 0.80, pad * 0.80, W - pad * 1.60, H - pad * 1.60);
 
-      // Centered Class of 2027 Serif
-      const hSz = Math.round((cfg.titleSize || 80) * s * 1.02);
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#9EB4E4'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'ACADEMIC CONVOCATION MONOGRAPH').toUpperCase().slice(0, 38), pad * 1.15, pad * 1.10);
+      ctx.textAlign = 'right'; ctx.fillStyle = gold; ctx.fillText('HONORIS · MMXXVII', W - pad * 1.15, pad * 1.10);
+
+      // Monumental Ghost Watermark MMXXVII
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `400 ${Math.round(188 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.045)';
+      ctx.fillText('MMXXVII', cx, H * 0.46);
+
+      // Sculptural Gold-Foil Convocation Medallion Crest (Top-Center Focal)
+      const my = H * 0.30, mr = 78 * s;
+      ctx.save();
+      ctx.strokeStyle = gold; ctx.lineWidth = 1.8 * s;
+      ctx.beginPath(); ctx.arc(cx, my, mr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(216,188,122,0.42)'; ctx.lineWidth = 1.1 * s;
+      ctx.beginPath(); ctx.arc(cx, my, mr * 0.84, 0, Math.PI * 2); ctx.stroke();
+      // Fine radial sunburst ticks (16-point university convocation seal)
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI * 2) / 24;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * mr * 0.87, my + Math.sin(a) * mr * 0.87);
+        ctx.lineTo(cx + Math.cos(a) * mr * 0.98, my + Math.sin(a) * mr * 0.98);
+        ctx.stroke();
+      }
+      ctx.font = `italic 400 ${Math.round(46 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = gold; ctx.fillText('27', cx, my + 2 * s);
+      ctx.restore();
+
+      // Monumental Convocation Title + Italic Gold Motto
+      const hSz = Math.round((cfg.titleSize || 88) * s * 1.14);
       ctx.font = `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#FAF8F2';
-      ctx.fillText(String(cfg.title || 'Class of 2027').replace(/\n/g, ' '), cx, H * 0.195);
-      ctx.font = `italic 400 ${Math.round(26 * s)}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = cfg.accent || '#D8BC7A';
-      ctx.fillText(String(cfg.sub || 'Akhir satu bab, awal perjalanan panjang.').slice(0, 56), cx, H * 0.195 + hSz * 1.04);
+      ctx.fillStyle = '#FAF8F2'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(String(cfg.title || 'Class of 2027').replace(/\n/g, ' '), cx, H * 0.44);
 
-      // Crisp White-Matted Photograph Frame Bottom
-      const fw = W * 0.74, fh = H * 0.44, fx = (W - fw) / 2, fy = H * 0.42;
-      ctx.fillStyle = '#F7F5EE'; ctx.fillRect(fx, fy, fw, fh);
-      drawPhotoBox(ctx, logoImg || bgImg, fx + 18 * s, fy + 18 * s, fw - 36 * s, fh - 36 * s);
-      // Corner navy tag
-      ctx.fillStyle = '#0C215A';
-      ctx.fillRect(fx + fw - 230 * s, fy + fh - 56 * s, 200 * s, 32 * s);
+      ctx.fillStyle = 'rgba(216,188,122,0.45)'; ctx.fillRect(cx - 110 * s, H * 0.565, 220 * s, 1.3 * s);
+      ctx.font = `italic 400 ${Math.round(30 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = gold;
+      ctx.fillText(String(cfg.sub || 'Akhir satu bab, awal perjalanan panjang.').slice(0, 52), cx, H * 0.59);
+
+      // Architectural Floating Ivory Diploma Ledger Card at Bottom
+      const cw = W * 0.72, ch = 128 * s, cx0 = (W - cw) / 2, cy0 = H * 0.70;
+      drawPaperSheet(ctx, cx0, cy0, cw, ch, '#FAF7F0', gold, s, 0.35);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#0B1A42';
+      ctx.fillText('OFFICIAL GRADUATION EDITION · 4 FORMATS INCLUDED', cx, cy0 + ch * 0.34);
+      ctx.font = `700 ${Math.round(14 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#8F6B2E';
+      ctx.fillText(cfg.cta.toUpperCase().slice(0, 44), cx, cy0 + ch * 0.68);
+
       ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#D8BC7A'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(cfg.cta.toUpperCase().slice(0, 26), fx + fw - 130 * s, fy + fh - 40 * s);
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-      ctx.beginPath(); ctx.moveTo(pad, H - pad * 1.3); ctx.lineTo(W - pad, H - pad * 1.3); ctx.stroke();
-      ctx.textAlign = 'left'; ctx.fillStyle = '#9BB0E3';
-      ctx.fillText(cfg.brand.toUpperCase().slice(0, 32), pad, H - pad * 0.85);
-      ctx.textAlign = 'right'; ctx.fillText('KAZEPLAY', W - pad, H - pad * 0.85);
-      applySubtleCanvasGrain(ctx, W, H, 0.04);
+      ctx.fillStyle = '#9EB4E4'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 30), pad * 1.15, H - pad * 1.05);
+      ctx.textAlign = 'right'; ctx.fillStyle = gold;
+      ctx.fillText('KAZEPLAY ARCHIVE', W - pad * 1.15, H - pad * 1.05);
+      applySubtleCanvasGrain(ctx, W, H, 0.045);
       return true;
     }
 
-    // 4. PACK_HARBOLNAS_SALE — Studio Dumbar Kinetic Scanline 70% + Swiss Archive Ticket
+    // 4. PACK_HARBOLNAS_SALE — Full-Bleed 35mm Obsidian Flagship Bag + Studio Dumbar Kinetic Vermilion 70%
     if (sku === 'PACK_HARBOLNAS_SALE') {
       const red = cfg.accent || '#DF3C24';
-      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#8E8B85'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('DOUBLE DATE CURATED DROP · 11.11 / 12.12', pad, pad * 0.8);
-      ctx.textAlign = 'right'; ctx.fillText(cfg.brand.toUpperCase().slice(0, 24), W - pad, pad * 0.8);
-      ctx.fillStyle = '#26262C'; ctx.fillRect(pad, pad * 1.3, W - pad * 2, 1.2 * s);
+      // Full-bleed architectural flagship bag photo already drawn by drawCoverBg; add dramatic left + bottom scrim
+      const gL = ctx.createLinearGradient(0, 0, W * 0.72, 0);
+      gL.addColorStop(0, 'rgba(9,9,11,0.86)'); gL.addColorStop(0.55, 'rgba(9,9,11,0.34)'); gL.addColorStop(1, 'rgba(9,9,11,0.06)');
+      ctx.fillStyle = gL; ctx.fillRect(0, 0, W, H);
+      const gB = ctx.createLinearGradient(0, H * 0.60, 0, H);
+      gB.addColorStop(0, 'rgba(9,9,11,0)'); gB.addColorStop(1, 'rgba(9,9,11,0.94)');
+      ctx.fillStyle = gB; ctx.fillRect(0, H * 0.60, W, H * 0.40);
 
-      // Vermilion pill tag
-      const tagTxt = (cfg.badge || 'FLASH ARCHIVE · LIMITED RUN').toUpperCase().slice(0, 30);
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      const tw = ctx.measureText(tagTxt).width + 26 * s;
-      ctx.fillStyle = red; ctx.fillRect(pad, H * 0.25, tw, 30 * s);
-      ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(tagTxt, pad + 13 * s, H * 0.25 + 15 * s);
+      drawRegistrationMarks(ctx, pad * 0.62, pad * 0.62, W - pad * 1.24, H - pad * 1.24, 'rgba(250,248,243,0.32)', s);
 
-      // Monumental Studio Dumbar Horizontal Scanline "70%" on Left
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#D4D0C8'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText('DOUBLE DATE ARCHIVE · 11.11 / 12.12', pad, pad * 0.88);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#FAF8F3';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 22), W - pad, pad * 0.88);
+
+      // Vermilion Studio Tag (color-matched to the flagship bag's real crimson hangtag!)
+      const tagTxt = (cfg.badge || 'FLASH ARCHIVE · LIMITED RUN').toUpperCase().slice(0, 28);
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      const tw = ctx.measureText(tagTxt).width + 24 * s;
+      ctx.fillStyle = red; ctx.fillRect(pad, H * 0.19, tw, 28 * s);
+      ctx.fillStyle = '#FAF9F6'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(tagTxt, pad + 12 * s, H * 0.19 + 14 * s);
+
+      // Monumental Studio Dumbar Kinetic 70% Left Stack
       const pctMatch = String(cfg.sub || cfg.title || '70%').match(/\d+%/);
       const bigPct = pctMatch ? pctMatch[0] : '70%';
-      const pY = H * 0.34, pSz = Math.round(184 * s);
-      ctx.save();
+      const pY = H * 0.25, pSz = Math.round(168 * s);
       ctx.font = `900 ${pSz}px "Plus Jakarta Sans", Impact, sans-serif`;
-      ctx.fillStyle = red; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#FAF9F6'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       ctx.fillText(bigPct, pad - 4 * s, pY);
-      // Carve crisp obsidian scanlines across the numerals!
-      ctx.fillStyle = '#0B0B0D';
-      for (let sy = pY; sy < pY + pSz * 1.15; sy += 13 * s) {
-        ctx.fillRect(pad - 10 * s, sy, W * 0.56, 4.5 * s);
-      }
-      ctx.restore();
+      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = red;
+      ctx.fillText('OFF · CURATED DROP', pad, pY + pSz * 1.02);
 
-      ctx.font = `700 ${Math.round(15 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#D4D0C8'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('KINETIC RETAIL SYSTEM · NO CLUTTER', pad, pY + pSz * 1.08);
-
-      // Right Swiss White Perforated Archive Ticket
-      const tkW = W * 0.31, tkH = H * 0.44, tkX = W - pad - tkW, tkY = H * 0.23;
-      ctx.fillStyle = '#FAF8F3'; ctx.fillRect(tkX, tkY, tkW, tkH);
-      ctx.fillStyle = red; ctx.fillRect(tkX, tkY, tkW, 8 * s);
-      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#6E6C68'; ctx.fillText('OFFICIAL ARCHIVE TAG', tkX + 20 * s, tkY + 26 * s);
-      ctx.font = `400 ${Math.round(48 * s)}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#0B0B0D';
-      ctx.fillText('11·11', tkX + 20 * s, tkY + 58 * s);
-      ctx.fillText('12·12', tkX + 20 * s, tkY + 108 * s);
-      ctx.font = `400 ${Math.round(13.5 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = '#57534E';
-      wrapLines(ctx, String(cfg.sub || '').replace(/^\d+%\s*\|\s*/, ''), tkW - 40 * s).slice(0, 3).forEach((ln, i) => {
-        ctx.fillText(ln, tkX + 20 * s, tkY + 178 * s + i * 20 * s);
-      });
-      // Barcode stripes
-      let bx = tkX + 20 * s;
-      const barY = tkY + tkH - 64 * s;
-      for (let i = 0; i < 24; i++) {
-        const bw = (i % 3 === 0 ? 5 : 2.5) * s;
-        if (bx + bw < tkX + tkW - 20 * s) { ctx.fillStyle = '#0B0B0D'; ctx.fillRect(bx, barY, bw, 36 * s); }
-        bx += bw + (i % 2 === 0 ? 4 : 6) * s;
-      }
-
-      // Bottom Editorial Serif Display
-      ctx.fillStyle = '#26262C'; ctx.fillRect(pad, H - pad * 2.1, W - pad * 2, 1.2 * s);
-      const tSz = Math.round((cfg.titleSize || 66) * s * 0.9);
+      // Bottom Editorial Serif Lockup + Perforated Colophon
+      ctx.fillStyle = 'rgba(250,248,243,0.24)'; ctx.fillRect(pad, H - pad * 2.45, W - pad * 2, 1.2 * s);
+      const tSz = Math.round((cfg.titleSize || 74) * s * 0.96);
       const flatT = String(cfg.title || 'Harbolnas Flash Drop.').replace(/\n/g, ' ');
       const words = flatT.split(' ');
       const firstW = words[0] + ' ';
       const restW = words.slice(1).join(' ');
       ctx.font = `400 ${tSz}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#FAF8F3'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(firstW, pad, H - pad * 1.15);
+      ctx.fillStyle = '#FAF8F3'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(firstW, pad, H - pad * 2.15);
       const fwM = ctx.measureText(firstW).width;
       ctx.font = `italic 400 ${tSz}px "Instrument Serif", Georgia, serif`;
       ctx.fillStyle = red;
-      ctx.fillText(restW, pad + fwM, H - pad * 1.15);
-      applySubtleCanvasGrain(ctx, W, H, 0.05);
+      ctx.fillText(restW, pad + fwM, H - pad * 2.15);
+
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#C8C4BC';
+      ctx.fillText((cfg.cta || 'VOUCHER · FREE ONGKIR · CANVA PPTX').toUpperCase().slice(0, 44), pad, H - pad * 0.95);
+      applySubtleCanvasGrain(ctx, W, H, 0.048);
       return true;
     }
 
-    // 5. PACK_NATAL_YEAREND — Solstice Pine Polaris Astrolabe
+    // 5. PACK_NATAL_YEAREND — Diptyque / Kinfolk Full-Bleed 35mm Nordic Brass Candle & Crystal Caustics
     if (sku === 'PACK_NATAL_YEAREND') {
       const gold = cfg.accent || '#E0C382';
-      ctx.fillStyle = '#0B1A13'; ctx.fillRect(0, 0, W, H);
-      if (bgImg) { ctx.save(); ctx.globalAlpha = 0.28; drawCoverBg(ctx, bgImg, W, H, false); ctx.restore(); }
-      ctx.strokeStyle = 'rgba(224,195,130,0.22)'; ctx.lineWidth = 1.2 * s;
+      // Full-bleed 35mm art_solstice_candle.webp with delicate top/bottom atmospheric scrim (never hides candle flame or caustics!)
+      const gTop = ctx.createLinearGradient(0, 0, 0, H * 0.30);
+      gTop.addColorStop(0, 'rgba(8,18,14,0.72)'); gTop.addColorStop(1, 'rgba(8,18,14,0)');
+      ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, H * 0.30);
+      const gBot = ctx.createLinearGradient(0, H * 0.62, 0, H);
+      gBot.addColorStop(0, 'rgba(8,18,14,0)'); gBot.addColorStop(1, 'rgba(8,18,14,0.92)');
+      ctx.fillStyle = gBot; ctx.fillRect(0, H * 0.62, W, H * 0.38);
+
+      ctx.strokeStyle = 'rgba(224,195,130,0.42)'; ctx.lineWidth = 1.3 * s;
       ctx.strokeRect(pad * 0.65, pad * 0.65, W - pad * 1.3, H - pad * 1.3);
 
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = gold; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || 'SEASON OF LIGHT · SOLSTICE ARCHIVE').toUpperCase().slice(0, 42), pad, pad * 0.95);
-
-      // Luminous Centered Polaris 4-Point Astrolabe Star
-      const sy = H * 0.43, R = Math.min(W, H) * 0.22;
-      ctx.strokeStyle = 'rgba(224,195,130,0.34)'; ctx.lineWidth = 1.2 * s;
-      [R * 0.52, R * 0.86, R * 1.2].forEach((r) => { ctx.beginPath(); ctx.arc(cx, sy, r, 0, Math.PI * 2); ctx.stroke(); });
-      ctx.beginPath();
-      ctx.moveTo(cx - R * 1.4, sy); ctx.lineTo(cx + R * 1.4, sy);
-      ctx.moveTo(cx, sy - R * 1.4); ctx.lineTo(cx, sy + R * 1.4);
-      ctx.stroke();
-
-      // Glowing 4-point star
-      const gl = ctx.createRadialGradient(cx, sy, 2, cx, sy, R * 0.85);
-      gl.addColorStop(0, 'rgba(255,244,206,0.9)');
-      gl.addColorStop(0.35, 'rgba(224,195,130,0.28)');
-      gl.addColorStop(1, 'rgba(224,195,130,0)');
-      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, sy, R * 0.85, 0, Math.PI * 2); ctx.fill();
-
-      ctx.fillStyle = '#FFF9E8';
-      ctx.beginPath();
-      const sOuter = R * 0.78, sInner = R * 0.14;
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        const rad = i % 2 === 0 ? sOuter : sInner;
-        const px = cx + Math.cos(a) * rad, py = sy + Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath(); ctx.fill();
-
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#C6B792';
-      ctx.fillText('POLARIS · CAHAYA PENGHUJUNG TAHUN', cx, sy + R * 1.32);
-
-      const hSz = Math.round((cfg.titleSize || 74) * s * 0.94);
-      ctx.font = `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#FAF7EE';
-      ctx.fillText(String(cfg.title || 'Winter Gala & Clearance').replace(/\n/g, ' '), cx, H - pad * 2.45);
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = gold;
-      ctx.fillText(cfg.cta.toUpperCase().slice(0, 48), cx, H - pad * 1.2);
-      applySubtleCanvasGrain(ctx, W, H, 0.05);
-      return true;
-    }
-
-    // 6. PACK_STUDENT_PPT_CV — ETH Zürich Swiss Graph Paper + Bauhaus Dialectics
-    if (sku === 'PACK_STUDENT_PPT_CV') {
-      ctx.fillStyle = '#F2EFE6'; ctx.fillRect(0, 0, W, H);
-      // Fine Swiss Graph Paper Grid
-      ctx.strokeStyle = 'rgba(20,20,22,0.06)'; ctx.lineWidth = 1;
-      const gStep = Math.max(24, Math.round(44 * s));
-      for (let gx = 0; gx < W; gx += gStep) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-      for (let gy = 0; gy < H; gy += gStep) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#57534E'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || 'ETH SWISS MONOGRAPH · ACADEMIC DECK').toUpperCase().slice(0, 42), pad, pad * 0.78);
-      ctx.textAlign = 'right'; ctx.fillText((cfg.cta || '8 SLIDES · 16:9 PPTX').toUpperCase().slice(0, 26), W - pad, pad * 0.78);
-      ctx.fillStyle = '#141416'; ctx.fillRect(pad, pad * 1.28, W - pad * 2, 2 * s);
-
-      // Left Giant 01 + Outline Points
-      ctx.textAlign = 'left';
-      ctx.font = `400 ${Math.round(126 * s)}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#141416'; ctx.fillText('01', pad, H * 0.20);
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = cfg.accent || '#C84B31';
-      ctx.fillText('TESIS · ANTITESIS · SINTESIS', pad, H * 0.36);
-      const pts = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
-      ctx.font = `700 ${Math.round(13.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#2C2B29';
-      pts.forEach((pt, idx) => ctx.fillText(pt.toUpperCase().slice(0, 34), pad, H * 0.42 + idx * 28 * s));
-
-      // Right Framed Bauhaus Dialectics Figure
-      const bx = W * 0.51, by = H * 0.21, bw = W - pad - bx, bh = H * 0.48;
-      ctx.fillStyle = '#FAF8F2'; ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = '#141416'; ctx.lineWidth = 1.6 * s; ctx.strokeRect(bx, by, bw, bh);
-      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#57534E'; ctx.fillText('FIG. 01 — DIALEKTIKA ILMU', bx + 18 * s, by + 16 * s);
-      const fcx = bx + bw * 0.5, fcy = by + bh * 0.53, fr = Math.min(bw, bh) * 0.28;
-      ctx.fillStyle = '#C84B31'; ctx.beginPath(); ctx.arc(fcx - fr * 0.25, fcy, fr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#173A8A'; ctx.fillRect(fcx, fcy - fr * 0.85, fr * 1.15, fr * 1.15);
-      ctx.fillStyle = '#D9A738'; ctx.beginPath(); ctx.moveTo(fcx, fcy); ctx.arc(fcx, fcy, fr * 0.95, 0, Math.PI * 0.5); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#FAF8F2'; ctx.lineWidth = 2 * s;
-      ctx.beginPath(); ctx.arc(fcx, fcy, fr * 0.55, 0, Math.PI * 2); ctx.stroke();
-
-      // Bottom Title Block
-      const ty = H * 0.76;
-      ctx.fillStyle = '#141416'; ctx.fillRect(pad, ty - 18 * s, W - pad * 2, 1.2 * s);
-      const hSz = Math.round((cfg.titleSize || 66) * s * 0.88);
-      ctx.font = `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#141416';
-      wrapLines(ctx, cfg.title, W * 0.56).slice(0, 2).forEach((ln, idx) => ctx.fillText(ln, pad, ty + idx * hSz * 0.98));
       ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#6E6C68'; ctx.textAlign = 'right';
-      ctx.fillText(cfg.brand.toUpperCase().slice(0, 32), W - pad, H - pad * 0.78);
-      applySubtleCanvasGrain(ctx, W, H, 0.035);
+      ctx.fillStyle = gold; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'SEASON OF LIGHT · SOLSTICE ARCHIVE').toUpperCase().slice(0, 38), pad * 1.05, pad * 0.98);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#E8DFCE';
+      ctx.fillText('25 · 12 · 2027', W - pad * 1.05, pad * 0.98);
+
+      // Lower-Third Diptyque Editorial Serif Title (clear of candle & prism!)
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold;
+      ctx.fillText('SOLSTICE EDITION · HAMPERS & YEAR-END GALA', cx, H * 0.69);
+
+      const hSz = Math.round((cfg.titleSize || 78) * s * 1.02);
+      const flat = String(cfg.title || 'Winter Gala & Clearance').replace(/\n/g, ' ');
+      const ampIdx = flat.indexOf('&');
+      if (ampIdx > 0) {
+        const leftPart = flat.slice(0, ampIdx).trim() + ' ';
+        const rightPart = flat.slice(ampIdx).trim();
+        ctx.font = `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        const w1 = ctx.measureText(leftPart).width;
+        ctx.font = `italic 400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        const w2 = ctx.measureText(rightPart).width;
+        const startX = cx - (w1 + w2) / 2;
+        ctx.textAlign = 'left';
+        ctx.font = `400 ${hSz}px "Instrument Serif", Georgia, serif`; ctx.fillStyle = '#FAF7EE';
+        ctx.fillText(leftPart, startX, H * 0.735);
+        ctx.font = `italic 400 ${hSz}px "Instrument Serif", Georgia, serif`; ctx.fillStyle = gold;
+        ctx.fillText(rightPart, startX + w1, H * 0.735);
+      } else {
+        ctx.font = `400 ${hSz}px "Instrument Serif", Georgia, serif`; ctx.fillStyle = '#FAF7EE';
+        ctx.fillText(flat, cx, H * 0.735);
+      }
+
+      ctx.fillStyle = 'rgba(224,195,130,0.42)'; ctx.fillRect(cx - 180 * s, H - pad * 1.48, 360 * s, 1.1 * s);
+      ctx.textAlign = 'center'; ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#DFD5BE';
+      ctx.fillText(cfg.cta.toUpperCase().slice(0, 48), cx, H - pad * 1.20);
+      applySubtleCanvasGrain(ctx, W, H, 0.045);
       return true;
     }
 
-    // 7. PACK_AQIQAH_KHITANAN — Cotton-Rag Cypress Roman Arch + Hilal & Olive Sprig
+    // 6. PACK_STUDENT_PPT_CV — Pentagram x ETH Zürich Layered Archival 16:9 Presentation Deck Mockup
+    if (sku === 'PACK_STUDENT_PPT_CV') {
+      const red = cfg.accent || '#C84B31';
+      // Rich warm dark-basalt studio desk backdrop so physical slides float with museum depth!
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#1D1C1A'); bg.addColorStop(1, '#111113');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#B8B3A8'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'ETH SWISS MONOGRAPH · ACADEMIC DECK').toUpperCase().slice(0, 40), pad, pad * 0.82);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#D4B886';
+      ctx.fillText((cfg.cta || '8 SLIDES · 16:9 PPTX').toUpperCase().slice(0, 26), W - pad, pad * 0.82);
+
+      // Back Slide (Slide 02 — Data Analytics / Methodology peeking cleanly upper-right)
+      const s2w = W * 0.66, s2h = s2w * (9 / 16);
+      const s2x = W - pad - s2w, s2y = H * 0.15;
+      drawPaperSheet(ctx, s2x, s2y, s2w, s2h, '#EAE5D9', '#C8C2B4', s, 0.36);
+      ctx.font = `700 ${Math.round(10.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#57534E'; ctx.textAlign = 'left';
+      ctx.fillText('02 / METODOLOGI & ANALISIS DATA', s2x + 28 * s, s2y + 24 * s);
+      ctx.textAlign = 'right'; ctx.fillStyle = red; ctx.fillText('+42.8% GROWTH', s2x + s2w - 28 * s, s2y + 24 * s);
+      ctx.fillStyle = '#141416'; ctx.fillRect(s2x + 28 * s, s2y + 46 * s, s2w - 56 * s, 1.2 * s);
+      // Clean Swiss tabular bar chart on back slide
+      const bars = [0.38, 0.54, 0.48, 0.72, 0.86, 0.96];
+      bars.forEach((bv, bi) => {
+        const bx = s2x + s2w * 0.44 + bi * 54 * s;
+        const bh = bv * 150 * s;
+        ctx.fillStyle = bi === bars.length - 1 ? red : '#2C2B29';
+        ctx.fillRect(bx, s2y + s2h - 46 * s - bh, 34 * s, bh);
+      });
+
+      // Front Hero Slide (Slide 01 — Cover Monograph elevated cleanly lower-left)
+      const s1w = W * 0.78, s1h = s1w * (9 / 16);
+      const s1x = pad, s1y = H * 0.41;
+      drawPaperSheet(ctx, s1x, s1y, s1w, s1h, '#FAF8F2', '#141416', s, 0.48);
+      ctx.fillStyle = red; ctx.fillRect(s1x, s1y, 12 * s, s1h);
+
+      const ix = s1x + 42 * s, iw = s1w - 72 * s;
+      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#6E6C68'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText('SLIDE 01 · TESIS & STRATEGI', ix, s1y + 28 * s);
+      ctx.textAlign = 'right'; ctx.fillStyle = red; ctx.fillText('CANVA & POWERPOINT 16:9', ix + iw, s1y + 28 * s);
+      ctx.fillStyle = '#141416'; ctx.fillRect(ix, s1y + 52 * s, iw, 1.5 * s);
+
+      // Giant Swiss 01 Index + Editorial Serif Title (zero clipping on 2-line titles!)
+      ctx.textAlign = 'left';
+      ctx.font = `400 ${Math.round(86 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = '#141416'; ctx.fillText('01', ix, s1y + 72 * s);
+      const tSz = Math.round((cfg.titleSize || 58) * s * 0.86);
+      const lns = wrapLines(ctx, cfg.title, iw - 110 * s).slice(0, 3);
+      let ty = s1y + 76 * s;
+      lns.forEach((ln, idx) => {
+        ctx.font = idx === lns.length - 1 ? `italic 400 ${tSz}px "Instrument Serif", Georgia, serif` : `400 ${tSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === lns.length - 1 ? red : '#141416';
+        ctx.fillText(ln, ix + 106 * s, ty); ty += Math.round(tSz * 0.98);
+      });
+
+      // Clean 3-column academic outline strip at bottom of Slide 01
+      const pts = String(cfg.sub || '01 / LATAR BELAKANG • 02 / METODOLOGI • 03 / KESIMPULAN').split('•').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+      const py = s1y + s1h - 94 * s;
+      ctx.fillStyle = '#D5CFC2'; ctx.fillRect(ix, py - 14 * s, iw, 1.1 * s);
+      const colW = iw / 3;
+      pts.forEach((pt, i) => {
+        ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = '#2C2B29'; ctx.textAlign = 'left';
+        wrapLines(ctx, pt.toUpperCase(), colW - 14 * s).slice(0, 2).forEach((ln, li) => {
+          ctx.fillText(ln, ix + i * colW, py + li * 18 * s);
+        });
+      });
+
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#9E9A90'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 42), pad, H - pad * 0.75);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#D4B886'; ctx.fillText('KAZEPLAY ACADEMIC', W - pad, H - pad * 0.75);
+      applySubtleCanvasGrain(ctx, W, H, 0.04);
+      return true;
+    }
+
+    // 7. PACK_AQIQAH_KHITANAN — Full-Bleed 35mm Sunlit Olive & Deckle-Edge Cotton Paper Letterpress!
     if (sku === 'PACK_AQIQAH_KHITANAN') {
       const cypress = cfg.accent || '#153328';
-      ctx.fillStyle = '#F5F1E8'; ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#D5CEBE'; ctx.lineWidth = 1.5 * s;
-      ctx.strokeRect(pad * 0.55, pad * 0.55, W - pad * 1.1, H - pad * 1.1);
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#7A7265'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || 'TASYAKURAN AQIQAH & KHITANAN').toUpperCase().slice(0, 38), pad, pad * 0.9);
+      // Full-bleed art_olive_limestone.webp already drawn by drawCoverBg!
+      // The real handmade cotton-rag sheet sits right at x: 0.30..0.79, y: 0.17..0.85!
+      const cxCard = W * 0.545;
+      const cwCard = W * 0.42;
 
-      // Left Cypress Roman Arch
-      const ax = pad, ay = H * 0.17, aw = W * 0.39, ah = H * 0.66, ar = aw / 2;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay + ah); ctx.lineTo(ax, ay + ar);
-      ctx.arcTo(ax, ay, ax + aw / 2, ay, ar); ctx.arcTo(ax + aw, ay, ax + aw, ay + ar, ar);
-      ctx.lineTo(ax + aw, ay + ah); ctx.closePath();
-      ctx.fillStyle = cypress; ctx.fill();
+      // Top & bottom subtle architectural folio caption on the limestone surface
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#4A4338'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'TASYAKURAN AQIQAH & KHITANAN').toUpperCase().slice(0, 36), pad * 0.85, pad * 0.68);
+      ctx.textAlign = 'right'; ctx.fillText('COTTON-RAG LETTERPRESS', W - pad * 0.85, pad * 0.68);
 
-      // Inner Gold Arch Hairline + Crescent Hilal + Olive Sprig
-      const inP = 16 * s;
-      ctx.beginPath();
-      ctx.moveTo(ax + inP, ay + ah - inP); ctx.lineTo(ax + inP, ay + ar);
-      ctx.arcTo(ax + inP, ay + inP, ax + aw / 2, ay + inP, ar - inP);
-      ctx.arcTo(ax + aw - inP, ay + inP, ax + aw - inP, ay + ar, ar - inP);
-      ctx.lineTo(ax + aw - inP, ay + ah - inP); ctx.closePath();
-      ctx.strokeStyle = 'rgba(218,192,132,0.55)'; ctx.lineWidth = 1.2 * s; ctx.stroke();
-
-      const hcx = ax + aw / 2, hcy = ay + ah * 0.34;
-      ctx.beginPath(); ctx.arc(hcx, hcy, 24 * s, 0.35, Math.PI * 1.85); ctx.strokeStyle = '#E5C685'; ctx.lineWidth = 3.5 * s; ctx.stroke();
-      ctx.strokeStyle = 'rgba(229,198,133,0.75)'; ctx.lineWidth = 1.8 * s;
-      ctx.beginPath(); ctx.moveTo(hcx, hcy + 36 * s); ctx.lineTo(hcx, hcy + 148 * s); ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const ly = hcy + 58 * s + i * 22 * s;
-        ctx.beginPath(); ctx.ellipse(hcx - 14 * s, ly, 12 * s, 5 * s, -0.5, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(hcx + 14 * s, ly + 8 * s, 12 * s, 5 * s, 0.5, 0, Math.PI * 2); ctx.stroke();
-      }
-
-      // Right Letterpress Serif Typography
-      const rx = ax + aw + 46 * s, rw = W - rx - pad;
-      let y = H * 0.25;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#9A7640'; ctx.fillText('WALIMATUL AQIQAH · DOA RESTU', rx, y);
-      y += 32 * s;
-      const hSz = Math.round((cfg.titleSize || 68) * s * 0.9);
-      const lns = wrapLines(ctx, cfg.title, rw).slice(0, 3);
-      lns.forEach((ln, idx) => {
-        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-        ctx.fillStyle = idx === lns.length - 1 ? '#9A7640' : '#18241E';
-        ctx.fillText(ln, rx, y); y += Math.round(hSz * 0.98);
-      });
-      y += 20 * s;
-      ctx.font = `italic 400 ${Math.round(23 * s)}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#57534E';
-      wrapLines(ctx, cfg.sub, rw).slice(0, 4).forEach((ln) => { ctx.fillText(ln, rx, y); y += 30 * s; });
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = cypress;
-      ctx.fillText(cfg.cta.toUpperCase().slice(0, 34), rx, H - pad * 1.9);
-      ctx.fillStyle = '#7A7265';
-      ctx.fillText(cfg.brand.toUpperCase(), pad, H - pad * 0.9);
-      applySubtleCanvasGrain(ctx, W, H, 0.04);
-      return true;
-    }
-
-    // 8. PACK_ULANG_TAHUN_PARTY — Yves Klein Ultramarine Arch + Giant Italic 17
-    if (sku === 'PACK_ULANG_TAHUN_PARTY') {
-      const ykb = cfg.accent || '#1638D6';
-      ctx.fillStyle = '#F4F1EC'; ctx.fillRect(0, 0, W, H);
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#6E6C68'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || "INVITATION D'ANNIVERSAIRE").toUpperCase().slice(0, 36), pad, pad * 0.85);
-      ctx.textAlign = 'right'; ctx.fillText('PARISIAN GALLERY EDITION', W - pad, pad * 0.85);
-
-      // Right Yves Klein Ultramarine Arch
-      const aw = W * 0.42, ah = H * 0.66, ax = W - pad - aw, ay = H * 0.17, ar = aw / 2;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay + ah); ctx.lineTo(ax, ay + ar);
-      ctx.arcTo(ax, ay, ax + aw / 2, ay, ar); ctx.arcTo(ax + aw, ay, ax + aw, ay + ar, ar);
-      ctx.lineTo(ax + aw, ay + ah); ctx.closePath();
-      ctx.fillStyle = ykb; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2 * s;
-      ctx.strokeRect(ax + 16 * s, ay + ar * 0.55, aw - 32 * s, ah - ar * 0.55 - 16 * s);
-
-      ctx.font = `italic 400 ${Math.round(168 * s)}px "Instrument Serif", Georgia, serif`;
-      ctx.fillStyle = '#FAF9F6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(cfg.monogram || '17').slice(0, 4), ax + aw / 2, ay + ah * 0.52);
-
-      // Left Editorial Typography
-      const lw = ax - pad - 34 * s;
-      let y = H * 0.28;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = ykb;
-      const parts = String(cfg.sub || '').split('•').map((x) => x.trim());
-      ctx.fillText((parts[0] || 'SABTU, 18 APRIL 2027').toUpperCase().slice(0, 32), pad, y);
-      y += 30 * s;
-      const hSz = Math.round((cfg.titleSize || 74) * s * 0.96);
-      const lns = wrapLines(ctx, cfg.title, lw).slice(0, 3);
-      lns.forEach((ln, idx) => {
-        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-        ctx.fillStyle = idx === lns.length - 1 ? ykb : '#111112';
-        ctx.fillText(ln, pad, y); y += Math.round(hSz * 0.96);
-      });
-      y += 22 * s;
-      ctx.font = `400 ${Math.round(17.5 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = '#57534E';
-      wrapLines(ctx, parts.slice(1).join(' · ') || 'Rooftop Senja · Dresscode: Ivory & Cobalt', lw).slice(0, 3).forEach((ln) => {
-        ctx.fillText(ln, pad, y); y += 26 * s;
-      });
-      y += 18 * s;
-      ctx.strokeStyle = ykb; ctx.lineWidth = 1.4 * s;
-      ctx.strokeRect(pad, y, Math.min(lw, 310 * s), 38 * s);
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = ykb; ctx.textBaseline = 'middle';
-      ctx.fillText(cfg.cta.toUpperCase().slice(0, 30), pad + 14 * s, y + 19 * s);
-      ctx.textBaseline = 'top'; ctx.fillStyle = '#6E6C68';
-      ctx.fillText(cfg.brand.toUpperCase(), pad, H - pad * 0.9);
-      applySubtleCanvasGrain(ctx, W, H, 0.04);
-      return true;
-    }
-
-    // 9. PACK_BIMBEL_WEBINAR — Harvard Navy + Antique Gold Vertical Spine
-    if (sku === 'PACK_BIMBEL_WEBINAR') {
-      const gold = cfg.accent || '#C99E48';
-      const spineW = Math.round(42 * s);
-      ctx.fillStyle = '#0E1C44'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = gold; ctx.fillRect(0, 0, spineW, H);
+      // Authentic Letterpress Typography Printed Directly on the Real Deckle-Edge Paper!
+      let y = H * 0.245;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      // Delicate pressed gold crescent emblem at top of cotton sheet
       ctx.save();
-      ctx.translate(spineW / 2, H * 0.25); ctx.rotate(-Math.PI / 2);
-      ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#0E1C44'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('LECTURE SERIES · N° 027', 0, 0);
+      ctx.beginPath(); ctx.arc(cxCard, y + 10 * s, 14 * s, 0.35, Math.PI * 1.85);
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.2 * s; ctx.stroke();
       ctx.restore();
+      y += 42 * s;
 
-      const lx = spineW + 46 * s, rw = W - lx - pad;
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#9BB0E3'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || 'WEBINAR NASIONAL · UTBK').toUpperCase().slice(0, 38), lx, pad * 0.85);
-      ctx.textAlign = 'right'; ctx.fillStyle = gold; ctx.fillText(cfg.cta.toUpperCase().slice(0, 26), W - pad, pad * 0.85);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(lx, pad * 1.35, rw, 1.2 * s);
-
-      // Left Title + Right White-Matted Study Photo
-      const phW = rw * 0.42, phH = H * 0.56, phX = W - pad - phW, phY = H * 0.18;
-      ctx.fillStyle = '#FAF8F3'; ctx.fillRect(phX, phY, phW, phH);
-      drawPhotoBox(ctx, logoImg || bgImg, phX + 12 * s, phY + 12 * s, phW - 24 * s, phH - 64 * s);
       ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#0E1C44'; ctx.textAlign = 'left';
-      ctx.fillText('FIG. 02 — STUDY LIGHT', phX + 14 * s, phY + phH - 36 * s);
+      ctx.fillStyle = '#8F6B2E';
+      ctx.fillText('WALIMATUL AQIQAH · DOA RESTU', cxCard, y);
+      y += 32 * s;
 
-      let y = H * 0.21;
-      const lw = phX - lx - 34 * s;
+      const hSz = Math.round((cfg.titleSize || 64) * s * 0.86);
+      const lns = wrapLines(ctx, cfg.title, cwCard).slice(0, 3);
+      lns.forEach((ln, idx) => {
+        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === lns.length - 1 ? '#8F6B2E' : '#18241E';
+        ctx.fillText(ln, cxCard, y); y += Math.round(hSz * 0.98);
+      });
+
+      y += 18 * s;
+      ctx.fillStyle = 'rgba(143,107,46,0.45)'; ctx.fillRect(cxCard - 70 * s, y, 140 * s, 1.2 * s);
+      y += 24 * s;
+
+      ctx.font = `italic 400 ${Math.round(21 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = '#4B463F';
+      wrapLines(ctx, cfg.sub, cwCard * 0.92).slice(0, 4).forEach((ln) => {
+        ctx.fillText(ln, cxCard, y); y += 28 * s;
+      });
+
+      ctx.font = `700 ${Math.round(10.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = cypress;
+      ctx.fillText(cfg.cta.toUpperCase().slice(0, 34), cxCard, H * 0.775);
+      ctx.fillStyle = '#575046'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 28), pad * 0.85, H - pad * 0.65);
+      ctx.textAlign = 'right'; ctx.fillText('CANVA PPTX · KAZEPLAY', W - pad * 0.85, H - pad * 0.65);
+      applySubtleCanvasGrain(ctx, W, H, 0.032);
+      return true;
+    }
+
+    // 8. PACK_ULANG_TAHUN_PARTY — Vogue Living Parisian Soirée (Full-Bleed 35mm Pleated Cake & Candle!)
+    if (sku === 'PACK_ULANG_TAHUN_PARTY') {
+      const gold = cfg.accent || '#E5C685';
+      // Full-bleed art_parisian_soiree.webp with delicate twilight top & bottom scrim (cake & candle stay crystal clear!)
+      const gTop = ctx.createLinearGradient(0, 0, 0, H * 0.28);
+      gTop.addColorStop(0, 'rgba(14,12,10,0.72)'); gTop.addColorStop(1, 'rgba(14,12,10,0)');
+      ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, H * 0.28);
+      const gBot = ctx.createLinearGradient(0, H * 0.58, 0, H);
+      gBot.addColorStop(0, 'rgba(14,12,10,0)'); gBot.addColorStop(1, 'rgba(14,12,10,0.92)');
+      ctx.fillStyle = gBot; ctx.fillRect(0, H * 0.58, W, H * 0.42);
+
+      ctx.strokeStyle = 'rgba(229,198,133,0.44)'; ctx.lineWidth = 1.3 * s;
+      ctx.strokeRect(pad * 0.65, pad * 0.65, W - pad * 1.3, H - pad * 1.3);
+
+      // Top Parisian Gallery Masthead
       ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#FAF6EE'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || "INVITATION D'ANNIVERSAIRE").toUpperCase().slice(0, 36), pad * 1.05, pad * 0.98);
+      ctx.textAlign = 'right'; ctx.fillStyle = gold;
+      ctx.fillText(`N° ${String(cfg.monogram || '17').slice(0, 4)} · PARISIAN SOIRÉE`, W - pad * 1.05, pad * 0.98);
+
+      // Lower-Third Haute-Couture Invitation Typography (below marble table edge!)
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const parts = String(cfg.sub || 'SABTU, 18 APRIL 2027 • 16.00 WIB • ROOFTOP SENJA').split('•').map((x) => x.trim());
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold;
+      ctx.fillText(parts.slice(0, 2).join('  ·  ').toUpperCase().slice(0, 44), cx, H * 0.655);
+
+      const hSz = Math.round((cfg.titleSize || 78) * s * 1.02);
+      const lns = wrapLines(ctx, cfg.title, W - pad * 2.4).slice(0, 2);
+      let y = H * 0.695;
+      lns.forEach((ln, idx) => {
+        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === lns.length - 1 ? gold : '#FAF8F3';
+        ctx.fillText(ln, cx, y); y += Math.round(hSz * 0.92);
+      });
+
+      ctx.fillStyle = 'rgba(229,198,133,0.45)'; ctx.fillRect(cx - 160 * s, H - pad * 1.50, 320 * s, 1.1 * s);
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#E5DFD3';
+      ctx.fillText((cfg.cta || 'PRIVATE DINNER · RSVP WHATSAPP').toUpperCase().slice(0, 44), cx, H - pad * 1.22);
+      applySubtleCanvasGrain(ctx, W, H, 0.042);
+      return true;
+    }
+
+    // 9. PACK_BIMBEL_WEBINAR — Harvard / Monocle Editorial Masterclass Monograph
+    if (sku === 'PACK_BIMBEL_WEBINAR') {
+      const gold = (cfg.accent && !['#1D4ED8', '#1E3A8A', '#0E0E10', '#0D1321'].includes(String(cfg.accent).toUpperCase())) ? cfg.accent : '#D4B886';
+      ctx.fillStyle = '#0D1321'; ctx.fillRect(0, 0, W, H);
+      // Warm architectural bronze spine hairline (refined 10px instead of thick childish yellow bar!)
+      ctx.fillStyle = gold; ctx.fillRect(0, 0, Math.round(12 * s), H);
+
+      const lx = pad, rw = W - pad * 2;
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#A8B2C8'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'WEBINAR NASIONAL · UTBK & BEASISWA').toUpperCase().slice(0, 38), lx, pad * 0.85);
+      ctx.textAlign = 'right'; ctx.fillStyle = gold;
+      ctx.fillText('LECTURE SERIES · N° 027', W - pad, pad * 0.85);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(lx, pad * 1.32, rw, 1.2 * s);
+
+      // Right Gallery-Framed Study Photograph with Deep Architectural Shadow
+      const phW = rw * 0.45, phH = H * 0.56, phX = W - pad - phW, phY = H * 0.18;
+      drawPaperSheet(ctx, phX, phY, phW, phH, '#F6F3EC', 'rgba(201,158,72,0.45)', s, 0.42);
+      drawPhotoBox(ctx, logoImg || bgImg, phX + 14 * s, phY + 14 * s, phW - 28 * s, phH - 64 * s);
+      ctx.font = `700 ${Math.round(10.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#18181B'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('LIVE ZOOM · E-SERTIFIKAT', phX + 14 * s, phY + phH - 25 * s);
+
+      // Left Sculptural Masterclass Typography
+      let y = H * 0.21;
+      const lw = phX - lx - 36 * s;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
       ctx.fillStyle = gold; ctx.fillText('JENDELA PENCERAHAN ILMU', lx, y); y += 30 * s;
-      const hSz = Math.round((cfg.titleSize || 68) * s * 0.92);
+      const hSz = Math.round((cfg.titleSize || 74) * s * 0.98);
       const lns = wrapLines(ctx, cfg.title, lw).slice(0, 3);
       lns.forEach((ln, idx) => {
         ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
         ctx.fillStyle = idx === lns.length - 1 ? gold : '#FAF8F2';
-        ctx.fillText(ln, lx, y); y += Math.round(hSz * 0.98);
+        ctx.fillText(ln, lx, y); y += Math.round(hSz * 0.96);
       });
 
-      // Bottom Schedule Matrix
+      // Full-Width Architectural Schedule Matrix at Bottom
       const items = String(cfg.sub || '').split('•').map((x) => x.trim()).filter(Boolean);
-      let sy = H * 0.68;
-      ['JADWAL', 'KUOTA', 'FORMAT'].forEach((k, i) => {
-        ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(lx, sy, lw, 1 * s);
-        ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = '#8EA6DA'; ctx.textAlign = 'left'; ctx.fillText(k, lx, sy + 12 * s);
-        ctx.fillStyle = '#FAF8F2'; ctx.textAlign = 'right'; ctx.fillText((items[i] || 'TERSEDIA').toUpperCase().slice(0, 26), lx + lw, sy + 12 * s);
-        sy += 42 * s;
+      const sy = H * 0.785;
+      ctx.fillStyle = 'rgba(201,158,72,0.42)'; ctx.fillRect(lx, sy, rw, 1.2 * s);
+      const colW = rw / 3;
+      ['01 / JADWAL', '02 / KUOTA', '03 / FORMAT'].forEach((k, i) => {
+        const cxCol = lx + i * colW;
+        ctx.textAlign = 'left';
+        ctx.font = `700 ${Math.round(10.5 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = gold; ctx.fillText(k, cxCol, sy + 18 * s);
+        ctx.font = `600 ${Math.round(13.5 * s)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#FAF8F2';
+        ctx.fillText((items[i] || 'TERSEDIA').slice(0, 26), cxCol, sy + 40 * s);
       });
-      ctx.textAlign = 'left'; ctx.fillStyle = '#8EA6DA';
-      ctx.fillText(cfg.brand.toUpperCase().slice(0, 34), lx, H - pad * 0.85);
-      applySubtleCanvasGrain(ctx, W, H, 0.04);
+
+      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#8D98B0'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 36), lx, H - pad * 0.72);
+      ctx.textAlign = 'right'; ctx.fillStyle = gold; ctx.fillText('CANVA PPTX · KAZEPLAY', W - pad, H - pad * 0.72);
+      applySubtleCanvasGrain(ctx, W, H, 0.042);
       return true;
     }
 
@@ -3068,39 +3115,51 @@ window.KazeStudio = (function () {
       return true;
     }
 
-    // 17. PACK_MEDIA_KIT_INFLUENCER — Left Talent Dossier Stats + Right Concert Portrait
+    // 17. PACK_MEDIA_KIT_INFLUENCER — Vogue Business Obsidian & Champagne Gold Talent Monograph
     if (sku === 'PACK_MEDIA_KIT_INFLUENCER') {
-      const splitX = Math.round(W * 0.44);
-      ctx.fillStyle = '#F6F3EC'; ctx.fillRect(0, 0, splitX, H);
+      const gold = (cfg.accent && cfg.accent !== '#6D28D9') ? cfg.accent : '#D4B886';
+      const splitX = Math.round(W * 0.48);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(0, 0, splitX, H);
       drawPhotoBox(ctx, logoImg || bgImg, splitX, 0, W - splitX, H);
-      const lp = Math.round(W * 0.048), lw = splitX - lp * 2;
+      const gR = ctx.createLinearGradient(splitX, 0, W, 0);
+      gR.addColorStop(0, 'rgba(14,14,16,0.52)'); gR.addColorStop(0.35, 'rgba(14,14,16,0.06)'); gR.addColorStop(1, 'rgba(14,14,16,0.28)');
+      ctx.fillStyle = gR; ctx.fillRect(splitX, 0, W - splitX, H);
+      ctx.strokeStyle = 'rgba(212,184,134,0.34)'; ctx.lineWidth = 1.2 * s;
+      ctx.strokeRect(splitX + 20 * s, pad * 0.72, W - splitX - 40 * s, H - pad * 1.44);
+
+      const lp = Math.round(W * 0.055), lw = splitX - lp * 1.85;
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = cfg.accent || '#6D28D9';
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold;
       ctx.fillText((cfg.badge || 'TALENT DOSSIER · 2027').toUpperCase().slice(0, 26), lp, pad * 0.85);
-      const hSz = Math.round((cfg.titleSize || 76) * s * 0.96);
-      let y = H * 0.16;
+      ctx.fillStyle = 'rgba(212,184,134,0.34)'; ctx.fillRect(lp, pad * 1.32, lw, 1.2 * s);
+
+      const hSz = Math.round((cfg.titleSize || 82) * s * 1.04);
+      let y = H * 0.175;
       wrapLines(ctx, cfg.title, lw).slice(0, 2).forEach((ln, idx) => {
         ctx.font = idx === 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
-        ctx.fillStyle = idx === 1 ? (cfg.accent || '#6D28D9') : '#111112';
-        ctx.fillText(ln, lp, y); y += Math.round(hSz * 0.95);
+        ctx.fillStyle = idx === 1 ? gold : '#FAF9F6';
+        ctx.fillText(ln, lp, y); y += Math.round(hSz * 0.92);
       });
-      y = H * 0.48;
+
+      y = H * 0.49;
       const stats = String(cfg.sub || '48.5K | FOLLOWERS • 6.8% | ENGAGEMENT • 350K | REELS REACH').split('•').map((x) => x.trim()).slice(0, 3);
       stats.forEach((st) => {
         const [v, l] = st.split('|');
-        ctx.fillStyle = '#D8D2C5'; ctx.fillRect(lp, y, lw, 1.2 * s);
-        ctx.font = `400 ${Math.round(36 * s)}px "Instrument Serif", Georgia, serif`;
-        ctx.fillStyle = '#111112'; ctx.fillText((v || st).trim(), lp, y + 12 * s);
-        ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = '#6E6C68'; ctx.textAlign = 'right';
-        ctx.fillText((l || 'METRIC').trim().toUpperCase(), lp + lw, y + 26 * s);
+        ctx.fillStyle = 'rgba(212,184,134,0.28)'; ctx.fillRect(lp, y, lw, 1.2 * s);
+        ctx.font = `400 ${Math.round(42 * s)}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = '#FAF9F6'; ctx.fillText((v || st).trim(), lp, y + 12 * s);
+        ctx.font = `700 ${Math.round(10.5 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = gold; ctx.textAlign = 'right';
+        ctx.fillText((l || 'METRIC').trim().toUpperCase(), lp + lw, y + 30 * s);
         ctx.textAlign = 'left';
-        y += 80 * s;
+        y += 88 * s;
       });
-      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#6E6C68'; ctx.fillText(cfg.brand.toUpperCase().slice(0, 28), lp, H - pad * 0.9);
-      applySubtleCanvasGrain(ctx, W, H, 0.04);
+      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#9E9B95'; ctx.fillText(cfg.brand.toUpperCase().slice(0, 30), lp, H - pad * 0.85);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#FAF9F6';
+      ctx.fillText('RATE CARD · CANVA PPTX', W - 36 * s, H - pad * 0.95);
+      applySubtleCanvasGrain(ctx, W, H, 0.045);
       return true;
     }
 
@@ -3136,9 +3195,73 @@ window.KazeStudio = (function () {
       return true;
     }
 
-    // 19. PACK_SULTAN_ALL_ACCESS & PACK_AGENCY_WHITELABEL — Area17 Emerald Prism / Titanium Monograph
-    if (sku === 'PACK_SULTAN_ALL_ACCESS' || sku === 'PACK_AGENCY_WHITELABEL') {
-      const isAgency = sku === 'PACK_AGENCY_WHITELABEL';
+    // 19A. PACK_AGENCY_WHITELABEL — Distinct Architectural Obsidian & Burnished Gold B2B Monograph (ZERO duplicate car photo!)
+    if (sku === 'PACK_AGENCY_WHITELABEL') {
+      const gold = (cfg.accent && !['#0E0E10', '#0A0A0B', '#111112', '#000000'].includes(String(cfg.accent).toUpperCase())) ? cfg.accent : '#D4B886';
+      const bg = ctx.createRadialGradient(W * 0.72, H * 0.28, 10, cx, cy, Math.max(W, H) * 0.85);
+      bg.addColorStop(0, '#221E17'); bg.addColorStop(0.50, '#101012'); bg.addColorStop(1, '#08080A');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      // Subtle architectural blueprint grid lines
+      ctx.strokeStyle = 'rgba(212,184,134,0.08)'; ctx.lineWidth = 1;
+      for (let i = 1; i < 6; i++) {
+        ctx.beginPath(); ctx.moveTo((W / 6) * i, 0); ctx.lineTo((W / 6) * i, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, (H / 6) * i); ctx.lineTo(W, (H / 6) * i); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(212,184,134,0.42)'; ctx.lineWidth = 1.4 * s;
+      ctx.strokeRect(pad * 0.70, pad * 0.70, W - pad * 1.40, H - pad * 1.40);
+      drawRegistrationMarks(ctx, pad * 0.90, pad * 0.90, W - pad * 1.80, H - pad * 1.80, 'rgba(212,184,134,0.38)', s);
+
+      // Sculptural Gold Metallic Seal Ring Upper-Right
+      const sx = W - pad * 2.55, sy = H * 0.30, sr = 86 * s;
+      ctx.strokeStyle = gold; ctx.lineWidth = 1.6 * s;
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(212,184,134,0.32)'; ctx.lineWidth = 1 * s;
+      ctx.beginPath(); ctx.arc(sx, sy, sr * 1.24, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = `700 ${Math.round(11 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('B2B AGENCY', sx, sy - 16 * s);
+      ctx.font = `italic 400 ${Math.round(34 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = '#FAF8F3'; ctx.fillText('0% Mark', sx, sy + 16 * s);
+
+      const ix = pad * 1.15, iw = W - ix * 2;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold; ctx.fillText((cfg.badge || 'B2B AGENCY · WHITE-LABEL PASS').toUpperCase().slice(0, 36), ix, pad * 1.05);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#9E9B95'; ctx.fillText('COMMERCIAL LICENSE', ix + iw, pad * 1.05);
+
+      // B2B Entitlement Spec Chips Mid-Left
+      const specs = ['01 / ZERO FOOTER KAZEPLAY DI /u & /m', '02 / EXPORT PDF & PPTX ATAS NAMA AGENSI', '03 / UNLIMITED KLIEN · 30 HARI PENUH'];
+      let sy0 = H * 0.23;
+      ctx.textAlign = 'left'; ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      specs.forEach((sp) => {
+        ctx.fillStyle = '#D4CFC5'; ctx.fillText(sp, ix, sy0);
+        ctx.fillStyle = 'rgba(212,184,134,0.22)'; ctx.fillRect(ix, sy0 + 24 * s, iw * 0.56, 1);
+        sy0 += 42 * s;
+      });
+
+      let y = H * 0.56;
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold; ctx.fillText(String(cfg.sub || 'HAPUS WATERMARK & FOOTER KAZEPLAY').toUpperCase().slice(0, 48), ix, y); y += 28 * s;
+      const hSz = Math.round((cfg.titleSize || 80) * s * 1.04);
+      wrapLines(ctx, cfg.title, iw).slice(0, 2).forEach((ln, idx) => {
+        ctx.font = idx === 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === 1 ? gold : '#FAF8F3';
+        ctx.fillText(ln, ix, y); y += Math.round(hSz * 0.94);
+      });
+      ctx.fillStyle = 'rgba(212,184,134,0.36)'; ctx.fillRect(ix, H - pad * 1.70, iw, 1.2 * s);
+      ctx.font = `400 ${Math.round(38 * s)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillStyle = '#FAF8F3'; ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.cta.slice(0, 28), ix, H - pad * 1.08);
+      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold; ctx.textAlign = 'right';
+      ctx.fillText(cfg.brand.toUpperCase().slice(0, 26), ix + iw, H - pad * 1.08);
+      applySubtleCanvasGrain(ctx, W, H, 0.045);
+      return true;
+    }
+
+    // 19B. PACK_SULTAN_ALL_ACCESS — Area17 Emerald Prism Pro Pass Monograph
+    if (sku === 'PACK_SULTAN_ALL_ACCESS') {
+      const isAgency = false;
       const gold = cfg.accent || '#D4B886';
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, 'rgba(8,10,9,0.50)'); g.addColorStop(0.45, 'rgba(8,10,9,0.16)'); g.addColorStop(1, 'rgba(8,10,9,0.92)');
@@ -3421,51 +3544,52 @@ window.KazeStudio = (function () {
     }
 
     // 25. PACK_BARBER_DISTRO — Exact Match: Matte Obsidian + Crimson Razor Line + Vertical Hollow IRON BLADE
+    // 25. PACK_BARBER_DISTRO — Aesop x Tokyo Atelier Full-Bleed 35mm Damascus Shears & Basalt Grooming Menu!
     if (sku === 'PACK_BARBER_DISTRO') {
-      const red = cfg.accent || '#DC2626';
-      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
-      // Subtle geometric crimson razor blade crosshairs
-      ctx.strokeStyle = 'rgba(220,38,38,0.45)'; ctx.lineWidth = 1.4 * s;
-      ctx.beginPath(); ctx.moveTo(W * 0.64, 0); ctx.lineTo(W * 0.28, H * 0.52); ctx.stroke();
-      ctx.beginPath(); ctx.arc(W * 0.49, H * 0.22, 34 * s, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.beginPath(); ctx.moveTo(pad, H * 0.22); ctx.lineTo(W * 0.72, H * 0.22); ctx.stroke();
+      const gold = (cfg.accent && cfg.accent !== '#DC2626') ? cfg.accent : '#D4B886';
+      // Full-bleed 35mm art_barber_shears.webp already drawn by drawCoverBg (shears/comb/bottle occupy upper-middle)!
+      const gTop = ctx.createLinearGradient(0, 0, 0, H * 0.24);
+      gTop.addColorStop(0, 'rgba(10,10,12,0.72)'); gTop.addColorStop(1, 'rgba(10,10,12,0)');
+      ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, H * 0.24);
+      const gBot = ctx.createLinearGradient(0, H * 0.50, 0, H);
+      gBot.addColorStop(0, 'rgba(10,10,12,0)'); gBot.addColorStop(0.32, 'rgba(10,10,12,0.78)'); gBot.addColorStop(1, 'rgba(10,10,12,0.96)');
+      ctx.fillStyle = gBot; ctx.fillRect(0, H * 0.50, W, H * 0.50);
+
+      ctx.strokeStyle = 'rgba(212,184,134,0.34)'; ctx.lineWidth = 1.2 * s;
+      ctx.strokeRect(pad * 0.65, pad * 0.65, W - pad * 1.3, H - pad * 1.3);
 
       ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#8E8B85'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText((cfg.badge || 'GENTLEMEN GROOMING · DISTRO').toUpperCase().slice(0, 34), pad, pad * 0.75);
+      ctx.fillStyle = gold; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'FORMULATION N° 09 · GROOMING & DISTRO').toUpperCase().slice(0, 38), pad * 1.05, pad * 0.98);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#D4D0C8';
+      ctx.fillText((cfg.brand || 'IRON BLADE ATELIER').toUpperCase().slice(0, 22), W - pad * 1.05, pad * 0.98);
 
-      // Vertical Ghost Outline Brand on Right Edge
-      ctx.save();
-      ctx.translate(W - pad * 0.65, H * 0.14); ctx.rotate(Math.PI / 2);
-      ctx.font = `900 ${Math.round(92 * s)}px "Plus Jakarta Sans", Impact, sans-serif`;
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.8 * s;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.strokeText((cfg.brand || 'IRON BLADE').toUpperCase().slice(0, 14), 0, 0);
-      ctx.restore();
-
-      let y = H * 0.56;
+      // Lower-Half Architectural Grooming Headline + Split Hairline Pricelist
+      const lx = pad * 1.05, rw = W - lx * 2;
+      let y = H * 0.545;
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = red; ctx.fillText((cfg.cta || 'SURGICAL BLADE · TOKYO CUT').toUpperCase().slice(0, 34), pad, y); y += 26 * s;
-      const hSz = Math.round((cfg.titleSize || 74) * s * 0.9);
-      ctx.font = `900 ${hSz}px "Plus Jakarta Sans", Impact, sans-serif`;
-      ctx.fillStyle = '#FAF9F6';
-      wrapLines(ctx, cfg.title.toUpperCase(), W * 0.72).slice(0, 2).forEach((ln) => {
-        ctx.fillText(ln, pad, y); y += Math.round(hSz * 0.94);
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = gold; ctx.fillText((cfg.cta || 'DAMASCUS STEEL · TOKYO ATELIER').toUpperCase().slice(0, 36), lx, y); y += 26 * s;
+
+      const hSz = Math.round((cfg.titleSize || 78) * s * 0.98);
+      const lns = wrapLines(ctx, cfg.title, rw).slice(0, 2);
+      lns.forEach((ln, idx) => {
+        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === lns.length - 1 ? gold : '#FAF9F6';
+        ctx.fillText(ln, lx, y); y += Math.round(hSz * 0.92);
       });
-      y += 26 * s;
-      const rw = W * 0.64;
+
+      y = H * 0.765;
       const rows = String(cfg.sub || 'SIGNATURE HAIRCUT | 40K • HOT TOWEL SHAVE | 25K • FULL STYLING SET | 60K').split(/[•\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 3);
       rows.forEach((r) => {
         const [nm, pr] = r.split('|');
-        ctx.font = `700 ${Math.round(13.5 * s)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = '#D4D0C8'; ctx.textAlign = 'left'; ctx.fillText((nm || r).trim().toUpperCase().slice(0, 24), pad, y);
-        ctx.fillStyle = '#FAF9F6'; ctx.textAlign = 'right'; ctx.fillText((pr || '40K').trim().toUpperCase(), pad + rw, y);
-        ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(pad, y + 26 * s, rw, 1);
+        ctx.fillStyle = 'rgba(212,184,134,0.22)'; ctx.fillRect(lx, y - 10 * s, rw, 1);
+        ctx.font = `700 ${Math.round(13 * s)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = '#E4E0D8'; ctx.textAlign = 'left'; ctx.fillText((nm || r).trim().toUpperCase().slice(0, 28), lx, y);
+        ctx.fillStyle = gold; ctx.textAlign = 'right'; ctx.fillText((pr || '40K').trim().toUpperCase(), lx + rw, y);
         y += 42 * s;
       });
-      applySubtleCanvasGrain(ctx, W, H, 0.055);
+      applySubtleCanvasGrain(ctx, W, H, 0.048);
       return true;
     }
 
@@ -3677,72 +3801,62 @@ window.KazeStudio = (function () {
       return true;
     }
 
-    // 32. PACK_WORKSHEET_ANAK — Exact Match: Cobalt Frame + Terracotta Spine + Bauhaus Gouache A B C Shapes
+    // 32. PACK_WORKSHEET_ANAK — Muji x Kinfolk Kids Tactile Montessori Publication (35mm Beechwood Blocks!)
     if (sku === 'PACK_WORKSHEET_ANAK') {
-      const m = Math.round(44 * s);
-      ctx.fillStyle = '#23408E'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#F7F1E3'; ctx.fillRect(m, m, W - m * 2, H - m * 2);
-      ctx.fillStyle = cfg.accent || '#D94E34'; ctx.fillRect(m, m, Math.round(30 * s), H - m * 2);
+      const terra = cfg.accent || '#C84B31';
+      ctx.fillStyle = '#F5F1E8'; ctx.fillRect(0, 0, W, H);
+      // Warm tactile terracotta hardcover binding strip on left edge
+      ctx.fillStyle = terra; ctx.fillRect(0, 0, Math.round(18 * s), H);
+      drawRegistrationMarks(ctx, pad * 0.72, pad * 0.60, W - pad * 1.32, H - pad * 1.20, 'rgba(28,25,23,0.22)', s);
 
-      const ix = m + 62 * s, iw = W - ix - m - 36 * s;
-      ctx.font = `700 ${Math.round(12.5 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#23408E'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('EDUKASI PAUD · TK', ix, m + 30 * s);
-      ctx.textAlign = 'right'; ctx.fillText('PRINTABLE A4 BOOK', ix + iw, m + 30 * s);
-
-      // 3 Giant Bauhaus Gouache Shapes: Red Circle A, Mustard Triangle B, Cobalt Square C
-      const shY = H * 0.30, shR = Math.min(iw / 3.5, 108 * s);
-      const xs = [ix + iw * 0.17, ix + iw * 0.50, ix + iw * 0.83];
-      // A — Red Circle
-      ctx.fillStyle = '#D94E34'; ctx.beginPath(); ctx.arc(xs[0], shY, shR, 0, Math.PI * 2); ctx.fill();
-      // B — Mustard Triangle
-      ctx.fillStyle = '#E5A92B'; ctx.beginPath();
-      ctx.moveTo(xs[1], shY - shR); ctx.lineTo(xs[1] + shR * 1.1, shY + shR * 0.92); ctx.lineTo(xs[1] - shR * 1.1, shY + shR * 0.92);
-      ctx.closePath(); ctx.fill();
-      // C — Cobalt Square
-      ctx.fillStyle = '#23408E'; ctx.fillRect(xs[2] - shR * 0.92, shY - shR * 0.92, shR * 1.84, shR * 1.84);
-
-      ctx.font = `900 ${Math.round(shR * 1.05)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#F7F1E3'; ctx.fillText('A', xs[0], shY + 4 * s);
-      ctx.fillStyle = '#18215C'; ctx.fillText('B', xs[1], shY + 26 * s);
-      ctx.fillStyle = '#F7F1E3'; ctx.fillText('C', xs[2], shY + 4 * s);
-
-      // Dashed Montessori Wavy Tracing Line
-      const wY = H * 0.47;
-      ctx.save(); ctx.setLineDash([10 * s, 9 * s]); ctx.strokeStyle = '#23408E'; ctx.lineWidth = 3 * s;
-      ctx.beginPath();
-      for (let x = ix; x <= ix + iw; x += 12) {
-        const yy = wY + Math.sin((x - ix) * 0.022) * 14 * s;
-        if (x === ix) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-      }
-      ctx.stroke(); ctx.restore();
-
-      // Colorful Dot Counting Equation (● ● + ● = [ ])
-      const eqY = H * 0.56, dr = 20 * s;
-      ctx.fillStyle = '#2E7D5B';
-      ctx.beginPath(); ctx.arc(ix + 24 * s, eqY, dr, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(ix + 78 * s, eqY, dr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#18215C'; ctx.font = `900 ${Math.round(36 * s)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillText('+', ix + 132 * s, eqY);
-      ctx.fillStyle = '#D94E34'; ctx.beginPath(); ctx.arc(ix + 186 * s, eqY, dr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#18215C'; ctx.fillText('=', ix + 240 * s, eqY);
-      ctx.save(); ctx.setLineDash([7 * s, 6 * s]); ctx.strokeStyle = '#18215C'; ctx.lineWidth = 2.4 * s;
-      ctx.strokeRect(ix + 276 * s, eqY - 30 * s, 60 * s, 60 * s); ctx.restore();
-
-      // Bold Navy Display Title Bottom
-      let y = H * 0.65;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      const hSz = Math.round((cfg.titleSize || 70) * s * 0.88);
-      ctx.font = `900 ${hSz}px "Plus Jakarta Sans", Impact, sans-serif`;
-      ctx.fillStyle = '#18215C';
-      wrapLines(ctx, cfg.title.toUpperCase(), iw).slice(0, 3).forEach((ln) => {
-        ctx.fillText(ln, ix, y); y += Math.round(hSz * 0.94);
-      });
+      const lx = pad * 1.05, rw = W - lx - pad * 0.85;
       ctx.font = `700 ${Math.round(12 * s)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#57534E';
-      ctx.fillText(String(cfg.sub || 'TRACING A-Z · BERHITUNG · FLASHCARD CUT-OUT').toUpperCase().slice(0, 52), ix, H - m - 44 * s);
-      applySubtleCanvasGrain(ctx, W, H, 0.04);
+      ctx.fillStyle = '#57534E'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText((cfg.badge || 'MONTESSORI EDITION · PAUD & TK · A4').toUpperCase().slice(0, 38), lx, pad * 0.85);
+      ctx.textAlign = 'right'; ctx.fillStyle = terra;
+      ctx.fillText('PRINTABLE A4 BOOK', lx + rw, pad * 0.85);
+      ctx.fillStyle = '#D8D1C4'; ctx.fillRect(lx, pad * 1.32, rw, 1.2 * s);
+
+      // Upper 46%: Framed Real 35mm Sunlit Beechwood Montessori Blocks Photograph!
+      const phY = H * 0.148, phH = H * 0.415;
+      drawPaperSheet(ctx, lx, phY, rw, phH, '#FAF8F3', '#D4CDC0', s, 0.18);
+      drawPhotoBox(ctx, logoImg || bgImg, lx + 12 * s, phY + 12 * s, rw - 24 * s, phH - 24 * s);
+
+      // Mid Band: Tactile Montessori Tracing Specimen Tiles (A a · B b · C c) in Muted Earth Tones
+      const tileY = H * 0.60, tileH = 78 * s, gap = 14 * s;
+      const glyphs = [['A', '#C84B31'], ['a', '#23408E'], ['B', '#C99335'], ['b', '#2E7D5B'], ['C', '#C84B31'], ['c', '#23408E']];
+      const tileW = (rw - gap * (glyphs.length - 1)) / glyphs.length;
+      glyphs.forEach(([ch, col], i) => {
+        const tx = lx + i * (tileW + gap);
+        ctx.fillStyle = '#FCF9F2'; ctx.fillRect(tx, tileY, tileW, tileH);
+        ctx.strokeStyle = '#CFC7B8'; ctx.lineWidth = 1.2 * s; ctx.strokeRect(tx, tileY, tileW, tileH);
+        ctx.fillStyle = col; ctx.fillRect(tx, tileY, tileW, 5 * s);
+        // Dashed baseline guide
+        ctx.save(); ctx.setLineDash([4 * s, 4 * s]); ctx.strokeStyle = 'rgba(28,25,23,0.16)'; ctx.lineWidth = 1.2 * s;
+        ctx.beginPath(); ctx.moveTo(tx + 8 * s, tileY + tileH * 0.68); ctx.lineTo(tx + tileW - 8 * s, tileY + tileH * 0.68); ctx.stroke(); ctx.restore();
+        ctx.font = `400 ${Math.round(42 * s)}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = '#1C1917'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ch, tx + tileW / 2, tileY + tileH * 0.54);
+      });
+
+      // Lower Editorial Serif Display + Metadata Colophon
+      let y = H * 0.71;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const hSz = Math.round((cfg.titleSize || 74) * s * 0.96);
+      const lns = wrapLines(ctx, cfg.title, rw).slice(0, 2);
+      lns.forEach((ln, idx) => {
+        ctx.font = idx === lns.length - 1 ? `italic 400 ${hSz}px "Instrument Serif", Georgia, serif` : `400 ${hSz}px "Instrument Serif", Georgia, serif`;
+        ctx.fillStyle = idx === lns.length - 1 ? terra : '#1C1917';
+        ctx.fillText(ln, lx, y); y += Math.round(hSz * 0.92);
+      });
+
+      ctx.fillStyle = '#D8D1C4'; ctx.fillRect(lx, H - pad * 1.40, rw, 1.2 * s);
+      ctx.font = `700 ${Math.round(11.5 * s)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#57534E'; ctx.textBaseline = 'bottom';
+      ctx.fillText(String(cfg.sub || 'TRACING A–Z · BERHITUNG · FLASHCARD A4').toUpperCase().slice(0, 48), lx, H - pad * 0.78);
+      ctx.textAlign = 'right'; ctx.fillStyle = terra;
+      ctx.fillText('CANVA PPTX · PDF A4', lx + rw, H - pad * 0.78);
+      applySubtleCanvasGrain(ctx, W, H, 0.036);
       return true;
     }
 
