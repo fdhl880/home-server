@@ -184,7 +184,30 @@
       return { ok: Boolean(r.ok && d.authorized), wl: Boolean(d.whitelabel), seal: d.export_seal || 'KP-VERIFIED' };
     } catch (_) { return { ok: false, wl: false }; }
   }
-  const unlocked = (sku) => window.isServiceUnlocked && window.isServiceUnlocked(sku);
+  const unlocked = (sku) => Boolean(typeof window !== 'undefined' && window.isServiceUnlocked && window.isServiceUnlocked(sku));
+  function protectCanvas(canvas, ctx, sku, isLight) {
+    const isUnl = unlocked(sku);
+    if (typeof window !== 'undefined' && window.KazeStudio) {
+      if (window.KazeStudio.applyCanvasExportLock) window.KazeStudio.applyCanvasExportLock(canvas, !isUnl);
+      if (!isUnl && window.KazeStudio.drawAntiRipMesh) {
+        window.KazeStudio.drawAntiRipMesh(ctx, canvas.width, canvas.height, Boolean(isLight));
+        return;
+      }
+    }
+    if (!isUnl) {
+      const W = canvas.width, H = canvas.height;
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-0.46);
+      ctx.font = `700 ${Math.max(14, Math.round(W * 0.036))}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isLight ? 'rgba(14,14,16,0.24)' : 'rgba(212,184,134,0.28)';
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, -H * 0.18);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, H * 0.18);
+      ctx.restore();
+    }
+  }
   async function gate(sku) {
     if (!unlocked(sku)) { window.openProductCheckout(sku); return null; }
     const a = await auth(sku);
@@ -290,10 +313,11 @@
   async function umkmPreview() {
     const c = $('umkmPreview'); if (!c) return;
     const cfg = _umkmCfg();
-    if (UMKM_TAB === 'thanks') { c.width = 750; c.height = 500; drawThanks(c.getContext('2d'), 750, 500, cfg); }
-    else if (UMKM_TAB === 'sticker') { c.width = 600; c.height = 600; drawSticker(c.getContext('2d'), 600, 600, cfg); }
-    else if (UMKM_TAB === 'invoice') { c.width = 620; c.height = 880; drawInvoice(c.getContext('2d'), 620, 880, cfg); }
-    else { c.width = 620; c.height = 880; drawStandee(c.getContext('2d'), 620, 880, cfg, window.__umkmQris || null, window.__umkmLogo || null); }
+    const cx = c.getContext('2d');
+    if (UMKM_TAB === 'thanks') { c.width = 750; c.height = 500; drawThanks(cx, 750, 500, cfg); protectCanvas(c, cx, 'SVC_UMKM_PRINT_KIT', false); }
+    else if (UMKM_TAB === 'sticker') { c.width = 600; c.height = 600; drawSticker(cx, 600, 600, cfg); protectCanvas(c, cx, 'SVC_UMKM_PRINT_KIT', false); }
+    else if (UMKM_TAB === 'invoice') { c.width = 620; c.height = 880; drawInvoice(cx, 620, 880, cfg); protectCanvas(c, cx, 'SVC_UMKM_PRINT_KIT', true); }
+    else { c.width = 620; c.height = 880; drawStandee(cx, 620, 880, cfg, window.__umkmQris || null, window.__umkmLogo || null); protectCanvas(c, cx, 'SVC_UMKM_PRINT_KIT', true); }
   }
   async function umkmQrisPicked(input) { window.__umkmQris = await loadFile(input); umkmPreview(); }
   async function umkmLogoPicked(input) { window.__umkmLogo = await loadFile(input); umkmPreview(); }
@@ -375,10 +399,13 @@
     if (cv) {
       cv.style.display = QM_PREV_MODE === 'poster' ? 'inline-block' : 'none';
       if (QM_PREV_MODE === 'poster') {
+        const isUnl = unlocked('SVC_QR_MENU');
         const [off, ox] = mk(1240, 1748);
-        _drawQrPoster(ox, prevUrl.slice(0, 320), payload, false);
+        _drawQrPoster(ox, isUnl ? prevUrl.slice(0, 320) : 'KAZEPLAY-PREVIEW-LOCKED', payload, false);
         cv.width = 440; cv.height = 620;
-        cv.getContext('2d').drawImage(off, 0, 0, 440, 620);
+        const pctx = cv.getContext('2d');
+        pctx.drawImage(off, 0, 0, 440, 620);
+        protectCanvas(cv, pctx, 'SVC_QR_MENU', payload.th !== 'obsidian');
       }
     }
   }
@@ -439,7 +466,7 @@
     }
     cx.fillStyle = th.acc; cx.font = '700 20px "JetBrains Mono", monospace';
     cx.fillText(p.d.toUpperCase().slice(0, 22), x + 36, y + ch - 42);
-    const code = `KPEVT-${hashHex(cfg.ev + p.n + idx)}`;
+    const code = cfg.previewLocked ? 'KAZEPLAY-LOCKED' : `KPEVT-${hashHex(cfg.ev + p.n + idx)}`;
     try { drawQr(cx, code, x + cw - 216, y + 66, 186, '#0E0E10'); } catch (_) {}
     cx.fillStyle = th.sub; cx.font = '700 13px "JetBrains Mono", monospace'; cx.textAlign = 'center';
     cx.fillText(code, x + cw - 123, y + 278);
@@ -451,11 +478,13 @@
     const c = $('epPreviewCanvas'); if (!c) return;
     const people = _epPeople();
     if (EP_PREV_IDX >= people.length) EP_PREV_IDX = 0;
-    const cfg = { ev: val('epEvent', 'Pensi Akbar 2027'), dateLoc: val('epDateLoc', '25 Jan 2027 · Hall Utama'), theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard') };
+    const isUnl = unlocked('SVC_EVENT_PASS_KIT');
+    const cfg = { ev: val('epEvent', 'Pensi Akbar 2027'), dateLoc: val('epDateLoc', '25 Jan 2027 · Hall Utama'), theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard'), previewLocked: !isUnl };
     c.width = 600; c.height = 440;
     const cx = c.getContext('2d');
     cx.fillStyle = '#18181c'; cx.fillRect(0, 0, 600, 440);
     _drawEventPassCard(cx, 20, 20, 560, 400, people[EP_PREV_IDX], EP_PREV_IDX, cfg);
+    protectCanvas(c, cx, 'SVC_EVENT_PASS_KIT', cfg.theme === 'swiss');
     const nav = $('epNavLbl'); if (nav) nav.textContent = `${EP_PREV_IDX + 1} / ${people.length}`;
   }
 
@@ -541,6 +570,8 @@
     const box = $('cvLivePreview');
     const scoreBox = $('cvAtsScoreBox');
     if (!box) return;
+    const isUnl = unlocked('SVC_CV_ATS_BUILDER');
+    box.classList.toggle('pro-wm-locked', !isUnl);
     const d = _cvData();
     const ats = _computeAtsScore(d);
     const escH = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -678,10 +709,14 @@
     const is45 = val('crRatio', '1:1') === '4:5';
     const fullH = is45 ? 1350 : 1080;
     const sl = carouselSlides();
+    const curSlide = sl[CR_SLIDE_IDX] || sl[0];
     const [t, tx] = mk(1080, fullH);
-    drawSlide(tx, sl[CR_SLIDE_IDX] || sl[0], CR_SLIDE_IDX, sl.length, false, fullH);
+    drawSlide(tx, curSlide, CR_SLIDE_IDX, sl.length, false, fullH);
     c.width = 540; c.height = is45 ? 675 : 540;
-    c.getContext('2d').drawImage(t, 0, 0, c.width, c.height);
+    const cctx = c.getContext('2d');
+    cctx.drawImage(t, 0, 0, c.width, c.height);
+    const isLightSlide = curSlide.bg && ['F', 'E', 'D'].includes(String(curSlide.bg).charAt(0).toUpperCase());
+    protectCanvas(c, cctx, 'SVC_CAROUSEL_PRO', isLightSlide);
     const lbl = $('crSlideLbl'); if (lbl) lbl.textContent = `Slide ${CR_SLIDE_IDX + 1} / ${sl.length}`;
     document.querySelectorAll('#crSlidePills .r-pill').forEach((b, i) => b.classList.toggle('active', i === CR_SLIDE_IDX));
   }
@@ -700,14 +735,14 @@
     dl(zip(files), 'KazePlay_Carousel_7Slide.zip');
   }
 
-  const api = {
+  const api = Object.freeze({
     umkmPreview, umkmSetTab, umkmQrisPicked, umkmLogoPicked, umkmGenerate,
     qmPreview, qmSetPrevMode, qmGenerate,
     epPreview, epStep, epLogoPicked, epCsvPicked, epGenerate,
     cvPreview, cvSetPreviewPage, cvGenerate,
     crPreview, crSetSlide, crStep, crLogoPicked, crGenerate,
     _qr: QR, _drawQr: drawQr, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild,
-  };
+  });
   if (typeof window !== 'undefined') window.KazePro2 = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

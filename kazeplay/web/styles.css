@@ -413,6 +413,30 @@ canvas#studioCanvas { max-width: 100%; max-height: 530px; width: auto; height: a
 .rc-actions { display: flex; gap: 8px; margin-top: 26px; opacity: 0; animation: rcFade .4s ease 3.3s forwards; }
 @keyframes rcFade { to { opacity: 1; } }
 
-/* ===== Tools / pro panes helpers ===== */
+/* ===== Tools / pro panes helpers & Cryptographic Anti-Rip / Anti-Print Shield ===== */
 .tool-card { background: var(--surface); border: 1px solid var(--line); padding: 22px; }
 .tool-out { font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--line); padding: 12px; margin-top: 10px; white-space: pre-wrap; }
+.pro-pane canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pro-wm-locked { position: relative; user-select: none !important; -webkit-user-select: none !important; overflow: hidden; }
+.pro-wm-locked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  background-repeat: repeat;
+  background-size: 260px 170px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='170'%3E%3Cpath d='M0 0L260 170M260 0L0 170' stroke='rgba(14,14,16,0.18)' stroke-width='1'/%3E%3Ctext x='130' y='88' text-anchor='middle' transform='rotate(-26 130 85)' font-family='monospace' font-weight='700' font-size='12' fill='rgba(154,118,64,0.42)' letter-spacing='1.8'%3EKAZEPLAY · PROTECTED%3C/text%3E%3C/svg%3E");
+}
+.capture-blur { filter: blur(16px) !important; transition: filter .12s ease; }
+@media print {
+  body * { display: none !important; }
+  body::before {
+    content: "KAZEPLAY — Karya & pratinjau dilindungi hak cipta serta lisensi kriptografi HKDF/HMAC-SHA256. Gunakan tombol Export HD Resmi di https://kazeplay.vercel.app";
+    display: block !important;
+    padding: 48px;
+    font-family: monospace;
+    font-size: 15px;
+    color: #0e0e10;
+  }
+}

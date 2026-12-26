@@ -373,17 +373,25 @@ window.KazeProServices = (function () {
       ctx.fillText(cfg.signerTitle || 'Ketua Pelaksana', 1180, 972);
     }
 
+    if (window.KazeStudio && window.KazeStudio.applyCanvasExportLock) {
+      window.KazeStudio.applyCanvasExportLock(canvas, !unlocked);
+    }
     if (!unlocked) {
-      ctx.save();
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate(-0.34);
-      ctx.font = `700 ${Math.round(W * 0.033)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = 'rgba(185,28,28,0.20)';
-      ctx.textAlign = 'center';
-      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, -H * 0.18);
-      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
-      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, H * 0.18);
-      ctx.restore();
+      const isLightCert = CERT_STATE.tplImg ? true : ['gold', 'ivory'].includes(cfg.theme || 'gold');
+      if (window.KazeStudio && window.KazeStudio.drawAntiRipMesh) {
+        window.KazeStudio.drawAntiRipMesh(ctx, W, H, isLightCert);
+      } else {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(-0.34);
+        ctx.font = `700 ${Math.round(W * 0.033)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = 'rgba(185,28,28,0.22)';
+        ctx.textAlign = 'center';
+        ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, -H * 0.18);
+        ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+        ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, H * 0.18);
+        ctx.restore();
+      }
     }
   }
 
@@ -626,9 +634,16 @@ window.KazeProServices = (function () {
       mount.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">Tulis daftar nama tamu di atas untuk otomatis membuat link personal <code>?to=Nama+Tamu</code> + pesan WA.</div>';
       return;
     }
-    const base = LAST_LIVE_INVITE_URL || encodeInviteUrl(true, '');
-    const names = document.getElementById('invNames')?.value || 'Dinda & Raka';
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (!LAST_LIVE_INVITE_URL) {
+      mount.innerHTML = `<div style="background:#0e0e10;color:#faf9f6;border:1px solid #d4b886;padding:10px 12px;font-size:11.5px;margin-bottom:6px;">
+        <strong class="mono" style="color:#d4b886;font-size:10px;letter-spacing:.1em;">TERKUNCI HMAC-SHA256 (${guests.length} TAMU SIAP)</strong><br>
+        Aktifkan &amp; tandatangani Link Undangan Live di atas dulu agar tombol <strong>Salin Link &amp; Kirim WA Personal</strong> terbuka tanpa watermark.
+      </div>`;
+      return;
+    }
+    const base = LAST_LIVE_INVITE_URL;
+    const names = document.getElementById('invNames')?.value || 'Dinda & Raka';
     mount.innerHTML = guests.map((g, i) => {
       const link = `${base}&to=${encodeURIComponent(g)}`;
       const waMsg = `Yth. ${g},\n\nTanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara bahagia ${names}.\n\nBuka undangan digital:\n${link}\n\nMerupakan kehormatan bagi kami apabila berkenan hadir. Terima kasih.`;
@@ -875,15 +890,30 @@ window.KazeProServices = (function () {
     ctx.fillStyle = th.acc;
     ctx.fillText(cfg.shopName || '@tokokamu.id', W / 2, H - 34);
 
-    // Center Diagonal Watermark
-    if (!unlocked || cfg.wmCenter) {
+    if (window.KazeStudio && window.KazeStudio.applyCanvasExportLock) {
+      window.KazeStudio.applyCanvasExportLock(canvas, !unlocked);
+    }
+    // Center Store Watermark (when unlocked) OR Full Cryptographic Anti-Rip Mesh (when locked)
+    if (!unlocked) {
+      if (window.KazeStudio && window.KazeStudio.drawAntiRipMesh) {
+        window.KazeStudio.drawAntiRipMesh(ctx, W, H, true);
+      } else {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(-0.34);
+        ctx.font = '700 34px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(185,28,28,0.22)';
+        ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+        ctx.restore();
+      }
+    } else if (cfg.wmCenter) {
       ctx.save();
       ctx.translate(W / 2, H / 2);
       ctx.rotate(-0.34);
       ctx.font = '700 34px "JetBrains Mono", monospace';
       const op = Math.max(0.06, Math.min(0.45, (cfg.wmOpacity || 14) / 100));
-      ctx.fillStyle = unlocked ? `rgba(14,14,16,${op})` : 'rgba(185,28,28,0.20)';
-      ctx.fillText(unlocked ? (cfg.shopName || '@tokokamu.id') : 'KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+      ctx.fillStyle = `rgba(14,14,16,${op})`;
+      ctx.fillText(cfg.shopName || '@tokokamu.id', 0, 0);
       ctx.restore();
     }
   }
@@ -964,7 +994,7 @@ window.KazeProServices = (function () {
     triggerDownload(buildZipBlob(files), `KazePlay_FotoProduk_${files.length}pcs.zip`);
   }
 
-  return {
+  return Object.freeze({
     previewCert,
     generateAllCertsZip,
     handleCertTemplateUpload,
@@ -988,5 +1018,5 @@ window.KazeProServices = (function () {
     stepBulkPreview,
     previewBulkFrame,
     processBulkFramesZip,
-  };
+  });
 })();

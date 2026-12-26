@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261226b';
+const ASSET_VER = '20261226d';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -29,7 +29,11 @@ let VERIFIED_PRO_PASS_EXP_MS = 0;
 const PRO_PASS_DAYS = 30;
 const PRO_PASS_MS = PRO_PASS_DAYS * 86400 * 1000;
 
-window.getLicenseTokens = () => [...LICENSE_TOKENS];
+Object.defineProperty(window, 'getLicenseTokens', {
+  value: () => [...LICENSE_TOKENS],
+  writable: false,
+  configurable: false,
+});
 
 function saveLicenseTokens() {
   localStorage.setItem('kp_license_tokens', JSON.stringify([...new Set(LICENSE_TOKENS)].slice(0, 50)));
@@ -55,6 +59,7 @@ function addVerifiedToken(token, unlockedSku, isProPass, orderId, expiresAtIsoOr
   } else if (unlockedSku) {
     VERIFIED_SKUS.add(unlockedSku);
   }
+  refreshAllProPreviews();
 }
 
 function hasActiveProPass() {
@@ -100,6 +105,7 @@ async function verifyStoredLicensesOnBoot() {
       if (d.pro_pass && d.pro_pass.order_id) localStorage.setItem('kp_sultan_order_id', d.pro_pass.order_id);
       updateSultanNavUI();
       if (BOOTSTRAP) renderProducts();
+      refreshAllProPreviews();
     }
   } catch (_) {}
 }
@@ -147,11 +153,9 @@ function initAntiCopyShield() {
       return;
     }
     if (k === 'printscreen') {
-      const box = document.querySelector('.canvas-stage-box');
-      if (box) {
-        box.classList.add('capture-blur');
-        setTimeout(() => box.classList.remove('capture-blur'), 1400);
-      }
+      const targets = document.querySelectorAll('.canvas-stage-box, .pro-pane canvas, #cvLivePreview, #invLiveFrame, #qmLiveFrame');
+      targets.forEach((el) => el.classList.add('capture-blur'));
+      setTimeout(() => targets.forEach((el) => el.classList.remove('capture-blur')), 1400);
       showShieldNotice('PRATINJAU DILINDUNGI WATERMARK KRIPTOGRAFI · KAZEPLAY');
     }
   });
@@ -953,9 +957,29 @@ async function proceedFromEditorToPay() {
   }
 }
 
-window.isServiceUnlocked = function (sku) {
-  return hasActiveProPass() || VERIFIED_SKUS.has(sku);
-};
+Object.defineProperty(window, 'isServiceUnlocked', {
+  value: function (sku) {
+    return hasActiveProPass() || VERIFIED_SKUS.has(sku);
+  },
+  writable: false,
+  configurable: false,
+});
+
+function refreshAllProPreviews() {
+  try {
+    if (window.KazeProServices) {
+      window.KazeProServices.previewCert();
+      window.KazeProServices.previewBulkFrame();
+    }
+    if (window.KazePro2) {
+      window.KazePro2.umkmPreview();
+      window.KazePro2.qmPreview();
+      window.KazePro2.epPreview();
+      window.KazePro2.cvPreview();
+      window.KazePro2.crPreview();
+    }
+  } catch (_) {}
+}
 function switchProSub(id, btn) {
   document.querySelectorAll('.pro-pane').forEach((el) => (el.style.display = el.id === 'pro-' + id ? 'block' : 'none'));
   document.querySelectorAll('#proSvcTabs .f-pill').forEach((b) => b.classList.toggle('active', b === btn));

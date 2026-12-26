@@ -42,10 +42,13 @@ function b64urlDecode(str) {
 }
 
 function safeEqualStr(a, b) {
-  const ba = Buffer.from(String(a || ''), 'utf8');
-  const bb = Buffer.from(String(b || ''), 'utf8');
-  if (ba.length === 0 || ba.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ba, bb);
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (!sa || !sb) return false;
+  // Constant-time SHA-256 digest comparison eliminates string-length timing side-channels
+  const ha = crypto.createHash('sha256').update(sa, 'utf8').digest();
+  const hb = crypto.createHash('sha256').update(sb, 'utf8').digest();
+  return crypto.timingSafeEqual(ha, hb);
 }
 
 function issueLicenseToken({ orderId, sku, isProPass, isWhiteLabel, isQa, expiresAtMs }) {

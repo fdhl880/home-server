@@ -3960,29 +3960,54 @@ window.KazeStudio = (function () {
 
     // Multi-layer Cryptographic Anti-Rip Preview Watermark Mesh (vanishes ONLY upon verified license!)
     if (!isUnlocked) {
-      ctx.save();
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate(-0.46);
-      const wmSz = Math.max(14, Math.round(28 * s));
-      ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const stepY = Math.round(165 * s);
-      const stepX = Math.round(480 * s);
-      const inkA = cfg.light ? 'rgba(14,14,16,0.16)' : 'rgba(255,255,255,0.18)';
-      const inkB = cfg.light ? 'rgba(154,118,64,0.14)' : 'rgba(212,184,134,0.16)';
-      const maxSpan = Math.max(W, H) * 0.95;
-      for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
-        for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
-          ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0) ? inkA : inkB;
-          ctx.fillText(`KAZEPLAY · PREVIEW · ${PREVIEW_SESSION_TAG}`, xx, yy);
-        }
-      }
-      ctx.restore();
+      drawAntiRipMesh(ctx, W, H, Boolean(cfg.light));
     }
     if (window.KazeCanvaPro && canvas && canvas.id === 'studioCanvas') {
       window.KazeCanvaPro.drawOverlay();
     }
+  }
+
+  function drawAntiRipMesh(ctx, W, H, isLight) {
+    if (!ctx || !W || !H) return;
+    const s = Math.min(W, H) / 1080;
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    const maxSpan = Math.hypot(W, H) * 0.72;
+    const lineInk = isLight ? 'rgba(14,14,16,0.14)' : 'rgba(212,184,134,0.18)';
+    const gridGap = Math.max(46, Math.round(92 * s));
+    ctx.lineWidth = Math.max(1, 1.3 * s);
+    ctx.strokeStyle = lineInk;
+
+    // Crisscross diagonal mesh lines (-30 deg and +30 deg)
+    for (const ang of [-0.52, 0.52]) {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.beginPath();
+      for (let p = -maxSpan; p <= maxSpan; p += gridGap) {
+        ctx.moveTo(-maxSpan, p);
+        ctx.lineTo(maxSpan, p);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Repeated cryptographic session watermark text
+    ctx.rotate(-0.46);
+    const wmSz = Math.max(13, Math.round(25 * s));
+    ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const stepY = Math.max(76, Math.round(148 * s));
+    const stepX = Math.max(240, Math.round(440 * s));
+    const inkA = isLight ? 'rgba(14,14,16,0.22)' : 'rgba(255,255,255,0.24)';
+    const inkB = isLight ? 'rgba(154,118,64,0.22)' : 'rgba(212,184,134,0.24)';
+    for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
+      for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
+        ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0) ? inkA : inkB;
+        ctx.fillText(`KAZEPLAY · PROTECTED · ${PREVIEW_SESSION_TAG}`, xx, yy);
+      }
+    }
+    ctx.restore();
   }
 
   function buildEditableWebsiteHTML(sku, wcfg, opts) {
@@ -4240,5 +4265,5 @@ window.KazeStudio = (function () {
     return true;
   }
 
-  return { DEFAULTS, RATIOS, ARTWORKS, ARCHETYPE_UI, renderToCanvas, buildEditableWebsiteHTML, canvasToPdfBlob, canvasToSvgBlob, canvasToDocHtmlBlob, exportAuthorized };
+  return Object.freeze({ DEFAULTS, RATIOS, ARTWORKS, ARCHETYPE_UI, PREVIEW_SESSION_TAG, applyCanvasExportLock, drawAntiRipMesh, renderToCanvas, buildEditableWebsiteHTML, canvasToPdfBlob, canvasToSvgBlob, canvasToDocHtmlBlob, exportAuthorized });
 })();

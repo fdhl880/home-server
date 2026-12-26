@@ -77,7 +77,7 @@ module.exports = async (req, res) => {
       license_token: token,
       export_seal: computeExportSeal(qaOrderId, 'PACK_AGENCY_WHITELABEL'),
       expires_in_hours: 6,
-      message: 'Admin QA Mode aktif 6 jam — seluruh 37 koleksi, 8 Pro Tools, White-Label & Simulasi Struk 3D terbuka untuk pengujian!',
+      message: 'Admin QA Mode aktif 6 jam — seluruh 42+ karya seni, 9 Otomatisasi Pro, White-Label & Simulasi Struk 3D terbuka untuk pengujian!',
     });
   }
 
