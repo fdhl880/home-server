@@ -92,6 +92,23 @@ class _SlidingRateLimiter:
 def create_app(settings: Optional[Settings] = None, start_background: bool = False) -> Flask:
     cfg = settings or get_settings()
     db = KazePlayDB(cfg.db_path)
+
+    # One-time automatic reset of pre-launch Natal test purchase (KP261225891639) on Termux boot
+    if db.get_runtime_kv("cleanup_natal_test_v1", "") != "done":
+        try:
+            vst_raw = db.get_runtime_kv("vault_inventory_json", "{}") or "{}"
+            vst = json.loads(vst_raw)
+        except Exception:
+            vst = {}
+        has_natal_test = bool(db.get_order("KP261225891639")) or any(
+            str(x.get("order_id") or "").upper() == "KP261225891639"
+            for x in (vst.get("sold_archive") or [])
+        )
+        if has_natal_test:
+            rst = db.reset_test_orders()
+            logger.info("Auto-reset pre-launch Natal test order KP261225891639 & Vault cleanly to ED-27A: %s", rst)
+        db.set_runtime_kv("cleanup_natal_test_v1", "done")
+
     ensure_product_packs(db)
     payments = PaymentManager(cfg, db)
     social = SocialHub(cfg, db)
@@ -297,6 +314,30 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             db.mark_order_rejected(oid)
             return jsonify({"ok": True, "action": action, "order_id": oid, "status": "REJECTED"})
         return jsonify({"ok": False, "error": "Action tidak dikenal"}), 400
+
+    @app.route("/api/telegram/update", methods=["POST"])
+    def api_telegram_forwarded_update():
+        """Accepts Telegram webhook updates forwarded from Vercel (authenticated via HMAC-SHA256 of TELEGRAM_BOT_TOKEN or X-Admin-Key)."""
+        raw_body = request.get_data() or b""
+        inc_sig = (request.headers.get("X-Kaze-Tg-Sig") or "").strip().lower()
+        tok = (cfg.telegram_bot_token or "").strip()
+        sig_ok = False
+        if tok and inc_sig:
+            expected_sig = hmac.new(tok.encode("utf-8"), raw_body, "sha256").hexdigest().lower()
+            sig_ok = hmac.compare_digest(inc_sig, expected_sig)
+        if not sig_ok:
+            err = _check_hq_auth()
+            if err is not None:
+                return err
+        try:
+            upd = json.loads(raw_body.decode("utf-8") or "{}")
+        except Exception:
+            return jsonify({"ok": False, "error": "Invalid JSON"}), 400
+        if not isinstance(upd, dict):
+            return jsonify({"ok": False, "error": "Invalid update"}), 400
+        # Dispatch on background thread so Telegram/Vercel webhook always gets instant 200 OK
+        threading.Thread(target=bot.handle_update, args=(upd,), daemon=True).start()
+        return jsonify({"ok": True, "queued": True})
 
     @app.route("/robots.txt")
     def robots_txt():

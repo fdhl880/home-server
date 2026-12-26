@@ -1,6 +1,8 @@
-// Vercel Serverless Function: Telegram Admin Inline-Button ACC / TOLAK Webhook
-// Lets Admin tap [✅ ACC & Terbitkan Lisensi] or [❌ Tolak Bukti] directly in Telegram
-// EVEN when Termux is offline / Admin is at school!
+// Vercel Serverless Function: Telegram Bot Webhook Router + 24/7 Cloud Admin [ACC / TOLAK]
+// - Handles [✅ ACC] & [❌ Tolak] inline buttons 24/7 even when Termux is offline
+// - Forwards ALL bot commands (/start, /admin, /reset_test, /broadcast_5video, /katalog, /iklan, etc.)
+//   and menu callbacks to Termux via HMAC-SHA256 signed POST /api/telegram/update!
+const crypto = require('crypto');
 const { issueLicenseToken, computeExportSeal, safeEqualStr } = require('../_crypto_license');
 
 async function tgCall(method, payload) {
@@ -19,9 +21,31 @@ async function tgCall(method, payload) {
   }
 }
 
+async function forwardUpdateToTermux(upd) {
+  const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
+  const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const adminKey = (process.env.ADMIN_API_KEY || '').trim();
+  if (!backend || !tok) return { ok: false, reason: 'no_backend' };
+  const bodyStr = JSON.stringify(upd || {});
+  const sig = crypto.createHmac('sha256', tok).update(bodyStr, 'utf8').digest('hex');
+  try {
+    const headers = { 'Content-Type': 'application/json', 'X-Kaze-Tg-Sig': sig };
+    if (adminKey) headers['X-Admin-Key'] = adminKey;
+    const r = await fetch(`${backend}/api/telegram/update`, {
+      method: 'POST',
+      headers,
+      body: bodyStr,
+      signal: AbortSignal.timeout(8000),
+    });
+    return { ok: r.ok, status: r.status };
+  } catch (e) {
+    return { ok: false, reason: String(e && e.message ? e.message : e) };
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (req.method !== 'POST') return res.status(200).json({ ok: true, service: 'kazeplay-telegram-acc' });
+  if (req.method !== 'POST') return res.status(200).json({ ok: true, service: 'kazeplay-telegram-webhook' });
 
   const expectedHookSec = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
   if (expectedHookSec) {
@@ -39,13 +63,36 @@ module.exports = async (req, res) => {
   }
 
   const cq = upd.callback_query;
-  if (!cq) return res.status(200).json({ ok: true, ignored: true });
+  const data = String((cq && cq.data) || '');
+  const isAdminAccRej = Boolean(cq) && (
+    data === 'NOOP' ||
+    data.startsWith('KPACC:') ||
+    data.startsWith('ADMINACC:') ||
+    data.startsWith('KPREJ:') ||
+    data.startsWith('ADMINREJ:')
+  );
+
+  // Forward ALL regular messages, slash commands (/start, /admin, /reset_test, /broadcast_5video, etc.),
+  // and catalog/ad menu callbacks directly to Termux bot!
+  if (!isAdminAccRej) {
+    const fwd = await forwardUpdateToTermux(upd);
+    if (!fwd.ok && upd.message && upd.message.chat && upd.message.chat.id && String(upd.message.text || '').startsWith('/')) {
+      await tgCall('sendMessage', {
+        chat_id: upd.message.chat.id,
+        parse_mode: 'HTML',
+        text:
+          `⚡ <b>KAZEPLAY BOT</b>\n` +
+          `Server Termux sedang sinkronisasi / tidur (<code>${fwd.status || fwd.reason || 'offline'}</code>).\n` +
+          `Buka katalog &amp; Studio Canva Pro langsung di: https://kazeplay.vercel.app`,
+      });
+    }
+    return res.status(200).json({ ok: true, forwarded: fwd.ok, status: fwd.status || 0 });
+  }
 
   const fromId = String((cq.from && cq.from.id) || '').trim();
   const adminList = String(process.env.TELEGRAM_ADMIN_CHAT_ID || '').split(',').map((s) => s.trim()).filter(Boolean);
   const chatId = String((cq.message && cq.message.chat && cq.message.chat.id) || fromId).trim();
   const messageId = Number((cq.message && cq.message.message_id) || 0);
-  const data = String(cq.data || '');
 
   if (data === 'NOOP') {
     await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: 'Order ini sudah diproses.' });
@@ -77,7 +124,7 @@ module.exports = async (req, res) => {
     await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: `✅ Order ${oid} di-ACC! Menerbitkan lisensi...` });
     await lockButton(`✅ SUDAH DI-ACC (${oid})`);
 
-    // Notify Termux backend if reachable so SQLite + Sold-Out Vault + Motion Ad Broadcast run!
+    // Notify Termux backend if reachable so SQLite + Sold-Out Vault + ZIP Delivery run!
     if (backend && adminKey) {
       try {
         await fetch(`${backend}/api/hq/action`, {

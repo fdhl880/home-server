@@ -30,7 +30,9 @@ if [ -f "$PID_FILE" ]; then
     sleep 2
   fi
 fi
-pkill -f "kazeplay/app.py" 2>/dev/null || true
+pkill -f "start_kazeplay" 2>/dev/null || true
+pkill -f "python.*app\.py" 2>/dev/null || true
+sleep 1
 echo $$ > "$PID_FILE"
 
 cleanup() {
