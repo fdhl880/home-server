@@ -559,16 +559,35 @@ class KazePlayTelegramBot:
         elif cmd == "/broadcast_promo":
             if self._is_admin(chat_id):
                 if len(parts) >= 2 and parts[1].lower() in ("all", "5", "semua"):
-                    self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p...")
+                    self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p ke SEMUA kanal aktif...")
                     res = self.broadcast_all_5_films()
-                    self.send_message(chat_id, f"📡 Broadcast 5 Film Full HD selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+                    lines = ["📡 <b>Broadcast 5 Film Full HD Selesai:</b>"]
+                    for d in (res.get("details") or []):
+                        ok_s = ", ".join(d.get("ok") or []) or "-"
+                        lines.append(f"• <b>{html.escape(str(d.get('preset')))}</b> → ✅ {html.escape(ok_s)}")
+                        if d.get("failed"):
+                            f_s = "; ".join(f"{k}: {v}" for k, v in d["failed"].items())
+                            lines.append(f"  ⚠️ {html.escape(f_s[:260])}")
+                    self.send_message(chat_id, "\n".join(lines)[:3900])
                 else:
                     res = self.broadcast_seasonal_promo()
-                    self.send_message(chat_id, f"📡 Broadcast promo musiman selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+                    lines = ["📡 <b>Broadcast Promo Musiman Selesai:</b>"]
+                    for k, v in (res.items() if isinstance(res, dict) else []):
+                        ok = isinstance(v, dict) and v.get("ok")
+                        detail = v.get("external_id") if ok else (v.get("error") or v.get("status") if isinstance(v, dict) else str(v))
+                        lines.append(f"{'✅' if ok else '❌'} <b>{html.escape(str(k))}</b>: <code>{html.escape(str(detail or '')[:140])}</code>")
+                    self.send_message(chat_id, "\n".join(lines)[:3900])
         elif cmd == "/broadcast_5video" and self._is_admin(chat_id):
-            self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p...")
+            self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p ke SEMUA kanal aktif...")
             res = self.broadcast_all_5_films()
-            self.send_message(chat_id, f"📡 Broadcast 5 Film Full HD selesai:\n<code>{json.dumps(res, ensure_ascii=False)[:800]}</code>")
+            lines = ["📡 <b>Broadcast 5 Film Full HD Selesai:</b>"]
+            for d in (res.get("details") or []):
+                ok_s = ", ".join(d.get("ok") or []) or "-"
+                lines.append(f"• <b>{html.escape(str(d.get('preset')))}</b> → ✅ {html.escape(ok_s)}")
+                if d.get("failed"):
+                    f_s = "; ".join(f"{k}: {v}" for k, v in d["failed"].items())
+                    lines.append(f"  ⚠️ {html.escape(f_s[:260])}")
+            self.send_message(chat_id, "\n".join(lines)[:3900])
         elif cmd == "/reset_test" and self._is_admin(chat_id):
             sku_arg = parts[1].strip().upper() if len(parts) >= 2 else ""
             rst = self.db.reset_test_orders(sku=sku_arg)
@@ -579,6 +598,8 @@ class KazePlayTelegramBot:
                 f"🧹 <b>RESET DATA UJI &amp; REBUILD PACK SELESAI!</b>\n"
                 f"• Cakupan: <b>{scope_lbl}</b>\n"
                 f"• Order uji dibersihkan: <b>{rst.get('orders_cleared', 0)}</b>\n"
+                f"• Vault &amp; edisi di-reset ke stok baru <b>ED-27A</b> (<code>sold_count=0</code>)\n"
+                f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art!",
                 f"• Vault &amp; edisi di-reset ke stok baru <b>ED-27A</b> (<code>sold_count=0</code>)\n"
                 f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art!",
             )
@@ -1159,20 +1180,36 @@ class KazePlayTelegramBot:
         return res
 
     def broadcast_all_5_films(self) -> Dict[str, Any]:
-        """Render & broadcast ALL 5 Full HD 1080p commercial motion films in one batch to Channel & Admin."""
+        """Render & broadcast ALL 5 Full HD 1080p commercial motion films across ALL connected social platforms."""
         from core.video_factory import generate_motion_graphic_ad_video
+
+        ev = get_active_event()
+        prods = self.db.list_products(active_only=True)
+        hero = next((p for p in prods if p.get("event_id") == ev["event_id"]), prods[0] if prods else None)
+        img_path = os.path.join(MEDIA_DIR, f"preview_{hero['sku']}.png") if hero else ""
+        if not img_path or not os.path.exists(img_path):
+            img_path = generate_promo_card_png(
+                title=(hero["name"] if hero else "KAZEPLAY — 42+ Karya Seni Dunia"),
+                subtitle=ev["tagline"],
+                badge=f"{ev['name']} • {ev['countdown_label']}",
+                price_text="PRO PASS Rp 49.000 / 30 HARI",
+                accent_hex=ev.get("theme_color") or "#D4B886",
+                out_path=os.path.join(MEDIA_DIR, f"promo_{ev['event_id']}.png"),
+            )
+
         films = [
-            ("keynote_commerce", 16.0, "Film 01/05 — Keynote Commerce Showcase", "Seni Mahal. Bukan Template."),
-            ("kazeplay_kinetic", 14.0, "Film 02/05 — Editorial Ribbon & Rack-Focus DOF", "Butuh desain kelas dunia?"),
-            ("picasso_gallery", 14.0, "Film 03/05 — Picasso × Ikko Tanaka × Swiss Museum", "Seni Mahal. Bukan Template."),
-            ("bhinneka_heritage", 14.0, "Film 04/05 — Nusantara 21-Event Heritage Cinema", "21 Event Indonesia. Standar Museum."),
-            ("agency_monolith", 14.0, "Film 05/05 — Corporate Luxury & Live Studio", "Dirancang Layaknya Agensi 50 Juta."),
+            ("keynote_commerce", 16.0, "Film 01/05 — Keynote Commerce Showcase", "Seni Mahal. Bukan Template.", "promo_sultan.jpg"),
+            ("kazeplay_kinetic", 14.0, "Film 02/05 — Editorial Ribbon & Rack-Focus DOF", "Butuh desain kelas dunia?", "promo_launch.jpg"),
+            ("picasso_gallery", 14.0, "Film 03/05 — Picasso × Ikko Tanaka × Swiss Museum", "Seni Grafis Kelas Museum.", "promo_newyear.jpg"),
+            ("bhinneka_heritage", 14.0, "Film 04/05 — Nusantara 21-Event Heritage Cinema", "21 Event Indonesia. Standar Museum.", "promo_ramadhan.jpg"),
+            ("agency_monolith", 14.0, "Film 05/05 — Corporate Luxury & Live Studio", "Dirancang Layaknya Agensi 50 Juta.", "promo_umkm.jpg"),
         ]
         sent = []
-        for preset, dur, lbl, ftitle in films:
+        base_url = self.settings.public_base_url.rstrip("/")
+        for idx, (preset, dur, lbl, ftitle, pub_jpg) in enumerate(films):
             vres = generate_motion_graphic_ad_video(
                 title=ftitle,
-                subtitle="41+ Karya Seni Dunia · 21 Event Indonesia · Canva .PPTX & Browser Studio",
+                subtitle="42+ Karya Seni Dunia · 21 Event Indonesia · Canva .PPTX & Browser Studio",
                 brand="KAZEPLAY",
                 cta="KAZEPLAY.VERCEL.APP",
                 style_preset=preset,
@@ -1181,17 +1218,37 @@ class KazePlayTelegramBot:
             )
             if vres.get("ok") and vres.get("video_path") and os.path.exists(vres["video_path"]):
                 vp = vres["video_path"]
-                cap = (
-                    f"🎬 <b>[{lbl}]</b>\n"
-                    f"41+ Karya Seni Dunia & 21 Event Indonesia — Edit Logo, Lokasi, WA & QR di Browser atau Canva (.PPTX).\n"
-                    f"🌐 https://kazeplay.vercel.app"
+                body_text = (
+                    f"[{lbl}]\n"
+                    f"42+ Karya Seni Dunia & 21 Event Indonesia — Edit langsung di browser seperti Canva Pro "
+                    f"(drag/drop stiker, logo perusahaan, lokasi, WA & QR scan) atau export Canva Editable (.PPTX) & Vector (.SVG).\n\n"
+                    f"Starter Gratis Rp 0 · Pro Pass Rp 49.000 / 30 Hari (semua 42 koleksi + 9 Otomatisasi Pro)."
                 )
-                ch_ok = False
-                if self.settings.telegram_channel_id:
-                    ch_ok = bool(self.send_video(self.settings.telegram_channel_id, vp, caption=cap).get("ok"))
+                pub_img_url = f"{base_url}/assets/social/{pub_jpg}"
+                b_res = self.social.broadcast(
+                    post_type="MOTION_5FILM_BROADCAST",
+                    title=f"{ftitle} · KAZEPLAY",
+                    text=body_text,
+                    target_url=self.settings.public_base_url,
+                    image_path=img_path,
+                    image_url=pub_img_url,
+                    video_path=vp,
+                    cta_label="Buka Studio KAZEPLAY",
+                )
+                ok_plats = [p for p, r in b_res.items() if isinstance(r, dict) and r.get("ok")]
+                fail_plats = {p: (r.get("error") or r.get("status") or "ERR")[:80] for p, r in b_res.items() if not (isinstance(r, dict) and r.get("ok"))}
                 if self.settings.telegram_admin_chat_id:
-                    self.send_video(self.settings.telegram_admin_chat_id, vp, caption=cap)
-                sent.append({"preset": preset, "channel_ok": ch_ok})
+                    status_line = f"✅ Terkirim ({len(ok_plats)}): {', '.join(ok_plats) or '-'}"
+                    if fail_plats:
+                        status_line += "\n⚠️ Gagal: " + "; ".join(f"{k}: {v}" for k, v in fail_plats.items())
+                    self.send_video(
+                        self.settings.telegram_admin_chat_id,
+                        vp,
+                        caption=f"🎬 <b>[{html.escape(lbl)}]</b>\n{html.escape(status_line)}",
+                    )
+                sent.append({"preset": preset, "ok": ok_plats, "failed": fail_plats})
+                if idx < len(films) - 1:
+                    time.sleep(2.5)
         return {"ok": True, "films_sent": len(sent), "details": sent}
 
     # ---------- Resilient Long-Polling Loop ----------

@@ -58,6 +58,44 @@ class SocialHub:
         self.db = db
         self._zernio_cache: Dict[str, str] = {}
         self._zernio_cache_ts: float = 0.0
+        self._buffer_ch_cache: Dict[str, str] = {}
+        self._buffer_ch_cache_ts: float = 0.0
+
+    def _get_buffer_channels(self, force: bool = False) -> Dict[str, str]:
+        """Auto-discover connected channels (instagram, tiktok, twitter, etc.) on the configured Buffer organization."""
+        key = self.settings.buffer_api_key
+        org = self.settings.buffer_org_id
+        if not key or not org:
+            return {}
+        now = time.time()
+        if not force and self._buffer_ch_cache and (now - self._buffer_ch_cache_ts) < 600:
+            return dict(self._buffer_ch_cache)
+        try:
+            r = requests.post(
+                "https://api.buffer.com",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={
+                    "query": "query($oid: OrganizationId!) { channels(input: { organizationId: $oid }) { id service name } }",
+                    "variables": {"oid": org},
+                },
+                timeout=12,
+            )
+            if r.ok:
+                chs = ((r.json() or {}).get("data") or {}).get("channels") or []
+                mapped: Dict[str, str] = {}
+                for c in chs:
+                    if not isinstance(c, dict):
+                        continue
+                    svc = str(c.get("service") or "").lower().strip()
+                    cid = str(c.get("id") or "").strip()
+                    if svc and cid and svc not in mapped:
+                        mapped[svc] = cid
+                self._buffer_ch_cache = mapped
+                self._buffer_ch_cache_ts = now
+                return dict(mapped)
+        except Exception as exc:
+            logger.debug("Buffer channel auto-discovery skipped: %s", exc)
+        return dict(self._buffer_ch_cache)
 
     def _zernio_key(self) -> str:
         return (self.settings.zernio_api_key or os.environ.get("ZERNIO_API_KEY", "")).strip()
@@ -186,6 +224,7 @@ class SocialHub:
     def connected_platforms(self) -> List[str]:
         active: List[str] = []
         zernio_accs = self._get_zernio_accounts()
+        buf_chs = self._get_buffer_channels()
         if self.settings.telegram_bot_token and self.settings.telegram_channel_id:
             active.append("telegram")
         if self.settings.discord_webhook_urls:
@@ -195,24 +234,24 @@ class SocialHub:
         has_ig_buffer = bool(
             self.settings.buffer_api_key
             and self.settings.buffer_org_id
-            and os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip()
+            and (os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip() or buf_chs.get("instagram"))
         )
         if has_ig_buffer or ("instagram" in zernio_accs) or (self.settings.ig_user_id and self.settings.ig_access_token):
             active.append("instagram")
         elif self.settings.make_social_webhook_url:
             active.append("instagram")
-        if ("threads" in zernio_accs) or (self.settings.threads_user_id and self.settings.threads_access_token):
+        if ("threads" in zernio_accs) or buf_chs.get("threads") or (self.settings.threads_user_id and self.settings.threads_access_token):
             active.append("threads")
         has_fb_buffer = bool(
             self.settings.buffer_api_key
             and self.settings.buffer_org_id
-            and os.environ.get("BUFFER_FACEBOOK_CHANNEL_ID", "").strip()
+            and (os.environ.get("BUFFER_FACEBOOK_CHANNEL_ID", "").strip() or buf_chs.get("facebook"))
         )
         if ("facebook" in zernio_accs) or has_fb_buffer or (self.settings.fb_page_id and self.settings.fb_access_token) or self.settings.fb_access_token:
             active.append("facebook")
         elif self.settings.make_social_webhook_url:
             active.append("facebook")
-        if ("tiktok" in zernio_accs) or (self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_tiktok_channel_id):
+        if ("tiktok" in zernio_accs) or (self.settings.buffer_api_key and self.settings.buffer_org_id and (self.settings.buffer_tiktok_channel_id or buf_chs.get("tiktok"))):
             active.append("tiktok")
         if ("pinterest" in zernio_accs) or (self.settings.pinterest_access_token and self.settings.pinterest_board_id):
             active.append("pinterest")
@@ -226,11 +265,11 @@ class SocialHub:
             or self.db.get_runtime_kv("x_access_token", "").strip()
         )
         has_x_buffer = bool(
-            self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_x_channel_id
+            self.settings.buffer_api_key and self.settings.buffer_org_id and (self.settings.buffer_x_channel_id or buf_chs.get("twitter"))
         )
         if ("twitter" in zernio_accs) or has_x_buffer or has_x_oauth1 or has_x_oauth2:
             active.append("twitter")
-        if ("linkedin" in zernio_accs) or (os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip()):
+        if ("linkedin" in zernio_accs) or buf_chs.get("linkedin") or (os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip()):
             active.append("linkedin")
         if os.environ.get("WHATSAPP_WEBHOOK_URL", "").strip():
             active.append("whatsapp")
@@ -720,32 +759,30 @@ class SocialHub:
         video_path: Optional[str] = None,
         image_path: Optional[str] = None,
     ) -> Dict[str, Any]:
-        # Priority 1: Buffer Instagram Channel (supports BOTH Full HD Reels MP4 & Feed JPEG/PNG!)
-        ig_buf_ch = os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip()
+        # Priority 1: Buffer Instagram Channel (auto-discovered from BUFFER_API_KEY + BUFFER_ORG_ID!)
+        ig_buf_ch = os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip() or self._get_buffer_channels().get("instagram", "")
         if self.settings.buffer_api_key and self.settings.buffer_org_id and ig_buf_ch:
-            assets_payload: List[Dict[str, Any]] = []
-            ig_type = "post"
+            caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal"[:2100]
+            mutation = (
+                "mutation CreateIG($input: CreatePostInput!) {"
+                "  createPost(input: $input) {"
+                "    ... on PostActionSuccess { post { id status } }"
+                "    ... on MutationError { message }"
+                "  }"
+                "}"
+            )
+            attempts: List[tuple[str, List[Dict[str, Any]]]] = []
             if video_path and os.path.exists(video_path):
                 aid = self._buffer_upload_asset(video_path, "video/mp4")
                 if aid:
-                    assets_payload.append({"video": {"id": aid, "metadata": {"thumbnailOffset": 1500}}})
-                    ig_type = "reel"
-            if not assets_payload and image_path and os.path.exists(image_path):
+                    attempts.append(("reel", [{"video": {"id": aid, "metadata": {"thumbnailOffset": 1500}}}]))
+            if image_path and os.path.exists(image_path):
                 mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
                 aid = self._buffer_upload_asset(image_path, mime)
                 if aid:
-                    assets_payload.append({"image": {"id": aid}})
-                    ig_type = "post"
-            if assets_payload:
-                caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal"[:2100]
-                mutation = (
-                    "mutation CreateIG($input: CreatePostInput!) {"
-                    "  createPost(input: $input) {"
-                    "    ... on PostActionSuccess { post { id status } }"
-                    "    ... on MutationError { message }"
-                    "  }"
-                    "}"
-                )
+                    attempts.append(("post", [{"image": {"id": aid}}]))
+            last_buf_err = ""
+            for ig_type, assets_payload in attempts:
                 rb = requests.post(
                     "https://api.buffer.com",
                     headers={"Authorization": f"Bearer {self.settings.buffer_api_key}", "Content-Type": "application/json"},
@@ -768,8 +805,11 @@ class SocialHub:
                 cp = (rb.get("data") or {}).get("createPost") or {}
                 pobj = cp.get("post") if isinstance(cp, dict) else None
                 if pobj and pobj.get("id"):
-                    return {"ok": True, "status": "SENT", "external_id": f"buffer:instagram:{pobj['id']}"}
-                logger.warning("Buffer IG failed: %s", str(cp.get("message") or rb)[:220])
+                    return {"ok": True, "status": "SENT", "external_id": f"buffer:instagram:{ig_type}:{pobj['id']}"}
+                last_buf_err = str(cp.get("message") or rb)[:220]
+                logger.warning("Buffer IG (%s) failed: %s", ig_type, last_buf_err)
+            if last_buf_err:
+                return {"ok": False, "status": "FAILED", "error": f"Buffer IG: {last_buf_err}"}
         # Priority 2: Zernio Official API (if Instagram connected on Zernio!)
         z_ig = self._post_via_zernio("instagram", title, text, self.settings.public_base_url, image_path, image_url, video_path)
         if z_ig and z_ig.get("ok"):
