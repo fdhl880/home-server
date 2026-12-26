@@ -81,6 +81,18 @@ def synth_studio_mastered_wav(
         key_ts = [3.45 * scale, 3.95 * scale, 4.45 * scale, 4.95 * scale, 7.00 * scale]
         whoosh_ts = [2.92 * scale, 6.12 * scale, 9.32 * scale]
         chime_t = 11.85 * scale
+    elif preset == "newyear_before_after":
+        s15 = duration_sec / 15.0
+        pop_ts = [0.10 * s15, 0.32 * s15, 0.54 * s15, 0.76 * s15, 0.98 * s15, 2.25 * s15, 12.70 * s15]
+        key_ts = [5.60 * s15, 6.25 * s15, 6.85 * s15, 7.36 * s15, 10.15 * s15]
+        whoosh_ts = [2.85 * s15, 4.78 * s15, 8.08 * s15, 11.00 * s15, 12.50 * s15]
+        chime_t = 13.05 * s15
+    elif preset == "agency_cuan_b2b":
+        s15 = duration_sec / 15.0
+        pop_ts = [0.12 * s15, 0.36 * s15, 0.60 * s15, 0.84 * s15, 2.35 * s15, 3.25 * s15, 4.05 * s15, 12.90 * s15]
+        key_ts = [9.25 * s15, 9.75 * s15, 10.18 * s15, 10.68 * s15]
+        whoosh_ts = [2.18 * s15, 5.18 * s15, 8.58 * s15, 11.28 * s15, 12.78 * s15]
+        chime_t = 13.15 * s15
     else:
         pop_ts = [0.15 * scale, 0.42 * scale, 0.68 * scale, 0.94 * scale]
         key_ts = [2.25 * scale, 8.15 * scale, 9.15 * scale]

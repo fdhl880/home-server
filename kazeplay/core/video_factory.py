@@ -445,6 +445,18 @@ MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
         "bg_b": (250, 249, 246), "fg_b": (14, 14, 16),
         "accent": (212, 184, 134),
     },
+    "newyear_before_after": {
+        "name": "Film 06 · Tahun Baru 2027 Before-After Laser Wipe & Studio (15s 9:16 HD)",
+        "bg_a": (250, 249, 246), "fg_a": (14, 14, 16),
+        "bg_b": (11, 11, 13), "fg_b": (250, 249, 246),
+        "accent": (154, 118, 64),
+    },
+    "agency_cuan_b2b": {
+        "name": "Film 07 · Agency White-Label B2B Profit & Bento Showcase (15s 9:16 HD)",
+        "bg_a": (11, 11, 13), "fg_a": (250, 249, 246),
+        "bg_b": (250, 249, 246), "fg_b": (14, 14, 16),
+        "accent": (212, 184, 134),
+    },
     "apple_kinetic": {
         "name": "Apple Kinetic Type ('Don't Blink')",
         "bg_a": (11, 11, 13), "fg_a": (250, 249, 246),
@@ -1286,6 +1298,10 @@ def generate_motion_graphic_ad_video(
             render_keynote_commerce_frame,
             render_picasso_gallery_frame,
         )
+        from core.video_reels_extra import (
+            render_agency_cuan_b2b_frame,
+            render_newyear_before_after_frame,
+        )
         wav_path = _synth_kinetic_sfx_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec, preset=style_preset)
         err_path = os.path.join(tmp_dir, "ffmpeg.err")
         cmd = [
@@ -1326,6 +1342,20 @@ def generate_motion_graphic_ad_video(
                     continue
                 if style_preset == "agency_monolith":
                     im = render_agency_monolith_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
+                if style_preset == "newyear_before_after":
+                    im = render_newyear_before_after_frame(
+                        fi, total_frames, W, H,
+                        clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
+                if style_preset == "agency_cuan_b2b":
+                    im = render_agency_cuan_b2b_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )

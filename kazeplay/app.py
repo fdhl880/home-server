@@ -293,8 +293,8 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         if action == "broadcast_promo":
             res = bot.broadcast_seasonal_promo()
             return jsonify({"ok": True, "action": action, "result": res})
-        if action == "broadcast_5video":
-            res = bot.broadcast_all_5_films()
+        if action in ("broadcast_7video", "broadcast_5video"):
+            res = bot.broadcast_all_7_films()
             return jsonify({"ok": True, "action": action, "result": res})
         if action == "reset_test_orders":
             rst = db.reset_test_orders()

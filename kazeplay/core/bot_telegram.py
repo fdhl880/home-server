@@ -558,10 +558,10 @@ class KazePlayTelegramBot:
                 self.send_document(chat_id, bp, caption="🛡️ Backup SQLite WAL KazePlay berhasil dibuat!")
         elif cmd == "/broadcast_promo":
             if self._is_admin(chat_id):
-                if len(parts) >= 2 and parts[1].lower() in ("all", "5", "semua"):
-                    self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p ke SEMUA kanal aktif...")
-                    res = self.broadcast_all_5_films()
-                    lines = ["📡 <b>Broadcast 5 Film Full HD Selesai:</b>"]
+                if len(parts) >= 2 and parts[1].lower() in ("all", "5", "7", "semua"):
+                    self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 7 Film Motion Graphics Full HD 1080p ke SEMUA kanal aktif...")
+                    res = self.broadcast_all_7_films()
+                    lines = ["📡 <b>Broadcast 7 Film Full HD Selesai:</b>"]
                     for d in (res.get("details") or []):
                         ok_s = ", ".join(d.get("ok") or []) or "-"
                         lines.append(f"• <b>{html.escape(str(d.get('preset')))}</b> → ✅ {html.escape(ok_s)}")
@@ -577,10 +577,10 @@ class KazePlayTelegramBot:
                         detail = v.get("external_id") if ok else (v.get("error") or v.get("status") if isinstance(v, dict) else str(v))
                         lines.append(f"{'✅' if ok else '❌'} <b>{html.escape(str(k))}</b>: <code>{html.escape(str(detail or '')[:140])}</code>")
                     self.send_message(chat_id, "\n".join(lines)[:3900])
-        elif cmd == "/broadcast_5video" and self._is_admin(chat_id):
-            self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 5 Film Motion Graphics Full HD 1080p ke SEMUA kanal aktif...")
-            res = self.broadcast_all_5_films()
-            lines = ["📡 <b>Broadcast 5 Film Full HD Selesai:</b>"]
+        elif cmd in ("/broadcast_7video", "/broadcast_5video") and self._is_admin(chat_id):
+            self.send_message(chat_id, "🎬 Merender & mem-broadcast SELURUH 7 Film Motion Graphics Full HD 1080p ke SEMUA kanal aktif...")
+            res = self.broadcast_all_7_films()
+            lines = ["📡 <b>Broadcast 7 Film Full HD Selesai:</b>"]
             for d in (res.get("details") or []):
                 ok_s = ", ".join(d.get("ok") or []) or "-"
                 lines.append(f"• <b>{html.escape(str(d.get('preset')))}</b> → ✅ {html.escape(ok_s)}")
@@ -1069,8 +1069,8 @@ class KazePlayTelegramBot:
             f"Perintah Admin:\n"
             f"• <code>/backup</code> — Backup DB SQLite langsung ke chat ini\n"
             f"• <code>/laporan [YYYY-MM]</code> — Laporan keuangan & kinerja bulanan\n"
-            f"• <code>/broadcast_promo</code> — Broadcast promo + rotasi otomatis 5 film HD\n"
-            f"• <code>/broadcast_5video</code> — Broadcast serentak SEMUA 5 film Motion HD ke 8 kanal\n"
+            f"• <code>/broadcast_promo</code> — Broadcast promo + rotasi otomatis 7 film HD\n"
+            f"• <code>/broadcast_7video</code> — Broadcast serentak SEMUA 7 film Motion HD ke 8 kanal\n"
             f"• <code>/skrip_viral</code> — Tampilkan 5 hook viral TikTok/Reels siap rekam\n"
             f"• <code>/reset_test</code> — Reset order uji & rebuild ulang semua ZIP museum\n"
             f"• <code>/riset_tren</code> — Riset tren film & viral Indonesia live\n"
@@ -1144,13 +1144,15 @@ class KazePlayTelegramBot:
             pub_jpg = "promo_launch.jpg"
         public_img_url = f"{self.settings.public_base_url.rstrip('/')}/assets/social/{pub_jpg}"
 
-        # Rotate seamlessly across ALL 5 Full HD Motion Graphics commercial films (1->2->3->4->5->1)!
+        # Rotate seamlessly across ALL 7 Full HD Motion Graphics commercial films (1->2->3->4->5->6->7->1)!
         broadcast_films = [
-            ("keynote_commerce", 16.0, "Film 01/05 · Keynote Commerce Showcase"),
-            ("kazeplay_kinetic", 14.0, "Film 02/05 · Editorial Ribbon & Rack-Focus DOF"),
-            ("picasso_gallery", 14.0, "Film 03/05 · Picasso × Ikko Tanaka × Swiss Museum"),
-            ("bhinneka_heritage", 14.0, "Film 04/05 · Nusantara 21-Event Heritage Cinema"),
-            ("agency_monolith", 14.0, "Film 05/05 · Corporate Luxury & Live Studio"),
+            ("keynote_commerce", 16.0, "16:9", "Film 01/07 · Keynote Commerce Showcase"),
+            ("kazeplay_kinetic", 14.0, "16:9", "Film 02/07 · Editorial Ribbon & Rack-Focus DOF"),
+            ("picasso_gallery", 14.0, "16:9", "Film 03/07 · Picasso × Ikko Tanaka × Swiss Museum"),
+            ("bhinneka_heritage", 14.0, "16:9", "Film 04/07 · Nusantara 21-Event Heritage Cinema"),
+            ("agency_monolith", 14.0, "16:9", "Film 05/07 · Corporate Luxury & Live Studio"),
+            ("newyear_before_after", 15.0, "9:16", "Film 06/07 · Tahun Baru 2027 Before-After & Studio 9:16"),
+            ("agency_cuan_b2b", 15.0, "9:16", "Film 07/07 · Agency White-Label B2B Profit & Bento 9:16"),
         ]
         vid_path = None
         vid_caption = ""
@@ -1160,21 +1162,21 @@ class KazePlayTelegramBot:
                 cur_idx = int(self.db.get_runtime_kv("broadcast_film_idx", "0") or 0) % len(broadcast_films)
             except Exception:
                 cur_idx = 0
-            prime_preset, prime_dur, film_lbl = broadcast_films[cur_idx]
+            prime_preset, prime_dur, prime_aspect, film_lbl = broadcast_films[cur_idx]
             self.db.set_runtime_kv("broadcast_film_idx", str((cur_idx + 1) % len(broadcast_films)))
             vres = generate_motion_graphic_ad_video(
                 title=mg_title,
-                subtitle=f"{hero['name']} — 41+ Karya Seni & 21 Event Indonesia",
+                subtitle=f"{hero['name']} — 42+ Karya Seni Museum & 21 Event Indonesia",
                 brand="KAZEPLAY",
                 cta="KAZEPLAY.VERCEL.APP",
                 style_preset=prime_preset,
                 duration_sec=prime_dur,
-                aspect="16:9",
+                aspect=prime_aspect,
             )
             if vres.get("ok") and vres.get("video_path"):
                 vid_path = vres["video_path"]
                 vid_caption = (
-                    f"[{film_lbl}] {mg_title} Kenalkan KAZEPLAY — 41+ karya seni dunia (21 event Indonesia), "
+                    f"[{film_lbl}] {mg_title} Kenalkan KAZEPLAY — 42+ karya seni museum (21 event Indonesia), "
                     f"Canva Editable (.PPTX), Browser Studio Logo/Lokasi/QR & 9 Pro Tools. https://kazeplay.vercel.app"
                 )
         except Exception:
@@ -1201,12 +1203,12 @@ class KazePlayTelegramBot:
                 self.send_video(
                     self.settings.telegram_admin_chat_id,
                     vid_path,
-                    caption=f"🎬 <b>[FULL HD 1080p · ROTASI 5 FILM OTOMATIS]</b>\n\n{html.escape(vid_caption)}",
+                    caption=f"🎬 <b>[FULL HD 1080p · ROTASI 7 FILM OTOMATIS]</b>\n\n{html.escape(vid_caption)}",
                 )
         return res
 
-    def broadcast_all_5_films(self) -> Dict[str, Any]:
-        """Render & broadcast ALL 5 Full HD 1080p commercial motion films across ALL connected social platforms."""
+    def broadcast_all_7_films(self) -> Dict[str, Any]:
+        """Render & broadcast ALL 7 Full HD 1080p commercial motion films (5 Cinema 16:9 + 2 Vertical Reels 9:16) across ALL connected social platforms."""
         from core.video_factory import generate_motion_graphic_ad_video
 
         ev = get_active_event()
@@ -1215,7 +1217,7 @@ class KazePlayTelegramBot:
         img_path = os.path.join(MEDIA_DIR, f"preview_{hero['sku']}.png") if hero else ""
         if not img_path or not os.path.exists(img_path):
             img_path = generate_promo_card_png(
-                title=(hero["name"] if hero else "KAZEPLAY — 42+ Karya Seni Dunia"),
+                title=(hero["name"] if hero else "KAZEPLAY — 42+ Karya Seni Museum"),
                 subtitle=ev["tagline"],
                 badge=f"{ev['name']} • {ev['countdown_label']}",
                 price_text="PRO PASS Rp 49.000 / 30 HARI",
@@ -1227,7 +1229,8 @@ class KazePlayTelegramBot:
             (
                 "keynote_commerce",
                 16.0,
-                "Film 01/05 — Keynote Commerce Showcase",
+                "16:9",
+                "Film 01/07 — Keynote Commerce Showcase",
                 "Produk Bintang 5, Poster Masih Pasaran?",
                 "promo_sultan.jpg",
                 (
@@ -1241,7 +1244,8 @@ class KazePlayTelegramBot:
             (
                 "kazeplay_kinetic",
                 14.0,
-                "Film 02/05 — Editorial Ribbon & Rack-Focus DOF",
+                "16:9",
+                "Film 02/07 — Editorial Ribbon & Rack-Focus DOF",
                 "Edit Poster Kelas Butik di HP — Tanpa Canva Pro",
                 "promo_launch.jpg",
                 (
@@ -1253,7 +1257,8 @@ class KazePlayTelegramBot:
             (
                 "picasso_gallery",
                 14.0,
-                "Film 03/05 — Picasso × Ikko Tanaka × Swiss Museum",
+                "16:9",
+                "Film 03/07 — Picasso × Ikko Tanaka × Swiss Museum",
                 "Kenapa Brand Mahal Gak Pakai Desain Norak?",
                 "promo_newyear.jpg",
                 (
@@ -1265,7 +1270,8 @@ class KazePlayTelegramBot:
             (
                 "bhinneka_heritage",
                 14.0,
-                "Film 04/05 — Nusantara 21-Event Heritage Cinema",
+                "16:9",
+                "Film 04/07 — Nusantara 21-Event Heritage Cinema",
                 f"1 Studio · 21 Event Indonesia ({ev['name']} {ev['countdown_label']})",
                 "promo_ramadhan.jpg",
                 (
@@ -1277,34 +1283,61 @@ class KazePlayTelegramBot:
             (
                 "agency_monolith",
                 14.0,
-                "Film 05/05 — Corporate Luxury & Agency White-Label",
-                "Freelancer & Agensi: 1 Klien Langsung Balik Modal 3×",
+                "16:9",
+                "Film 05/07 — Corporate Luxury & Agency White-Label",
+                "Dirancang Layaknya Agensi 50 Juta.",
                 "promo_umkm.jpg",
                 (
-                    f"Khusus freelancer desain, admin medsos, jasa undangan digital, dan percetakan lokal:\n\n"
-                    f"Dengan KazePlay Agency White-Label Pass (Rp 149.000 / 30 Hari), kamu dapat akses penuh ke 42 koleksi seni, 4 template website UMKM + Order WA (/m), undangan digital (/u), dan 9 otomatisasi pro (termasuk generator 300 E-Sertifikat massal) — 100% BEBAS branding KazePlay!\n\n"
-                    f"Cukup 1 klien Rp 500rb langsung balik modal 3× lipat. Mau pasang iklan otomatis di 8 kanal kami? Mulai Rp 25.000 di kazeplay.vercel.app/iklan"
+                    f"Arsitektur Golden Ratio + Live Browser Studio + Export .PPTX / .SVG / .PDF — dirancang dengan disiplin agensi korporat global namun tetap ramah kantong UMKM Indonesia.\n\n"
+                    f"• Pro Pass: Rp 49.000 / 30 Hari (50% lebih hemat dari Canva Pro)\n"
+                    f"• Agency White-Label: Rp 149.000 / 30 Hari (0% branding KazePlay di semua file & website klien)"
+                ),
+            ),
+            (
+                "newyear_before_after",
+                15.0,
+                "9:16",
+                "Film 06/07 — Tahun Baru 2027 Before-After Laser Wipe (9:16 Reels)",
+                "Kopi Rp 28rb, Poster Masih Rp 5rb? — Edisi 2027",
+                "promo_newyear.jpg",
+                (
+                    f"Lihat bedanya dalam 3 detik: poster template pasaran Rp 5rb vs seni grafis Vogue Nocturne 2027 & Kedai Kopi Senju di KAZEPLAY!\n\n"
+                    f"Edit logo kedai, stiker Halal, alamat & QR WhatsApp langsung dari HP tanpa Canva Pro.\n"
+                    f"• Starter Gratis Rp 0 · Kit Tahun Baru 2027 cuma Rp 16.150 pakai kode {ev['promo_code']} (-{ev['discount_pct']}%) · Pro Pass Rp 49.000/30 hari!"
+                ),
+            ),
+            (
+                "agency_cuan_b2b",
+                15.0,
+                "9:16",
+                "Film 07/07 — Agency White-Label B2B Cuan 2027 (9:16 Reels)",
+                "Modal Rp 149rb → Jual 1 Klien Rp 500rb (White-Label)",
+                "promo_sultan.jpg",
+                (
+                    f"Khusus freelancer desain, admin medsos, jasa undangan digital & percetakan lokal:\n\n"
+                    f"Dengan KazePlay Agency White-Label Pass (Rp 149.000 / 30 Hari), kamu dapat 42+ karya seni museum, 4 Website UMKM (/m & /u), dan 9 otomatisasi pro (300 E-Sertifikat dalam 10 detik) — 100% BEBAS logo KazePlay!\n\n"
+                    f"1 klien Rp 500rb langsung balik modal 3× lipat. Sisa 29 hari = 100% profit bersih!"
                 ),
             ),
         ]
         sent = []
         base_url = self.settings.public_base_url.rstrip("/")
-        for idx, (preset, dur, lbl, ftitle, pub_jpg, story_copy) in enumerate(films):
+        for idx, (preset, dur, asp, lbl, ftitle, pub_jpg, story_copy) in enumerate(films):
             vres = generate_motion_graphic_ad_video(
                 title=ftitle,
-                subtitle="42+ Karya Seni Dunia · 21 Event Indonesia · Canva .PPTX & Browser Studio",
+                subtitle="42+ Karya Seni Museum · 21 Event Indonesia · Canva .PPTX & Browser Studio",
                 brand="KAZEPLAY",
                 cta="KAZEPLAY.VERCEL.APP",
                 style_preset=preset,
                 duration_sec=dur,
-                aspect="16:9",
+                aspect=asp,
             )
             if vres.get("ok") and vres.get("video_path") and os.path.exists(vres["video_path"]):
                 vp = vres["video_path"]
                 body_text = f"[{lbl}]\n\n{story_copy}"
                 pub_img_url = f"{base_url}/assets/social/{pub_jpg}"
                 b_res = self.social.broadcast(
-                    post_type="MOTION_5FILM_BROADCAST",
+                    post_type="MOTION_7FILM_BROADCAST",
                     title=f"{ftitle} · KAZEPLAY",
                     text=body_text,
                     target_url=self.settings.public_base_url,
@@ -1324,10 +1357,14 @@ class KazePlayTelegramBot:
                         vp,
                         caption=f"🎬 <b>[{html.escape(lbl)}]</b>\n{html.escape(status_line)}",
                     )
-                sent.append({"preset": preset, "ok": ok_plats, "failed": fail_plats})
+                sent.append({"preset": preset, "aspect": asp, "ok": ok_plats, "failed": fail_plats})
                 if idx < len(films) - 1:
                     time.sleep(2.5)
         return {"ok": True, "films_sent": len(sent), "details": sent}
+
+    def broadcast_all_5_films(self) -> Dict[str, Any]:
+        """Backward-compatible alias that now broadcasts all 7 official Full HD motion films."""
+        return self.broadcast_all_7_films()
 
     # ---------- Resilient Long-Polling Loop ----------
     def poll_forever(self) -> None:
