@@ -600,8 +600,23 @@ class KazePlayTelegramBot:
                 f"• Order uji dibersihkan: <b>{rst.get('orders_cleared', 0)}</b>\n"
                 f"• Vault &amp; edisi di-reset ke stok baru <b>ED-27A</b> (<code>sold_count=0</code>)\n"
                 f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art!",
-                f"• Vault &amp; edisi di-reset ke stok baru <b>ED-27A</b> (<code>sold_count=0</code>)\n"
-                f"• Seluruh <b>{len(rebuilt)} paket ZIP</b> dibangun ulang ke kualitas Museum Fine-Art!",
+            )
+        elif cmd == "/skrip_viral" and self._is_admin(chat_id):
+            ev = get_active_event()
+            self.send_message(
+                chat_id,
+                f"🔥 <b>5 HOOK VIRAL TIKTOK / REELS — {html.escape(ev['name'].upper())} ({html.escape(ev['countdown_label'])})</b>\n\n"
+                f"<b>1. Before–After UMKM (Save Tinggi):</b>\n"
+                f"<i>\"Kopi kamu Rp 28rb, tapi poster {html.escape(ev['name'])} masih kayak template Rp 5rb? Edit kualitas butik di HP cuma Rp 19rb!\"</i>\n\n"
+                f"<b>2. Tanpa Canva Pro (Klik Bio Tinggi):</b>\n"
+                f"<i>\"Capek mentok mahkota Rp 95rb/bln? Studio browser KAZEPLAY edit logo, stiker &amp; QR WA dari HP — Starter Rp 0, Pro Pass cuma Rp 49rb!\"</i>\n\n"
+                f"<b>3. Filosofi Seni Museum (Authority):</b>\n"
+                f"<i>\"Kenapa poster brand mewah gak pakai stiker norak? Ruang kosong + Swiss Editorial + Art Deco Gold = persepsi mahal.\"</i>\n\n"
+                f"<b>4. Resolusi Karier &amp; Gaji (Share Grup):</b>\n"
+                f"<i>\"Januari rekrutmen buka! Bikin CV ATS HRD + Kakeibo Budget Tracker dari HP cuma 5 menit, mulai Rp 15rb.\"</i>\n\n"
+                f"<b>5. B2B Cuan Freelancer (Agency Rp 149rb):</b>\n"
+                f"<i>\"Modal Rp 149rb dapat 42 kit + 4 website menu QR + 9 pro tools 100% White-Label. 1 klien Rp 500rb langsung balik modal 3×!\"</i>\n\n"
+                f"🎟️ Kode aktif: <code>{html.escape(ev['promo_code'])}</code> (-{ev['discount_pct']}%) · 🌐 {self.settings.public_base_url}",
             )
         elif cmd == "/rebuild_packs" and self._is_admin(chat_id):
             rebuilt = ensure_product_packs(self.db, force_rebuild=True)
@@ -1055,7 +1070,8 @@ class KazePlayTelegramBot:
             f"• <code>/backup</code> — Backup DB SQLite langsung ke chat ini\n"
             f"• <code>/laporan [YYYY-MM]</code> — Laporan keuangan & kinerja bulanan\n"
             f"• <code>/broadcast_promo</code> — Broadcast promo + rotasi otomatis 5 film HD\n"
-            f"• <code>/broadcast_5video</code> — Broadcast serentak SEMUA 5 film Motion HD\n"
+            f"• <code>/broadcast_5video</code> — Broadcast serentak SEMUA 5 film Motion HD ke 8 kanal\n"
+            f"• <code>/skrip_viral</code> — Tampilkan 5 hook viral TikTok/Reels siap rekam\n"
             f"• <code>/reset_test</code> — Reset order uji & rebuild ulang semua ZIP museum\n"
             f"• <code>/riset_tren</code> — Riset tren film & viral Indonesia live\n"
             f"• <code>/video [SKU]</code> — Render & kirim video vertikal 9:16 HD TikTok/Reels\n"
@@ -1083,24 +1099,34 @@ class KazePlayTelegramBot:
                 out_path=os.path.join(MEDIA_DIR, f"promo_{ev['event_id']}.png"),
             )
 
-        # Rotate 3 distinct prime-time promotional hooks (Morning / Midday / Evening WIB) so scheduled promos stay fresh!
+        # Rotate 3 distinct high-converting prime-time viral hooks (Morning / Midday / Evening WIB)!
         hr = slot_hour_wib if slot_hour_wib is not None else 19
+        disc_price = max(5000, int(round(int(hero["price_idr"]) * (100 - int(ev["discount_pct"])) / 100.0)))
         if hr < 12:
-            mg_title = "Desain biasa masih pasaran?"
-            angle_lead = "Pagi ini masih pusing bikin feed jualan yang kelihatan rapi dan mahal?"
+            mg_title = "Produk bintang 5, poster masih pasaran?"
+            angle_lead = (
+                f"Produk kamu udah enak dan niat, tapi poster promo {ev['name']} masih pakai template pasaran Rp 5 ribuan?\n"
+                f"Saatnya naik kelas ke standar desain museum & editorial butik — langsung edit logo, harga, lokasi & QR WhatsApp dari browser HP tanpa langganan Canva Pro."
+            )
         elif hr < 17:
-            mg_title = f"Siap sambut {ev['name']}?"
-            angle_lead = f"Menjelang {ev['name']} ({ev['countdown_label']}), saatnya brand lokal tampil beda dengan sistem visual fotografi 35mm."
+            mg_title = f"Hitung Mundur {ev['name']} ({ev['countdown_label']})"
+            angle_lead = (
+                f"Menjelang {ev['name']} ({ev['countdown_label']}), jangan tunggu mepet baru bikin visual promo!\n"
+                f"Buka Studio Editor ala Canva Pro langsung di browser HP — drag & drop elemen, export PNG HD, PDF cetak, SVG vektor & file Canva Editable (.PPTX) dalam 15 detik."
+            )
         else:
-            mg_title = "Satu studio. Semua berkelas."
-            angle_lead = "37+ koleksi editorial 35mm, Canva Editable (.PPTX), QR Menu /m & 9 Otomatisasi Pro — edit langsung di browser HP."
+            mg_title = "Setengah Harga Canva Pro. 42+ Karya Seni."
+            angle_lead = (
+                f"Capek langganan aplikasi desain Rp 95.000/bulan tapi tampilannya gitu-gitu aja?\n"
+                f"Di KAZEPLAY kamu dapat 42+ karya seni editorial (21 event Indonesia), 4 template website UMKM + Order WA, dan 9 Otomatisasi Pro (E-Sertifikat massal, QR Menu, CV ATS) langsung di browser!"
+            )
 
         text = (
             f"{angle_lead}\n\n"
-            f"• Koleksi sorotan: {hero['name']}\n"
-            f"• Harga satuan mulai {_rp(hero['price_idr'])} (kode {ev['promo_code']} diskon {ev['discount_pct']}%) — atau KazePlay Pro Pass Rp 49.000 / 30 Hari untuk buka semua 37+ kit, 4 website & 9 otomatisasi pro.\n"
-            f"• Coba Starter gratis dulu di browser — pembayaran E-Wallet / Binance Pay dengan unggah bukti transfer & verifikasi cepat.\n\n"
-            f"Mau brand lokal, kafe, atau acaramu dipromosikan otomatis dengan video motion graphics ke 7 kanal media kami? Mulai Rp 25rb di https://kazeplay.vercel.app/iklan"
+            f"• Koleksi sorotan: {hero['name']} — {_rp(hero['price_idr'])} → {_rp(disc_price)} pakai kode {ev['promo_code']} (diskon {ev['discount_pct']}%)\n"
+            f"• Paling hemat: KazePlay Pro Pass Rp 49.000 / 30 Hari (buka SEMUA 42 koleksi + 4 website + 9 pro tools) — atau Agency White-Label Rp 149.000/30 hari bebas logo untuk klien.\n"
+            f"• Mau tes kualitasnya dulu? Coba Starter Edition GRATIS Rp 0 langsung di browser tanpa login!\n\n"
+            f"Promosikan brand, kafe, atau acaramu otomatis dengan video motion graphics ke 8 kanal media sosial kami mulai Rp 25.000 di https://kazeplay.vercel.app/iklan"
         )
         # Map hero SKU to our verified public HTTPS JPEG on Vercel (guaranteed HTTP 200 for Make.com IG/FB!)
         sku_u = str(hero.get("sku") or "").upper()
@@ -1198,15 +1224,72 @@ class KazePlayTelegramBot:
             )
 
         films = [
-            ("keynote_commerce", 16.0, "Film 01/05 — Keynote Commerce Showcase", "Seni Mahal. Bukan Template.", "promo_sultan.jpg"),
-            ("kazeplay_kinetic", 14.0, "Film 02/05 — Editorial Ribbon & Rack-Focus DOF", "Butuh desain kelas dunia?", "promo_launch.jpg"),
-            ("picasso_gallery", 14.0, "Film 03/05 — Picasso × Ikko Tanaka × Swiss Museum", "Seni Grafis Kelas Museum.", "promo_newyear.jpg"),
-            ("bhinneka_heritage", 14.0, "Film 04/05 — Nusantara 21-Event Heritage Cinema", "21 Event Indonesia. Standar Museum.", "promo_ramadhan.jpg"),
-            ("agency_monolith", 14.0, "Film 05/05 — Corporate Luxury & Live Studio", "Dirancang Layaknya Agensi 50 Juta.", "promo_umkm.jpg"),
+            (
+                "keynote_commerce",
+                16.0,
+                "Film 01/05 — Keynote Commerce Showcase",
+                "Produk Bintang 5, Poster Masih Pasaran?",
+                "promo_sultan.jpg",
+                (
+                    f"Kopi & produk lokal kamu sudah enak, tapi poster promonya masih kelihatan kayak template Rp 5 ribuan?\n\n"
+                    f"Saatnya upgrade ke KAZEPLAY: 42+ karya seni editorial kelas dunia yang langsung bisa diedit di browser HP (upload logo, harga, lokasi & QR WhatsApp) tanpa langganan Canva Pro Rp 95rb/bulan.\n\n"
+                    f"• Starter Gratis: Rp 0 (langsung coba sekarang!)\n"
+                    f"• Kit {ev['name']}: mulai Rp 19.000 (kode {ev['promo_code']} diskon {ev['discount_pct']}%)\n"
+                    f"• KazePlay Pro Pass: Rp 49.000 / 30 Hari (buka SEMUA 42 koleksi + 4 website + 9 pro tools)"
+                ),
+            ),
+            (
+                "kazeplay_kinetic",
+                14.0,
+                "Film 02/05 — Editorial Ribbon & Rack-Focus DOF",
+                "Edit Poster Kelas Butik di HP — Tanpa Canva Pro",
+                "promo_launch.jpg",
+                (
+                    f"Capek tiap mau download desain selalu mentok mahkota Pro mahal?\n\n"
+                    f"Studio Browser KAZEPLAY memberi kamu editor interaktif ala Canva Pro langsung dari HP atau laptop: drag & drop stiker, ganti tipografi, pasang logo usaha, lalu 1-klik export PNG HD, PDF cetak, Vector SVG, dan Canva Editable (.PPTX)!\n\n"
+                    f"Coba edisi Starter GRATIS Rp 0 dulu tanpa daftar akun — kalau cocok, aktifkan Pro Pass cuma Rp 49.000 / 30 Hari."
+                ),
+            ),
+            (
+                "picasso_gallery",
+                14.0,
+                "Film 03/05 — Picasso × Ikko Tanaka × Swiss Museum",
+                "Kenapa Brand Mahal Gak Pakai Desain Norak?",
+                "promo_newyear.jpg",
+                (
+                    f"Pernah perhatikan kenapa poster hotel bintang 5 dan brand mewah selalu tenang, tegas, dan berwibawa?\n\n"
+                    f"Ruang kosong + komposisi seni grafis (Art Deco Gold, Swiss Editorial Grid, Picasso & Ikko Tanaka) menciptakan persepsi mahal dalam 1 detik.\n\n"
+                    f"Setiap koleksi KAZEPLAY dilengkapi Edisi Vault 1-of-1 & diskon {ev['discount_pct']}% khusus {ev['name']} ({ev['countdown_label']}) pakai kode {ev['promo_code']}!"
+                ),
+            ),
+            (
+                "bhinneka_heritage",
+                14.0,
+                "Film 04/05 — Nusantara 21-Event Heritage Cinema",
+                f"1 Studio · 21 Event Indonesia ({ev['name']} {ev['countdown_label']})",
+                "promo_ramadhan.jpg",
+                (
+                    f"Dari Tahun Baru 2027, Imlek 2578, Ramadhan 1448H, Lebaran, Nyepi, Paskah, Waisak, Deepavali, hingga HUT RI ke-82 & Natal — semua 21 event besar Indonesia tersedia dalam 1 studio berstandar museum!\n\n"
+                    f"Cocok untuk kafe, brand UMKM, panitia acara, sekolah/kampus, hingga instansi.\n"
+                    f"Pakai kode {ev['promo_code']} (-{ev['discount_pct']}%) hari ini, atau langsung buka seluruh 42 koleksi dengan Pro Pass Rp 49.000 / 30 Hari."
+                ),
+            ),
+            (
+                "agency_monolith",
+                14.0,
+                "Film 05/05 — Corporate Luxury & Agency White-Label",
+                "Freelancer & Agensi: 1 Klien Langsung Balik Modal 3×",
+                "promo_umkm.jpg",
+                (
+                    f"Khusus freelancer desain, admin medsos, jasa undangan digital, dan percetakan lokal:\n\n"
+                    f"Dengan KazePlay Agency White-Label Pass (Rp 149.000 / 30 Hari), kamu dapat akses penuh ke 42 koleksi seni, 4 template website UMKM + Order WA (/m), undangan digital (/u), dan 9 otomatisasi pro (termasuk generator 300 E-Sertifikat massal) — 100% BEBAS branding KazePlay!\n\n"
+                    f"Cukup 1 klien Rp 500rb langsung balik modal 3× lipat. Mau pasang iklan otomatis di 8 kanal kami? Mulai Rp 25.000 di kazeplay.vercel.app/iklan"
+                ),
+            ),
         ]
         sent = []
         base_url = self.settings.public_base_url.rstrip("/")
-        for idx, (preset, dur, lbl, ftitle, pub_jpg) in enumerate(films):
+        for idx, (preset, dur, lbl, ftitle, pub_jpg, story_copy) in enumerate(films):
             vres = generate_motion_graphic_ad_video(
                 title=ftitle,
                 subtitle="42+ Karya Seni Dunia · 21 Event Indonesia · Canva .PPTX & Browser Studio",
@@ -1218,12 +1301,7 @@ class KazePlayTelegramBot:
             )
             if vres.get("ok") and vres.get("video_path") and os.path.exists(vres["video_path"]):
                 vp = vres["video_path"]
-                body_text = (
-                    f"[{lbl}]\n"
-                    f"42+ Karya Seni Dunia & 21 Event Indonesia — Edit langsung di browser seperti Canva Pro "
-                    f"(drag/drop stiker, logo perusahaan, lokasi, WA & QR scan) atau export Canva Editable (.PPTX) & Vector (.SVG).\n\n"
-                    f"Starter Gratis Rp 0 · Pro Pass Rp 49.000 / 30 Hari (semua 42 koleksi + 9 Otomatisasi Pro)."
-                )
+                body_text = f"[{lbl}]\n\n{story_copy}"
                 pub_img_url = f"{base_url}/assets/social/{pub_jpg}"
                 b_res = self.social.broadcast(
                     post_type="MOTION_5FILM_BROADCAST",

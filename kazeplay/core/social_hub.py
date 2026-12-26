@@ -181,7 +181,16 @@ class SocialHub:
 
         clean_t = self._plain_text(title)[:180]
         clean_b = self._plain_text(text)[:2200]
-        caption = f"{clean_t}\n\n{clean_b}" + (f"\n\n{target_url}" if target_url else "")
+        plat_l = platform.lower()
+        plat_tags = ""
+        if "#kazeplay" not in clean_b.lower():
+            if plat_l == "linkedin":
+                plat_tags = "\n\n#BrandingIndonesia #DesignSystems #UMKMNaikKelas #CreativeAgency #Marketing2027 #KazePlay"
+            elif plat_l == "facebook":
+                plat_tags = "\n\n#KazePlay #UMKMIndonesia #DesainEditorial #TahunBaru2027 #BrandLokal"
+            elif plat_l == "instagram":
+                plat_tags = "\n\n#KazePlay #DesainEditorial #UMKMIndonesia #BrandLokal #TanpaCanvaPro #TahunBaru2027"
+        caption = f"{clean_t}\n\n{clean_b}" + (f"\n\n👉 {target_url}" if target_url else "") + plat_tags
 
         media_items: List[Dict[str, str]] = []
         if video_path and os.path.exists(video_path):
@@ -740,7 +749,9 @@ class SocialHub:
 
         clean_title = self._plain_text(title)[:120]
         clean_text = self._plain_text(text)[:1400]
-        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba langsung di {target_url}" if target_url else "") + "\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal #fyp"
+        tags = "#KazePlay #DesainEditorial #UMKMIndonesia #BrandLokal #TanpaCanvaPro #TahunBaru2027 #FYPIndonesia"
+        has_tags = "#kazeplay" in clean_text.lower()
+        caption = f"{clean_title}\n\n{clean_text}" + (f"\n\nCoba Starter Rp 0 di {target_url}" if target_url else "") + ("" if has_tags else f"\n\n{tags}")
         mutation = (
             "mutation CreateTikTok($input: CreatePostInput!) {"
             "  createPost(input: $input) {"
@@ -789,7 +800,9 @@ class SocialHub:
         # Priority 2: Buffer Instagram Channel (auto-discovered from BUFFER_API_KEY + BUFFER_ORG_ID!)
         ig_buf_ch = os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip() or self._get_buffer_channels().get("instagram", "")
         if self.settings.buffer_api_key and self.settings.buffer_org_id and ig_buf_ch:
-            caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal"[:2100]
+            clean_ig_body = self._plain_text(text)
+            ig_tags = "" if "#kazeplay" in clean_ig_body.lower() else "\n\n💾 Save postingan ini biar gampang ketemu!\n#KazePlay #DesainEditorial #UMKMIndonesia #BrandLokal #TanpaCanvaPro #TahunBaru2027"
+            caption = f"{self._plain_text(title)}\n\n{clean_ig_body}{ig_tags}"[:2100]
             mutation = (
                 "mutation CreateIG($input: CreatePostInput!) {"
                 "  createPost(input: $input) {"
