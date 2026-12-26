@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261226d" />
+  <link rel="stylesheet" href="/styles.css?v=20261226e" />
 </head>
 <body>
   <!-- Quiet Architectural Announcement Strip -->
@@ -39,6 +39,31 @@
           <button type="button" class="nav-cta" onclick="scrollToCatalog()">Buka Studio ↗</button>
         </div>
       </nav>
+    </div>
+  </div>
+
+  <!-- Luxury Architectural LED Running Ticker Banner -->
+  <div class="led-ticker-bar" id="kazeLedBanner" role="region" aria-label="Siaran Langsung dan Promo KAZEPLAY">
+    <div class="led-beacon"><span class="led-beacon-dot" aria-hidden="true"></span><span>LIVE STUDIO</span></div>
+    <div class="led-viewport">
+      <div class="led-track" id="kazeLedTrack">
+        <div class="led-seq">
+          <button type="button" class="led-item" onclick="copyEventCode(); scrollToCatalog();"><span class="led-tag gold">PROMO</span><span>Edisi Tahun Baru 2027 · Kode NEWYEAR27 Diskon 15%</span></button><span class="led-sep" aria-hidden="true">◆</span>
+          <button type="button" class="led-item" onclick="scrollToCatalog()"><span class="led-tag">42 KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button><span class="led-sep" aria-hidden="true">◆</span>
+          <button type="button" class="led-item" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button><span class="led-sep" aria-hidden="true">◆</span>
+          <button type="button" class="led-item" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Akses Penuh 42+ Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button><span class="led-sep" aria-hidden="true">◆</span>
+          <button type="button" class="led-item" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko · Undangan /u · QR Menu /m · Carousel Canva 7-Slide</span></button><span class="led-sep" aria-hidden="true">◆</span>
+          <a href="/iklan" class="led-item"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics Otomatis · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a><span class="led-sep" aria-hidden="true">◆</span>
+        </div>
+        <div class="led-seq" aria-hidden="true">
+          <button type="button" class="led-item" tabindex="-1" onclick="copyEventCode(); scrollToCatalog();"><span class="led-tag gold">PROMO</span><span>Edisi Tahun Baru 2027 · Kode NEWYEAR27 Diskon 15%</span></button><span class="led-sep">◆</span>
+          <button type="button" class="led-item" tabindex="-1" onclick="scrollToCatalog()"><span class="led-tag">42 KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button><span class="led-sep">◆</span>
+          <button type="button" class="led-item" tabindex="-1" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button><span class="led-sep">◆</span>
+          <button type="button" class="led-item" tabindex="-1" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Akses Penuh 42+ Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button><span class="led-sep">◆</span>
+          <button type="button" class="led-item" tabindex="-1" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko · Undangan /u · QR Menu /m · Carousel Canva 7-Slide</span></button><span class="led-sep">◆</span>
+          <a href="/iklan" class="led-item" tabindex="-1"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics Otomatis · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a><span class="led-sep">◆</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -753,11 +778,11 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <select id="edExportFmt" class="input" style="width:auto;padding:7px 10px;font-size:12px;background:#18181c;color:#f7f5f0;border-color:#2e2e36;">
-            <option value="pptx">Canva Editable (.PPTX · Semua Layer)</option>
-            <option value="png">Gambar HD (.PNG · Siap Post)</option>
-            <option value="pdf">Cetak A4 (.PDF · Print Ready)</option>
+            <option value="pptx">Canva Editable (.PPTX · Full HD Semua Layer)</option>
+            <option value="png">Gambar Ultra HD (.PNG · 1440px / 1920px)</option>
+            <option value="pdf">Cetak A4 2K (.PDF · Print Ready)</option>
             <option value="svg">Vector Multi-Layer (.SVG · Figma/AI/Canva)</option>
-            <option value="jpg">JPG Ringan (.JPG)</option>
+            <option value="jpg">JPG HD (.JPG · Kualitas 96%)</option>
             <option value="html">Dokumen Print (.HTML)</option>
           </select>
           <button type="button" id="stUnlockOrDownloadBtn" class="btn tier-btn-inv" style="padding:8px 14px;font-size:12.5px;" onclick="proceedFromEditorToPay()">Beli &amp; Download HD Tanpa Watermark</button>
@@ -1177,7 +1202,7 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
         <div style="background:#0e0e10;color:#faf9f6;padding:18px;margin-bottom:16px;font-size:12.5px;line-height:1.65;">
           <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#d4b886;margin-bottom:4px;">RP 49.000 / 30 HARI · TANPA AUTO-DEBIT</div>
           <strong style="display:block;font-size:15px;margin-bottom:8px;">Akses Penuh Seluruh KAZEPLAY Selama 30 Hari:</strong>
-          — Buka <strong>SEMUA 41+ Karya Seni Dunia (21 Event ID)</strong> &amp; <strong>4 Website Live</strong> tanpa watermark.<br>
+          — Buka <strong>SEMUA 42+ Karya Seni Dunia (21 Event ID)</strong> &amp; <strong>4 Website Live</strong> tanpa watermark.<br>
           — Buka <strong>SEMUA 9 Otomatisasi Pro</strong> (E-Sertifikat Massal, Undangan /u, AI Kalender, Bingkai Shopee).<br>
           — Akses seluruh <strong>Drop Tren Film &amp; Viral Harian</strong> selama masa aktif.<br>
           — Berlaku di <strong>HP &amp; Laptop mana pun</strong> menggunakan Kode Order Lunas.
@@ -1215,15 +1240,15 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     </div>
   </div>
 
-  <script src="/fine_art_core.js?v=20261226d"></script>
-  <script src="/fine_art_packs_a.js?v=20261226d"></script>
-  <script src="/fine_art_packs_b.js?v=20261226d"></script>
-  <script src="/canva_exporter.js?v=20261226d"></script>
-  <script src="/canva_pro_workspace.js?v=20261226d"></script>
-  <script src="/studio_editor.js?v=20261226d"></script>
-  <script src="/pro_services.js?v=20261226d"></script>
-  <script src="/pro_services_v2.js?v=20261226d"></script>
-  <script src="/app.js?v=20261226d"></script>
-  <script src="/checkout_v2.js?v=20261226d"></script>
+  <script src="/fine_art_core.js?v=20261226e"></script>
+  <script src="/fine_art_packs_a.js?v=20261226e"></script>
+  <script src="/fine_art_packs_b.js?v=20261226e"></script>
+  <script src="/canva_exporter.js?v=20261226e"></script>
+  <script src="/canva_pro_workspace.js?v=20261226e"></script>
+  <script src="/studio_editor.js?v=20261226e"></script>
+  <script src="/pro_services.js?v=20261226e"></script>
+  <script src="/pro_services_v2.js?v=20261226e"></script>
+  <script src="/app.js?v=20261226e"></script>
+  <script src="/checkout_v2.js?v=20261226e"></script>
 </body>
 </html>

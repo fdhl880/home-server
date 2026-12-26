@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261226d';
+const ASSET_VER = '20261226e';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -312,10 +312,36 @@ function renderAll() {
       </div>`).join('');
   }
 
+  // Dynamic Luxury LED Running Ticker Banner Sync (Active Event + Live Sponsors + Catalog Stats)
+  renderLedTicker(ev, BOOTSTRAP.active_web_banners || [], (BOOTSTRAP.products || []).length || 42);
+
   renderProducts();
   renderAdPackages();
   renderAdShowcase();
   updateAdPreview();
+}
+
+function renderLedTicker(ev, sponsors, totalProducts) {
+  const track = document.getElementById('kazeLedTrack');
+  if (!track) return;
+  const items = [];
+  (sponsors || []).slice(0, 3).forEach((b) => {
+    const href = b.tracked_url ? esc(b.tracked_url) : '/iklan';
+    items.push(`<a class="led-item" href="${href}" target="_blank" rel="noopener"><span class="led-tag gold">★ SPONSORED</span><span>${esc(b.title)} — ${esc(String(b.body || '').slice(0, 68))} ↗</span></a>`);
+  });
+  const evName = esc(ev.name || 'Tahun Baru 2027');
+  const evCd = ev.countdown_label ? ` (${esc(ev.countdown_label)})` : '';
+  const evCode = esc(ev.promo_code || 'NEWYEAR27');
+  const evDisc = Number(ev.discount_pct || 15);
+  items.push(`<button type="button" class="led-item" onclick="copyEventCode(); scrollToCatalog();"><span class="led-tag gold">EVENT ${evCode}</span><span>${evName}${evCd} · Diskon Otomatis ${evDisc}% Semua Kit</span></button>`);
+  items.push(`<button type="button" class="led-item" onclick="scrollToCatalog()"><span class="led-tag">${totalProducts}+ KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button>`);
+  items.push(`<button type="button" class="led-item" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button>`);
+  items.push(`<button type="button" class="led-item" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Bebas Watermark Semua Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button>`);
+  items.push(`<button type="button" class="led-item" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko · Undangan /u · QR Menu /m · Carousel Canva 7-Slide</span></button>`);
+  items.push(`<a href="/iklan" class="led-item"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics 9:16 · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a>`);
+  const seqHtml = items.join('<span class="led-sep" aria-hidden="true">◆</span>') + '<span class="led-sep" aria-hidden="true">◆</span>';
+  const seqMirror = seqHtml.replace(/<(button|a)\b/g, '<$1 tabindex="-1"');
+  track.innerHTML = `<div class="led-seq">${seqHtml}</div><div class="led-seq" aria-hidden="true">${seqMirror}</div>`;
 }
 
 function renderProducts() {

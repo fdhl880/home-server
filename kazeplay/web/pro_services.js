@@ -91,6 +91,7 @@ window.KazeProServices = (function () {
     r.readAsDataURL(f);
   }
 
+  let _lastProSeal = 'KA-CERT';
   async function authorizeProExport(sku) {
     try {
       const tokens = window.getLicenseTokens ? window.getLicenseTokens() : [];
@@ -100,6 +101,7 @@ window.KazeProServices = (function () {
         body: JSON.stringify({ action: 'authorize-export', sku, tokens }),
       });
       const d = await r.json().catch(() => ({}));
+      if (d && d.export_seal) _lastProSeal = d.export_seal;
       return Boolean(r.ok && d && d.authorized);
     } catch (_) {
       return false;
@@ -197,7 +199,7 @@ window.KazeProServices = (function () {
     if (CERT_STATE.tplImg) {
       const iw = CERT_STATE.tplImg.naturalWidth || CERT_STATE.tplImg.width || 1600;
       const ih = CERT_STATE.tplImg.naturalHeight || CERT_STATE.tplImg.height || 1131;
-      const maxDim = 1800;
+      const maxDim = 2400;
       const sc = Math.min(1, maxDim / Math.max(iw, ih));
       W = Math.max(800, Math.round(iw * sc));
       H = Math.max(600, Math.round(ih * sc));
@@ -567,7 +569,7 @@ window.KazeProServices = (function () {
       const numStr = String(i + 1).padStart(3, '0');
       drawCertificateCanvas(off, cfg, pObj, true, false);
       if (wantPdf) {
-        const pdfBlob = window.KazeStudio.canvasToPdfBlob(off);
+        const pdfBlob = window.KazeStudio.canvasToPdfBlob(off, _lastProSeal);
         files.push({ name: `PDF/${numStr}_${safe}.pdf`, bytes: await blobToU8(pdfBlob) });
       }
       if (wantPng) {

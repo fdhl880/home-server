@@ -291,10 +291,10 @@ window.KazeStudio = (function () {
   };
 
   const RATIOS = {
-    feed: { w: 1080, h: 1080, label: 'IG Feed (1:1)' },
-    story: { w: 1080, h: 1920, label: 'IG Story / TikTok (9:16)' },
-    poster: { w: 1080, h: 1440, label: 'Poster / Cetak A4 (3:4)' },
-    ppt: { w: 1280, h: 720, label: 'Slide PPT / YouTube (16:9)' },
+    feed: { w: 1440, h: 1440, label: 'IG Feed Ultra HD (1:1 · 1440×1440)' },
+    story: { w: 1080, h: 1920, label: 'IG Story / TikTok Full HD (9:16 · 1080×1920)' },
+    poster: { w: 1440, h: 1920, label: 'Poster / Cetak A4 2K (3:4 · 1440×1920)' },
+    ppt: { w: 1920, h: 1080, label: 'Slide PPT / YouTube Full HD (16:9 · 1920×1080)' },
   };
 
   const imgCache = {};
@@ -3900,7 +3900,7 @@ window.KazeStudio = (function () {
   async function renderToCanvas(canvas, cfg) {
     const ratioObj = RATIOS[cfg.ratio || 'feed'] || RATIOS.feed;
     const isUnlocked = Boolean(cfg.unlocked);
-    const scaleFactor = isUnlocked ? 1 : 0.64;
+    const scaleFactor = isUnlocked ? 1 : (Math.max(ratioObj.w, ratioObj.h) >= 1440 ? 0.52 : 0.64);
     const W = Math.round(ratioObj.w * scaleFactor);
     const H = Math.round(ratioObj.h * scaleFactor);
     canvas.width = W;
@@ -4170,7 +4170,7 @@ window.KazeStudio = (function () {
   // Pure-JS 100% standards-compliant PDF 1.4 generator with cryptographic license metadata!
   function canvasToPdfBlob(canvas, exportSeal) {
     if (LOCKED_CANVASES.has(canvas)) return new Blob([], { type: 'application/pdf' });
-    const dataUrl = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.94);
+    const dataUrl = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.96);
     const b64 = dataUrl.split(',')[1];
     const binStr = atob(b64);
     const imgBytes = new Uint8Array(binStr.length);
@@ -4249,7 +4249,7 @@ window.KazeStudio = (function () {
       a.href = URL.createObjectURL(canvasToPdfBlob(canvas, exportSeal));
       a.download = `${baseName}.pdf`;
     } else if (fmt === 'jpg') {
-      a.href = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.94);
+      a.href = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.96);
       a.download = `${baseName}.jpg`;
     } else if (fmt === 'svg') {
       a.href = URL.createObjectURL(canvasToSvgBlob(canvas, title, exportSeal));

@@ -93,11 +93,11 @@
     }
 
     const EMU_SIZES = {
-      feed: { cx: 10287000, cy: 10287000, w: 1080, h: 1080 },
+      feed: { cx: 10287000, cy: 10287000, w: 1440, h: 1440 },
       portrait: { cx: 8572500, cy: 10715625, w: 1080, h: 1350 },
       story: { cx: 6858000, cy: 12192000, w: 1080, h: 1920 },
-      poster: { cx: 8572500, cy: 11430000, w: 1080, h: 1440 },
-      ppt: { cx: 12192000, cy: 6858000, w: 1280, h: 720 },
+      poster: { cx: 8572500, cy: 11430000, w: 1440, h: 1920 },
+      ppt: { cx: 12192000, cy: 6858000, w: 1920, h: 1080 },
     };
 
     function dataUrlToBytes(dataUrl) {
@@ -131,7 +131,7 @@
 
     function rasterizeLogoPngDataUrl(img) {
       if (typeof document === 'undefined' || !img) return '';
-      const maxDim = 480;
+      const maxDim = 640;
       const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.width * scale));
@@ -140,25 +140,66 @@
       return HTMLCanvasElement.prototype.toDataURL.call(c, 'image/png');
     }
 
+    function rasterizeQrPngDataUrl(cfg) {
+      if (typeof document === 'undefined' || !cfg || !cfg.showQr) return '';
+      if (!root.KazePro2 || !root.KazePro2._drawQr) return '';
+      const rawUrl = String(cfg.qrUrl || '').trim();
+      const digits = String(cfg.phone || '').replace(/\D/g, '');
+      const qrText = rawUrl || (digits ? `https://wa.me/${digits.startsWith('0') ? '62' + digits.slice(1) : digits}` : 'https://kazeplay.vercel.app');
+      try {
+        const c = document.createElement('canvas');
+        c.width = 320;
+        c.height = 320;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, 320, 320);
+        root.KazePro2._drawQr(ctx, qrText, 18, 18, 284, '#0E0E10');
+        return HTMLCanvasElement.prototype.toDataURL.call(c, 'image/png');
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function buildCorpInfoFallback(cfg) {
+      if (!cfg) return '';
+      return [
+        cfg.dateTime ? String(cfg.dateTime).trim() : '',
+        cfg.location ? String(cfg.location).trim() : '',
+        cfg.phone ? String(cfg.phone).trim() : '',
+        cfg.social ? String(cfg.social).trim() : '',
+      ].filter(Boolean).join('  ·  ');
+    }
+
     // =========================================================================
-    // 1-TO-1 SKU-EXACT SEMANTIC LAYER ENGINE (ALL 34 GRAPHIC SKUs MATCHED!)
+    // 1-TO-1 SKU-EXACT SEMANTIC LAYER ENGINE (ALL 38 GRAPHIC SKUs MATCHED!)
     // Shared by BOTH .PPTX (Canva native editable) & Multi-Layer Vector .SVG!
     // =========================================================================
     function buildSemanticLayers(cfg) {
       const sku = String(cfg.sku || '').toUpperCase();
-      // 1-to-1 sync with KazeFineArt Picasso-grade Symbolic Museum Engine (30 graphic SKUs!)
+      // 1-to-1 sync with KazeFineArt Picasso-grade Symbolic Museum Engine (38 graphic SKUs!)
       const faEngine = root.KazeFineArt || (typeof require === 'function' ? (() => { try { return require('./fine_art_core'); } catch (_) { return null; } })() : null);
       if (faEngine && faEngine.has(sku)) {
         const spec = faEngine.getCanvaSpec(sku, cfg);
         const faLayers = [];
+        const hasCustomPhoto = Boolean(cfg.hasCustomProductPhoto || cfg.productPhotoDataUrl);
         if (spec.photoSlot) {
           faLayers.push({
             kind: 'photo',
             x: spec.photoSlot.x, y: spec.photoSlot.y, w: spec.photoSlot.w, h: spec.photoSlot.h,
             geom: spec.photoSlot.geom || 'rect', alpha: 1,
           });
+        } else if (hasCustomPhoto && String(cfg.photoMode || 'frame') === 'cover') {
+          faLayers.push({ kind: 'photo', x: 0, y: 0, w: 1, h: 1, geom: 'rect', alpha: 1 });
         }
         faLayers.push({ kind: 'fine_art', x: 0, y: 0, w: 1, h: 1, sku });
+        if (!spec.photoSlot && hasCustomPhoto && String(cfg.photoMode || 'frame') !== 'cover') {
+          const hasTopRightLogo = Boolean(cfg.logoDataUrl) && String(cfg.logoPos || 'top-right') === 'top-right';
+          faLayers.push({
+            kind: 'photo',
+            x: 0.755, y: hasTopRightLogo ? 0.244 : 0.105, w: 0.181, h: 0.181,
+            geom: 'rect', alpha: 1,
+          });
+        }
         (spec.textLayers || []).forEach((tl) => {
           faLayers.push({
             kind: 'text',
@@ -948,6 +989,9 @@
       const bgBytes = dataUrlToBytes(bgDataUrl);
       const logoDataUrl = (logoImg && useImg !== logoImg) ? rasterizeLogoPngDataUrl(logoImg) : '';
       const logoBytes = dataUrlToBytes(logoDataUrl);
+      const qrDataUrl = rasterizeQrPngDataUrl(cfg);
+      const qrBytes = dataUrlToBytes(qrDataUrl);
+      const ptScale = Math.max(0.72, Math.min(1, Math.min(CX, CY) / 10287000));
       const hasFineArt = built.layers.some((l) => l.kind === 'fine_art');
       const artDataUrl = (hasFineArt && root.KazeFineArt)
         ? root.KazeFineArt.renderArtOnlyPngDataUrl(cfg.sku, W, H, cfg, useImg, logoImg)
@@ -990,9 +1034,29 @@
         } else if (ly.kind === 'rect') {
           spTreeItems.push(makePptxShapeXml(shapeId++, `Shape ${idx + 1}`, x, y, w, h, ly.fill, ly.alpha, ly.stroke, ly.strokeW, ly.geom, ly.rotDeg));
         } else {
-          spTreeItems.push(makePptxTextXml(shapeId++, `Editable Text ${idx + 1}`, x, y, w, h, ly));
+          const scaledLayer = ptScale < 0.99 ? { ...ly, sizePt: Math.max(8.5, Math.round((ly.sizePt || 20) * ptScale * 10) / 10) } : ly;
+          spTreeItems.push(makePptxTextXml(shapeId++, `Editable Text ${idx + 1}`, x, y, w, h, scaledLayer));
         }
       });
+
+      if (!built.isFineArt) {
+        const corpFallback = buildCorpInfoFallback(cfg);
+        if (corpFallback) {
+          spTreeItems.push(makePptxTextXml(shapeId++, 'Corporate Contact Info', Math.round(0.05 * CX), Math.round(0.942 * CY), Math.round(0.76 * CX), Math.round(0.046 * CY), {
+            text: corpFallback.toUpperCase(), color: cfg.light ? '0E0E10' : 'FAF9F6',
+            sizePt: Math.max(9, Math.round(10.5 * ptScale)), font: 'Space Mono', bold: true, align: 'left', valign: 'ctr',
+          }));
+        }
+      }
+
+      if (qrBytes) {
+        const rIdQr = `rId${nextRel++}`;
+        slideRels.push(`<Relationship Id="${rIdQr}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/qr.png"/>`);
+        const qSide = Math.round(Math.min(CX, CY) * 0.115);
+        const qx = Math.round(CX - qSide - CX * 0.042);
+        const qy = Math.round(CY - qSide - CY * 0.032);
+        spTreeItems.push(makePptxPicXml(shapeId++, 'Scannable QR Code (Pindah/Resize di Canva)', rIdQr, qx, qy, qSide, qSide, 'rect', 1));
+      }
 
       if (logoBytes) {
         const rIdLogo = `rId${nextRel++}`;
@@ -1146,6 +1210,7 @@
       if (bgUsed && bgBytes) files.push({ name: 'ppt/media/bg.jpg', bytes: bgBytes });
       if (artUsed && artBytes) files.push({ name: 'ppt/media/art.png', bytes: artBytes });
       if (logoBytes) files.push({ name: 'ppt/media/logo.png', bytes: logoBytes });
+      if (qrBytes) files.push({ name: 'ppt/media/qr.png', bytes: qrBytes });
       extraMediaFiles.forEach((ef) => files.push(ef));
 
       return buildZipBlob(files);
@@ -1258,6 +1323,7 @@ ${slideOverrides.join('\n')}
         ? rasterizeCoverJpegDataUrl(useImg, photoLayer.w * W, photoLayer.h * H, Boolean(cfg.light))
         : '';
       const logoDataUrl = (logoImg && useImg !== logoImg) ? rasterizeLogoPngDataUrl(logoImg) : '';
+      const qrDataUrl = rasterizeQrPngDataUrl(cfg);
       const hasFineArt = built.layers.some((l) => l.kind === 'fine_art');
       const artDataUrl = (hasFineArt && root.KazeFineArt)
         ? root.KazeFineArt.renderArtOnlyPngDataUrl(cfg.sku, W, H, cfg, useImg, logoImg)
@@ -1299,7 +1365,7 @@ ${slideOverrides.join('\n')}
             nodes.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" fill-opacity="${ly.alpha}" stroke="${stroke}" stroke-width="${ly.strokeW}"${rot}/>`);
           }
         } else {
-          const pxSz = Math.round((ly.sizePt || 20) * (W / 720));
+          const pxSz = Math.max(12, Math.round((ly.sizePt || 20) * (Math.min(W, H) / 720)));
           const anchor = ly.align === 'center' ? 'middle' : (ly.align === 'right' ? 'end' : 'start');
           const tx = ly.align === 'center' ? x + w / 2 : (ly.align === 'right' ? x + w : x);
           const lines = String(ly.text || '').split('\n');
@@ -1372,6 +1438,22 @@ ${slideOverrides.join('\n')}
         }
       });
 
+      if (!built.isFineArt) {
+        const corpFallback = buildCorpInfoFallback(cfg);
+        if (corpFallback) {
+          const cfSz = Math.max(12, Math.round(10.5 * (Math.min(W, H) / 720)));
+          nodes.push(`<text x="${Math.round(W * 0.05)}" y="${Math.round(H * 0.968)}" fill="#${cfg.light ? '0E0E10' : 'FAF9F6'}" font-family="Space Mono, monospace" font-size="${cfSz}" font-weight="700" text-anchor="start">${xmlEsc(corpFallback.toUpperCase())}</text>`);
+        }
+      }
+
+      let qrTag = '';
+      if (qrDataUrl) {
+        const qSide = Math.round(Math.min(W, H) * 0.115);
+        const qx = Math.round(W - qSide - W * 0.042);
+        const qy = Math.round(H - qSide - H * 0.032);
+        qrTag = `<image href="${qrDataUrl}" x="${qx}" y="${qy}" width="${qSide}" height="${qSide}" preserveAspectRatio="xMidYMid meet"/>`;
+      }
+
       const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- KazePlay Verified Commercial License: ${xmlEsc(exportSeal || 'KP-VERIFIED')} | Multi-Layer Editable Vector -->
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
@@ -1382,6 +1464,7 @@ ${slideOverrides.join('\n')}
     ${nodes.join('\n    ')}
   </g>
   ${logoTag ? `<g id="layer-logo">${logoTag}</g>` : ''}
+  ${qrTag ? `<g id="layer-qr">${qrTag}</g>` : ''}
   ${freeSvgNodes.length ? `<g id="layer-canva-pro-custom">\n    ${freeSvgNodes.join('\n    ')}\n  </g>` : ''}
 </svg>`;
       return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });

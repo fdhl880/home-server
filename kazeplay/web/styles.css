@@ -34,6 +34,135 @@ img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 .promo-code-chip { background: transparent; border: 1px solid rgba(212, 184, 134, 0.55); color: #d4b886; font-family: 'JetBrains Mono', monospace; font-weight: 700; padding: 2px 9px; border-radius: 2px; cursor: pointer; font-size: 11px; letter-spacing: 0.08em; transition: all .15s; }
 .promo-code-chip:hover { background: #d4b886; color: #0e0e10; }
 
+/* Luxury Architectural LED Matrix Running Ticker Banner */
+.led-ticker-bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  background-color: #09090b;
+  background-image: radial-gradient(rgba(212, 184, 134, 0.11) 1px, transparent 1px);
+  background-size: 6px 6px;
+  border-bottom: 1px solid #24232a;
+  color: #f3eee3;
+  height: 40px;
+  overflow: hidden;
+  z-index: 35;
+}
+.led-beacon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: linear-gradient(90deg, #111115 0%, #0b0b0e 100%);
+  border-right: 1px solid rgba(212, 184, 134, 0.32);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #d4b886;
+  position: relative;
+  z-index: 3;
+}
+.led-beacon-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.9), 0 0 16px rgba(34, 197, 94, 0.45);
+  animation: kazeLedPulse 1.6s ease-in-out infinite;
+}
+@keyframes kazeLedPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.84); }
+}
+.led-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 32px, #000 calc(100% - 32px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32px, #000 calc(100% - 32px), transparent 100%);
+}
+.led-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: kazeLedScroll 42s linear infinite;
+}
+.led-ticker-bar:hover .led-track,
+.led-ticker-bar:focus-within .led-track {
+  animation-play-state: paused;
+}
+@keyframes kazeLedScroll {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+.led-seq {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.led-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 22px;
+  height: 40px;
+  background: transparent;
+  border: none;
+  color: #ece6d9;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color .15s;
+}
+.led-item:hover { color: #d4b886; }
+.led-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  border: 1px solid rgba(212, 184, 134, 0.52);
+  color: #d4b886;
+  background: rgba(212, 184, 134, 0.08);
+  border-radius: 2px;
+}
+.led-tag.hot {
+  border-color: rgba(34, 197, 94, 0.6);
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.12);
+}
+.led-tag.gold {
+  border-color: #d4b886;
+  color: #0e0e10;
+  background: #d4b886;
+}
+.led-sep {
+  color: rgba(212, 184, 134, 0.42);
+  font-size: 10px;
+  user-select: none;
+}
+@media (max-width: 640px) {
+  .led-ticker-bar { height: 36px; }
+  .led-beacon { padding: 0 10px; font-size: 9px; gap: 6px; }
+  .led-item { padding: 0 15px; font-size: 10px; height: 36px; }
+  .led-track { animation-duration: 32s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .led-track { animation: none; }
+  .led-viewport { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
+}
+
 /* Pentagram x Kinfolk Architectural Navbar */
 .navbar-wrap { position: sticky; top: 0; z-index: 40; background: rgba(250, 249, 246, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .container { max-width: 1260px; margin: 0 auto; padding: 0 24px; }

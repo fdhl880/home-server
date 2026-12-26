@@ -328,7 +328,7 @@
     const jobs = [
       ['01_Standee_QRIS_A5', 1240, 1748, (c, w, h) => drawStandee(c, w, h, cfg, window.__umkmQris, window.__umkmLogo)],
       ['02_Kartu_Terima_Kasih', 1500, 1000, (c, w, h) => drawThanks(c, w, h, cfg)],
-      ['03_Stiker_Kemasan', 900, 900, (c, w, h) => drawSticker(c, w, h, cfg)],
+      ['03_Stiker_Kemasan', 1200, 1200, (c, w, h) => drawSticker(c, w, h, cfg)],
       ['04_Nota_Invoice_Lunas', 1240, 1748, (c, w, h) => drawInvoice(c, w, h, cfg)],
     ];
     for (const [name, w, h, fn] of jobs) {
