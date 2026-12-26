@@ -218,6 +218,29 @@ class SocialHub:
             pid = str((post_obj or {}).get("_id") or (post_obj or {}).get("id") or j.get("id") or r.status_code)
             return {"ok": True, "status": "SENT", "external_id": f"zernio:{platform}:{pid}"}
         err_msg = str(j.get("error") or j.get("message") or r.text)[:220]
+        # Auto-fallback to HD image if platform (e.g. Instagram) rejects video aspect/format
+        if media_items and media_items[0].get("type") == "video":
+            fallback_img = ""
+            if image_path and os.path.exists(image_path):
+                mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                fallback_img = self._zernio_upload_media(image_path, mime) or ""
+            if not fallback_img and image_url:
+                cand = self._resolve_public_jpeg_url(image_url, clean_t, clean_b)
+                if cand.startswith("https://"):
+                    fallback_img = cand
+            if fallback_img:
+                payload_img = {**payload, "mediaItems": [{"type": "image", "url": fallback_img}]}
+                r2 = requests.post(
+                    "https://zernio.com/api/v1/posts",
+                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json=payload_img,
+                    timeout=45,
+                )
+                j2 = r2.json() if r2.content else {}
+                if 200 <= r2.status_code < 300:
+                    post_obj2 = j2.get("post") if isinstance(j2, dict) else None
+                    pid2 = str((post_obj2 or {}).get("_id") or (post_obj2 or {}).get("id") or j2.get("id") or r2.status_code)
+                    return {"ok": True, "status": "SENT", "external_id": f"zernio:{platform}:img:{pid2}"}
         logger.warning("Zernio %s post HTTP %s: %s", platform, r.status_code, err_msg)
         return {"ok": False, "status": "FAILED", "error": f"Zernio {platform} HTTP {r.status_code}: {err_msg}"}
 
@@ -759,7 +782,11 @@ class SocialHub:
         video_path: Optional[str] = None,
         image_path: Optional[str] = None,
     ) -> Dict[str, Any]:
-        # Priority 1: Buffer Instagram Channel (auto-discovered from BUFFER_API_KEY + BUFFER_ORG_ID!)
+        # Priority 1: Zernio Official API (if Instagram is connected on Zernio!)
+        z_ig = self._post_via_zernio("instagram", title, text, self.settings.public_base_url, image_path, image_url, video_path)
+        if z_ig and z_ig.get("ok"):
+            return z_ig
+        # Priority 2: Buffer Instagram Channel (auto-discovered from BUFFER_API_KEY + BUFFER_ORG_ID!)
         ig_buf_ch = os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip() or self._get_buffer_channels().get("instagram", "")
         if self.settings.buffer_api_key and self.settings.buffer_org_id and ig_buf_ch:
             caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal"[:2100]
@@ -810,9 +837,7 @@ class SocialHub:
                 logger.warning("Buffer IG (%s) failed: %s", ig_type, last_buf_err)
             if last_buf_err:
                 return {"ok": False, "status": "FAILED", "error": f"Buffer IG: {last_buf_err}"}
-        # Priority 2: Zernio Official API (if Instagram connected on Zernio!)
-        z_ig = self._post_via_zernio("instagram", title, text, self.settings.public_base_url, image_path, image_url, video_path)
-        if z_ig and z_ig.get("ok"):
+        if z_ig:
             return z_ig
         uid, tok = self.settings.ig_user_id, self.settings.ig_access_token
         if (not uid or not tok) and self.settings.make_social_webhook_url:
