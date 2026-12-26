@@ -1,6 +1,7 @@
 // Permanent Vercel HTTPS Webhook for QiosPay v1 (HMAC-SHA256 + Anti-Replay + Termux Relay)
 // URL: https://kazeplay.vercel.app/api/webhooks/qiospay
 const crypto = require('crypto');
+const { safeEqualStr, checkRateLimit } = require('../_crypto_license');
 
 async function readRawBody(req) {
   if (typeof req.body === 'string') return req.body;
@@ -15,7 +16,7 @@ async function readRawBody(req) {
 }
 
 function verifyQiosPaySignature(rawBody, sigHeader, privateKey) {
-  if (!privateKey || !sigHeader) return false;
+  if (!privateKey || privateKey.length < 12 || !sigHeader) return false;
   const sig = {};
   for (const part of String(sigHeader).split(',')) {
     const idx = part.indexOf('=');
@@ -26,11 +27,7 @@ function verifyQiosPaySignature(rawBody, sigHeader, privateKey) {
   if (!t || !v1 || v1.length !== 64) return false;
   if (Math.abs(Date.now() / 1000 - t) > 600) return false;
   const expected = crypto.createHmac('sha256', privateKey).update(`${sig.t}.${rawBody}`).digest('hex');
-  try {
-    return crypto.timingSafeEqual(Buffer.from(v1, 'utf8'), Buffer.from(expected, 'utf8'));
-  } catch (_) {
-    return false;
-  }
+  return safeEqualStr(v1, expected);
 }
 
 async function pingTelegramAdmin(text) {
@@ -49,8 +46,13 @@ async function pingTelegramAdmin(text) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, private');
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Use POST' });
+  }
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (!checkRateLimit(`qpwh:${ip}`, 90, 60 * 1000)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
   }
 
   const mode = String(req.headers['x-qiospay-mode'] || '').toLowerCase();

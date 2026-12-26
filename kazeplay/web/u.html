@@ -33,7 +33,7 @@
     .info-strip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 18px 8px; margin: 16px 0 20px; text-align: center; }
     .input { width: 100%; padding: 11px 14px; border: 1px solid var(--line); background: var(--bg); margin-bottom: 10px; font-family: inherit; font-size: 13.5px; color: var(--ink); }
     .preview-ribbon { background: #0e0e10; color: #d4b886; border-bottom: 1px solid #d4b886; text-align: center; padding: 9px 14px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; position: sticky; top: 0; z-index: 60; display: block; }
-    .preview-wm { position: fixed; inset: 0; pointer-events: none; z-index: 55; background-repeat: repeat; background-size: 280px 180px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='180'%3E%3Cpath d='M0 0L280 180M280 0L0 180' stroke='rgba(154,118,64,0.22)' stroke-width='1'/%3E%3Ctext x='140' y='92' text-anchor='middle' transform='rotate(-26 140 90)' font-family='monospace' font-weight='700' font-size='13' fill='rgba(154,118,64,0.34)' letter-spacing='2'%3EKAZEPLAY · PREVIEW%3C/text%3E%3C/svg%3E"); }
+    .preview-wm { position: fixed; inset: 0; pointer-events: none; z-index: 55; background-repeat: repeat; background-size: 168px 116px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='116'%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(14,14,16,0.34)' stroke-width='2.2'/%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(212,184,134,0.52)' stroke-width='1.1'/%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(14,14,16,0.45)' stroke='rgba(14,14,16,0.35)' stroke-width='1.2' letter-spacing='1.2'%3EKAZEPLAY · PREVIEW%3C/text%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(232,206,152,0.78)' letter-spacing='1.2'%3EKAZEPLAY · PREVIEW%3C/text%3E%3C/svg%3E"); }
     body.verified-live .preview-ribbon, body.verified-live .preview-wm { display: none !important; }
     @media print { body * { display: none !important; } }
   </style>
@@ -134,11 +134,25 @@
       } catch (_) {}
     }
 
-    // Cryptographic HMAC-SHA256 verification: removing ?p=1 NEVER unlocks watermark without server signature!
+    // Cryptographic HMAC-SHA256 verification + Anti-Tamper DOM Observer:
+    let _serverAuthentic = false;
+    (function guardWm() {
+      if (typeof MutationObserver === 'undefined') return;
+      const enforce = () => {
+        if (_serverAuthentic) return;
+        if (document.body.classList.contains('verified-live')) document.body.classList.remove('verified-live');
+        if (!document.getElementById('prevWm')) {
+          const d = document.createElement('div'); d.id = 'prevWm'; d.className = 'preview-wm'; d.setAttribute('aria-hidden', 'true');
+          document.body.prepend(d);
+        }
+      };
+      new MutationObserver(enforce).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    })();
+
     if (rawD && rawSig && qs.get('p') !== '1') {
       fetch(`/api/license?action=verify-invite&d=${encodeURIComponent(rawD)}&sig=${encodeURIComponent(rawSig)}`)
         .then((r) => r.json())
-        .then((res) => { if (res && res.ok && res.authentic) { document.body.classList.add('verified-live'); if (DATA.w === 1) document.getElementById('crafted').style.display = 'none'; } })
+        .then((res) => { if (res && res.ok && res.authentic) { _serverAuthentic = true; document.body.classList.add('verified-live'); if (DATA.w === 1) document.getElementById('crafted').style.display = 'none'; } })
         .catch(() => {});
     }
 

@@ -3957,6 +3957,8 @@ window.KazeStudio = (function () {
     }
 
     applyCanvasExportLock(canvas, !isUnlocked);
+    const stageBox = canvas && canvas.id === 'studioCanvas' ? document.getElementById('cpCanvasStageBox') : null;
+    if (stageBox) stageBox.classList.toggle('pro-wm-locked', !isUnlocked);
 
     // Multi-layer Cryptographic Anti-Rip Preview Watermark Mesh (vanishes ONLY upon verified license!)
     if (!isUnlocked) {
@@ -3971,14 +3973,15 @@ window.KazeStudio = (function () {
     if (!ctx || !W || !H) return;
     const s = Math.min(W, H) / 1080;
     ctx.save();
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
     ctx.translate(W / 2, H / 2);
-    const maxSpan = Math.hypot(W, H) * 0.72;
-    const lineInk = isLight ? 'rgba(14,14,16,0.14)' : 'rgba(212,184,134,0.18)';
-    const gridGap = Math.max(46, Math.round(92 * s));
-    ctx.lineWidth = Math.max(1, 1.3 * s);
-    ctx.strokeStyle = lineInk;
+    const maxSpan = Math.hypot(W, H) * 0.74;
+    const gridGap = Math.max(54, Math.round(92 * s));
 
-    // Crisscross diagonal mesh lines (-30 deg and +30 deg)
+    // Dual-contrast crisscross diagonal mesh lines (-30 deg and +30 deg) — razor-visible even on 320px phone screens!
+    const darkLine = isLight ? 'rgba(14,14,16,0.28)' : 'rgba(0,0,0,0.46)';
+    const goldLine = isLight ? 'rgba(154,118,64,0.42)' : 'rgba(232,206,152,0.48)';
     for (const ang of [-0.52, 0.52]) {
       ctx.save();
       ctx.rotate(ang);
@@ -3987,24 +3990,33 @@ window.KazeStudio = (function () {
         ctx.moveTo(-maxSpan, p);
         ctx.lineTo(maxSpan, p);
       }
+      ctx.lineWidth = Math.max(2.6, 3.4 * s);
+      ctx.strokeStyle = darkLine;
+      ctx.stroke();
+      ctx.lineWidth = Math.max(1.3, 1.8 * s);
+      ctx.strokeStyle = goldLine;
       ctx.stroke();
       ctx.restore();
     }
 
-    // Repeated cryptographic session watermark text
+    // Repeated cryptographic session watermark text with dual contrast outline
     ctx.rotate(-0.46);
-    const wmSz = Math.max(13, Math.round(25 * s));
+    const wmSz = Math.max(16, Math.round(28 * s));
     ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const stepY = Math.max(76, Math.round(148 * s));
-    const stepX = Math.max(240, Math.round(440 * s));
-    const inkA = isLight ? 'rgba(14,14,16,0.22)' : 'rgba(255,255,255,0.24)';
-    const inkB = isLight ? 'rgba(154,118,64,0.22)' : 'rgba(212,184,134,0.24)';
+    const stepY = Math.max(82, Math.round(145 * s));
+    const stepX = Math.max(240, Math.round(420 * s));
     for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
       for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
-        ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0) ? inkA : inkB;
-        ctx.fillText(`KAZEPLAY · PROTECTED · ${PREVIEW_SESSION_TAG}`, xx, yy);
+        const txt = `KAZEPLAY · PROTECTED · ${PREVIEW_SESSION_TAG}`;
+        ctx.lineWidth = Math.max(2, 3 * s);
+        ctx.strokeStyle = isLight ? 'rgba(250,249,246,0.58)' : 'rgba(14,14,16,0.68)';
+        ctx.strokeText(txt, xx, yy);
+        ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0)
+          ? (isLight ? 'rgba(14,14,16,0.42)' : 'rgba(250,249,246,0.48)')
+          : (isLight ? 'rgba(154,118,64,0.54)' : 'rgba(232,206,152,0.58)');
+        ctx.fillText(txt, xx, yy);
       }
     }
     ctx.restore();

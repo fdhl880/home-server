@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261226f" />
+  <link rel="stylesheet" href="/styles.css?v=20261226g" />
   <style>
     .ad-hero { padding: 56px 0 46px; display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; border-bottom: 1px solid var(--line); }
     @media (max-width: 940px) { .ad-hero { grid-template-columns: 1fr; padding: 34px 0 30px; gap: 28px; } }
@@ -285,8 +285,10 @@
           </div>
           <div id="motionAccMsg" class="mono" style="font-size:11px;color:var(--emerald);margin-top:10px;"></div>
         </div>
-  <div class="preview-dock" style="position:static;text-align:center;padding:18px;" oncontextmenu="return false;">
-          <canvas id="motionCanvas" width="1080" height="1920" style="width:100%;max-width:320px;height:auto;pointer-events:auto;border:1px solid #32323a;background:#faf9f6;border-radius:3px;"></canvas>
+        <div class="preview-dock" style="position:static;text-align:center;padding:18px;" oncontextmenu="return false;">
+          <div id="motionStageWrap" class="pro-wm-locked" style="position:relative;display:inline-block;width:100%;max-width:320px;line-height:0;border:1px solid #32323a;border-radius:3px;">
+            <canvas id="motionCanvas" width="1080" height="1920" style="width:100%;height:auto;display:block;pointer-events:auto;background:#faf9f6;"></canvas>
+          </div>
           <div id="motionWmBadge" class="mono" style="margin-top:10px;font-size:10px;color:#d4b886;letter-spacing:.1em;">🔒 PRATINJAU DILINDUNGI JARING WM &amp; KRIPTOGRAFI HMAC-SHA256 · BERSIH OTOMATIS SAAT TAYANG / BERLISENSI</div>
         </div>
       </div>
@@ -475,9 +477,9 @@
     </div>
   </div>
 
-  <script src="/motion_engine.js?v=20261226f"></script>
-  <script src="/motion_engine_extra.js?v=20261226f"></script>
-  <script src="/motion_client_ads.js?v=20261226f"></script>
-  <script src="/iklan.js?v=20261226f"></script>
+  <script src="/motion_engine.js?v=20261226g"></script>
+  <script src="/motion_engine_extra.js?v=20261226g"></script>
+  <script src="/motion_client_ads.js?v=20261226g"></script>
+  <script src="/iklan.js?v=20261226g"></script>
 </body>
 </html>

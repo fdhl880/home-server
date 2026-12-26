@@ -84,6 +84,9 @@ function verifyLicenseToken(token, requiredSku) {
   const key = deriveKey('kaze-atelier/license-hmac-v1');
   if (!key) return { valid: false, reason: 'server_key_unavailable' };
   const raw = String(token || '').trim();
+  if (raw.length < 24 || raw.length > 2048) {
+    return { valid: false, reason: 'invalid_length' };
+  }
   const parts = raw.split('.');
   if (parts.length !== 3 || parts[0] !== TOKEN_PREFIX) {
     return { valid: false, reason: 'malformed_token' };
@@ -101,6 +104,9 @@ function verifyLicenseToken(token, requiredSku) {
   }
   if (!payload || (payload.iss !== 'kazeplay' && payload.iss !== 'kaze-atelier') || !payload.exp) {
     return { valid: false, reason: 'invalid_claims' };
+  }
+  if (payload.iat && Number(payload.iat) > Date.now() + 60 * 1000) {
+    return { valid: false, reason: 'future_iat' };
   }
   if (Date.now() > Number(payload.exp)) {
     return { valid: false, reason: 'expired', expired: true, payload };
@@ -158,6 +164,25 @@ function computeExportSeal(orderId, sku) {
   return `KP-${digest}`;
 }
 
+function signOrderInvoice({ orderId, sku, amountIdr, campaignId }) {
+  const key = deriveKey('kazeplay/order-invoice-hmac-v1');
+  if (!key) return '';
+  const msg = [
+    'ORD1',
+    String(orderId || '').trim().toUpperCase(),
+    String(sku || '').trim().toUpperCase(),
+    String(Math.round(Number(amountIdr || 0))),
+    String(campaignId || '').trim().toUpperCase(),
+  ].join('|');
+  return b64urlEncode(crypto.createHmac('sha256', key).update(msg).digest());
+}
+
+function verifyOrderInvoice({ orderId, sku, amountIdr, campaignId, sig }) {
+  const expected = signOrderInvoice({ orderId, sku, amountIdr, campaignId });
+  if (!expected || !sig) return false;
+  return safeEqualStr(String(sig).trim(), expected);
+}
+
 function computeAdminQaCode() {
   const explicit = String(process.env.ADMIN_QA_CODE || '').trim();
   if (explicit.length >= 8) return explicit;
@@ -169,11 +194,11 @@ function computeAdminQaCode() {
 function verifyAdminQaCode(candidate) {
   const clean = String(candidate || '').trim();
   if (clean.length < 8) return false;
+  // Strict privilege separation: ENV_SYNC_PIN is strictly excluded from Admin QA!
   const allowed = [
     computeAdminQaCode(),
     String(process.env.ADMIN_API_KEY || '').trim(),
-    String(process.env.ENV_SYNC_PIN || '').trim(),
-  ].filter((x) => x && x.length >= 6);
+  ].filter((x) => x && x.length >= 8);
   for (const a of allowed) {
     if (safeEqualStr(clean, a)) return true;
   }
@@ -211,6 +236,8 @@ module.exports = {
   verifyInviteSignature,
   signMenuPayload,
   verifyMenuSignature,
+  signOrderInvoice,
+  verifyOrderInvoice,
   computeExportSeal,
   computeAdminQaCode,
   verifyAdminQaCode,

@@ -3,7 +3,7 @@
 // - Forwards ALL bot commands (/start, /admin, /reset_test, /broadcast_5video, /katalog, /iklan, etc.)
 //   and menu callbacks to Termux via HMAC-SHA256 signed POST /api/telegram/update!
 const crypto = require('crypto');
-const { issueLicenseToken, computeExportSeal, safeEqualStr } = require('../_crypto_license');
+const { issueLicenseToken, computeExportSeal, safeEqualStr, checkRateLimit } = require('../_crypto_license');
 
 async function tgCall(method, payload) {
   const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
@@ -45,7 +45,13 @@ async function forwardUpdateToTermux(upd) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, private');
   if (req.method !== 'POST') return res.status(200).json({ ok: true, service: 'kazeplay-telegram-webhook' });
+
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (!checkRateLimit(`tgwh:${ip}`, 120, 60 * 1000)) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+  }
 
   const expectedHookSec = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
   if (expectedHookSec) {
@@ -99,9 +105,10 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, noop: true });
   }
 
-  if (adminList.length && !adminList.includes(fromId) && !adminList.includes(chatId)) {
-    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: 'Akses ditolak (khusus Admin).', show_alert: true });
-    return res.status(200).json({ ok: true, unauthorized: true });
+  // Strict fail-closed admin check on caller's Telegram User ID (NEVER fail-open when adminList is empty!)
+  if (!adminList.length || !fromId || !adminList.includes(fromId)) {
+    await tgCall('answerCallbackQuery', { callback_query_id: cq.id, text: 'Akses ditolak (khusus Admin terverifikasi).', show_alert: true });
+    return res.status(403).json({ ok: false, unauthorized: true });
   }
 
   const lockButton = async (label) => {

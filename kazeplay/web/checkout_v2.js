@@ -83,7 +83,8 @@
       const r = await fetch('/api/checkout?action=submit-proof', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          order_id: LAST_INV.order_id, sku: LAST_INV.sku, item_name: LAST_INV.item_name,
+          order_id: LAST_INV.order_id, order_sig: LAST_INV.order_sig || '', campaign_id: LAST_INV.campaign_id || '',
+          sku: LAST_INV.sku, item_name: LAST_INV.item_name,
           amount_idr: LAST_INV.amount_idr, amount_usdt: LAST_INV.amount_usdt,
           payment_method: LAST_INV.payment_method, payment_method_label: LAST_INV.payment_method_label,
           buyer_name: ($('ckBuyerName') || {}).value || '', buyer_email: ($('ckBuyerEmail') || {}).value || '',

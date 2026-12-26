@@ -210,7 +210,7 @@ img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 /* Asymmetric Pentagram 2-Column Museum Hero Showcase (ZERO pills slapped over artwork!) */
 .hero-gallery { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 14px; align-items: stretch; }
 @media (max-width: 600px) { .hero-gallery { grid-template-columns: 1fr; } }
-.hero-frame { background: var(--surface); border: 1px solid var(--line); cursor: pointer; display: flex; flex-direction: column; transition: border-color .2s, transform .2s; overflow: hidden; }
+.hero-frame { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; display: flex; flex-direction: column; transition: border-color .2s, transform .2s; overflow: hidden; }
 .hero-frame:hover { border-color: var(--ink); transform: translateY(-2px); }
 .hero-frame img { width: 100%; flex: 1; min-height: 0; object-fit: cover; display: block; aspect-ratio: 1 / 1; }
 .hero-frame-tall img { aspect-ratio: auto; height: 100%; }
@@ -250,7 +250,7 @@ img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 @media (max-width: 580px) { .trends-grid { grid-template-columns: 1fr; } }
 .trend-card { background: var(--surface); border: 1px solid var(--line); padding: 0; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; transition: border-color .2s, transform .2s; text-align: left; }
 .trend-card:hover { border-color: var(--ink); transform: translateY(-2px); }
-.trend-thumb { aspect-ratio: 16 / 10; width: 100%; overflow: hidden; background: #0e0e10; }
+.trend-thumb { position: relative; aspect-ratio: 16 / 10; width: 100%; overflow: hidden; background: #0e0e10; }
 .trend-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s ease; }
 .trend-card:hover .trend-thumb img { transform: scale(1.04); }
 .trend-body { padding: 14px 16px 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; flex: 1; }
@@ -283,7 +283,17 @@ img, canvas { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 .p-card.hero-pick { border-color: var(--ink); }
 .p-art-wrap { position: relative; aspect-ratio: 1 / 1; overflow: hidden; cursor: pointer; background: #0e0e10; user-select: none; -webkit-user-select: none; }
 .p-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; pointer-events: none; user-select: none; -webkit-user-drag: none; }
-.p-art-shield { position: absolute; inset: 0; z-index: 3; background: transparent; }
+.p-art-shield,
+.trend-wm-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-size: 168px 116px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='116'%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(14,14,16,0.34)' stroke-width='2.2'/%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(212,184,134,0.52)' stroke-width='1.1'/%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(14,14,16,0.45)' stroke='rgba(14,14,16,0.35)' stroke-width='1.2' letter-spacing='1.2'%3EKAZEPLAY · PROTECTED%3C/text%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(232,206,152,0.72)' letter-spacing='1.2'%3EKAZEPLAY · PROTECTED%3C/text%3E%3C/svg%3E");
+}
+.p-art-shield.unlocked-clean { background-image: none !important; }
 .p-wm-pill { position: absolute; right: 10px; bottom: 10px; z-index: 4; background: rgba(14,14,16,0.78); border: 1px solid rgba(212,184,134,0.45); color: #faf9f6; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; padding: 3px 7px; pointer-events: none; backdrop-filter: blur(4px); }
 .p-card:hover .p-art-wrap img { transform: scale(1.03); }
 
@@ -554,8 +564,8 @@ canvas#studioCanvas { max-width: 100%; max-height: 530px; width: auto; height: a
   pointer-events: none;
   z-index: 15;
   background-repeat: repeat;
-  background-size: 260px 170px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='170'%3E%3Cpath d='M0 0L260 170M260 0L0 170' stroke='rgba(14,14,16,0.18)' stroke-width='1'/%3E%3Ctext x='130' y='88' text-anchor='middle' transform='rotate(-26 130 85)' font-family='monospace' font-weight='700' font-size='12' fill='rgba(154,118,64,0.42)' letter-spacing='1.8'%3EKAZEPLAY · PROTECTED%3C/text%3E%3C/svg%3E");
+  background-size: 168px 116px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='116'%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(14,14,16,0.38)' stroke-width='2.4'/%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(212,184,134,0.58)' stroke-width='1.2'/%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(14,14,16,0.52)' stroke='rgba(14,14,16,0.42)' stroke-width='1.4' letter-spacing='1.2'%3EKAZEPLAY · PROTECTED%3C/text%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(232,206,152,0.82)' letter-spacing='1.2'%3EKAZEPLAY · PROTECTED%3C/text%3E%3C/svg%3E");
 }
 .capture-blur { filter: blur(16px) !important; transition: filter .12s ease; }
 @media print {

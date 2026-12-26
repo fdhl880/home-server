@@ -2,7 +2,7 @@
 // + Mandatory Transfer Proof Upload (SHA-256 anti-duplicate + Telegram Admin [ACC / TOLAK] Inline Buttons!)
 const crypto = require('crypto');
 const STATIC_CATALOG = require('../static_catalog.json');
-const { issueLicenseToken, verifyLicenseToken, computeExportSeal, hashSha256, checkRateLimit } = require('./_crypto_license');
+const { issueLicenseToken, verifyLicenseToken, signOrderInvoice, verifyOrderInvoice, computeExportSeal, hashSha256, checkRateLimit } = require('./_crypto_license');
 
 const EWALLET_NUMBER = (process.env.EWALLET_NUMBER || '081366948415').trim();
 const BINANCE_USER_ID = (process.env.BINANCE_PAY_ID || 'User-e795342e').trim();
@@ -196,10 +196,14 @@ module.exports = async (req, res) => {
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const action = String((req.query && req.query.action) || '').toLowerCase();
 
-  // --- GET: Order Status Check / License Restore (Supports Termux SQLite + Direct Signed Token Activation!) ---
+  // --- GET: Order Status Check / License Restore (Rate-Limited Anti-Enumeration!) ---
   if (req.method === 'GET') {
+    const isRestoreReq = action === 'restore' || action === 'sultan-pass' || action === 'pro-pass';
+    if (!checkRateLimit(`ck_get:${clientIp}`, isRestoreReq ? 12 : 45, isRestoreReq ? 15 * 60 * 1000 : 60 * 1000)) {
+      return res.status(429).json({ ok: false, error: 'Terlalu banyak pengecekan order. Tunggu sebentar.' });
+    }
     const oid = String((req.query && req.query.order_id) || '').trim();
-    if (!oid) return res.status(400).json({ ok: false, error: 'order_id atau kode lisensi wajib diisi' });
+    if (!oid || oid.length > 2048) return res.status(400).json({ ok: false, error: 'order_id atau kode lisensi wajib diisi' });
 
     // Support direct KAZE1.* signed license token paste in the Restore/Sync box!
     if (oid.startsWith('KAZE1.')) {
@@ -227,6 +231,9 @@ module.exports = async (req, res) => {
     }
 
     const oidUp = oid.toUpperCase();
+    if (!/^(KP|AD|QA)[A-Z0-9_-]{6,26}$/.test(oidUp)) {
+      return res.status(400).json({ ok: false, error: 'Format kode order tidak valid.' });
+    }
     const isRestore = action === 'restore' || action === 'sultan-pass' || action === 'pro-pass';
     if (backend) {
       try {
@@ -292,11 +299,22 @@ module.exports = async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Invalid JSON body' });
   }
 
-  // --- POST ?action=submit-proof : Upload Transfer Receipt -> Anti-Duplicate Hash -> Telegram [ACC / TOLAK] ---
+  // --- POST ?action=submit-proof : Cryptographically Verified Invoice -> Anti-Duplicate Hash -> Telegram [ACC / TOLAK] ---
   if (action === 'submit-proof' || action === 'confirm') {
     const orderId = String(body.order_id || '').trim().toUpperCase();
+    const reqSku = String(body.sku || '').trim().toUpperCase();
+    const reqAmount = Math.round(Number(body.amount_idr || 0));
+    const reqCampaign = String(body.campaign_id || '').trim().toUpperCase();
+    const reqSig = String(body.order_sig || '').trim();
     if (!/^KP[A-Z0-9]{6,20}$/.test(orderId)) {
       return res.status(400).json({ ok: false, error: 'Kode Order tidak valid.' });
+    }
+    // Cryptographic HMAC-SHA256 anti-tamper check: blocks client-side SKU/price substitution!
+    if (!verifyOrderInvoice({ orderId, sku: reqSku, amountIdr: reqAmount, campaignId: reqCampaign, sig: reqSig })) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Tanda tangan kriptografi invoice tidak valid atau dimodifikasi. Buat ulang invoice dari halaman resmi.',
+      });
     }
     const parsed = parseProofImageDataUrl(body.proof_image);
     if (!parsed.ok) {
@@ -422,6 +440,7 @@ module.exports = async (req, res) => {
   const uniqueCode = isCrypto ? 0 : 101 + (parseInt(crypto.createHash('sha256').update(orderId).digest('hex').slice(0, 6), 16) % 880);
   const exactAmt = amountIdr + uniqueCode;
   const amountUsdt = (amountIdr / USDT_IDR_RATE).toFixed(2);
+  const orderSig = signOrderInvoice({ orderId, sku: skuOrPkg, amountIdr: exactAmt, campaignId });
 
   await pingTelegramAdmin(
     `🧾 <b>[INVOICE BARU — ${escapeHtml(methodKey)}]</b>\n` +
@@ -435,6 +454,7 @@ module.exports = async (req, res) => {
   return res.status(200).json({
     ok: true,
     order_id: orderId,
+    order_sig: orderSig,
     campaign_id: campaignId,
     sku: skuOrPkg,
     item_name: itemName,

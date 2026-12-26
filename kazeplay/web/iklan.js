@@ -65,6 +65,7 @@ function updateMotionLockUI() {
   const badge = document.getElementById('motionWmBadge');
   const recBtn = document.getElementById('motionRecordBtn');
   const pv = document.getElementById('adMultiPreviewMount');
+  const wrap = document.getElementById('motionStageWrap');
   if (badge) {
     badge.textContent = clean
       ? '✓ LISENSI KRIPTOGRAFI TERVERIFIKASI · PRATINJAU & UNDUH FULL HD BEBAS WATERMARK'
@@ -73,6 +74,7 @@ function updateMotionLockUI() {
   }
   if (recBtn) recBtn.textContent = clean ? 'Unduh Video 1080p HD (Bersih)' : '🔒 Unduh HD Tanpa WM (Berlisensi)';
   if (pv) pv.classList.toggle('pro-wm-locked', !clean);
+  if (wrap) wrap.classList.toggle('pro-wm-locked', !clean);
   applyMotionCanvasLock(document.getElementById('motionCanvas'), !clean);
 }
 
@@ -97,10 +99,9 @@ function drawMotionAntiRipMesh(ctx, W, H) {
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
   ctx.translate(W / 2, H / 2);
-  const maxSpan = Math.hypot(W, H) * 0.72;
-  const gridGap = Math.max(68, Math.round(115 * s));
-  ctx.lineWidth = Math.max(1.2, 1.6 * s);
-  ctx.strokeStyle = 'rgba(212,184,134,0.24)';
+  const maxSpan = Math.hypot(W, H) * 0.74;
+  const gridGap = Math.max(82, Math.round(112 * s));
+  // Dual-contrast thick crisscross strokes — unmistakably crisp even when scaled to 300px on phones!
   for (const ang of [-0.52, 0.52]) {
     ctx.save();
     ctx.rotate(ang);
@@ -109,26 +110,49 @@ function drawMotionAntiRipMesh(ctx, W, H) {
       ctx.moveTo(-maxSpan, p);
       ctx.lineTo(maxSpan, p);
     }
+    ctx.lineWidth = Math.max(3.6, 4.4 * s);
+    ctx.strokeStyle = 'rgba(14,14,16,0.44)';
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1.8, 2.2 * s);
+    ctx.strokeStyle = 'rgba(232,206,152,0.58)';
     ctx.stroke();
     ctx.restore();
   }
   ctx.rotate(-0.46);
-  const wmSz = Math.max(16, Math.round(28 * s));
+  const wmSz = Math.max(22, Math.round(34 * s));
   ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const stepY = Math.max(110, Math.round(180 * s));
-  const stepX = Math.max(320, Math.round(520 * s));
+  const stepY = Math.max(125, Math.round(175 * s));
+  const stepX = Math.max(360, Math.round(510 * s));
   for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
     for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
-      const alt = (Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0;
-      ctx.fillStyle = alt ? 'rgba(14,14,16,0.34)' : 'rgba(250,249,246,0.30)';
-      ctx.fillText(`KAZEPLAY · PROTECTED · ${MOTION_SESSION_TAG}`, xx + 1.5, yy + 1.5);
-      ctx.fillStyle = alt ? 'rgba(212,184,134,0.44)' : 'rgba(250,249,246,0.36)';
-      ctx.fillText(`KAZEPLAY · PROTECTED · ${MOTION_SESSION_TAG}`, xx, yy);
+      const txt = `KAZEPLAY · PROTECTED · ${MOTION_SESSION_TAG}`;
+      ctx.lineWidth = Math.max(3, 4 * s);
+      ctx.strokeStyle = 'rgba(14,14,16,0.68)';
+      ctx.strokeText(txt, xx, yy);
+      ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0)
+        ? 'rgba(232,206,152,0.78)'
+        : 'rgba(250,249,246,0.66)';
+      ctx.fillText(txt, xx, yy);
     }
   }
   ctx.restore();
+}
+
+// Anti-Tamper DOM MutationObserver: re-enforces .pro-wm-locked if stripped in DevTools while unpaid!
+function installMotionAntiTamperObserver() {
+  if (typeof MutationObserver === 'undefined') return;
+  const guardIds = ['motionStageWrap', 'adMultiPreviewMount'];
+  const enforce = () => {
+    if (isMotionExportClean() || _AUTHORIZED_RECORD_ACTIVE) return;
+    guardIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('pro-wm-locked')) el.classList.add('pro-wm-locked');
+    });
+  };
+  const mo = new MutationObserver(enforce);
+  mo.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
 }
 
 // Global Anti-Copy / Anti-Screenshot Blur Shield on /iklan
@@ -481,6 +505,8 @@ async function adSubmitProof(inv) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         order_id: inv.order_id,
+        order_sig: inv.order_sig || '',
+        campaign_id: inv.campaign_id || '',
         sku: inv.sku,
         item_name: inv.item_name,
         amount_idr: inv.amount_idr,
@@ -1569,13 +1595,14 @@ function motionLoop(now) {
 function setMotionAspect(aspect, btn) {
   MOTION.aspect = aspect;
   const c = document.getElementById('motionCanvas');
+  const wrap = document.getElementById('motionStageWrap');
   if (c) {
     if (aspect === '9:16') {
       c.width = 1080; c.height = 1920;
-      c.style.maxWidth = '320px';
+      if (wrap) wrap.style.maxWidth = '320px';
     } else {
       c.width = 1920; c.height = 1080;
-      c.style.maxWidth = '600px';
+      if (wrap) wrap.style.maxWidth = '600px';
     }
   }
   MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
@@ -1640,16 +1667,19 @@ async function recordMotion() {
     if (m) { m.style.color = '#d4b886'; m.textContent = 'Memverifikasi lisensi kriptografi HMAC-SHA256...'; }
     try {
       const tokens = getStoredLicenseTokens();
-      const r = await fetch('/api/license', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'authorize-export', sku: 'PACK_SULTAN_ALL_ACCESS', tokens }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (r.ok && d && d.authorized) {
-        authorized = true;
-        _VERIFIED_MOTION_LICENSE = true;
-        updateMotionLockUI();
+      for (const checkSku of ['PACK_SULTAN_ALL_ACCESS', 'AD_PRO_SOCIAL', 'AD_SULTAN_7D', 'AD_BASIC_TG']) {
+        const r = await fetch('/api/license', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'authorize-export', sku: checkSku, tokens }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d && d.authorized) {
+          authorized = true;
+          _VERIFIED_MOTION_LICENSE = true;
+          updateMotionLockUI();
+          break;
+        }
       }
     } catch (_) {}
   }
@@ -1700,6 +1730,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initAdsPage();
   renderMotionPresetButtons();
   updateMotionLockUI();
+  installMotionAntiTamperObserver();
   verifyMotionLicenseOnBoot();
   if (document.getElementById('motionCanvas')) MOTION.raf = requestAnimationFrame(motionLoop);
 });

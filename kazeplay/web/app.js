@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261226e';
+const ASSET_VER = '20261226g';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -433,7 +433,7 @@ function renderProducts() {
         <div>
           <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
             <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
-            <div class="p-art-shield" aria-hidden="true"></div>
+            <div class="p-art-shield${isUnlocked || isFree ? ' unlocked-clean' : ''}" aria-hidden="true"></div>
             ${!isUnlocked && !isFree ? '<span class="p-wm-pill">🔒 PROTECTED PREVIEW</span>' : ''}
           </div>
           <div class="p-body">
