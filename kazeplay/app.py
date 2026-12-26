@@ -109,7 +109,11 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             logger.info("Auto-reset pre-launch Natal test order KP261225891639 & Vault cleanly to ED-27A: %s", rst)
         db.set_runtime_kv("cleanup_natal_test_v1", "done")
 
-    ensure_product_packs(db)
+    if start_background:
+        # Build/upgrade 51 museum ZIP packs in background so port 8090 opens in <1s (zero 502 Bad Gateway on Termux!)
+        threading.Thread(target=ensure_product_packs, args=(db,), name="kazeplay-pack-builder", daemon=True).start()
+    else:
+        ensure_product_packs(db)
     payments = PaymentManager(cfg, db)
     social = SocialHub(cfg, db)
     bot = KazePlayTelegramBot(cfg, db, payments, social)
