@@ -60,7 +60,10 @@ if [ -f "$PID_FILE" ]; then
   fi
   rm -f "$PID_FILE"
 fi
-pkill -f "kazeplay/app.py" 2>/dev/null || true
+pkill -f "run_forever" 2>/dev/null || true
+pkill -f "start_kazeplay" 2>/dev/null || true
+pkill -f "python.*app\.py" 2>/dev/null || true
+sleep 1
 
 # 4. Jalankan supervisor watchdog di background (tahan crash & wake-lock Android)
 chmod +x "$APP_DIR/start_kazeplay.sh" 2>/dev/null || true
