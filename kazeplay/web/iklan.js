@@ -8,6 +8,7 @@ let AD_PREVIEW_MODE = 'tg';
 let UPLOADED_BANNER_LOCAL = '';
 let UPLOADED_BANNER_URL = '';
 let UPLOADED_BANNER_IMG = null;
+let UPLOADED_LOGO_IMG = null;
 let SELECTED_PM = 'GOPAY';
 let AD_CHECKOUT_CTX = null;
 let POLL_TIMER = null;
@@ -18,6 +19,137 @@ let LAST_AD_INV = null;
 const CONTACT_EMAIL = 'kazeplayid@gmail.com';
 const EW_NUMBER = '081366948415';
 
+// === CRYPTOGRAPHIC LICENSE & ANTI-RIP WATERMARK SHIELD FOR /iklan ===
+const NATIVE_TO_DATA_URL = HTMLCanvasElement.prototype.toDataURL;
+const NATIVE_TO_BLOB = HTMLCanvasElement.prototype.toBlob;
+const NATIVE_CAPTURE_STREAM = HTMLCanvasElement.prototype.captureStream;
+const MOTION_SESSION_TAG = (() => {
+  const arr = new Uint8Array(4);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(arr);
+  return 'KP-' + Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+})();
+let _VERIFIED_MOTION_LICENSE = false;
+let _APPROVED_AD_ORDER_ID = '';
+let _AUTHORIZED_RECORD_ACTIVE = false;
+
+function getStoredLicenseTokens() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('kp_license_tokens') || '[]');
+    return Array.isArray(raw) ? raw.filter((t) => typeof t === 'string' && t.startsWith('KAZE1.')) : [];
+  } catch (_) { return []; }
+}
+
+async function verifyMotionLicenseOnBoot() {
+  const tokens = getStoredLicenseTokens();
+  if (!tokens.length) return;
+  try {
+    const r = await fetch('/api/license', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', tokens }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d && d.ok && (d.pro_pass || (Array.isArray(d.unlocked_skus) && (d.unlocked_skus.includes('PACK_SULTAN_ALL_ACCESS') || d.unlocked_skus.includes('PACK_AGENCY_WHITELABEL'))))) {
+      _VERIFIED_MOTION_LICENSE = true;
+      updateMotionLockUI();
+    }
+  } catch (_) {}
+}
+
+function isMotionExportClean() {
+  return Boolean(_VERIFIED_MOTION_LICENSE || _APPROVED_AD_ORDER_ID);
+}
+
+function updateMotionLockUI() {
+  const clean = isMotionExportClean();
+  const badge = document.getElementById('motionWmBadge');
+  const recBtn = document.getElementById('motionRecordBtn');
+  const pv = document.getElementById('adMultiPreviewMount');
+  if (badge) {
+    badge.textContent = clean
+      ? '✓ LISENSI KRIPTOGRAFI TERVERIFIKASI · PRATINJAU & UNDUH FULL HD BEBAS WATERMARK'
+      : '🔒 PRATINJAU DILINDUNGI JARING WM & KRIPTOGRAFI HMAC-SHA256 · BERSIH OTOMATIS SAAT TAYANG / BERLISENSI';
+    badge.style.color = clean ? '#86efac' : '#d4b886';
+  }
+  if (recBtn) recBtn.textContent = clean ? 'Unduh Video 1080p HD (Bersih)' : '🔒 Unduh HD Tanpa WM (Berlisensi)';
+  if (pv) pv.classList.toggle('pro-wm-locked', !clean);
+  applyMotionCanvasLock(document.getElementById('motionCanvas'), !clean);
+}
+
+function applyMotionCanvasLock(canvas, locked) {
+  if (!canvas) return;
+  if (locked) {
+    const blocked = () => { throw new Error('KAZEPLAY_CRYPTO_LOCK: Aktivasi lisensi / pembayaran iklan diperlukan untuk export video bersih.'); };
+    Object.defineProperty(canvas, 'toDataURL', { value: () => '', configurable: true });
+    Object.defineProperty(canvas, 'toBlob', { value: (cb) => { if (typeof cb === 'function') cb(null); }, configurable: true });
+    Object.defineProperty(canvas, 'captureStream', { value: blocked, configurable: true });
+  } else {
+    Object.defineProperty(canvas, 'toDataURL', { value: NATIVE_TO_DATA_URL.bind(canvas), configurable: true });
+    Object.defineProperty(canvas, 'toBlob', { value: NATIVE_TO_BLOB.bind(canvas), configurable: true });
+    Object.defineProperty(canvas, 'captureStream', { value: NATIVE_CAPTURE_STREAM ? NATIVE_CAPTURE_STREAM.bind(canvas) : undefined, configurable: true });
+  }
+}
+
+function drawMotionAntiRipMesh(ctx, W, H) {
+  if (!ctx || !W || !H) return;
+  const s = Math.min(W, H) / 1080;
+  ctx.save();
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+  ctx.translate(W / 2, H / 2);
+  const maxSpan = Math.hypot(W, H) * 0.72;
+  const gridGap = Math.max(68, Math.round(115 * s));
+  ctx.lineWidth = Math.max(1.2, 1.6 * s);
+  ctx.strokeStyle = 'rgba(212,184,134,0.24)';
+  for (const ang of [-0.52, 0.52]) {
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.beginPath();
+    for (let p = -maxSpan; p <= maxSpan; p += gridGap) {
+      ctx.moveTo(-maxSpan, p);
+      ctx.lineTo(maxSpan, p);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.rotate(-0.46);
+  const wmSz = Math.max(16, Math.round(28 * s));
+  ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const stepY = Math.max(110, Math.round(180 * s));
+  const stepX = Math.max(320, Math.round(520 * s));
+  for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
+    for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
+      const alt = (Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0;
+      ctx.fillStyle = alt ? 'rgba(14,14,16,0.34)' : 'rgba(250,249,246,0.30)';
+      ctx.fillText(`KAZEPLAY · PROTECTED · ${MOTION_SESSION_TAG}`, xx + 1.5, yy + 1.5);
+      ctx.fillStyle = alt ? 'rgba(212,184,134,0.44)' : 'rgba(250,249,246,0.36)';
+      ctx.fillText(`KAZEPLAY · PROTECTED · ${MOTION_SESSION_TAG}`, xx, yy);
+    }
+  }
+  ctx.restore();
+}
+
+// Global Anti-Copy / Anti-Screenshot Blur Shield on /iklan
+(function installIklanAntiRipShield() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.target.closest('input, textarea, select')) e.preventDefault();
+  });
+  document.addEventListener('keydown', (e) => {
+    const k = String(e.key || '').toLowerCase();
+    if (e.key === 'PrintScreen' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['s', '3', '4', 'i', 'j', 'c'].includes(k)) || ((e.ctrlKey || e.metaKey) && ['u', 'p'].includes(k))) {
+      if (e.key === 'PrintScreen' || (e.shiftKey && ['s', '3', '4'].includes(k))) {
+        document.body.classList.add('capture-blur');
+        setTimeout(() => document.body.classList.remove('capture-blur'), 1400);
+      } else {
+        e.preventDefault();
+      }
+    }
+  });
+})();
+
 const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -27,12 +159,12 @@ const PKG_METRICS = {
     bullets: ['Telegram Channel + Discord Partner + Bluesky', 'Auto-render poster editorial 35mm bila tanpa gambar', 'Link click-tracker /r/[ID] + moderasi Anti-Judol'],
   },
   AD_PRO_SOCIAL: {
-    kicker: '02 / PALING DIMINATI', tag: '7 KANAL + MOTION', reach: '14K – 26K', chLabel: '7 Kanal', dur: '24 Jam', featured: true,
-    bullets: ['Semua 7 Kanal: TikTok Video Motion, X, IG, FB, Telegram Pin, Discord & Bluesky', 'PIN 24 jam di Channel Telegram @Kazeplayid', 'Auto-render Video Motion Graphics Sinematik + Poster 35mm', 'Laporan klik real-time via tautan /r/[ID]'],
+    kicker: '02 / PALING DIMINATI', tag: '8 KANAL + MOTION', reach: '15K – 28K', chLabel: '8 Kanal', dur: '24 Jam', featured: true,
+    bullets: ['Semua 8 Kanal: TikTok Video Motion, IG Reels, FB, LinkedIn, X, Telegram Pin, Discord & Bluesky', 'PIN 24 jam di Channel Telegram @Kazeplayid', 'Auto-render Video Motion Graphics Brand 9:16 + Poster 35mm', 'Laporan klik real-time via tautan /r/[ID]'],
   },
   AD_SULTAN_7D: {
-    kicker: '03 / FULL SPOTLIGHT', tag: '7 HARI + WEB', reach: '32K – 60K', chLabel: '7 Kanal + Web', dur: '7 Hari', featured: false,
-    bullets: ['Seluruh jaringan media + Video Motion Sinematik TikTok & X', 'PIN Telegram + Banner Spotlight 7 Hari penuh di kazeplay.vercel.app', 'Prioritas penayangan & laporan klik lengkap'],
+    kicker: '03 / FULL SPOTLIGHT', tag: '7 HARI + WEB', reach: '35K – 65K', chLabel: '8 Kanal + Web', dur: '7 Hari', featured: false,
+    bullets: ['Seluruh 8 kanal media + Video Motion Brand 9:16 Full HD', 'PIN Telegram + Banner Spotlight & LED Ticker 7 Hari penuh di kazeplay.vercel.app', 'Prioritas penayangan & laporan klik lengkap'],
   },
 };
 
@@ -162,6 +294,23 @@ function updateAdPreview() {
   }
 }
 
+function handleAdLogoUpload(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const lbl = document.getElementById('adLogoLabel');
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const im = new Image();
+    im.onload = () => {
+      UPLOADED_LOGO_IMG = im;
+      if (lbl) lbl.textContent = `✓ ${file.name.slice(0, 20)}`;
+      if (MOTION.mode !== 'client') setMotionMode('client');
+    };
+    im.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 async function handleAdImageUpload(input) {
   const file = input.files && input.files[0];
   if (!file) return;
@@ -171,7 +320,10 @@ async function handleAdImageUpload(input) {
   reader.onload = (e) => {
     UPLOADED_BANNER_LOCAL = e.target.result;
     const im = new Image();
-    im.onload = () => { UPLOADED_BANNER_IMG = im; };
+    im.onload = () => {
+      UPLOADED_BANNER_IMG = im;
+      if (MOTION.mode !== 'client') setMotionMode('client');
+    };
     im.src = UPLOADED_BANNER_LOCAL;
     const t = document.getElementById('adUploadThumb');
     t.src = UPLOADED_BANNER_LOCAL; t.style.display = 'block';
@@ -196,8 +348,8 @@ function renderShowcase() {
     const chs = Array.isArray(ad.channels) ? ad.channels : String(ad.channels || '').split('+').map((s) => s.trim()).filter(Boolean);
     return `
       <div class="ad-demo-card">
-        <div class="ad-demo-visual">
-          <img src="${esc(ad.artwork)}" alt="${esc(ad.title)}" />
+        <div class="ad-demo-visual pro-wm-locked" oncontextmenu="return false;">
+          <img src="${esc(ad.artwork)}" alt="${esc(ad.title)}" draggable="false" />
           <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,14,16,0.12) 0%,rgba(14,14,16,0.9) 100%);padding:16px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;">
             <span class="mono" style="font-size:10px;font-weight:700;color:#d4b886;letter-spacing:.1em;">SPONSORED · ${esc(ad.brand)}${ad.reach_est ? ` · ${esc(ad.reach_est)}` : ''}</span>
             <div class="serif" style="font-size:24px;line-height:1.05;margin-top:4px;">${esc(ad.title)}</div>
@@ -254,7 +406,8 @@ function openAdCheckoutModal() {
       body,
       target_url: url,
       banner_image_url: UPLOADED_BANNER_URL,
-      motion_preset: MOTION.preset,
+      motion_preset: String(MOTION.preset || '').startsWith('client_') ? MOTION.preset : 'client_keynote',
+      accent_hex: document.getElementById('adAccent')?.value || '#9A7640',
     },
   };
   if (POLL_TIMER) clearInterval(POLL_TIMER);
@@ -429,6 +582,16 @@ function showInvoiceStep(inv) {
       const pd = await (await fetch(`/api/checkout?order_id=${encodeURIComponent(inv.order_id)}`)).json();
       if (pd && (pd.status === 'PAID' || pd.status === 'DELIVERED')) {
         clearInterval(POLL_TIMER); clearInterval(CD_TIMER); setSteps(4);
+        _APPROVED_AD_ORDER_ID = inv.order_id;
+        if (pd.license_token && String(pd.license_token).startsWith('KAZE1.')) {
+          const cur = getStoredLicenseTokens();
+          if (!cur.includes(pd.license_token)) {
+            cur.push(pd.license_token);
+            localStorage.setItem('kp_license_tokens', JSON.stringify(cur.slice(0, 50)));
+          }
+          _VERIFIED_MOTION_LICENSE = true;
+        }
+        updateMotionLockUI();
         const trackId = inv.campaign_id || pd.campaign_id || inv.order_id;
         step2.innerHTML = `
           <div class="invoice-box" style="text-align:center;padding:28px 20px;">
@@ -446,10 +609,20 @@ function showInvoiceStep(inv) {
 // =====================================================================================
 // AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
 // =====================================================================================
+const KAZEPLAY_SHOWCASE_PRESETS = [
+  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16 dtk HD)' },
+  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (14 dtk HD)' },
+  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (14 dtk HD)' },
+  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (14 dtk HD)' },
+  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (14 dtk HD)' },
+  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Before/After (15 dtk HD)' },
+  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Cuan 2027 (15 dtk HD)' },
+];
+
 const MOTION = {
-  preset: 'keynote_commerce',
-  mode: 'kazeplay',
-  aspect: '16:9',
+  preset: 'client_keynote',
+  mode: 'client',
+  aspect: '9:16',
   playing: true,
   sound: false,
   t0: performance.now(),
@@ -627,13 +800,16 @@ function motionData() {
       title: 'Butuh desain kelas dunia?',
     };
   }
-  const b = (document.getElementById('adName')?.value || 'Kopi Senja').trim().slice(0, 18);
-  const t = (document.getElementById('adTitle')?.value || 'Promo Spesial Minggu Ini').trim().slice(0, 44);
-  const u = (document.getElementById('adUrl')?.value || 'kazeplay.vercel.app').replace(/^https?:\/\//i, '').slice(0, 26);
+  const b = (document.getElementById('adName')?.value || 'Kopi Senja Roastery').trim().slice(0, 26);
+  const t = (document.getElementById('adTitle')?.value || 'Grand Opening Kopi Susu Aren Buy 1 Get 1').trim().slice(0, 64);
+  const body = (document.getElementById('adBody')?.value || 'Seduhan kopi susu gula aren & croissant butter hangat setiap pagi. Promo terbatas minggu ini. Klik tautan untuk pesan langsung via WhatsApp tanpa antre.').trim().slice(0, 260);
+  const u = (document.getElementById('adUrl')?.value || 'wa.me/6281234567890').replace(/^https?:\/\//i, '').slice(0, 34);
+  const acc = (document.getElementById('adAccent')?.value || '#9A7640').trim();
   const ws = t.split(/\s+/).filter(Boolean).slice(0, 4);
   while (ws.length < 4) ws.push(['Promo', 'Spesial', 'Hari', 'Ini?'][ws.length]);
   return {
     isSelf: false,
+    brand: b,
     hookWords: ws,
     introLead: 'Kenalkan',
     brandLower: b.toLowerCase(),
@@ -644,11 +820,15 @@ function motionData() {
       { title: `${b} — Signature`, sub: 'Kualitas pilihan & pelayanan cepat' },
       { title: 'Promo Terbatas Minggu Ini', sub: 'Harga khusus pelanggan tercepat' },
       { title: t.slice(0, 28), sub: `Penawaran resmi ${b} · Klik langsung` },
-      { title: 'Terverifikasi KazePlay Media', sub: 'Tayang serentak di 7 kanal aktif' },
+      { title: 'Terverifikasi KazePlay Media', sub: 'Tayang serentak di 8 kanal aktif' },
     ],
-    ctaText: 'Pesan Sekarang',
+    ctaText: 'Kunjungi Sekarang',
     url: u || 'kazeplay.vercel.app',
     title: t,
+    body,
+    accentHex: acc,
+    posterImg: UPLOADED_BANNER_IMG,
+    logoImg: UPLOADED_LOGO_IMG,
   };
 }
 
@@ -1303,6 +1483,15 @@ function drawMotion(ctx, W, H, t, preset) {
     set lastCue(v) { MOTION.lastBeatCue = v; },
   };
   const D = motionData();
+
+  // Dedicated 100% Advertiser-Owned Client Brand Commercial Engine (ZERO KazePlay ad copy inside!)
+  if (MOTION.mode === 'client' && window.KazeClientMotion) {
+    const clientPreset = String(preset || '').startsWith('client_') ? preset : 'client_keynote';
+    window.KazeClientMotion.drawClientAd(ctx, W, H, t, clientPreset, D, cueState);
+    return;
+  }
+
+  // Official 7 KAZEPLAY Studio Showcase Films (Synced 1-to-1 with 7 Social Broadcast Films!)
   if (preset === 'keynote_commerce' && window.KazeMotionEngine) {
     window.KazeMotionEngine.drawKeynoteCommerce(ctx, W, H, t, D, cueState);
     const L1 = t % 16.0;
@@ -1327,6 +1516,14 @@ function drawMotion(ctx, W, H, t, preset) {
     window.KazeMotionExtra.drawAgencyMonolithFilm(ctx, W, H, t, D, cueState);
     return;
   }
+  if (preset === 'newyear_before_after' && window.KazeMotionExtra && window.KazeMotionExtra.drawNewYearBeforeAfterFilm) {
+    window.KazeMotionExtra.drawNewYearBeforeAfterFilm(ctx, W, H, t, D, cueState);
+    return;
+  }
+  if (preset === 'agency_cuan_b2b' && window.KazeMotionExtra && window.KazeMotionExtra.drawAgencyCuanB2bFilm) {
+    window.KazeMotionExtra.drawAgencyCuanB2bFilm(ctx, W, H, t, D, cueState);
+    return;
+  }
   drawKazePlayAfterEffectsShowcase(ctx, W, H, t);
   const L2 = t % 14.0;
   if (L2 >= 1.5 && L2 < 12.1 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
@@ -1334,11 +1531,38 @@ function drawMotion(ctx, W, H, t, preset) {
   }
 }
 
+function renderMotionPresetButtons() {
+  const mount = document.getElementById('motionPresets');
+  const head = document.getElementById('motionPresetHeading');
+  const hint = document.getElementById('motionClientHint');
+  if (!mount) return;
+  const list = MOTION.mode === 'client'
+    ? (window.KazeClientMotion ? window.KazeClientMotion.CLIENT_PRESETS : [{ id: 'client_keynote', label: '01 · Brand Keynote Reveal (14 dtk HD)' }])
+    : KAZEPLAY_SHOWCASE_PRESETS;
+  if (!list.some((x) => x.id === MOTION.preset)) MOTION.preset = list[0].id;
+  if (head) {
+    head.textContent = MOTION.mode === 'client'
+      ? '02 · 4 TEMPLATE MOTION KHUSUS BRAND PENGIKLAN (SINKRON 1-TO-1 DENGAN MP4 SERVER)'
+      : '02 · 7 FILM MOTION GRAPHICS RESMI KAZEPLAY (SINKRON 1-TO-1 DENGAN BROADCAST 8 KANAL)';
+  }
+  if (hint) hint.style.display = MOTION.mode === 'client' ? 'block' : 'none';
+  mount.innerHTML = list.map((item) => `
+    <button type="button" class="r-pill ${item.id === MOTION.preset ? 'active' : ''}" onclick="setMotionPreset('${esc(item.id)}', this)">${esc(item.label)}</button>
+  `).join('');
+  const activeItem = list.find((x) => x.id === MOTION.preset) || list[0];
+  const lbl = document.getElementById('motionSel');
+  if (lbl && activeItem) lbl.textContent = activeItem.label;
+}
+
 function motionLoop(now) {
   const c = document.getElementById('motionCanvas'); if (!c) return;
   const t = MOTION.playing ? (now - MOTION.t0) / 1000 : MOTION.frozen || 0;
   if (MOTION.playing) MOTION.frozen = t;
-  drawMotion(c.getContext('2d'), c.width, c.height, t, MOTION.preset);
+  const ctx = c.getContext('2d');
+  drawMotion(ctx, c.width, c.height, t, MOTION.preset);
+  if (!isMotionExportClean() && !_AUTHORIZED_RECORD_ACTIVE) {
+    drawMotionAntiRipMesh(ctx, c.width, c.height);
+  }
   MOTION.raf = requestAnimationFrame(motionLoop);
 }
 
@@ -1367,8 +1591,11 @@ function setMotionPreset(p, btn) {
 }
 
 function setMotionMode(mode, btn) {
-  MOTION.mode = mode; MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
-  document.querySelectorAll('#motionModeTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+  MOTION.mode = mode === 'kazeplay' ? 'kazeplay' : 'client';
+  MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
+  if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
+  document.querySelectorAll('#motionModeTabs .r-pill').forEach((b) => b.classList.toggle('active', btn ? b === btn : b.dataset.mode === MOTION.mode));
+  renderMotionPresetButtons();
 }
 
 function restartMotion() {
@@ -1395,11 +1622,51 @@ function accMotionPreset() {
   if (m) m.textContent = `Film "${MOTION.preset}" (${MOTION.aspect} 1080p HD) dipilih untuk kampanye kamu.`;
 }
 
-function recordMotion() {
+async function recordMotion() {
   const c = document.getElementById('motionCanvas');
-  if (!c || !c.captureStream || !window.MediaRecorder) { alert('Browser tidak mendukung perekaman video.'); return; }
+  const m = document.getElementById('motionAccMsg');
+  if (!c || !NATIVE_CAPTURE_STREAM || !window.MediaRecorder) { alert('Browser tidak mendukung perekaman video.'); return; }
+
+  // Cryptographic HMAC-SHA256 Server Authorization Gate (ZERO free clean HD downloads!)
+  let authorized = false;
+  if (_APPROVED_AD_ORDER_ID) {
+    try {
+      const rOrd = await fetch(`/api/checkout?order_id=${encodeURIComponent(_APPROVED_AD_ORDER_ID)}`);
+      const dOrd = await rOrd.json().catch(() => ({}));
+      if (rOrd.ok && dOrd && (dOrd.status === 'PAID' || dOrd.status === 'DELIVERED')) authorized = true;
+    } catch (_) {}
+  }
+  if (!authorized) {
+    if (m) { m.style.color = '#d4b886'; m.textContent = 'Memverifikasi lisensi kriptografi HMAC-SHA256...'; }
+    try {
+      const tokens = getStoredLicenseTokens();
+      const r = await fetch('/api/license', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'authorize-export', sku: 'PACK_SULTAN_ALL_ACCESS', tokens }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d && d.authorized) {
+        authorized = true;
+        _VERIFIED_MOTION_LICENSE = true;
+        updateMotionLockUI();
+      }
+    } catch (_) {}
+  }
+
+  if (!authorized) {
+    if (m) {
+      m.style.color = '#b91c1c';
+      m.textContent = '🔒 Unduh Video HD Tanpa Watermark hanya untuk pengiklan terbayar atau pemilik KazePlay Pro Pass. Selesaikan brief & pembayaran iklan di bawah — video MP4 bersih 9:16 otomatis dirender & tayang di 8 kanal!';
+    }
+    document.getElementById('studio-kampanye')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+
+  _AUTHORIZED_RECORD_ACTIVE = true;
+  applyMotionCanvasLock(c, false);
   const chunks = [];
-  const videoStream = c.captureStream(30);
+  const videoStream = NATIVE_CAPTURE_STREAM.call(c, 30);
   const tracks = [...videoStream.getVideoTracks()];
   if (MOTION.sound && window.KazeMotionEngine && window.KazeMotionEngine.AudioStudio) {
     const aStream = window.KazeMotionEngine.AudioStudio.getAudioStream();
@@ -1410,16 +1677,18 @@ function recordMotion() {
     ? 'video/webm;codecs=vp9,opus'
     : (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm');
   const rec = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 10000000 });
-  const durMs = MOTION.preset === 'keynote_commerce' ? 16000 : 14000;
-  const m = document.getElementById('motionAccMsg');
-  if (m) m.textContent = `Merekam 1080p Full HD (${c.width}×${c.height}${MOTION.sound ? ' + Studio Audio' : ''}, ${Math.round(durMs / 1000)} dtk)...`;
+  const durMs = MOTION.preset === 'keynote_commerce' ? 16000 : ((MOTION.preset === 'newyear_before_after' || MOTION.preset === 'agency_cuan_b2b') ? 15000 : 14000);
+  if (m) { m.style.color = 'var(--emerald)'; m.textContent = `Merekam 1080p Full HD Bersih (${c.width}×${c.height}${MOTION.sound ? ' + Studio Audio' : ''}, ${Math.round(durMs / 1000)} dtk)...`; }
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
+    _AUTHORIZED_RECORD_ACTIVE = false;
+    updateMotionLockUI();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
-    a.download = `kazeplay_${MOTION.preset}_${c.width}x${c.height}_HD.webm`;
+    const brandSlug = (MOTION.mode === 'client' ? (document.getElementById('adName')?.value || 'brand') : 'kazeplay').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
+    a.download = `${brandSlug}_${MOTION.preset}_${c.width}x${c.height}_HD_Licensed.webm`;
     a.click();
-    if (m) m.textContent = `Video Full HD ${c.width}×${c.height} (.webm) berhasil diunduh!`;
+    if (m) { m.style.color = 'var(--emerald)'; m.textContent = `✓ Video Full HD Terlisensi ${c.width}×${c.height} (.webm) berhasil diunduh!`; }
   };
   MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
   if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
@@ -1429,5 +1698,8 @@ function recordMotion() {
 
 window.addEventListener('DOMContentLoaded', () => {
   initAdsPage();
+  renderMotionPresetButtons();
+  updateMotionLockUI();
+  verifyMotionLicenseOnBoot();
   if (document.getElementById('motionCanvas')) MOTION.raf = requestAnimationFrame(motionLoop);
 });

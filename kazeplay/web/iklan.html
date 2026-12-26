@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261226e" />
+  <link rel="stylesheet" href="/styles.css?v=20261226f" />
   <style>
     .ad-hero { padding: 56px 0 46px; display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; border-bottom: 1px solid var(--line); }
     @media (max-width: 940px) { .ad-hero { grid-template-columns: 1fr; padding: 34px 0 30px; gap: 28px; } }
@@ -182,7 +182,7 @@
     <section class="ad-kpi-band" aria-label="Standar Jaringan Media">
       <div class="ad-kpi">
         <div class="ad-kpi-k">01 / JANGKAUAN</div>
-        <div class="ad-kpi-n">7 + 1</div>
+        <div class="ad-kpi-n">8 + 1</div>
         <div class="ad-kpi-s">Kanal media sosial terotomasi + slot Banner Spotlight website.</div>
       </div>
       <div class="ad-kpi">
@@ -254,41 +254,41 @@
 
     <!-- Live Motion Graphics Ad Player -->
     <section class="sec-block" id="motion-player">
-      <span class="sec-kicker">AFTER-EFFECTS GRADE MOTION ENGINE · REAL DEPTH-OF-FIELD RACK FOCUS</span>
-      <h2 class="sec-title">Iklan motion graphics sinematik untuk KazePlay &amp; brand Anda.</h2>
-      <p class="sec-lead">Koreografi 7-adegan presisi tinggi: word-by-word color-shift reveal, rack-focus camera blur zoom, floating smartphone + bokeh 3D, kurva pita Bezier dinamis, UI list scroll dengan Gaussian depth-of-field + klik kursor, pill-to-circle CTA morph, hingga mist emblem finale.</p>
+      <span class="sec-kicker">AFTER-EFFECTS GRADE MOTION ENGINE · 1-TO-1 SYNC WEB &amp; UPLOAD MEDSOS</span>
+      <h2 class="sec-title">Iklan motion graphics sinematik — 100% milik brand Anda.</h2>
+      <p class="sec-lead">Pilih <strong>Mode Iklan Brand / Produk Kamu</strong> untuk melihat 4 template iklan khusus brand Anda (memakai nama brand, judul, 3 poin penawaran, warna aksen, logo &amp; poster produk Anda — sama persis 1-to-1 dengan video MP4 9:16 yang di-upload server ke 8 kanal), atau buka <strong>Showcase 7 Film KAZEPLAY</strong> untuk melihat seluruh 7 film resmi studio.</p>
       <div class="campaign-grid" style="align-items:center;">
         <div class="card-box">
-          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">01 · MODE IKLAN &amp; FORMAT RASIO</div>
+          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">01 · MODE IKLAN &amp; FORMAT RASIO (DEFAULT 9:16 REELS = SAMA DENGAN UPLOAD MEDSOS)</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
             <div id="motionModeTabs" style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="r-pill active" onclick="setMotionMode('kazeplay', this)">Iklan KazePlay Sendiri</button>
-              <button type="button" class="r-pill" onclick="setMotionMode('client', this)">Iklan Brand / Produk Kamu</button>
+              <button type="button" class="r-pill active" data-mode="client" onclick="setMotionMode('client', this)">Iklan Brand / Produk Kamu (4 Template)</button>
+              <button type="button" class="r-pill" data-mode="kazeplay" onclick="setMotionMode('kazeplay', this)">Showcase 7 Film KAZEPLAY</button>
             </div>
             <div id="motionAspectTabs" style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="r-pill active" onclick="setMotionAspect('16:9', this)">16:9 Full HD (1920×1080)</button>
-              <button type="button" class="r-pill" onclick="setMotionAspect('9:16', this)">9:16 Reels HD (1080×1920)</button>
+              <button type="button" class="r-pill active" data-aspect="9:16" onclick="setMotionAspect('9:16', this)">9:16 Reels HD (1080×1920)</button>
+              <button type="button" class="r-pill" data-aspect="16:9" onclick="setMotionAspect('16:9', this)">16:9 Full HD (1920×1080)</button>
             </div>
           </div>
-          <div class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">02 · 5 FILM MOTION GRAPHICS FULL HD (STUDIO AUDIO + MAX BRANDING)</div>
-          <div id="motionPresets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-            <button type="button" class="r-pill active" onclick="setMotionPreset('keynote_commerce', this)">01 · Keynote Showcase (16 dtk HD)</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('kazeplay_kinetic', this)">02 · Editorial Ribbon &amp; DOF (14 dtk HD)</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('picasso_gallery', this)">03 · Picasso × Swiss Museum (14 dtk HD)</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('bhinneka_heritage', this)">04 · Nusantara 21-Event Heritage (14 dtk HD)</button>
-            <button type="button" class="r-pill" onclick="setMotionPreset('agency_monolith', this)">05 · Corporate Luxury Monolith (14 dtk HD)</button>
+          <div id="motionPresetHeading" class="mono" style="font-size:10px;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">02 · 4 TEMPLATE MOTION KHUSUS BRAND PENGIKLAN (SINKRON 1-TO-1 DENGAN MP4 SERVER)</div>
+          <div id="motionPresets" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;"></div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">Template aktif: <b id="motionSel">01 · Brand Keynote Reveal (14 dtk HD)</b> · 1080p Full HD 60fps + Studio Foley</div>
+          <div id="motionClientHint" style="margin-top:8px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);font-size:12px;color:var(--ink-2);">
+            ✦ Isi <strong>Nama Brand, Judul, Penawaran, Warna Aksen, Logo &amp; Poster</strong> pada form di bawah — preview video di samping langsung menampilkan iklan brand Anda sendiri dan <strong>100% identik</strong> dengan video MP4 yang di-upload ke 8 kanal.
           </div>
-          <div class="mono" style="font-size:11px;color:var(--muted);">Film aktif: <b id="motionSel">01 · Keynote Showcase (16 dtk HD)</b> · 1080p Full HD 60fps + Studio Foley</div>
           <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn btn-ghost" onclick="toggleMotion()">Play / Pause</button>
             <button type="button" class="btn btn-ghost" onclick="restartMotion()">Ulangi ↺</button>
             <button type="button" class="btn btn-ghost" onclick="toggleMotionSound(this)">Suara Studio: OFF</button>
-            <button type="button" class="btn btn-ghost" onclick="recordMotion()">Unduh Video 1080p HD</button>
-            <button type="button" class="btn btn-primary" onclick="accMotionPreset()">Pilih Film Ini</button>
+            <button type="button" id="motionRecordBtn" class="btn btn-ghost" onclick="recordMotion()">🔒 Unduh HD Tanpa WM (Berlisensi)</button>
+            <button type="button" class="btn btn-primary" onclick="accMotionPreset()">Gunakan Template Ini →</button>
           </div>
           <div id="motionAccMsg" class="mono" style="font-size:11px;color:var(--emerald);margin-top:10px;"></div>
         </div>
-        <div class="preview-dock" style="position:static;text-align:center;padding:18px;"><canvas id="motionCanvas" width="1920" height="1080" style="width:100%;max-width:600px;height:auto;pointer-events:auto;border:1px solid #32323a;background:#faf9f6;border-radius:3px;"></canvas></div>
+  <div class="preview-dock" style="position:static;text-align:center;padding:18px;" oncontextmenu="return false;">
+          <canvas id="motionCanvas" width="1080" height="1920" style="width:100%;max-width:320px;height:auto;pointer-events:auto;border:1px solid #32323a;background:#faf9f6;border-radius:3px;"></canvas>
+          <div id="motionWmBadge" class="mono" style="margin-top:10px;font-size:10px;color:#d4b886;letter-spacing:.1em;">🔒 PRATINJAU DILINDUNGI JARING WM &amp; KRIPTOGRAFI HMAC-SHA256 · BERSIH OTOMATIS SAAT TAYANG / BERLISENSI</div>
+        </div>
       </div>
     </section>
 
@@ -325,6 +325,18 @@
             <div class="field"><label for="adBody">Isi Penawaran &amp; Call-to-Action (15–700 karakter)</label><textarea id="adBody" rows="4" placeholder="Tulis detail promo, harga spesial, jadwal acara, atau cara pemesanan via WhatsApp..." oninput="updateAdPreview()"></textarea></div>
             <div class="field"><label for="adUrl">Link Tujuan (WhatsApp / Instagram / Shopee / Website)</label><input id="adUrl" class="input" placeholder="https://wa.me/628... atau https://instagram.com/brandkamu" oninput="updateAdPreview()" /></div>
 
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label for="adAccent">Warna Aksen Brand (Motion Video)</label>
+                <input id="adAccent" type="color" value="#9A7640" style="width:100%;height:40px;padding:3px;cursor:pointer;" oninput="updateAdPreview()" />
+              </div>
+              <div class="field">
+                <label>Logo Brand PNG (Opsional · Tampil di Video)</label>
+                <label for="adLogoFile" class="btn btn-ghost btn-block" style="padding:8px 10px;font-size:12px;margin:0;cursor:pointer;" id="adLogoLabel">Upload Logo Brand</label>
+                <input id="adLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;" onchange="handleAdLogoUpload(this)" />
+              </div>
+            </div>
+
             <div class="field">
               <label>Upload Poster Kampanye (Opsional — PNG/JPG/WEBP maks 2 MB)</label>
               <div class="upload-zone">
@@ -360,7 +372,7 @@
             <button type="button" class="r-pill" id="adPvTabDc" onclick="setAdPreviewMode('dc')">Discord</button>
             <button type="button" class="r-pill" id="adPvTabWeb" onclick="setAdPreviewMode('web')">Banner Web</button>
           </div>
-          <div id="adMultiPreviewMount" style="min-height:310px;display:flex;align-items:center;justify-content:center;"></div>
+          <div id="adMultiPreviewMount" class="pro-wm-locked" style="min-height:310px;display:flex;align-items:center;justify-content:center;padding:6px;" oncontextmenu="return false;"></div>
           <div style="margin-top:16px;padding-top:12px;border-top:1px solid #26262e;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:10px;color:#a8a59e;">
             <span>MODERASI: ANTI-JUDOL AKTIF</span>
             <span>OUTPUT: POSTER HD + VIDEO 9:16</span>
@@ -416,7 +428,7 @@
     <div class="container footer-grid">
       <div><strong>KAZEPLAY MEDIA NETWORK</strong> — Self-Serve Editorial Advertising &amp; Design House Indonesia.</div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;">
-        <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">Studio 37 Koleksi</a>
+        <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">Studio 42 Koleksi</a>
         <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700;text-decoration:none;">Telegram @Kazeplayid ↗</a>
       </div>
     </div>
@@ -463,8 +475,9 @@
     </div>
   </div>
 
-  <script src="/motion_engine.js"></script>
-  <script src="/motion_engine_extra.js"></script>
-  <script src="/iklan.js"></script>
+  <script src="/motion_engine.js?v=20261226f"></script>
+  <script src="/motion_engine_extra.js?v=20261226f"></script>
+  <script src="/motion_client_ads.js?v=20261226f"></script>
+  <script src="/iklan.js?v=20261226f"></script>
 </body>
 </html>

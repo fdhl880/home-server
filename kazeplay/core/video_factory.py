@@ -415,6 +415,30 @@ def generate_vertical_promo_video(
 # (KazePlay 7-Beat Interactive Signature / Apple / Studio Dumbar / Linear / Editorial)
 # ---------------------------------------------------------------------------
 MOTION_PRESETS: Dict[str, Dict[str, Any]] = {
+    "client_keynote": {
+        "name": "Client Brand 01 · Brand Keynote Reveal (14s HD)",
+        "bg_a": (250, 249, 246), "fg_a": (14, 14, 16),
+        "bg_b": (14, 14, 16), "fg_b": (250, 249, 246),
+        "accent": (154, 118, 64),
+    },
+    "client_editorial": {
+        "name": "Client Brand 02 · Luxury Magazine Editorial (14s HD)",
+        "bg_a": (11, 11, 13), "fg_a": (250, 248, 243),
+        "bg_b": (245, 241, 232), "fg_b": (14, 14, 16),
+        "accent": (212, 184, 134),
+    },
+    "client_kinetic": {
+        "name": "Client Brand 03 · Bold Flash Promo CTR (14s HD)",
+        "bg_a": (10, 10, 12), "fg_a": (250, 249, 246),
+        "bg_b": (250, 249, 246), "fg_b": (14, 14, 16),
+        "accent": (220, 38, 38),
+    },
+    "client_spotlight": {
+        "name": "Client Brand 04 · Corporate & Event Spotlight (14s HD)",
+        "bg_a": (11, 13, 18), "fg_a": (250, 249, 246),
+        "bg_b": (19, 23, 34), "fg_b": (250, 249, 246),
+        "accent": (212, 184, 134),
+    },
     "kazeplay_kinetic": {
         "name": "KazePlay 7-Beat Interactive Signature",
         "bg_a": (245, 242, 235), "fg_a": (14, 14, 16),
@@ -1239,9 +1263,10 @@ def generate_motion_graphic_ad_video(
     cta: str = "KAZEPLAY.VERCEL.APP",
     style_preset: str = "kazeplay_kinetic",
     accent_hex: str = "",
+    poster_path: Optional[str] = None,
     out_path: Optional[str] = None,
     duration_sec: float = 14.0,
-    aspect: str = "16:9",
+    aspect: str = "9:16",
 ) -> Dict[str, Any]:
     """
     Render a genuine 30fps After-Effects-Grade Kinetic Motion Graphics MP4 commercial ad.
@@ -1292,6 +1317,7 @@ def generate_motion_graphic_ad_video(
 
     tmp_dir = tempfile.mkdtemp(prefix="kp_mg_")
     try:
+        from core.video_client_ad import render_client_ad_frame
         from core.video_films_hd import (
             render_agency_monolith_frame,
             render_bhinneka_heritage_frame,
@@ -1319,6 +1345,19 @@ def generate_motion_graphic_ad_video(
             assert proc.stdin is not None
 
             for fi in range(total_frames):
+                if style_preset.startswith("client_"):
+                    im = render_client_ad_frame(
+                        fi, total_frames, W, H,
+                        style_preset=style_preset,
+                        clean_brand=clean_brand,
+                        clean_title=clean_title,
+                        clean_sub=clean_sub,
+                        clean_cta=clean_cta,
+                        accent_hex=accent_hex,
+                        poster_path=poster_path,
+                    )
+                    proc.stdin.write(im.tobytes())
+                    continue
                 if style_preset == "keynote_commerce":
                     im = render_keynote_commerce_frame(
                         fi, total_frames, W, H,

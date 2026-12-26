@@ -294,19 +294,23 @@ class KazePlayTelegramBot:
                 f"\n\nIklan mitra resmi {self.settings.brand_name}. "
                 f"Mau usahamu atau eventmu tampil di seluruh jaringan media kami mulai Rp 20rb? Cek {self.settings.public_base_url}"
             )
-            # Auto-generate Kinetic Motion Graphics 9:16 MP4 Ad Video (instead of boring static photo!)
+            # Auto-generate Dedicated Client Brand Motion Graphics 9:16 MP4 Ad Video (1-to-1 synced with /iklan!)
             motion_mp4 = None
             try:
                 from core.video_factory import generate_motion_graphic_ad_video
+                raw_preset = str(camp.get("motion_preset") or "").strip()
+                client_preset = raw_preset if raw_preset.startswith("client_") else "client_keynote"
                 mres = generate_motion_graphic_ad_video(
                     title=camp["title"],
-                    subtitle=camp["body"][:130],
-                    brand=camp.get("advertiser_name") or "KAZEPLAY MITRA",
-                    cta=tracked_url.replace("https://", "")[:30] or "KAZEPLAY.VERCEL.APP",
-                    style_preset=camp.get("motion_preset") or "kazeplay_kinetic",
+                    subtitle=camp["body"][:220],
+                    brand=camp.get("advertiser_name") or "BRAND MITRA",
+                    cta=tracked_url.replace("https://", "")[:34] or "KAZEPLAY.VERCEL.APP",
+                    style_preset=client_preset,
+                    accent_hex=str(camp.get("accent_hex") or ""),
+                    poster_path=promo_png if promo_png and os.path.exists(promo_png) else None,
                     out_path=os.path.join(MEDIA_DIR, f"{camp['campaign_id']}_motion.mp4"),
                     duration_sec=14.0,
-                    aspect="16:9",
+                    aspect="9:16",
                 )
                 if mres.get("ok") and mres.get("video_path"):
                     motion_mp4 = mres["video_path"]

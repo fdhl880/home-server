@@ -412,5 +412,262 @@
     drawOriginalCloser(ctx, W, H, (L - 11.8) / 2.2, D, true);
   }
 
-  root.KazeMotionExtra = { drawBhinnekaHeritageFilm, drawAgencyMonolithFilm, drawCornerBrandStamp };
+  // Preload official KAZEPLAY museum catalog posters for Films 06 & 07 (1-to-1 sync with core/video_reels_extra.py!)
+  const MUSEUM_POSTERS = {};
+  (function preloadMuseumPosters() {
+    if (typeof Image === 'undefined') return;
+    ['PACK_NEWYEAR_2027', 'PACK_UMKM_CAFE', 'PACK_RAMADHAN_2027', 'PACK_SULTAN_ALL_ACCESS', 'PACK_AGENCY_WHITELABEL', 'PACK_HARBOLNAS_SALE'].forEach((sku) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => { MUSEUM_POSTERS[sku] = im; };
+      im.src = `/assets/catalog/${sku}.webp?v=20261226f`;
+    });
+  })();
+
+  function drawMuseumPoster(ctx, sku, x, y, w, h, rad) {
+    const im = MUSEUM_POSTERS[sku];
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); ctx.clip();
+    if (im && im.naturalWidth) {
+      const ir = im.naturalWidth / im.naturalHeight, cr = w / h;
+      let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0;
+      if (ir > cr) { sw = im.naturalHeight * cr; sx = (im.naturalWidth - sw) / 2; }
+      else { sh = im.naturalWidth / cr; sy = (im.naturalHeight - sh) / 2; }
+      ctx.drawImage(im, sx, sy, sw, sh, x, y, w, h);
+    } else if (root.KazeMotionEngine && root.KazeMotionEngine.drawMiniArtCard) {
+      root.KazeMotionEngine.drawMiniArtCard(ctx, x, y, w, h, 1, rad);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // FILM 06: TAHUN BARU 2027 BEFORE/AFTER LASER WIPE (15s Full HD — Synced with video_reels_extra.py!)
+  // =========================================================================
+  function drawNewYearBeforeAfterFilm(ctx, W, H, t, D, cueState) {
+    const L = t % 15.0;
+    const cx = W / 2, cy = H / 2, isWide = W >= H, S = Math.min(W, H) / 1080;
+    const AudioStudio = root.KazeMotionEngine && root.KazeMotionEngine.AudioStudio;
+    const cue = L < 2.8 ? 0 : L < 6.4 ? 1 : L < 9.8 ? 2 : L < 12.6 ? 3 : 4;
+    if (cueState && cueState.playing && cue !== cueState.lastCue) {
+      cueState.lastCue = cue;
+      if (AudioStudio) AudioStudio.sfx(cue === 0 ? 'pop' : cue === 4 ? 'chime' : cue === 2 ? 'click' : 'whoosh');
+    }
+
+    // Act 1 (0–2.8s): High-Retention 2027 Hook
+    if (L < 2.8) {
+      const p = L / 2.8;
+      ctx.fillStyle = '#FAF9F6'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#9A7640'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('EDISI TAHUN BARU 2027  ·  KODE NEWYEAR27 (-15%)', cx, cy - (isWide ? 185 : 270) * S);
+      const words = ['Tahun', 'Baru', '2027,', 'Desain', 'Naik Kelas.'];
+      words.forEach((w, i) => {
+        const ep = easeOutBack((p - i * 0.10) / 0.28, 1.3);
+        const y0 = cy - 120 * S + i * (isWide ? 72 : 96) * S;
+        ctx.save(); ctx.globalAlpha = clamp01(ep);
+        ctx.fillStyle = i >= 3 ? '#9A7640' : '#0E0E10';
+        ctx.font = i >= 3 ? `italic 400 ${Math.round((isWide ? 78 : 84) * S)}px "Instrument Serif", Georgia, serif` : `800 ${Math.round((isWide ? 62 : 66) * S)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(w, cx, y0 + (1 - clamp01(ep)) * 28 * S);
+        ctx.restore();
+      });
+      drawCornerBrandStamp(ctx, W, H, D, false);
+      return;
+    }
+
+    // Act 2 (2.8–6.4s): Before (Template Pasaran) vs After (KAZEPLAY Museum 2027) Laser Wipe!
+    if (L < 6.4) {
+      const p = (L - 2.8) / 3.6;
+      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
+      const pw = (isWide ? 680 : 860) * S, ph = (isWide ? 680 : 920) * S;
+      const px = cx - pw / 2, py = cy - ph / 2 + (isWide ? 40 : -30) * S;
+      const wipeX = px + pw * easeOutExpo((p - 0.15) / 0.65);
+
+      // Left / Background: "BEFORE — Template Pasaran"
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 20 * S); ctx.clip();
+      ctx.fillStyle = '#FEE2E2'; ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = '#DC2626'; ctx.fillRect(px, py, pw, 120 * S);
+      ctx.fillStyle = '#FEF08A'; ctx.font = `900 ${Math.round(52 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('PROMO MURAH!!', cx, py + ph * 0.36);
+      ctx.fillStyle = '#1E3A8A'; ctx.fillText('TEMPLATE PASARAN', cx, py + ph * 0.52);
+      ctx.fillStyle = '#B91C1C'; ctx.font = `700 ${Math.round(24 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('✕ DESAIN BIASA · GAMPANG DISKIP', cx, py + ph * 0.72);
+      ctx.restore();
+
+      // Right / Revealed by Golden Laser Wipe: "AFTER — KAZEPLAY Museum Poster!"
+      ctx.save();
+      ctx.beginPath(); ctx.rect(px, py, Math.max(0, wipeX - px), ph); ctx.clip();
+      drawMuseumPoster(ctx, 'PACK_NEWYEAR_2027', px, py, pw, ph, 20 * S);
+      ctx.restore();
+
+      // Glowing Gold Laser Divider
+      ctx.fillStyle = '#E8CE98'; ctx.fillRect(wipeX - 3 * S, py - 16 * S, 6 * S, ph + 32 * S);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('BEFORE VS AFTER  ·  LEVEL MUSEUM INTERNASIONAL', cx, py + ph + 38 * S);
+      drawCornerBrandStamp(ctx, W, H, D, true);
+      return;
+    }
+
+    // Act 3 (6.4–9.8s): Live 3-Poster Museum Showcase (New Year · Cafe · Ramadhan)
+    if (L < 9.8) {
+      const p = (L - 6.4) / 3.4;
+      ctx.fillStyle = '#FAF9F6'; ctx.fillRect(0, 0, W, H);
+      const skus = ['PACK_NEWYEAR_2027', 'PACK_UMKM_CAFE', 'PACK_RAMADHAN_2027'];
+      const labels = ['TAHUN BARU 2027', 'CAFE & UMKM', 'RAMADHAN 1448H'];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#9A7640'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('42+ KOLEKSI MUSEUM  ·  EDIT LANGSUNG DI BROWSER & CANVA', cx, isWide ? 132 * S : 190 * S);
+      skus.forEach((sku, i) => {
+        const sp = easeOutBack((p - i * 0.14) / 0.35, 1.25);
+        const sz = isWide ? 470 * S : 520 * S;
+        const bx = isWide ? (cx - 750 * S + i * 515 * S) : (cx - sz / 2 + (i - 1) * 40 * S);
+        const by = isWide ? (250 * S + (1 - clamp01(sp)) * 60 * S) : (320 * S + i * 440 * S + (1 - clamp01(sp)) * 45 * S);
+        if (!isWide && i === 2) return;
+        ctx.save(); ctx.globalAlpha = clamp01(sp);
+        drawMuseumPoster(ctx, sku, bx, by, sz, isWide ? sz : 390 * S, 18 * S);
+        ctx.fillStyle = '#0E0E10'; ctx.font = `700 ${Math.round(20 * S)}px "JetBrains Mono", monospace`;
+        ctx.fillText(labels[i], bx + sz / 2, by + (isWide ? sz + 18 * S : 400 * S));
+        ctx.restore();
+      });
+      drawCornerBrandStamp(ctx, W, H, D, false);
+      return;
+    }
+
+    // Act 4 (9.8–12.6s): Promo Code NEWYEAR27 + Pro Pass Rp 49.000
+    if (L < 12.6) {
+      const p = (L - 9.8) / 2.8;
+      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
+      const pop = easeOutBack(p / 0.36, 1.3);
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(0.85 + 0.15 * clamp01(pop), 0.85 + 0.15 * clamp01(pop));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(24 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('PROMO TAHUN BARU 2027  ·  KODE NEWYEAR27 (-15%)', 0, -190 * S);
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `400 ${Math.round((isWide ? 148 : 118) * S)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillText('Rp 49.000 / 30 Hari', 0, -40 * S);
+      ctx.fillStyle = '#B8B3A8'; ctx.font = `500 ${Math.round(30 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText('Semua 42+ Karya Seni · 4 Website · 9 Otomatisasi Pro', 0, 96 * S);
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(26 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('KAZEPLAY.VERCEL.APP', 0, 185 * S);
+      ctx.restore();
+      drawCornerBrandStamp(ctx, W, H, D, true);
+      return;
+    }
+
+    drawOriginalCloser(ctx, W, H, (L - 12.6) / 2.4, D, false);
+  }
+
+  // =========================================================================
+  // FILM 07: AGENCY WHITE-LABEL CUAN 2027 B2B (15s Full HD — Synced with video_reels_extra.py!)
+  // =========================================================================
+  function drawAgencyCuanB2bFilm(ctx, W, H, t, D, cueState) {
+    const L = t % 15.0;
+    const cx = W / 2, cy = H / 2, isWide = W >= H, S = Math.min(W, H) / 1080;
+    const AudioStudio = root.KazeMotionEngine && root.KazeMotionEngine.AudioStudio;
+    const cue = L < 2.8 ? 0 : L < 6.4 ? 1 : L < 10.2 ? 2 : L < 12.6 ? 3 : 4;
+    if (cueState && cueState.playing && cue !== cueState.lastCue) {
+      cueState.lastCue = cue;
+      if (AudioStudio) AudioStudio.sfx(cue === 0 ? 'pop' : cue === 4 ? 'chime' : cue === 1 ? 'click' : 'whoosh');
+    }
+
+    // Act 1 (0–2.8s): B2B Agency Hook
+    if (L < 2.8) {
+      const p = L / 2.8;
+      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('B2B AGENCY WHITE-LABEL 2027  ·  0% BRANDING KAZEPLAY', cx, cy - 200 * S);
+      const pop = easeOutExpo(p / 0.45);
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `400 ${Math.round((isWide ? 104 : 88) * S)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillText('Modal Rp 149rb,', cx, cy - 55 * S + (1 - pop) * 32 * S);
+      ctx.fillStyle = '#D4B886'; ctx.font = `italic 400 ${Math.round((isWide ? 108 : 92) * S)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillText('Jual jasa desain Rp 3–15 jt.', cx, cy + 72 * S + (1 - pop) * 32 * S);
+      drawCornerBrandStamp(ctx, W, H, D, true);
+      return;
+    }
+
+    // Act 2 (2.8–6.4s): Profit Margin Breakdown Cards
+    if (L < 6.4) {
+      const p = (L - 2.8) / 3.6;
+      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
+      const rows = [
+        ['01 / UNDANGAN DIGITAL /u', 'Jual Rp 150rb – 350rb / klien · 0% Watermark'],
+        ['02 / QR MENU KAFE /m + STAND', 'Jual Rp 250rb – 500rb / kafe · Live HP'],
+        ['03 / PAKET SOSMED UMKM 30 HARI', 'Jual Rp 1,5jt – 3jt / bulan · Canva PPTX'],
+      ];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('SIMULASI PROFIT AGENSI & FREELANCER', cx, isWide ? 145 * S : 200 * S);
+      rows.forEach(([h, s], i) => {
+        const sp = easeOutBack((p - i * 0.16) / 0.34, 1.25);
+        const bw = W - 152 * S, bh = isWide ? 180 * S : 265 * S;
+        const by = (isWide ? 240 : 340) * S + i * (bh + 32 * S) + (1 - clamp01(sp)) * 55 * S;
+        ctx.save(); ctx.globalAlpha = clamp01(sp);
+        ctx.fillStyle = '#151519'; ctx.strokeStyle = i === 2 ? '#D4B886' : '#2E2E36'; ctx.lineWidth = 2.2 * S;
+        ctx.beginPath(); ctx.roundRect(76 * S, by, bw, bh, 18 * S); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+        ctx.fillText(h, 118 * S, by + 42 * S);
+        ctx.fillStyle = '#FAF9F6'; ctx.font = `600 ${Math.round((isWide ? 34 : 36) * S)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(s, 118 * S, by + (isWide ? 96 : 112) * S);
+        ctx.restore();
+      });
+      drawCornerBrandStamp(ctx, W, H, D, true);
+      return;
+    }
+
+    // Act 3 (6.4–10.2s): 2x2 Museum Portfolio Bento Grid (Real Clean Museum Posters!)
+    if (L < 10.2) {
+      const p = (L - 6.4) / 3.8;
+      ctx.fillStyle = '#FAF9F6'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#9A7640'; ctx.font = `700 ${Math.round(22 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('PORTOFOLIO SIAP JUAL ATAS NAMA AGENSI KAMU', cx, isWide ? 124 * S : 190 * S);
+      const gridSkus = ['PACK_AGENCY_WHITELABEL', 'PACK_SULTAN_ALL_ACCESS', 'PACK_UMKM_CAFE', 'PACK_HARBOLNAS_SALE'];
+      const cell = isWide ? 345 * S : 420 * S;
+      const gap = 28 * S;
+      const startX = cx - cell - gap / 2;
+      const startY = isWide ? 210 * S : 320 * S;
+      gridSkus.forEach((sku, i) => {
+        const sp = easeOutBack((p - i * 0.12) / 0.34, 1.25);
+        const col = i % 2, row = Math.floor(i / 2);
+        const x = startX + col * (cell + gap), y = startY + row * (cell + gap) + (1 - clamp01(sp)) * 42 * S;
+        ctx.save(); ctx.globalAlpha = clamp01(sp);
+        drawMuseumPoster(ctx, sku, x, y, cell, cell, 16 * S);
+        ctx.restore();
+      });
+      drawCornerBrandStamp(ctx, W, H, D, false);
+      return;
+    }
+
+    // Act 4 (10.2–12.6s): Agency White-Label Pass Price Card
+    if (L < 12.6) {
+      const p = (L - 10.2) / 2.4;
+      ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H);
+      const pop = easeOutBack(p / 0.36, 1.3);
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(0.86 + 0.14 * clamp01(pop), 0.86 + 0.14 * clamp01(pop));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(24 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('AGENCY WHITE-LABEL PASS · 30 HARI FULL', 0, -180 * S);
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `400 ${Math.round((isWide ? 142 : 114) * S)}px "Instrument Serif", Georgia, serif`;
+      ctx.fillText('Rp 149.000', 0, -35 * S);
+      ctx.fillStyle = '#B8B3A8'; ctx.font = `500 ${Math.round(28 * S)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText('Tanpa branding KazePlay di /u, /m, CV & PDF klien', 0, 86 * S);
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 ${Math.round(26 * S)}px "JetBrains Mono", monospace`;
+      ctx.fillText('UNLIMITED KLIEN  ·  KAZEPLAY.VERCEL.APP', 0, 174 * S);
+      ctx.restore();
+      drawCornerBrandStamp(ctx, W, H, D, true);
+      return;
+    }
+
+    drawOriginalCloser(ctx, W, H, (L - 12.6) / 2.4, D, true);
+  }
+
+  root.KazeMotionExtra = {
+    drawBhinnekaHeritageFilm,
+    drawAgencyMonolithFilm,
+    drawNewYearBeforeAfterFilm,
+    drawAgencyCuanB2bFilm,
+    drawCornerBrandStamp,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
