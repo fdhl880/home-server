@@ -56,9 +56,136 @@ class SocialHub:
     def __init__(self, settings: Settings, db: KazePlayDB):
         self.settings = settings
         self.db = db
+        self._zernio_cache: Dict[str, str] = {}
+        self._zernio_cache_ts: float = 0.0
+
+    def _zernio_key(self) -> str:
+        return (self.settings.zernio_api_key or os.environ.get("ZERNIO_API_KEY", "")).strip()
+
+    def _get_zernio_accounts(self, force: bool = False) -> Dict[str, str]:
+        """Auto-discover active Zernio social accounts (platform -> accountId), cached 10 minutes."""
+        key = self._zernio_key()
+        if not key:
+            return {}
+        now = time.time()
+        if not force and self._zernio_cache and (now - self._zernio_cache_ts) < 600:
+            return dict(self._zernio_cache)
+        try:
+            r = requests.get(
+                "https://zernio.com/api/v1/accounts",
+                headers={"Authorization": f"Bearer {key}", "User-Agent": "KazePlay/1.0"},
+                timeout=12,
+            )
+            if r.ok:
+                accs = (r.json() or {}).get("accounts") or []
+                mapped: Dict[str, str] = {}
+                for a in accs:
+                    if not isinstance(a, dict) or a.get("isActive") is False:
+                        continue
+                    plat = str(a.get("platform") or "").lower().strip()
+                    aid = str(a.get("_id") or a.get("id") or "").strip()
+                    if plat and aid and plat not in mapped:
+                        mapped[plat] = aid
+                self._zernio_cache = mapped
+                self._zernio_cache_ts = now
+                return dict(mapped)
+        except Exception as exc:
+            logger.debug("Zernio accounts fetch skipped: %s", exc)
+        return dict(self._zernio_cache)
+
+    def _zernio_upload_media(self, file_path: str, content_type: str) -> Optional[str]:
+        """Upload local MP4/JPEG/PNG to Zernio via official 2-step presigned URL and return publicUrl."""
+        key = self._zernio_key()
+        if not key or not file_path or not os.path.exists(file_path):
+            return None
+        try:
+            r1 = requests.post(
+                "https://zernio.com/api/v1/media/presign",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"filename": os.path.basename(file_path), "contentType": content_type},
+                timeout=20,
+            )
+            if not r1.ok:
+                logger.warning("Zernio presign HTTP %s: %s", r1.status_code, r1.text[:160])
+                return None
+            j = r1.json() or {}
+            up_url = str(j.get("uploadUrl") or "").strip()
+            pub_url = str(j.get("publicUrl") or "").strip()
+            if not up_url or not pub_url:
+                return None
+            with open(file_path, "rb") as fh:
+                r2 = requests.put(up_url, headers={"Content-Type": content_type}, data=fh, timeout=90)
+            if 200 <= r2.status_code < 300:
+                return pub_url
+            logger.warning("Zernio media PUT HTTP %s: %s", r2.status_code, r2.text[:160])
+        except Exception as exc:
+            logger.warning("Zernio media upload error: %s", exc)
+        return None
+
+    def _post_via_zernio(
+        self,
+        platform: str,
+        title: str,
+        text: str,
+        target_url: str = "",
+        image_path: Optional[str] = None,
+        image_url: str = "",
+        video_path: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Publish text + HD MP4 video / image to any connected Zernio social platform."""
+        key = self._zernio_key()
+        if not key:
+            return None
+        accs = self._get_zernio_accounts()
+        acc_id = accs.get(platform.lower())
+        if not acc_id:
+            return None
+
+        clean_t = self._plain_text(title)[:180]
+        clean_b = self._plain_text(text)[:2200]
+        caption = f"{clean_t}\n\n{clean_b}" + (f"\n\n{target_url}" if target_url else "")
+
+        media_items: List[Dict[str, str]] = []
+        if video_path and os.path.exists(video_path):
+            v_url = self._zernio_upload_media(video_path, "video/mp4")
+            if v_url:
+                media_items.append({"type": "video", "url": v_url})
+        if not media_items and image_path and os.path.exists(image_path):
+            mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
+            i_url = self._zernio_upload_media(image_path, mime)
+            if i_url:
+                media_items.append({"type": "image", "url": i_url})
+        if not media_items and image_url:
+            pub_jpg = self._resolve_public_jpeg_url(image_url, clean_t, clean_b)
+            if pub_jpg.startswith("https://"):
+                media_items.append({"type": "image", "url": pub_jpg})
+
+        payload: Dict[str, Any] = {
+            "content": caption[:2800],
+            "platforms": [{"platform": platform.lower(), "accountId": acc_id}],
+            "publishNow": True,
+        }
+        if media_items:
+            payload["mediaItems"] = media_items
+
+        r = requests.post(
+            "https://zernio.com/api/v1/posts",
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=45,
+        )
+        j = r.json() if r.content else {}
+        if 200 <= r.status_code < 300:
+            post_obj = j.get("post") if isinstance(j, dict) else None
+            pid = str((post_obj or {}).get("_id") or (post_obj or {}).get("id") or j.get("id") or r.status_code)
+            return {"ok": True, "status": "SENT", "external_id": f"zernio:{platform}:{pid}"}
+        err_msg = str(j.get("error") or j.get("message") or r.text)[:220]
+        logger.warning("Zernio %s post HTTP %s: %s", platform, r.status_code, err_msg)
+        return {"ok": False, "status": "FAILED", "error": f"Zernio {platform} HTTP {r.status_code}: {err_msg}"}
 
     def connected_platforms(self) -> List[str]:
         active: List[str] = []
+        zernio_accs = self._get_zernio_accounts()
         if self.settings.telegram_bot_token and self.settings.telegram_channel_id:
             active.append("telegram")
         if self.settings.discord_webhook_urls:
@@ -70,24 +197,24 @@ class SocialHub:
             and self.settings.buffer_org_id
             and os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip()
         )
-        if has_ig_buffer or (self.settings.ig_user_id and self.settings.ig_access_token):
+        if has_ig_buffer or ("instagram" in zernio_accs) or (self.settings.ig_user_id and self.settings.ig_access_token):
             active.append("instagram")
         elif self.settings.make_social_webhook_url:
             active.append("instagram")
-        if self.settings.threads_user_id and self.settings.threads_access_token:
+        if ("threads" in zernio_accs) or (self.settings.threads_user_id and self.settings.threads_access_token):
             active.append("threads")
         has_fb_buffer = bool(
             self.settings.buffer_api_key
             and self.settings.buffer_org_id
             and os.environ.get("BUFFER_FACEBOOK_CHANNEL_ID", "").strip()
         )
-        if has_fb_buffer or (self.settings.fb_page_id and self.settings.fb_access_token) or self.settings.fb_access_token:
+        if ("facebook" in zernio_accs) or has_fb_buffer or (self.settings.fb_page_id and self.settings.fb_access_token) or self.settings.fb_access_token:
             active.append("facebook")
         elif self.settings.make_social_webhook_url:
             active.append("facebook")
-        if self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_tiktok_channel_id:
+        if ("tiktok" in zernio_accs) or (self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_tiktok_channel_id):
             active.append("tiktok")
-        if self.settings.pinterest_access_token and self.settings.pinterest_board_id:
+        if ("pinterest" in zernio_accs) or (self.settings.pinterest_access_token and self.settings.pinterest_board_id):
             active.append("pinterest")
         has_x_oauth1 = all(
             os.environ.get(k, "").strip()
@@ -101,9 +228,9 @@ class SocialHub:
         has_x_buffer = bool(
             self.settings.buffer_api_key and self.settings.buffer_org_id and self.settings.buffer_x_channel_id
         )
-        if has_x_buffer or has_x_oauth1 or has_x_oauth2:
+        if ("twitter" in zernio_accs) or has_x_buffer or has_x_oauth1 or has_x_oauth2:
             active.append("twitter")
-        if os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip():
+        if ("linkedin" in zernio_accs) or (os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip() and os.environ.get("LINKEDIN_AUTHOR_URN", "").strip()):
             active.append("linkedin")
         if os.environ.get("WHATSAPP_WEBHOOK_URL", "").strip():
             active.append("whatsapp")
@@ -141,7 +268,7 @@ class SocialHub:
                 elif p == "instagram":
                     res = self._post_instagram(title, text, image_url, video_path, image_path)
                 elif p == "threads":
-                    res = self._post_threads(title, text, target_url, image_url)
+                    res = self._post_threads(title, text, target_url, image_url, image_path, video_path)
                 elif p == "facebook":
                     res = self._post_facebook(title, text, target_url, image_url, image_path, video_path)
                 elif p == "pinterest":
@@ -149,7 +276,7 @@ class SocialHub:
                 elif p in ("twitter", "x"):
                     res = self._post_x_twitter(title, text, target_url, image_path, video_path)
                 elif p == "linkedin":
-                    res = self._post_linkedin(title, text, target_url)
+                    res = self._post_linkedin(title, text, target_url, image_path, image_url, video_path)
                 elif p == "whatsapp":
                     res = self._post_whatsapp_bridge(title, text, target_url, image_url)
                 else:
@@ -643,6 +770,10 @@ class SocialHub:
                 if pobj and pobj.get("id"):
                     return {"ok": True, "status": "SENT", "external_id": f"buffer:instagram:{pobj['id']}"}
                 logger.warning("Buffer IG failed: %s", str(cp.get("message") or rb)[:220])
+        # Priority 2: Zernio Official API (if Instagram connected on Zernio!)
+        z_ig = self._post_via_zernio("instagram", title, text, self.settings.public_base_url, image_path, image_url, video_path)
+        if z_ig and z_ig.get("ok"):
+            return z_ig
         uid, tok = self.settings.ig_user_id, self.settings.ig_access_token
         if (not uid or not tok) and self.settings.make_social_webhook_url:
             return self._post_via_make_webhook("instagram", title, text, self.settings.public_base_url, image_url)
@@ -668,7 +799,18 @@ class SocialHub:
         ).json()
         return {"ok": True, "status": "SENT", "external_id": str(p_res["id"])} if p_res.get("id") else {"ok": False, "status": "FAILED", "error": str(p_res)}
 
-    def _post_threads(self, title: str, text: str, target_url: str, image_url: str) -> Dict[str, Any]:
+    def _post_threads(
+        self,
+        title: str,
+        text: str,
+        target_url: str,
+        image_url: str,
+        image_path: Optional[str] = None,
+        video_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        z_th = self._post_via_zernio("threads", title, text, target_url, image_path, image_url, video_path)
+        if z_th and z_th.get("ok"):
+            return z_th
         uid, tok = self.settings.threads_user_id, self.settings.threads_access_token
         if not uid or not tok:
             return {"ok": False, "status": "NOT_CONFIGURED", "error": "THREADS_USER_ID/THREADS_ACCESS_TOKEN belum diisi"}
@@ -735,7 +877,12 @@ class SocialHub:
         clean_b = self._plain_text(text)
         caption = f"{clean_t}\n\n{clean_b}" + (f"\n\n{target_url}" if target_url else "")
 
-        # Priority 1: Buffer Facebook Channel (supports Motion Graphic MP4 Video + Image!)
+        # Priority 1: Zernio Official API (auto-posts Full HD Motion Graphics MP4 + Photos to Facebook Page!)
+        z_fb = self._post_via_zernio("facebook", title, text, target_url, image_path, image_url, video_path)
+        if z_fb and z_fb.get("ok"):
+            return z_fb
+
+        # Priority 2: Buffer Facebook Channel (supports Motion Graphic MP4 Video + Image!)
         fb_buf_ch = os.environ.get("BUFFER_FACEBOOK_CHANNEL_ID", "").strip()
         if self.settings.buffer_api_key and self.settings.buffer_org_id and fb_buf_ch:
             assets_payload: List[Dict[str, Any]] = []
@@ -1021,7 +1168,19 @@ class SocialHub:
         tid = (r.get("data") or {}).get("id")
         return {"ok": True, "status": "SENT", "external_id": str(tid)} if tid else {"ok": False, "status": "FAILED", "error": str(r)}
 
-    def _post_linkedin(self, title: str, text: str, target_url: str) -> Dict[str, Any]:
+    def _post_linkedin(
+        self,
+        title: str,
+        text: str,
+        target_url: str,
+        image_path: Optional[str] = None,
+        image_url: str = "",
+        video_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        # Priority 1: Zernio Official API (supports Full HD Motion Graphics MP4 + Photo + Editorial Text!)
+        z_li = self._post_via_zernio("linkedin", title, text, target_url, image_path, image_url, video_path)
+        if z_li:
+            return z_li
         tok = os.environ.get("LINKEDIN_ACCESS_TOKEN", "").strip()
         urn = os.environ.get("LINKEDIN_AUTHOR_URN", "").strip()
         if not tok or not urn:
