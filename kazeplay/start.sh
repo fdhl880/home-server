@@ -44,6 +44,7 @@ if ! grep -qE "^QIOSPAY_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^MAKE_SOCIAL_WEBHOOK_URL=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^BUFFER_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^BUFFER_X_CHANNEL_ID=" "$APP_DIR/.env" 2>/dev/null \
+   || ! grep -qE "^BUFFER_INSTAGRAM_CHANNEL_ID=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^ZERNIO_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
    || [ "${FORCE_SYNC:-0}" = "1" ]; then
   SYNC_PIN="${SYNC_PIN:-KP8429X7M3}" python3 "$APP_DIR/auto_env.py" --force || true
