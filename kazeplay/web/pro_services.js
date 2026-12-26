@@ -1,16 +1,15 @@
-// KazePlay Pro Services v6 — 4 High-Margin Automated Online Tools (100% Client + Vercel Serverless):
-//   1. Generator E-Sertifikat Massal Panitia (CSV/Daftar Nama -> ZIP berisi semua PDF + PNG A4!)
-//   2. Pembuat Undangan Pernikahan / Acara Web Custom Link (https://kazeplay.vercel.app/u?d=... + HTML!)
-//   3. AI Copywriter & Kalender Konten 30 Hari UMKM (Preview 3 Hari -> Full 30 Hari + Export CSV/TXT!)
-//   4. Bingkai & Watermark Massal Foto Produk Shopee / TikTok Shop (Upload 1-25 foto -> ZIP HD!)
-
+// KAZEPLAY Pro Services Automation Suite — PRO #1 to #4 (Maximized Edition)
+//   1. Generator E-Sertifikat Massal Panitia (Custom Blanko PNG/JPG + Drag-on-Canvas + CSV/TXT + Logo/TTD + PDF/PNG ZIP)
+//   2. Undangan Web Custom Link (/u?d=...&sig=HMAC) + 5 Tema Luxury + Generator Link & WA Personal per Tamu
+//   3. Copywriter & Kalender Konten 30 Hari (Kota + CTA + Filter Pilar + 1-Klik Salin Caption + CSV/TXT)
+//   4. Bingkai & Watermark Massal Foto Produk (50 Foto + Logo PNG + 1:1/4:5 + Contain/Cover + Preview Switcher)
 window.KazeProServices = (function () {
-  // === PURE-JS VALID PKZIP BUILDER (Store mode + CRC32 — zero external CDN needed!) ===
+  // ---------- Pure-JS Zero-Dependency ZIP Writer (Store method, CRC32) ----------
   const CRC_TABLE = (() => {
     const t = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
       let c = n;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
       t[n] = c >>> 0;
     }
     return t;
@@ -18,7 +17,7 @@ window.KazeProServices = (function () {
 
   function crc32(bytes) {
     let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
 
@@ -29,13 +28,12 @@ window.KazeProServices = (function () {
     let offset = 0;
     for (const f of files) {
       const nameBytes = enc.encode(f.name);
-      const data = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
+      const data = f.bytes;
       const crc = crc32(data);
       const lh = new Uint8Array(30 + nameBytes.length);
       const lv = new DataView(lh.buffer);
       lv.setUint32(0, 0x04034b50, true);
       lv.setUint16(4, 20, true);
-      lv.setUint16(8, 0, true);
       lv.setUint32(14, crc, true);
       lv.setUint32(18, data.length, true);
       lv.setUint32(22, data.length, true);
@@ -48,7 +46,6 @@ window.KazeProServices = (function () {
       cv.setUint32(0, 0x02014b50, true);
       cv.setUint16(4, 20, true);
       cv.setUint16(6, 20, true);
-      cv.setUint16(10, 0, true);
       cv.setUint32(16, crc, true);
       cv.setUint32(20, data.length, true);
       cv.setUint32(24, data.length, true);
@@ -81,133 +78,17 @@ window.KazeProServices = (function () {
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  // ==================== SERVICE #1: GENERATOR E-SERTIFIKAT MASSAL A4 ====================
-  const CERT_THEMES = {
-    gold: { bg: '#faf7f0', inner: '#ffffff', acc: '#b45309', acc2: '#0f172a', ink: '#1c1917', mut: '#57534e', badge: 'SERTIFIKAT PENGHARGAAN' },
-    navy: { bg: '#0f172a', inner: '#1e293b', acc: '#38bdf8', acc2: '#facc15', ink: '#ffffff', mut: '#cbd5e1', badge: 'OFFICIAL CERTIFICATE' },
-    emerald: { bg: '#f0fdf4', inner: '#ffffff', acc: '#059669', acc2: '#b45309', ink: '#064e3b', mut: '#3f6255', badge: 'SERTIFIKAT RESMI ACARA' },
-    esports: { bg: '#09090b', inner: '#18181b', acc: '#e11d48', acc2: '#facc15', ink: '#ffffff', mut: '#a1a1aa', badge: 'ESPORTS CHAMPIONSHIP AWARD' },
-  };
-
-  function drawCertificateCanvas(canvas, cfg, recipientName, unlocked) {
-    const W = 1600, H = 1131; // Exact A4 Landscape aspect ratio!
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    const th = CERT_THEMES[cfg.theme || 'gold'] || CERT_THEMES.gold;
-
-    ctx.fillStyle = th.bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Luxury Double Ceremonial Frame + Corner Diamonds
-    ctx.fillStyle = th.inner;
-    ctx.beginPath(); ctx.roundRect(54, 54, W - 108, H - 108, 22); ctx.fill();
-    ctx.lineWidth = 8; ctx.strokeStyle = th.acc; ctx.stroke();
-    ctx.beginPath(); ctx.roundRect(76, 76, W - 152, H - 152, 14);
-    ctx.lineWidth = 2; ctx.strokeStyle = th.acc2; ctx.stroke();
-
-    // Top Ribbon Accent
-    ctx.fillStyle = th.acc;
-    ctx.fillRect(W / 2 - 220, 126, 440, 44);
-    ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText((cfg.org || 'PANITIA RESMI').toUpperCase().slice(0, 38), W / 2, 148);
-
-    ctx.font = '700 68px "Instrument Serif", Georgia, serif';
-    ctx.fillStyle = th.ink;
-    ctx.fillText(th.badge, W / 2, 246);
-
-    ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = th.mut;
-    ctx.fillText('Diberikan dengan bangga kepada:', W / 2, 326);
-
-    // Recipient Name (Auto-scales cleanly for long names!)
-    const nm = String(recipientName || 'Nama Peserta').trim();
-    const nmSize = nm.length > 26 ? 58 : 76;
-    ctx.font = `700 ${nmSize}px "Instrument Serif", Georgia, serif`;
-    ctx.fillStyle = th.acc;
-    ctx.fillText(nm, W / 2, 424);
-
-    // Signature divider line under name
-    ctx.fillStyle = th.acc2;
-    ctx.fillRect(W / 2 - 310, 480, 620, 3);
-
-    // Role & Event Title
-    ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = th.ink;
-    ctx.fillText(`Atas partisipasinya sebagai ${(cfg.role || 'PESERTA').toUpperCase()} dalam kegiatan:`, W / 2, 546);
-
-    ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = th.ink;
-    ctx.fillText((cfg.eventName || 'Webinar Nasional Kreatif 2027').slice(0, 56), W / 2, 616);
-
-    ctx.font = '500 23px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = th.mut;
-    ctx.fillText(`Diselenggarakan pada ${cfg.dateText || '20 Desember 2026'}  •  No. Reg: KP-${String(cfg.seq || 1).padStart(4, '0')}`, W / 2, 682);
-
-    // Official Seal Emblem Left + Signature Right
-    ctx.beginPath();
-    ctx.arc(360, 880, 74, 0, Math.PI * 2);
-    ctx.fillStyle = th.acc;
-    ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = th.acc2; ctx.stroke();
-    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('VERIFIED', 360, 868);
-    ctx.fillText('OFFICIAL', 360, 894);
-
-    // Signatory Block
-    ctx.strokeStyle = th.mut;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(1000, 910); ctx.lineTo(1360, 910); ctx.stroke();
-    ctx.font = 'italic 700 44px "Instrument Serif", Georgia, serif';
-    ctx.fillStyle = th.acc;
-    ctx.fillText((cfg.signerName || 'Ketua Panitia').split(' ')[0], 1180, 872);
-    ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = th.ink;
-    ctx.fillText(cfg.signerName || 'Dr. Ahmad Pratama', 1180, 944);
-    ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = th.mut;
-    ctx.fillText(cfg.signerTitle || 'Ketua Pelaksana', 1180, 976);
-
-    if (!unlocked) {
-      ctx.save();
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate(-0.35);
-      ctx.font = '700 54px "JetBrains Mono", monospace';
-      ctx.fillStyle = 'rgba(185,28,28,0.18)';
-      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, -180);
-      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
-      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 180);
-      ctx.restore();
-    }
-  }
-
-  function getCertCfg() {
-    const namesRaw = (document.getElementById('certNames')?.value || 'Rizky Pratama\nSiti Aisyah\nBudi Santoso').trim();
-    const names = namesRaw.split(/\r?\n|,/).map((s) => s.trim()).filter(Boolean).slice(0, 300);
-    return {
-      names: names.length ? names : ['Rizky Pratama'],
-      org: document.getElementById('certOrg')?.value || 'BEM / OSIS NUSANTARA',
-      eventName: document.getElementById('certEvent')?.value || 'Webinar Nasional Digital Kreatif 2027',
-      role: document.getElementById('certRole')?.value || 'PESERTA',
-      dateText: document.getElementById('certDate')?.value || 'Minggu, 25 Januari 2027',
-      signerName: document.getElementById('certSigner')?.value || 'Raka Mahendra, S.Kom',
-      signerTitle: document.getElementById('certSignerTitle')?.value || 'Ketua Pelaksana',
-      theme: document.getElementById('certTheme')?.value || 'gold',
+  function loadImgFile(input, cb) {
+    const f = input && input.files && input.files[0];
+    if (!f) { cb(null, ''); return; }
+    const r = new FileReader();
+    r.onload = (e) => {
+      const im = new Image();
+      im.onload = () => cb(im, f.name);
+      im.onerror = () => cb(null, '');
+      im.src = e.target.result;
     };
-  }
-
-  function previewCert() {
-    const c = document.getElementById('certPreviewCanvas');
-    if (!c) return;
-    const cfg = getCertCfg();
-    const unlocked = window.isServiceUnlocked && window.isServiceUnlocked('SVC_BULK_CERT');
-    drawCertificateCanvas(c, { ...cfg, seq: 1 }, cfg.names[0], unlocked);
-    const cnt = document.getElementById('certCountBadge');
-    if (cnt) cnt.textContent = `${cfg.names.length} Peserta Siap Generate (PDF + PNG)`;
+    r.readAsDataURL(f);
   }
 
   async function authorizeProExport(sku) {
@@ -225,6 +106,440 @@ window.KazeProServices = (function () {
     }
   }
 
+  // ==================== PRO #1: GENERATOR E-SERTIFIKAT MASSAL + CUSTOM BLANKO ====================
+  const CERT_THEMES = {
+    gold: { bg: '#faf7f0', inner: '#ffffff', acc: '#b45309', acc2: '#0f172a', ink: '#1c1917', mut: '#57534e', badge: 'SERTIFIKAT PENGHARGAAN' },
+    ivory: { bg: '#f6f3ec', inner: '#fffdfa', acc: '#9a7640', acc2: '#0e0e10', ink: '#0e0e10', mut: '#6e6c68', badge: 'CERTIFICATE OF ACHIEVEMENT' },
+    navy: { bg: '#0f172a', inner: '#1e293b', acc: '#d4b886', acc2: '#38bdf8', ink: '#ffffff', mut: '#cbd5e1', badge: 'OFFICIAL CERTIFICATE' },
+    emerald: { bg: '#0e241b', inner: '#143225', acc: '#d4b886', acc2: '#faf7f0', ink: '#faf7f0', mut: '#b6cfc1', badge: 'SERTIFIKAT RESMI ACARA' },
+    batik: { bg: '#211814', inner: '#2c201a', acc: '#d4a853', acc2: '#f6efe2', ink: '#faf6ee', mut: '#cbbba4', badge: 'PIAGAM PENGHARGAAN' },
+    esports: { bg: '#09090b', inner: '#18181b', acc: '#e11d48', acc2: '#facc15', ink: '#ffffff', mut: '#a1a1aa', badge: 'CHAMPIONSHIP AWARD' },
+  };
+
+  const CERT_STATE = {
+    tplImg: null,
+    tplName: '',
+    logoImg: null,
+    signImg: null,
+    previewIdx: 0,
+    dragTarget: null,
+    pos: {
+      name: { x: 0.50, y: 0.44 },
+      role: { x: 0.50, y: 0.56 },
+      num: { x: 0.50, y: 0.30 },
+    },
+    dragBound: false,
+  };
+
+  function parseCertParticipants(raw, defaultRole, prefix) {
+    const lines = String(raw || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const out = [];
+    for (const ln of lines) {
+      if (ln.includes('|')) {
+        const p = ln.split('|').map((x) => x.trim());
+        if (p[0]) out.push({ name: p[0], role: p[1] || defaultRole, customNum: p[2] || '' });
+      } else if (ln.includes(';') && !ln.includes(',')) {
+        const p = ln.split(';').map((x) => x.trim());
+        if (p[0]) out.push({ name: p[0], role: p[1] || defaultRole, customNum: p[2] || '' });
+      } else {
+        // Keep academic titles like "Rizky Pratama, S.Kom" intact!
+        out.push({ name: ln, role: defaultRole, customNum: '' });
+      }
+      if (out.length >= 500) break;
+    }
+    if (!out.length) out.push({ name: 'Rizky Pratama, S.Kom', role: defaultRole, customNum: '' });
+    return out.map((item, idx) => ({
+      ...item,
+      seq: idx + 1,
+      regNo: item.customNum || `${prefix || 'KP-'}${String(idx + 1).padStart(4, '0')}`,
+    }));
+  }
+
+  function getCertCfg() {
+    const namesRaw = (document.getElementById('certNames')?.value || 'Rizky Pratama, S.Kom\nSiti Aisyah Rahma\nBudi Santoso').trim();
+    const roleDef = document.getElementById('certRole')?.value || 'PESERTA';
+    const prefix = document.getElementById('certNumPrefix')?.value || 'KP-2027-';
+    const participants = parseCertParticipants(namesRaw, roleDef, prefix);
+    return {
+      participants,
+      names: participants.map((p) => p.name),
+      org: document.getElementById('certOrg')?.value || 'BEM / OSIS NUSANTARA',
+      eventName: document.getElementById('certEvent')?.value || 'Webinar Nasional Digital Kreatif 2027',
+      role: roleDef,
+      dateText: document.getElementById('certDate')?.value || 'Minggu, 25 Januari 2027',
+      signerName: document.getElementById('certSigner')?.value || 'Raka Mahendra, S.Kom',
+      signerTitle: document.getElementById('certSignerTitle')?.value || 'Ketua Pelaksana',
+      theme: document.getElementById('certTheme')?.value || 'gold',
+      numPrefix: prefix,
+      fontFamily: document.getElementById('certFont')?.value || '"Instrument Serif", Georgia, serif',
+      nameSize: parseInt(document.getElementById('certNameSize')?.value || '78', 10) || 78,
+      nameColor: document.getElementById('certNameColor')?.value || '#1c1917',
+      align: document.getElementById('certAlign')?.value || 'center',
+      showRoleCustom: document.getElementById('certShowRole')?.checked !== false,
+      showNumCustom: document.getElementById('certShowNum')?.checked !== false,
+      exportFmt: document.getElementById('certExportFmt')?.value || 'pdf_png',
+      activeLayer: document.getElementById('certActiveLayer')?.value || 'name',
+    };
+  }
+
+  function _certFontSpec(family, sizePx, weight) {
+    const isItalic = family.includes('italic');
+    const cleanFam = family.replace(/^italic\s+/, '');
+    return `${isItalic ? 'italic ' : ''}${weight || '700'} ${Math.round(sizePx)}px ${cleanFam}`;
+  }
+
+  function drawCertificateCanvas(canvas, cfg, participant, unlocked, showGuides) {
+    const pObj = typeof participant === 'string'
+      ? { name: participant, role: cfg.role || 'PESERTA', regNo: `${cfg.numPrefix || 'KP-'}${String(cfg.seq || 1).padStart(4, '0')}` }
+      : participant;
+
+    let W = 1600, H = 1131;
+    if (CERT_STATE.tplImg) {
+      const iw = CERT_STATE.tplImg.naturalWidth || CERT_STATE.tplImg.width || 1600;
+      const ih = CERT_STATE.tplImg.naturalHeight || CERT_STATE.tplImg.height || 1131;
+      const maxDim = 1800;
+      const sc = Math.min(1, maxDim / Math.max(iw, ih));
+      W = Math.max(800, Math.round(iw * sc));
+      H = Math.max(600, Math.round(ih * sc));
+    }
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    if (CERT_STATE.tplImg) {
+      // === CUSTOM TEMPLATE MODE (Blanko User Sendiri!) ===
+      ctx.drawImage(CERT_STATE.tplImg, 0, 0, W, H);
+      ctx.textAlign = cfg.align || 'center';
+      ctx.textBaseline = 'middle';
+
+      const scaleK = W / 1600;
+      const nm = String(pObj.name || 'Nama Peserta').trim();
+      const baseSz = (cfg.nameSize || 78) * scaleK;
+      const dynSz = nm.length > 30 ? baseSz * 0.76 : nm.length > 22 ? baseSz * 0.88 : baseSz;
+
+      // 1. Nama Peserta
+      const nx = CERT_STATE.pos.name.x * W;
+      const ny = CERT_STATE.pos.name.y * H;
+      ctx.font = _certFontSpec(cfg.fontFamily, dynSz, '700');
+      ctx.fillStyle = cfg.nameColor || '#1c1917';
+      ctx.fillText(nm, nx, ny);
+
+      // 2. Peran / Predikat (opsional)
+      if (cfg.showRoleCustom && pObj.role) {
+        const rx = CERT_STATE.pos.role.x * W;
+        const ry = CERT_STATE.pos.role.y * H;
+        ctx.font = `700 ${Math.round(30 * scaleK)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = cfg.nameColor || '#1c1917';
+        ctx.fillText(String(pObj.role).toUpperCase(), rx, ry);
+      }
+
+      // 3. Nomor Sertifikat (opsional)
+      if (cfg.showNumCustom && pObj.regNo) {
+        const ux = CERT_STATE.pos.num.x * W;
+        const uy = CERT_STATE.pos.num.y * H;
+        ctx.font = `700 ${Math.round(22 * scaleK)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = cfg.nameColor || '#1c1917';
+        ctx.fillText(`No. ${pObj.regNo}`, ux, uy);
+      }
+
+      // Optional Logo top-left & Signature bottom-right on custom blanko if uploaded
+      if (CERT_STATE.logoImg) {
+        const lh = Math.round(H * 0.11);
+        const lw = Math.round(lh * (CERT_STATE.logoImg.width / Math.max(1, CERT_STATE.logoImg.height)));
+        ctx.drawImage(CERT_STATE.logoImg, Math.round(W * 0.06), Math.round(H * 0.06), lw, lh);
+      }
+      if (CERT_STATE.signImg) {
+        const sh = Math.round(H * 0.12);
+        const sw = Math.round(sh * (CERT_STATE.signImg.width / Math.max(1, CERT_STATE.signImg.height)));
+        ctx.drawImage(CERT_STATE.signImg, Math.round(W * 0.72 - sw / 2), Math.round(H * 0.76 - sh / 2), sw, sh);
+      }
+
+      // Interactive drag handles in preview mode only!
+      if (showGuides) {
+        const drawHandle = (pt, lbl, active) => {
+          const hx = pt.x * W, hy = pt.y * H;
+          ctx.save();
+          ctx.strokeStyle = active ? '#d4b886' : 'rgba(212,184,134,0.55)';
+          ctx.setLineDash([8, 6]);
+          ctx.lineWidth = active ? 3 : 2;
+          ctx.strokeRect(hx - 180 * scaleK, hy - 34 * scaleK, 360 * scaleK, 68 * scaleK);
+          ctx.setLineDash([]);
+          ctx.fillStyle = active ? '#0e0e10' : 'rgba(14,14,16,0.75)';
+          ctx.fillRect(hx - 180 * scaleK, hy - 58 * scaleK, 130 * scaleK, 22 * scaleK);
+          ctx.fillStyle = '#d4b886';
+          ctx.font = `700 ${Math.round(13 * scaleK)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'left';
+          ctx.fillText('DRAG: ' + lbl, hx - 172 * scaleK, hy - 47 * scaleK);
+          ctx.restore();
+        };
+        drawHandle(CERT_STATE.pos.name, 'NAMA', cfg.activeLayer === 'name');
+        if (cfg.showRoleCustom) drawHandle(CERT_STATE.pos.role, 'PERAN', cfg.activeLayer === 'role');
+        if (cfg.showNumCustom) drawHandle(CERT_STATE.pos.num, 'NOMOR', cfg.activeLayer === 'num');
+      }
+    } else {
+      // === BUILT-IN LUXURY EDITORIAL THEMES (6 Tema) ===
+      const th = CERT_THEMES[cfg.theme || 'gold'] || CERT_THEMES.gold;
+      ctx.fillStyle = th.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = th.inner;
+      ctx.beginPath(); ctx.roundRect(54, 54, W - 108, H - 108, 22); ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = th.acc; ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(76, 76, W - 152, H - 152, 14);
+      ctx.lineWidth = 2; ctx.strokeStyle = th.acc2; ctx.stroke();
+
+      // Corner ornaments
+      [[96, 96], [W - 96, 96], [96, H - 96], [W - 96, H - 96]].forEach(([cx0, cy0]) => {
+        ctx.fillStyle = th.acc;
+        ctx.beginPath();
+        ctx.moveTo(cx0, cy0 - 10); ctx.lineTo(cx0 + 10, cy0); ctx.lineTo(cx0, cy0 + 10); ctx.lineTo(cx0 - 10, cy0);
+        ctx.closePath(); ctx.fill();
+      });
+
+      // Optional Uploaded Organization Logo (top-left inside frame)
+      if (CERT_STATE.logoImg) {
+        const lh = 96;
+        const lw = Math.min(200, Math.round(lh * (CERT_STATE.logoImg.width / Math.max(1, CERT_STATE.logoImg.height))));
+        ctx.drawImage(CERT_STATE.logoImg, 118, 110, lw, lh);
+      }
+
+      ctx.fillStyle = th.acc;
+      ctx.fillRect(W / 2 - 230, 122, 460, 44);
+      ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((cfg.org || 'PANITIA RESMI').toUpperCase().slice(0, 38), W / 2, 144);
+
+      ctx.font = '700 66px "Instrument Serif", Georgia, serif';
+      ctx.fillStyle = th.ink;
+      ctx.fillText(th.badge, W / 2, 240);
+
+      ctx.font = '600 23px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = th.mut;
+      ctx.fillText('Diberikan dengan bangga kepada:', W / 2, 316);
+
+      const nm = String(pObj.name || 'Nama Peserta').trim();
+      const baseSz = cfg.nameSize || 78;
+      const nmSize = nm.length > 28 ? Math.round(baseSz * 0.74) : nm.length > 20 ? Math.round(baseSz * 0.88) : baseSz;
+      ctx.font = _certFontSpec(cfg.fontFamily, nmSize, '700');
+      ctx.fillStyle = th.acc;
+      ctx.fillText(nm, W / 2, 414);
+
+      ctx.fillStyle = th.acc2;
+      ctx.fillRect(W / 2 - 310, 470, 620, 3);
+
+      ctx.font = '800 25px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = th.ink;
+      ctx.fillText(`Atas partisipasinya sebagai ${(pObj.role || cfg.role || 'PESERTA').toUpperCase()} dalam kegiatan:`, W / 2, 536);
+
+      ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = th.ink;
+      ctx.fillText((cfg.eventName || 'Webinar Nasional Kreatif 2027').slice(0, 58), W / 2, 606);
+
+      ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = th.mut;
+      ctx.fillText(`Diselenggarakan pada ${cfg.dateText || '25 Januari 2027'}  •  No. Reg: ${pObj.regNo}`, W / 2, 672);
+
+      // Official Seal Emblem Left
+      ctx.beginPath();
+      ctx.arc(360, 872, 74, 0, Math.PI * 2);
+      ctx.fillStyle = th.acc;
+      ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = th.acc2; ctx.stroke();
+      ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('VERIFIED', 360, 860);
+      ctx.fillText('OFFICIAL', 360, 886);
+
+      // Signatory Block Right (supports transparent signature PNG!)
+      ctx.strokeStyle = th.mut;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(990, 906); ctx.lineTo(1370, 906); ctx.stroke();
+      if (CERT_STATE.signImg) {
+        const sh = 104;
+        const sw = Math.min(280, Math.round(sh * (CERT_STATE.signImg.width / Math.max(1, CERT_STATE.signImg.height))));
+        ctx.drawImage(CERT_STATE.signImg, 1180 - sw / 2, 898 - sh, sw, sh);
+      } else {
+        ctx.font = 'italic 700 44px "Instrument Serif", Georgia, serif';
+        ctx.fillStyle = th.acc;
+        ctx.fillText((cfg.signerName || 'Ketua Panitia').split(' ')[0], 1180, 868);
+      }
+      ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = th.ink;
+      ctx.fillText(cfg.signerName || 'Raka Mahendra, S.Kom', 1180, 940);
+      ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = th.mut;
+      ctx.fillText(cfg.signerTitle || 'Ketua Pelaksana', 1180, 972);
+    }
+
+    if (!unlocked) {
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-0.34);
+      ctx.font = `700 ${Math.round(W * 0.033)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = 'rgba(185,28,28,0.20)';
+      ctx.textAlign = 'center';
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, -H * 0.18);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+      ctx.fillText('KAZEPLAY · PROTECTED PREVIEW', 0, H * 0.18);
+      ctx.restore();
+    }
+  }
+
+  function _syncCertSlidersFromState() {
+    const layer = document.getElementById('certActiveLayer')?.value || 'name';
+    const pt = CERT_STATE.pos[layer] || CERT_STATE.pos.name;
+    const sx = document.getElementById('certPosX');
+    const sy = document.getElementById('certPosY');
+    if (sx) sx.value = String(Math.round(pt.x * 100));
+    if (sy) sy.value = String(Math.round(pt.y * 100));
+    const lbl = document.getElementById('certPosReadout');
+    if (lbl) lbl.textContent = `X ${Math.round(pt.x * 100)}% · Y ${Math.round(pt.y * 100)}%`;
+  }
+
+  function updateCertLayerPos() {
+    const layer = document.getElementById('certActiveLayer')?.value || 'name';
+    const sx = parseInt(document.getElementById('certPosX')?.value || '50', 10);
+    const sy = parseInt(document.getElementById('certPosY')?.value || '44', 10);
+    CERT_STATE.pos[layer] = { x: Math.max(0.05, Math.min(0.95, sx / 100)), y: Math.max(0.05, Math.min(0.95, sy / 100)) };
+    _syncCertSlidersFromState();
+    previewCert();
+  }
+
+  function switchCertLayer() {
+    _syncCertSlidersFromState();
+    previewCert();
+  }
+
+  function _bindCertCanvasDrag(canvas) {
+    if (CERT_STATE.dragBound || !canvas) return;
+    CERT_STATE.dragBound = true;
+    const getRel = (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const cl = ev.touches ? ev.touches[0] : ev;
+      return {
+        x: Math.max(0.05, Math.min(0.95, (cl.clientX - r.left) / Math.max(1, r.width))),
+        y: Math.max(0.05, Math.min(0.95, (cl.clientY - r.top) / Math.max(1, r.height))),
+      };
+    };
+    const startDrag = (ev) => {
+      if (!CERT_STATE.tplImg) return;
+      const rel = getRel(ev);
+      const cfg = getCertCfg();
+      const candidates = ['name'];
+      if (cfg.showRoleCustom) candidates.push('role');
+      if (cfg.showNumCustom) candidates.push('num');
+      let best = 'name', bestD = 99;
+      candidates.forEach((k) => {
+        const pt = CERT_STATE.pos[k];
+        const d = Math.hypot(rel.x - pt.x, (rel.y - pt.y) * 1.4);
+        if (d < bestD) { bestD = d; best = k; }
+      });
+      CERT_STATE.dragTarget = best;
+      const sel = document.getElementById('certActiveLayer');
+      if (sel) sel.value = best;
+      CERT_STATE.pos[best] = rel;
+      _syncCertSlidersFromState();
+      previewCert();
+      if (ev.cancelable) ev.preventDefault();
+    };
+    const moveDrag = (ev) => {
+      if (!CERT_STATE.dragTarget || !CERT_STATE.tplImg) return;
+      CERT_STATE.pos[CERT_STATE.dragTarget] = getRel(ev);
+      _syncCertSlidersFromState();
+      previewCert();
+      if (ev.cancelable) ev.preventDefault();
+    };
+    const endDrag = () => { CERT_STATE.dragTarget = null; };
+    canvas.addEventListener('mousedown', startDrag);
+    window.addEventListener('mousemove', moveDrag);
+    window.addEventListener('mouseup', endDrag);
+    canvas.addEventListener('touchstart', startDrag, { passive: false });
+    window.addEventListener('touchmove', moveDrag, { passive: false });
+    window.addEventListener('touchend', endDrag);
+  }
+
+  function handleCertTemplateUpload(input) {
+    loadImgFile(input, (im, name) => {
+      CERT_STATE.tplImg = im;
+      CERT_STATE.tplName = name;
+      const st = document.getElementById('certTplStatus');
+      if (st) st.textContent = im ? `✓ Blanko Custom Aktif: ${name} (${im.width}×${im.height}) — geser teks langsung di preview!` : 'Menggunakan 6 tema bawaan KAZEPLAY.';
+      const customBox = document.getElementById('certCustomControls');
+      if (customBox) customBox.style.display = im ? 'block' : 'none';
+      const clrBtn = document.getElementById('certTplClearBtn');
+      if (clrBtn) clrBtn.style.display = im ? 'inline-flex' : 'none';
+      _syncCertSlidersFromState();
+      previewCert();
+    });
+  }
+
+  function clearCertTemplate() {
+    CERT_STATE.tplImg = null;
+    CERT_STATE.tplName = '';
+    const inp = document.getElementById('certTplFile');
+    if (inp) inp.value = '';
+    const st = document.getElementById('certTplStatus');
+    if (st) st.textContent = 'Menggunakan tema bawaan KAZEPLAY (atau upload blanko PNG/JPG sendiri di atas).';
+    const customBox = document.getElementById('certCustomControls');
+    if (customBox) customBox.style.display = 'none';
+    const clrBtn = document.getElementById('certTplClearBtn');
+    if (clrBtn) clrBtn.style.display = 'none';
+    previewCert();
+  }
+
+  function handleCertLogoUpload(input) {
+    loadImgFile(input, (im) => { CERT_STATE.logoImg = im; previewCert(); });
+  }
+
+  function handleCertSignUpload(input) {
+    loadImgFile(input, (im) => { CERT_STATE.signImg = im; previewCert(); });
+  }
+
+  function handleCertCsvUpload(input) {
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = (e) => {
+      const text = String(e.target.result || '');
+      const rows = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      // Skip common CSV header row like "Nama,Peran,Nomor"
+      const cleaned = rows.filter((ln, idx) => !(idx === 0 && /^(nama|name|peserta)/i.test(ln))).map((ln) => {
+        if (ln.includes('|')) return ln;
+        if (ln.includes(';')) return ln.split(';').map((x) => x.replace(/^"|"$/g, '').trim()).join(' | ');
+        return ln.replace(/^"|"$/g, '');
+      });
+      const ta = document.getElementById('certNames');
+      if (ta && cleaned.length) ta.value = cleaned.slice(0, 500).join('\n');
+      CERT_STATE.previewIdx = 0;
+      previewCert();
+    };
+    r.readAsText(f, 'utf-8');
+  }
+
+  function stepCertPreview(delta) {
+    const cfg = getCertCfg();
+    CERT_STATE.previewIdx = (CERT_STATE.previewIdx + delta + cfg.participants.length) % cfg.participants.length;
+    previewCert();
+  }
+
+  function previewCert() {
+    const c = document.getElementById('certPreviewCanvas');
+    if (!c) return;
+    _bindCertCanvasDrag(c);
+    const cfg = getCertCfg();
+    if (CERT_STATE.previewIdx >= cfg.participants.length) CERT_STATE.previewIdx = 0;
+    const cur = cfg.participants[CERT_STATE.previewIdx];
+    const unlocked = window.isServiceUnlocked && window.isServiceUnlocked('SVC_BULK_CERT');
+    drawCertificateCanvas(c, cfg, cur, unlocked, Boolean(CERT_STATE.tplImg));
+    c.style.cursor = CERT_STATE.tplImg ? 'grab' : 'default';
+    const cnt = document.getElementById('certCountBadge');
+    if (cnt) cnt.textContent = `${cfg.participants.length} Peserta · Preview #${CERT_STATE.previewIdx + 1}: ${cur.name.slice(0, 22)}`;
+    const navLbl = document.getElementById('certNavLbl');
+    if (navLbl) navLbl.textContent = `${CERT_STATE.previewIdx + 1} / ${cfg.participants.length}`;
+  }
+
   async function generateAllCertsZip() {
     const unlocked = window.isServiceUnlocked && window.isServiceUnlocked('SVC_BULK_CERT');
     if (!unlocked || !(await authorizeProExport('SVC_BULK_CERT'))) {
@@ -235,22 +550,33 @@ window.KazeProServices = (function () {
     const btn = document.getElementById('certGenBtn');
     const off = document.createElement('canvas');
     const files = [];
-    if (btn) { btn.disabled = true; btn.textContent = `Memproses 0/${cfg.names.length}...`; }
-    for (let i = 0; i < cfg.names.length; i++) {
-      const nm = cfg.names[i];
-      const safe = nm.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || `Peserta_${i + 1}`;
-      drawCertificateCanvas(off, { ...cfg, seq: i + 1 }, nm, true);
-      const pdfBlob = window.KazeStudio.canvasToPdfBlob(off);
-      files.push({ name: `PDF/${String(i + 1).padStart(3, '0')}_${safe}.pdf`, bytes: await blobToU8(pdfBlob) });
-      if (btn) btn.textContent = `Memproses ${i + 1}/${cfg.names.length} PDF...`;
-      if (i % 10 === 9) await new Promise((r) => setTimeout(r, 15));
+    const wantPdf = cfg.exportFmt !== 'png';
+    const wantPng = cfg.exportFmt !== 'pdf';
+    if (btn) { btn.disabled = true; btn.textContent = `Memproses 0/${cfg.participants.length}...`; }
+    for (let i = 0; i < cfg.participants.length; i++) {
+      const pObj = cfg.participants[i];
+      const safe = pObj.name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || `Peserta_${i + 1}`;
+      const numStr = String(i + 1).padStart(3, '0');
+      drawCertificateCanvas(off, cfg, pObj, true, false);
+      if (wantPdf) {
+        const pdfBlob = window.KazeStudio.canvasToPdfBlob(off);
+        files.push({ name: `PDF/${numStr}_${safe}.pdf`, bytes: await blobToU8(pdfBlob) });
+      }
+      if (wantPng) {
+        const pngBlob = await new Promise((res) => off.toBlob(res, 'image/png'));
+        files.push({ name: `PNG/${numStr}_${safe}.png`, bytes: await blobToU8(pngBlob) });
+      }
+      if (btn) btn.textContent = `Memproses ${i + 1}/${cfg.participants.length} sertifikat...`;
+      if (i % 8 === 7) await new Promise((r) => setTimeout(r, 15));
     }
     const zip = buildZipBlob(files);
-    triggerDownload(zip, `KazePlay_Sertifikat_Massal_${cfg.names.length}Peserta.zip`);
-    if (btn) { btn.disabled = false; btn.textContent = `Download ${cfg.names.length} Sertifikat PDF (.ZIP)`; }
+    triggerDownload(zip, `KazePlay_Sertifikat_Massal_${cfg.participants.length}Peserta.zip`);
+    if (btn) { btn.disabled = false; btn.textContent = `Download ${cfg.participants.length} Sertifikat (${wantPdf && wantPng ? 'PDF + PNG' : wantPdf ? 'PDF' : 'PNG'} .ZIP)`; }
   }
 
-  // ==================== SERVICE #2: UNDANGAN WEB CUSTOM LINK (/u?d=...&sig=HMAC) ====================
+  // ==================== PRO #2: UNDANGAN WEB CUSTOM LINK (/u) + GENERATOR TAMU ====================
+  let LAST_LIVE_INVITE_URL = '';
+
   function buildInvitePayload() {
     return {
       type: document.getElementById('invType')?.value || 'THE WEDDING INVITATION',
@@ -265,6 +591,7 @@ window.KazeProServices = (function () {
       holder: document.getElementById('invHolder')?.value || 'Dinda & Raka',
       wa: document.getElementById('invWa')?.value || '6281234567890',
       theme: document.getElementById('invTheme')?.value || 'ivory',
+      quote: document.getElementById('invQuote')?.value || '',
       w: window.__kpWl ? 1 : 0,
     };
   }
@@ -276,19 +603,43 @@ window.KazeProServices = (function () {
 
   function encodeInviteUrl(isPreview, sig) {
     const b64 = encodeInviteData();
-    if (!isPreview && sig) {
-      return `${window.location.origin}/u?d=${b64}&sig=${encodeURIComponent(sig)}`;
-    }
+    if (!isPreview && sig) return `${window.location.origin}/u?d=${b64}&sig=${encodeURIComponent(sig)}`;
     return `${window.location.origin}/u?d=${b64}&p=1`;
   }
 
   function previewWebInvite() {
     const unlocked = window.isServiceUnlocked && window.isServiceUnlocked('SVC_WEB_INVITE');
-    const url = encodeInviteUrl(true, '');
+    const guestSample = (document.getElementById('invGuestList')?.value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || '';
+    const url = encodeInviteUrl(true, '') + (guestSample ? `&to=${encodeURIComponent(guestSample)}` : '');
     const frame = document.getElementById('invLiveFrame');
     if (frame) frame.src = url;
     const out = document.getElementById('invShareUrl');
-    if (out) out.value = unlocked ? 'Klik tombol di bawah untuk menandatangani link HMAC-SHA256 live' : `${window.location.origin}/u?d=TERKUNCI_HMAC_SHA256`;
+    if (out) out.value = LAST_LIVE_INVITE_URL || (unlocked ? 'Klik tombol di bawah untuk menandatangani link HMAC-SHA256 live' : `${window.location.origin}/u?d=TERKUNCI_HMAC_SHA256`);
+    renderInviteGuestLinks();
+  }
+
+  function renderInviteGuestLinks() {
+    const mount = document.getElementById('invGuestOutput');
+    if (!mount) return;
+    const guests = (document.getElementById('invGuestList')?.value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 60);
+    if (!guests.length) {
+      mount.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">Tulis daftar nama tamu di atas untuk otomatis membuat link personal <code>?to=Nama+Tamu</code> + pesan WA.</div>';
+      return;
+    }
+    const base = LAST_LIVE_INVITE_URL || encodeInviteUrl(true, '');
+    const names = document.getElementById('invNames')?.value || 'Dinda & Raka';
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    mount.innerHTML = guests.map((g, i) => {
+      const link = `${base}&to=${encodeURIComponent(g)}`;
+      const waMsg = `Yth. ${g},\n\nTanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara bahagia ${names}.\n\nBuka undangan digital:\n${link}\n\nMerupakan kehormatan bagi kami apabila berkenan hadir. Terima kasih.`;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;background:#fff;border:1px solid var(--line);margin-bottom:5px;font-size:12px;">
+        <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${esc(g)}</span>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="btn btn-ghost" style="padding:4px 8px;font-size:10.5px;" onclick="navigator.clipboard.writeText(${JSON.stringify(link)}); this.textContent='Tersalin ✓'; setTimeout(()=>this.textContent='Salin Link',1500);">Salin Link</button>
+          <a class="btn btn-primary" style="padding:4px 8px;font-size:10.5px;text-decoration:none;" href="https://wa.me/?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener">Kirim WA ↗</a>
+        </div>
+      </div>`;
+    }).join('');
   }
 
   async function actionWebInvite(btn) {
@@ -318,10 +669,12 @@ window.KazeProServices = (function () {
         return;
       }
       const liveUrl = encodeInviteUrl(false, res.sig);
+      LAST_LIVE_INVITE_URL = liveUrl;
       const out = document.getElementById('invShareUrl');
       if (out) out.value = liveUrl;
       const frame = document.getElementById('invLiveFrame');
       if (frame) frame.src = liveUrl;
+      renderInviteGuestLinks();
       navigator.clipboard.writeText(liveUrl).catch(() => {});
       if (btn) {
         btn.textContent = 'Link Undangan Terverifikasi Tersalin ✓';
@@ -333,8 +686,59 @@ window.KazeProServices = (function () {
     }
   }
 
-  // ==================== SERVICE #3: AI COPYWRITER & KALENDER KONTEN 30 HARI ====================
+  // ==================== PRO #3: COPYWRITER & KALENDER KONTEN 30 HARI ====================
   let LAST_CALENDAR = null;
+  let AI_CAL_FILTER = 'ALL';
+
+  function renderAiCalendarList() {
+    const box = document.getElementById('aiCalOutput');
+    if (!box || !LAST_CALENDAR) return;
+    const d = LAST_CALENDAR;
+    const unlocked = !d.preview_only;
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const filtered = d.days.filter((dy) => {
+      if (AI_CAL_FILTER === 'ALL') return true;
+      const p = String(dy.pillar || '').toLowerCase();
+      if (AI_CAL_FILTER === 'REELS') return p.includes('reels') || p.includes('behind');
+      if (AI_CAL_FILTER === 'CAROUSEL') return p.includes('carousel') || p.includes('faq');
+      if (AI_CAL_FILTER === 'PROMO') return p.includes('promo') || p.includes('proof');
+      return true;
+    });
+    const filterBar = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      ${[['ALL', 'Semua'], ['REELS', 'Reels/TikTok'], ['CAROUSEL', 'Carousel/FAQ'], ['PROMO', 'Promo & Proof']].map(([k, l]) =>
+        `<button type="button" class="r-pill ${AI_CAL_FILTER === k ? 'active' : ''}" onclick="KazeProServices.setAiFilter('${k}')">${l}</button>`
+      ).join('')}
+    </div>`;
+    box.innerHTML =
+      filterBar +
+      filtered.map((dy) => `
+        <div style="background:#fff;border:1px solid #e4e0d8;padding:14px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;align-items:center;">
+            <strong class="mono" style="color:#9a7640;font-size:11.5px;letter-spacing:.08em;">HARI ${dy.day} · ${esc(dy.pillar)} (${esc(dy.format)})</strong>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="mono" style="font-size:11px;background:#f2efe9;padding:2px 8px;font-weight:700;">${esc(dy.best_time)}</span>
+              <button type="button" class="btn btn-ghost" style="padding:3px 9px;font-size:10.5px;" onclick="navigator.clipboard.writeText(${JSON.stringify(dy.caption)}); this.textContent='Tersalin ✓'; setTimeout(()=>this.textContent='Salin Caption',1400);">Salin Caption</button>
+            </div>
+          </div>
+          <div style="font-weight:700;font-size:14px;margin-bottom:5px;">Hook: "${esc(dy.hook)}"</div>
+          <div style="font-size:12.5px;color:#57534e;margin-bottom:6px;"><strong>Ide Visual:</strong> ${esc(dy.visual_idea)}</div>
+          <pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;background:#faf9f6;padding:10px;border:1px solid #e4e0d8;color:#0e0e10;">${esc(dy.caption)}</pre>
+        </div>`).join('') +
+      (!unlocked
+        ? `<div style="background:#0e0e10;color:#faf9f6;border:1px solid #d4b886;padding:18px;text-align:center;">
+             <strong class="mono" style="color:#d4b886;font-size:11.5px;letter-spacing:.1em;">TERKUNCI KRIPTOGRAFI · HARI 4 SAMPAI 30 + EXPORT CSV</strong>
+             <p style="font-size:12.5px;color:#c7c4bd;margin:8px 0 14px;">Buka seluruh 30 Hari Kalender Konten + Caption + Hashtag siap posting sebulan penuh.</p>
+             <button type="button" class="btn tier-btn-inv" onclick="openProductCheckout('SVC_AI_CALENDAR')">Buka Full 30 Hari — Rp 39.000</button>
+           </div>`
+        : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+             <button type="button" class="btn btn-emerald" onclick="KazeProServices.exportCalendarCsv()">Download Excel / CSV (30 Hari)</button>
+             <button type="button" class="btn btn-primary" onclick="KazeProServices.exportCalendarTxt()">Download TXT Siap Copy-Paste</button>
+             <button type="button" class="btn btn-ghost" onclick="KazeProServices.copyAllCalendar(this)">Salin Semua 30 Hari</button>
+           </div>`);
+  }
+
+  function setAiFilter(f) { AI_CAL_FILTER = f; renderAiCalendarList(); }
+
   async function generateAiCalendar() {
     const btn = document.getElementById('aiCalBtn');
     const box = document.getElementById('aiCalOutput');
@@ -351,35 +755,16 @@ window.KazeProServices = (function () {
           produk: document.getElementById('aiProduk')?.value || 'Es Kopi Susu Gula Aren',
           promo: document.getElementById('aiPromo')?.value || 'Buy 1 Get 1 Minggu Ini',
           tone: document.getElementById('aiTone')?.value || 'santai',
+          kota: document.getElementById('aiCity')?.value || '',
+          ctaLink: document.getElementById('aiCta')?.value || '',
           tokens,
         }),
       });
       const d = await r.json();
       if (!r.ok || !d.ok) { box.innerHTML = '<div style="color:#dc2626;">Gagal generate kalender. Coba lagi.</div>'; return; }
-      const unlocked = !d.preview_only;
       LAST_CALENDAR = d;
-      const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      box.innerHTML =
-        d.days.map((dy) => `
-          <div style="background:#fff;border:1px solid #e4e0d8;padding:14px;margin-bottom:10px;">
-            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-              <strong class="mono" style="color:#9a7640;font-size:11.5px;letter-spacing:.08em;">HARI ${dy.day} · ${esc(dy.pillar)} (${esc(dy.format)})</strong>
-              <span class="mono" style="font-size:11px;background:#f2efe9;padding:2px 8px;font-weight:700;">${esc(dy.best_time)}</span>
-            </div>
-            <div style="font-weight:700;font-size:14px;margin-bottom:5px;">Hook: "${esc(dy.hook)}"</div>
-            <div style="font-size:12.5px;color:#57534e;margin-bottom:6px;"><strong>Ide Visual:</strong> ${esc(dy.visual_idea)}</div>
-            <pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;background:#faf9f6;padding:10px;border:1px solid #e4e0d8;color:#0e0e10;">${esc(dy.caption)}</pre>
-          </div>`).join('') +
-        (!unlocked
-          ? `<div style="background:#0e0e10;color:#faf9f6;border:1px solid #d4b886;padding:18px;text-align:center;">
-               <strong class="mono" style="color:#d4b886;font-size:11.5px;letter-spacing:.1em;">TERKUNCI KRIPTOGRAFI · HARI 4 SAMPAI 30 + EXPORT CSV</strong>
-               <p style="font-size:12.5px;color:#c7c4bd;margin:8px 0 14px;">Buka seluruh 30 Hari Kalender Konten + Caption + Hashtag siap posting sebulan penuh.</p>
-               <button type="button" class="btn tier-btn-inv" onclick="openProductCheckout('SVC_AI_CALENDAR')">Buka Full 30 Hari — Rp 39.000</button>
-             </div>`
-          : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-               <button type="button" class="btn btn-emerald" onclick="KazeProServices.exportCalendarCsv()">Download Excel / CSV (30 Hari)</button>
-               <button type="button" class="btn btn-primary" onclick="KazeProServices.exportCalendarTxt()">Download TXT Siap Copy-Paste</button>
-             </div>`);
+      AI_CAL_FILTER = 'ALL';
+      renderAiCalendarList();
     } finally {
       const hasLic = window.isServiceUnlocked && window.isServiceUnlocked('SVC_AI_CALENDAR');
       if (btn) { btn.disabled = false; btn.textContent = hasLic ? 'Generate Ulang 30 Hari' : 'Preview Hari 1–3 Gratis Sekarang'; }
@@ -401,80 +786,112 @@ window.KazeProServices = (function () {
     triggerDownload(new Blob([txt], { type: 'text/plain;charset=utf-8' }), `KazePlay_Kalender_30Hari_${LAST_CALENDAR.brand.replace(/\W+/g, '_')}.txt`);
   }
 
-  // ==================== SERVICE #6: BINGKAI & WATERMARK MASSAL SHOPEE / TIKTOK ====================
+  function copyAllCalendar(btn) {
+    if (!LAST_CALENDAR || !LAST_CALENDAR.days || LAST_CALENDAR.preview_only) return;
+    const txt = LAST_CALENDAR.days.map((d) => `HARI ${d.day} (${d.pillar} · ${d.best_time})\nHOOK: ${d.hook}\n${d.caption}`).join('\n\n---\n\n');
+    navigator.clipboard.writeText(txt).catch(() => {});
+    if (btn) { const o = btn.textContent; btn.textContent = '30 Hari Tersalin ✓'; setTimeout(() => (btn.textContent = o), 1800); }
+  }
+
+  // ==================== PRO #4: BINGKAI & WATERMARK MASSAL (50 FOTO + LOGO + 1:1/4:5) ====================
   let BULK_IMAGES = [];
+  let BULK_LOGO_IMG = null;
+  let BULK_PREVIEW_IDX = 0;
+
   const FRAME_THEMES = {
-    shopee: { top: '#EE4D2D', bot: '#0f172a', burst: '#FACC15', burstText: '#0f172a' },
-    tiktok: { top: '#06B6D4', bot: '#111827', burst: '#FE2C55', burstText: '#ffffff' },
-    mall: { top: '#B45309', bot: '#1c1917', burst: '#FEF3C7', burstText: '#92400E' },
-    clean: { top: '#2563EB', bot: '#0f172a', burst: '#10B981', burstText: '#ffffff' },
+    mall: { top: '#0e0e10', bot: '#18181b', acc: '#d4b886', topTxt: '#faf9f6', tagBg: '#d4b886', tagTxt: '#0e0e10' },
+    clean: { top: '#faf9f6', bot: '#0e0e10', acc: '#9a7640', topTxt: '#0e0e10', tagBg: '#0e0e10', tagTxt: '#d4b886' },
+    shopee: { top: '#EE4D2D', bot: '#0f172a', acc: '#FACC15', topTxt: '#ffffff', tagBg: '#0e0e10', tagTxt: '#FACC15' },
+    tiktok: { top: '#09090b', bot: '#111827', acc: '#FE2C55', topTxt: '#ffffff', tagBg: '#FE2C55', tagTxt: '#ffffff' },
+    ramadhan: { top: '#0e281d', bot: '#0a1c14', acc: '#d4a843', topTxt: '#faf7f0', tagBg: '#d4a843', tagTxt: '#0e281d' },
   };
 
   function drawMarketplaceFrame(canvas, imgObj, cfg, unlocked) {
-    const W = 1080, H = 1080;
+    const W = 1080;
+    const H = cfg.ratio === '4:5' ? 1350 : 1080;
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const th = FRAME_THEMES[cfg.theme || 'shopee'] || FRAME_THEMES.shopee;
+    const th = FRAME_THEMES[cfg.theme || 'mall'] || FRAME_THEMES.mall;
 
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
 
-    // Draw uploaded product photo centered cleanly inside frame
+    const pad = 34, topH = 108, botH = 128;
+    const boxX = pad, boxY = topH + 10, boxW = W - pad * 2, boxH = H - topH - botH - 20;
+
     if (imgObj) {
-      const pad = 42, topH = 110, botH = 128;
-      const boxW = W - pad * 2, boxH = H - topH - botH - 20;
-      const scale = Math.min(boxW / imgObj.width, boxH / imgObj.height);
-      const dw = imgObj.width * scale, dh = imgObj.height * scale;
-      ctx.drawImage(imgObj, (W - dw) / 2, topH + 10 + (boxH - dh) / 2, dw, dh);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(boxX, boxY, boxW, boxH); ctx.clip();
+      const sc = cfg.fit === 'cover'
+        ? Math.max(boxW / imgObj.width, boxH / imgObj.height)
+        : Math.min(boxW / imgObj.width, boxH / imgObj.height);
+      const dw = imgObj.width * sc, dh = imgObj.height * sc;
+      ctx.drawImage(imgObj, boxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+      ctx.restore();
     } else {
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(42, 120, W - 84, H - 256);
-      ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = '#64748b';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Pilih 1–25 Foto Produk di Kiri untuk Preview', W / 2, H / 2);
+      ctx.fillText('Pilih 1–50 Foto Produk di Kiri untuk Preview', W / 2, boxY + boxH / 2);
     }
 
     // Outer Marketplace Border + Top Ribbon
-    ctx.lineWidth = 22; ctx.strokeStyle = th.top; ctx.strokeRect(11, 11, W - 22, H - 22);
-    ctx.fillStyle = th.top; ctx.fillRect(0, 0, W, 108);
-    ctx.font = '900 34px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 20; ctx.strokeStyle = th.top; ctx.strokeRect(10, 10, W - 20, H - 20);
+    ctx.fillStyle = th.top; ctx.fillRect(0, 0, W, topH);
+    ctx.font = '900 32px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = th.topTxt;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText((cfg.topText || 'OFFICIAL STORE • GRATIS ONGKIR XTRA').toUpperCase().slice(0, 42), W / 2, 54);
+    ctx.fillText((cfg.topText || 'OFFICIAL STORE · GRATIS ONGKIR XTRA').toUpperCase().slice(0, 42), W / 2, topH / 2);
 
-    // Architectural Foil Tag Top-Right (Replaces cheap circular sticker!)
-    const tagW = 190, tagH = 88, tx = W - tagW - 44, ty = 136;
-    ctx.fillStyle = '#0e0e10'; ctx.fillRect(tx, ty, tagW, tagH);
-    ctx.lineWidth = 2; ctx.strokeStyle = '#d4b886'; ctx.strokeRect(tx, ty, tagW, tagH);
-    ctx.font = '700 28px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#d4b886';
-    ctx.fillText((cfg.badge || '50% OFF').toUpperCase().slice(0, 10), tx + tagW / 2, ty + tagH / 2);
+    // Optional Store Logo Top-Left
+    if (BULK_LOGO_IMG) {
+      const lh = 76;
+      const lw = Math.min(180, Math.round(lh * (BULK_LOGO_IMG.width / Math.max(1, BULK_LOGO_IMG.height))));
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillRect(42, topH + 24, lw + 18, lh + 16);
+      ctx.drawImage(BULK_LOGO_IMG, 51, topH + 32, lw, lh);
+    }
+
+    // Architectural Foil Tag Top-Right
+    if (cfg.badge) {
+      const tagW = 196, tagH = 84, tx = W - tagW - 42, ty = topH + 26;
+      ctx.fillStyle = th.tagBg; ctx.fillRect(tx, ty, tagW, tagH);
+      ctx.lineWidth = 2; ctx.strokeStyle = th.acc; ctx.strokeRect(tx, ty, tagW, tagH);
+      ctx.font = '700 28px "JetBrains Mono", monospace';
+      ctx.fillStyle = th.tagTxt;
+      ctx.fillText(cfg.badge.toUpperCase().slice(0, 10), tx + tagW / 2, ty + tagH / 2);
+    }
 
     // Bottom Promo & Store Watermark Dock
-    ctx.fillStyle = th.bot; ctx.fillRect(0, H - 124, W, 124);
-    ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = th.bot; ctx.fillRect(0, H - botH, W, botH);
+    ctx.font = '700 29px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText((cfg.botText || 'READY STOCK · BISA COD · GARANSI ORI').slice(0, 42), W / 2, H - 78);
+    ctx.fillText((cfg.botText || 'READY STOCK · BISA COD · 100% ORIGINAL').slice(0, 44), W / 2, H - 80);
     ctx.font = '700 20px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#d4b886';
+    ctx.fillStyle = th.acc;
     ctx.fillText(cfg.shopName || '@tokokamu.id', W / 2, H - 34);
 
-    // Subtle Center Diagonal Store Watermark
-    ctx.save();
-    ctx.translate(W / 2, H / 2);
-    ctx.rotate(-0.35);
-    ctx.font = '700 34px "JetBrains Mono", monospace';
-    ctx.fillStyle = unlocked ? 'rgba(14,14,16,0.10)' : 'rgba(185,28,28,0.18)';
-    ctx.fillText(unlocked ? (cfg.shopName || '@tokokamu.id') : 'KAZEPLAY · PROTECTED PREVIEW', 0, 0);
-    ctx.restore();
+    // Center Diagonal Watermark
+    if (!unlocked || cfg.wmCenter) {
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-0.34);
+      ctx.font = '700 34px "JetBrains Mono", monospace';
+      const op = Math.max(0.06, Math.min(0.45, (cfg.wmOpacity || 14) / 100));
+      ctx.fillStyle = unlocked ? `rgba(14,14,16,${op})` : 'rgba(185,28,28,0.20)';
+      ctx.fillText(unlocked ? (cfg.shopName || '@tokokamu.id') : 'KAZEPLAY · PROTECTED PREVIEW', 0, 0);
+      ctx.restore();
+    }
   }
 
   function handleBulkFiles(input) {
-    const flist = Array.from(input.files || []).slice(0, 25);
+    const flist = Array.from(input.files || []).slice(0, 50);
     BULK_IMAGES = [];
+    BULK_PREVIEW_IDX = 0;
     if (!flist.length) { previewBulkFrame(); return; }
     let loaded = 0;
     flist.forEach((f) => {
@@ -492,13 +909,27 @@ window.KazeProServices = (function () {
     });
   }
 
+  function handleBulkLogo(input) {
+    loadImgFile(input, (im) => { BULK_LOGO_IMG = im; previewBulkFrame(); });
+  }
+
+  function stepBulkPreview(delta) {
+    if (!BULK_IMAGES.length) return;
+    BULK_PREVIEW_IDX = (BULK_PREVIEW_IDX + delta + BULK_IMAGES.length) % BULK_IMAGES.length;
+    previewBulkFrame();
+  }
+
   function getBulkCfg() {
     return {
-      theme: document.getElementById('bfTheme')?.value || 'shopee',
-      topText: document.getElementById('bfTop')?.value || 'FLASH SALE • GRATIS ONGKIR XTRA',
+      theme: document.getElementById('bfTheme')?.value || 'mall',
+      ratio: document.getElementById('bfRatio')?.value || '1:1',
+      fit: document.getElementById('bfFit')?.value || 'contain',
+      topText: document.getElementById('bfTop')?.value || 'OFFICIAL STORE · GRATIS ONGKIR XTRA',
       badge: document.getElementById('bfBadge')?.value || '50% OFF',
-      botText: document.getElementById('bfBot')?.value || 'READY STOCK • BISA COD • 100% ORIGINAL',
+      botText: document.getElementById('bfBot')?.value || 'READY STOCK · BISA COD · 100% ORIGINAL',
       shopName: document.getElementById('bfShop')?.value || '@tokokamu.id',
+      wmCenter: document.getElementById('bfWmCenter')?.checked !== false,
+      wmOpacity: parseInt(document.getElementById('bfWmOp')?.value || '14', 10) || 14,
     };
   }
 
@@ -506,9 +937,12 @@ window.KazeProServices = (function () {
     const c = document.getElementById('bfPreviewCanvas');
     if (!c) return;
     const unlocked = window.isServiceUnlocked && window.isServiceUnlocked('SVC_BULK_FRAME');
-    drawMarketplaceFrame(c, BULK_IMAGES[0]?.img || null, getBulkCfg(), unlocked);
+    const cur = BULK_IMAGES[BULK_PREVIEW_IDX] || null;
+    drawMarketplaceFrame(c, cur ? cur.img : null, getBulkCfg(), unlocked);
     const lbl = document.getElementById('bfCountLbl');
-    if (lbl) lbl.textContent = BULK_IMAGES.length ? `${BULK_IMAGES.length} Foto Produk Siap Bingkai Massal (.ZIP)` : 'Belum ada foto dipilih (bisa upload hingga 25 foto sekaligus)';
+    if (lbl) lbl.textContent = BULK_IMAGES.length ? `${BULK_IMAGES.length} Foto Produk Siap Bingkai Massal (.ZIP) — Preview #${BULK_PREVIEW_IDX + 1}` : 'Belum ada foto dipilih (bisa upload hingga 50 foto sekaligus)';
+    const nav = document.getElementById('bfNavLbl');
+    if (nav) nav.textContent = BULK_IMAGES.length ? `${BULK_PREVIEW_IDX + 1} / ${BULK_IMAGES.length}` : '0 / 0';
   }
 
   async function processBulkFramesZip() {
@@ -533,12 +967,25 @@ window.KazeProServices = (function () {
   return {
     previewCert,
     generateAllCertsZip,
+    handleCertTemplateUpload,
+    clearCertTemplate,
+    handleCertLogoUpload,
+    handleCertSignUpload,
+    handleCertCsvUpload,
+    updateCertLayerPos,
+    switchCertLayer,
+    stepCertPreview,
     previewWebInvite,
+    renderInviteGuestLinks,
     actionWebInvite,
     generateAiCalendar,
+    setAiFilter,
     exportCalendarCsv,
     exportCalendarTxt,
+    copyAllCalendar,
     handleBulkFiles,
+    handleBulkLogo,
+    stepBulkPreview,
     previewBulkFrame,
     processBulkFramesZip,
   };

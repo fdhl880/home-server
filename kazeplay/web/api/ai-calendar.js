@@ -80,11 +80,13 @@ const PILLARS = [
   { type: 'FAQ / Jawab Keraguan', format: 'Talking Head / Teks di Layar', time: '11.30 WIB', cta: 'Masih ada pertanyaan lain? DM atau klik WhatsApp di bio!' },
 ];
 
-function buildStructuredCalendar(nicheKey, brand, produk, promo, tone) {
+function buildStructuredCalendar(nicheKey, brand, produk, promo, tone, kota, ctaLink) {
   const n = NICHE_TEMPLATES[nicheKey] || NICHE_TEMPLATES.kuliner;
   const b = (brand || 'Brand Kamu').trim().slice(0, 60);
   const pr = (produk || 'Produk Andalan').trim().slice(0, 80);
   const pm = (promo || 'Diskon 20% + Gratis Ongkir').trim().slice(0, 80);
+  const kt = (kota || 'kotamu').trim().slice(0, 40);
+  const ctaExtra = (ctaLink || '').trim().slice(0, 120);
   const tonePrefix =
     tone === 'elegan'
       ? 'Hadir dengan standar kualitas terbaik untuk Anda.'
@@ -100,7 +102,7 @@ function buildStructuredCalendar(nicheKey, brand, produk, promo, tone) {
       .replace(/\{brand\}/g, b)
       .replace(/\{produk\}/g, pr)
       .replace(/\{promo\}/g, pm)
-      .replace(/\{kota\}/g, 'kotamu');
+      .replace(/\{kota\}/g, kt);
 
     const visual =
       pil.type.includes('Video') || pil.type.includes('Hook')
@@ -113,7 +115,7 @@ function buildStructuredCalendar(nicheKey, brand, produk, promo, tone) {
               ? `Rekam proses persiapan / packing pesanan ${b} dengan musik trending pelan dan teks cerita singkat.`
               : `Gunakan template editorial KAZEPLAY dengan kontras tajam, tulis besar "${pm}" dan nomor WhatsApp pemesanan.`;
 
-    const caption = `${hook}\n\n${tonePrefix} Di ${b}, kami memastikan ${pr} selalu memberikan nilai terbaik untuk kamu.\n\n🔥 Penawaran spesial: ${pm}\n👉 ${pil.cta}\n\n${n.tags} #${b.replace(/[^a-zA-Z0-9]/g, '')}`;
+    const caption = `${hook}\n\n${tonePrefix} Di ${b}, kami memastikan ${pr} selalu memberikan nilai terbaik untuk kamu.\n\n🔥 Penawaran spesial: ${pm}\n👉 ${pil.cta}${ctaExtra ? `\n🔗 ${ctaExtra}` : ''}\n\n${n.tags} #${b.replace(/[^a-zA-Z0-9]/g, '')}`;
 
     days.push({
       day: i,
@@ -145,6 +147,8 @@ module.exports = async (req, res) => {
     const produk = String(body.produk || 'Es Kopi Susu Gula Aren').trim();
     const promo = String(body.promo || 'Beli 2 Gratis 1 Minggu Ini').trim();
     const tone = String(body.tone || 'santai').toLowerCase();
+    const kota = String(body.kota || 'kotamu').trim();
+    const ctaLink = String(body.ctaLink || '').trim();
 
     // Cryptographically verify license token server-side (blocks DevTools unlocked:true spoofing!)
     const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.license_token ? [body.license_token] : []);
@@ -156,7 +160,7 @@ module.exports = async (req, res) => {
       }
     }
 
-    const cal = buildStructuredCalendar(niche, brand, produk, promo, tone);
+    const cal = buildStructuredCalendar(niche, brand, produk, promo, tone, kota, ctaLink);
     return res.status(200).json({
       ok: true,
       ...cal,

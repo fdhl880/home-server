@@ -963,8 +963,13 @@ function switchProSub(id, btn) {
     if (id === 'cert') window.KazeProServices.previewCert();
     if (id === 'invite') window.KazeProServices.previewWebInvite();
     if (id === 'bulkframe') window.KazeProServices.previewBulkFrame();
-    if (id === 'umkmkit' && window.KazePro2) window.KazePro2.umkmPreview();
-    if (id === 'carousel' && window.KazePro2) window.KazePro2.crPreview();
+  }
+  if (window.KazePro2) {
+    if (id === 'umkmkit') window.KazePro2.umkmPreview();
+    if (id === 'qrmenu') window.KazePro2.qmPreview();
+    if (id === 'eventpass') window.KazePro2.epPreview();
+    if (id === 'cvats') window.KazePro2.cvPreview();
+    if (id === 'carousel') window.KazePro2.crPreview();
   }
 }
 

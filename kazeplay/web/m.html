@@ -3,24 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Menu Digital</title>
+  <title>Menu Digital — KAZEPLAY</title>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
-    :root { --bg:#f6f3ec; --ink:#0e0e10; --mut:#6e6c68; --acc:#9a7640; --line:#ddd7ca; }
+    :root { --bg:#f6f3ec; --card:#ffffff; --ink:#0e0e10; --mut:#6e6c68; --acc:#9a7640; --line:#ddd7ca; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 110px; }
-    .wrap { max-width: 560px; margin: 0 auto; padding: 28px 18px; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 112px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 26px 18px; }
     .mono { font-family: 'JetBrains Mono', monospace; }
     h1 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1; }
     .kick { font-size: 10.5px; letter-spacing: .16em; color: var(--acc); font-weight: 700; margin-bottom: 8px; }
+    .note { font-size: 12.5px; color: var(--mut); margin-top: 8px; }
+    .cat-hdr { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--acc); font-weight: 700; padding: 18px 0 6px; border-bottom: 2px solid var(--acc); margin-top: 8px; }
     .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-    .item b { font-size: 15px; } .item .p { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--acc); }
+    .item b { font-size: 15px; display: block; } .item .p { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--acc); margin-top: 2px; }
     .qty { display: flex; align-items: center; gap: 10px; }
-    .qty button { width: 32px; height: 32px; border: 1px solid var(--ink); background: transparent; font-size: 18px; cursor: pointer; transition: transform .15s; }
+    .qty button { width: 32px; height: 32px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; transition: transform .15s; }
     .qty button:active { transform: scale(.92); }
-    .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--ink); color: #faf9f6; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .bar button { background: #faf9f6; color: var(--ink); border: 0; padding: 13px 20px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 12px; letter-spacing: .08em; cursor: pointer; }
-    .warn { background: #0e0e10; color: #fca5a5; padding: 12px; text-align: center; font-size: 12px; display: none; }
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #0e0e10; color: #faf9f6; border-top: 1px solid #2e2d34; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .bar button { background: #d4b886; color: #0e0e10; border: 0; padding: 13px 20px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 12px; letter-spacing:.08em; cursor: pointer; }
+    .warn { background: #0e0e10; color: #d4b886; border-bottom: 1px solid #d4b886; padding: 10px 14px; text-align: center; font-size: 10.5px; letter-spacing: .1em; display: none; }
     .foot { margin-top: 28px; text-align: center; font-size: 10.5px; color: var(--mut); letter-spacing: .1em; }
   </style>
 </head>
@@ -29,22 +31,38 @@
   <main class="wrap">
     <div class="kick mono">MENU DIGITAL <span id="tbl"></span></div>
     <h1 id="store">Memuat...</h1>
-    <div id="list" style="margin-top:22px;"></div>
+    <div id="note" class="note"></div>
+    <div id="list" style="margin-top:16px;"></div>
     <div class="foot mono" id="foot">MENU DIGITAL BY KAZEPLAY</div>
   </main>
   <div class="bar"><div><div class="mono" style="font-size:10px;color:#a8a59e;">TOTAL</div><b id="total" style="font-size:20px;">Rp 0</b></div><button id="order" type="button">PESAN VIA WHATSAPP ↗</button></div>
   <script>
+    const THEMES = {
+      ivory: { bg:'#f6f3ec', card:'#ffffff', ink:'#0e0e10', mut:'#6e6c68', acc:'#9a7640', line:'#ddd7ca' },
+      obsidian: { bg:'#0e0e10', card:'#18181c', ink:'#faf9f6', mut:'#a8a59e', acc:'#d4b886', line:'#2c2c34' },
+      matcha: { bg:'#f2f6f2', card:'#ffffff', ink:'#132a1e', mut:'#4c6356', acc:'#2b6b4b', line:'#d4e0d8' },
+    };
     const qs = new URLSearchParams(location.search);
-    const rawD = qs.get('d') || '', sig = qs.get('sig') || '';
+    const rawD = qs.get('d') || '', sig = qs.get('sig') || '', isPrev = qs.get('p') === '1';
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
-    let DATA = { s: 'Menu', wa: '', t: '', m: [] }, cart = {}, authentic = false;
+    let DATA = { s: 'Menu', wa: '', t: '', th: 'ivory', note: '', m: [] }, cart = {}, authentic = false;
     try { DATA = { ...DATA, ...JSON.parse(decodeURIComponent(escape(atob(rawD.replace(/-/g, '+').replace(/_/g, '/'))))) }; } catch (_) {}
-    document.title = DATA.s + ' — Menu';
+    const thObj = THEMES[DATA.th] || THEMES.ivory;
+    Object.entries(thObj).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, v));
+    document.title = DATA.s + ' — Menu Digital';
     document.getElementById('store').textContent = DATA.s;
     if (DATA.t) document.getElementById('tbl').textContent = '· MEJA ' + DATA.t;
+    if (DATA.note) document.getElementById('note').textContent = DATA.note;
     function render() {
-      document.getElementById('list').innerHTML = DATA.m.map((it, i) => `<div class="item"><div><b>${esc(it.n)}</b><div class="p">${rp(it.p)}</div></div><div class="qty"><button type="button" data-i="${i}" data-d="-1">−</button><span class="mono">${cart[i] || 0}</span><button type="button" data-i="${i}" data-d="1">+</button></div></div>`).join('') || '<p class="mono" style="color:#6e6c68;">Menu kosong.</p>';
+      const grouped = [];
+      let lastCat = null;
+      DATA.m.forEach((it, i) => {
+        const cat = (it.c || '').trim();
+        if (cat && cat !== lastCat) { grouped.push(`<div class="cat-hdr">${esc(cat)}</div>`); lastCat = cat; }
+        grouped.push(`<div class="item"><div><b>${esc(it.n)}</b><div class="p">${rp(it.p)}</div></div><div class="qty"><button type="button" data-i="${i}" data-d="-1">−</button><span class="mono">${cart[i] || 0}</span><button type="button" data-i="${i}" data-d="1">+</button></div></div>`);
+      });
+      document.getElementById('list').innerHTML = grouped.join('') || '<p class="mono" style="color:var(--mut);">Menu kosong.</p>';
       const total = DATA.m.reduce((a, it, i) => a + (cart[i] || 0) * it.p, 0);
       document.getElementById('total').textContent = rp(total);
     }
@@ -53,18 +71,26 @@
       const i = +b.dataset.i; cart[i] = Math.max(0, (cart[i] || 0) + +b.dataset.d); render();
     });
     document.getElementById('order').addEventListener('click', () => {
+      if (!authentic) return;
       const lines = DATA.m.map((it, i) => cart[i] ? `• ${it.n} x${cart[i]} = ${rp(it.p * cart[i])}` : '').filter(Boolean);
       if (!lines.length) return;
       const total = DATA.m.reduce((a, it, i) => a + (cart[i] || 0) * it.p, 0);
       const txt = `Halo ${DATA.s}, saya mau pesan${DATA.t ? ' (Meja ' + DATA.t + ')' : ''}:\n${lines.join('\n')}\nTotal: ${rp(total)}`;
       window.open(`https://wa.me/${String(DATA.wa).replace(/\D/g, '')}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
     });
-    // Server HMAC verification: forged/unsigned menus are shown with a warning and cannot order.
-    fetch(`/api/license?action=verify-menu&d=${encodeURIComponent(rawD)}&sig=${encodeURIComponent(sig)}`).then((r) => r.json()).then((r) => {
-      authentic = Boolean(r && r.authentic);
-      if (authentic && DATA.w === 1) document.getElementById('foot').style.display = 'none';
-      if (!authentic) { const w = document.getElementById('warn'); w.style.display = 'block'; w.textContent = 'MENU TIDAK TERVERIFIKASI — pemesanan dinonaktifkan'; document.getElementById('order').disabled = true; document.getElementById('order').style.opacity = .4; }
-    }).catch(() => {});
+    if (isPrev) {
+      const w = document.getElementById('warn');
+      w.style.display = 'block';
+      w.textContent = 'MODE PREVIEW INTERAKTIF · KLIK + / − UNTUK COBA KERANJANG';
+      document.getElementById('order').disabled = true;
+      document.getElementById('order').style.opacity = .5;
+    } else {
+      fetch(`/api/license?action=verify-menu&d=${encodeURIComponent(rawD)}&sig=${encodeURIComponent(sig)}`).then((r) => r.json()).then((r) => {
+        authentic = Boolean(r && r.authentic);
+        if (authentic && DATA.w === 1) document.getElementById('foot').style.display = 'none';
+        if (!authentic) { const w = document.getElementById('warn'); w.style.display = 'block'; w.textContent = 'MENU TIDAK TERVERIFIKASI — pemesanan dinonaktifkan'; document.getElementById('order').disabled = true; document.getElementById('order').style.opacity = .4; }
+      }).catch(() => {});
+    }
     render();
   </script>
 </body>

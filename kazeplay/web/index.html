@@ -7,11 +7,11 @@
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <title>KAZEPLAY — Anti-Canva Editorial Design &amp; Campaign House Indonesia</title>
-  <meta name="description" content="Rumah desain editorial 35mm untuk brand lokal, UMKM, kreator &amp; event Indonesia. 37+ sistem visual siap edit di browser, 4 website live, 4 otomatisasi pro, riset tren harian &amp; distribusi 7 kanal media." />
+  <meta name="description" content="Rumah desain editorial &amp; seni grafis kelas museum untuk brand lokal, UMKM, kreator &amp; 21 event Indonesia. 42+ koleksi siap edit di browser ala Canva Pro, 4 website live, 9 otomatisasi pro &amp; distribusi 8 kanal media." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261226b" />
+  <link rel="stylesheet" href="/styles.css?v=20261226c" />
 </head>
 <body>
   <!-- Quiet Architectural Announcement Strip -->
@@ -118,7 +118,7 @@
           <div class="tier-price-wrap"><span class="tier-price">Rp 49.000</span><span class="tier-period">/ 30 hari</span></div>
           <p class="tier-desc">Lebih hemat dari beli 2 kit satuan dan separuh harga Canva Pro. Tanpa perpanjangan otomatis — perpanjang hanya saat butuh.</p>
           <ul class="tier-list">
-            <li>— Semua 37+ Koleksi Editorial 35mm bebas watermark</li>
+            <li>— Semua 42+ Karya Seni Museum &amp; 21 Event Indonesia bebas watermark</li>
             <li>— Semua 4 Website Live + 9 Otomatisasi Pro</li>
             <li>— Akses seluruh Drop Tren Film &amp; Viral Harian</li>
             <li>— Sinkron lintas HP &amp; Laptop via Kode Order</li>
@@ -129,12 +129,12 @@
 
       <div class="tier-col">
         <div>
-          <div class="tier-kicker"><span>03 / ALL-MEDIA ADS</span><span>7 KANAL AKTIF</span></div>
+          <div class="tier-kicker"><span>03 / ALL-MEDIA ADS</span><span>8 KANAL AKTIF</span></div>
           <h3 class="tier-name">Distribusi Media</h3>
           <div class="tier-price-wrap"><span class="tier-price">Mulai Rp 25rb</span><span class="tier-period">/ tayang</span></div>
-          <p class="tier-desc">Publikasikan promosi brand, kafe, atau acaramu serentak ke 7 kanal aktif termasuk video 9:16 TikTok &amp; X dengan click tracker.</p>
+          <p class="tier-desc">Publikasikan promosi brand, kafe, atau acaramu serentak ke 8 kanal aktif termasuk TikTok, IG Reels, LinkedIn &amp; X dengan click tracker.</p>
           <ul class="tier-list">
-            <li>— Telegram Pin, Discord, Bluesky, IG, FB, TikTok &amp; X</li>
+            <li>— Telegram Pin, Discord, Bluesky, IG, FB, LinkedIn, TikTok &amp; X</li>
             <li>— Auto-render video 9:16 + poster editorial bersih</li>
             <li>— 100% moderasi Anti-Judol &amp; laporan klik real-time</li>
           </ul>
@@ -213,53 +213,103 @@
         </div>
       </div>
 
-      <!-- PRO #1 -->
+      <!-- PRO #1: E-SERTIFIKAT MASSAL + UPLOAD BLANKO SENDIRI + DRAG-ON-CANVAS -->
       <div id="pro-cert" class="pro-pane">
         <div class="ads-layout">
           <div class="card-box">
-            <h3 style="font-size:16.5px;margin-bottom:4px;">Generator E-Sertifikat Massal Panitia (PDF A4 .ZIP)</h3>
-            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Paste hingga 300 nama peserta — sistem otomatis bikin 1 PDF A4 per nama lalu membungkusnya jadi 1 file ZIP dalam hitungan detik.</p>
-            <div class="field"><label>Daftar Nama Peserta (1 nama per baris atau pisah koma)</label><textarea id="certNames" rows="4" oninput="KazeProServices.previewCert()">Rizky Pratama, S.Kom
-Siti Aisyah Rahma
-Budi Santoso
-Dinda Kartika Putri
-Fajar Ramadhan</textarea></div>
+            <h3 style="font-size:16.5px;margin-bottom:4px;">Generator E-Sertifikat Massal Panitia (Blanko Sendiri / 6 Tema · PDF + PNG .ZIP)</h3>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Upload blanko sertifikat sendiri (PNG/JPG) lalu geser posisi teks langsung di preview, atau pakai 6 tema bawaan. Mendukung hingga <strong>500 peserta</strong> (format <code>Nama</code> atau <code>Nama | Peran | NoReg</code>).</p>
+
+            <div class="field" style="background:var(--bg);border:1px dashed var(--bronze);padding:11px 12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <label style="margin:0;color:var(--bronze);">★ Upload Template / Blanko Sertifikat Sendiri (Opsional · PNG/JPG)</label>
+                <button type="button" id="certTplClearBtn" class="btn btn-ghost" style="display:none;padding:3px 9px;font-size:11px;" onclick="KazeProServices.clearCertTemplate()">✕ Pakai Tema Bawaan</button>
+              </div>
+              <input id="certTplFile" type="file" accept="image/png,image/jpeg,image/webp" class="input" onchange="KazeProServices.handleCertTemplateUpload(this)" />
+              <div id="certTplStatus" style="font-size:11.5px;color:var(--muted);margin-top:4px;">Menggunakan tema bawaan KAZEPLAY (atau upload blanko PNG/JPG sendiri di atas).</div>
+            </div>
+
+            <div id="certCustomControls" style="display:none;background:#0e0e10;color:#faf9f6;padding:12px;margin-bottom:12px;border:1px solid #d4b886;">
+              <div class="mono" style="font-size:10px;color:#d4b886;letter-spacing:.12em;margin-bottom:8px;">PENGATURAN BLANKO CUSTOM · DRAG TEKS LANGSUNG DI PREVIEW KANAN</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+                <div class="field"><label style="color:#d4b886;">Layer Aktif</label><select id="certActiveLayer" onchange="KazeProServices.switchCertLayer()"><option value="name">Nama Peserta</option><option value="role">Peran / Predikat</option><option value="num">No. Sertifikat</option></select></div>
+                <div class="field"><label style="color:#d4b886;">Warna Teks</label><input id="certNameColor" type="color" class="input" value="#1c1917" style="height:38px;padding:3px;" oninput="KazeProServices.previewCert()" /></div>
+                <div class="field"><label style="color:#d4b886;">Rata Teks</label><select id="certAlign" onchange="KazeProServices.previewCert()"><option value="center">Tengah</option><option value="left">Kiri</option><option value="right">Kanan</option></select></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+                <div class="field"><label style="color:#c7c4bd;">Posisi X · <span id="certPosReadout" class="mono">X 50% · Y 44%</span></label><input id="certPosX" type="range" min="5" max="95" value="50" oninput="KazeProServices.updateCertLayerPos()" style="width:100%;" /></div>
+                <div class="field"><label style="color:#c7c4bd;">Posisi Y (Atas ↔ Bawah)</label><input id="certPosY" type="range" min="5" max="95" value="44" oninput="KazeProServices.updateCertLayerPos()" style="width:100%;" /></div>
+              </div>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:4px;">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#faf9f6;"><input id="certShowRole" type="checkbox" checked onchange="KazeProServices.previewCert()" /> Tampilkan Peran</label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#faf9f6;"><input id="certShowNum" type="checkbox" checked onchange="KazeProServices.previewCert()" /> Tampilkan No. Sertifikat</label>
+              </div>
+            </div>
+
+            <div class="field">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <label style="margin:0;">Daftar Peserta (Maks 500 · <code>Nama</code> atau <code>Nama | Peran | NoReg</code>)</label>
+                <label style="font-size:11px;color:var(--bronze);font-weight:700;cursor:pointer;margin:0;">📄 Import .CSV / .TXT<input type="file" accept=".csv,.txt" style="display:none;" onchange="KazeProServices.handleCertCsvUpload(this)" /></label>
+              </div>
+              <textarea id="certNames" rows="4" oninput="KazeProServices.previewCert()">Rizky Pratama, S.Kom | PEMBICARA
+Siti Aisyah Rahma | PESERTA
+Budi Santoso | PESERTA
+Dinda Kartika Putri | PANITIA
+Fajar Ramadhan | PESERTA</textarea>
+            </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="field"><label>Penyelenggara / Instansi</label><input id="certOrg" class="input" value="BEM / OSIS NUSANTARA" oninput="KazeProServices.previewCert()" /></div>
-              <div class="field"><label>Peran / Predikat</label><input id="certRole" class="input" value="PESERTA" oninput="KazeProServices.previewCert()" /></div>
+              <div class="field"><label>Peran Default</label><input id="certRole" class="input" value="PESERTA" oninput="KazeProServices.previewCert()" /></div>
             </div>
             <div class="field"><label>Nama Kegiatan / Acara</label><input id="certEvent" class="input" value="Webinar Nasional Digital Kreatif 2027" oninput="KazeProServices.previewCert()" /></div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
               <div class="field"><label>Tanggal Acara</label><input id="certDate" class="input" value="Minggu, 25 Januari 2027" oninput="KazeProServices.previewCert()" /></div>
-              <div class="field"><label>Tema Desain Sertifikat</label><select id="certTheme" onchange="KazeProServices.previewCert()"><option value="gold">Classic Gold Formal</option><option value="navy">Executive Navy Kampus</option><option value="emerald">Emerald Heritage</option><option value="esports">Matchday Championship</option></select></div>
+              <div class="field"><label>Prefix No. Reg</label><input id="certNumPrefix" class="input mono" value="KP-2027-" oninput="KazeProServices.previewCert()" /></div>
+              <div class="field"><label>Tema Bawaan (6)</label><select id="certTheme" onchange="KazeProServices.previewCert()"><option value="gold">Classic Gold Formal</option><option value="ivory">Museum Ivory Editorial</option><option value="navy">Executive Navy Kampus</option><option value="emerald">Emerald Heritage</option><option value="batik">Nusantara Bronze</option><option value="esports">Championship Award</option></select></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+              <div class="field"><label>Font Nama</label><select id="certFont" onchange="KazeProServices.previewCert()"><option value="&quot;Instrument Serif&quot;, Georgia, serif">Instrument Serif</option><option value="italic &quot;Instrument Serif&quot;, Georgia, serif">Editorial Italic</option><option value="&quot;Plus Jakarta Sans&quot;, sans-serif">Jakarta Sans Bold</option><option value="&quot;JetBrains Mono&quot;, monospace">Swiss Mono</option></select></div>
+              <div class="field"><label>Ukuran Nama</label><input id="certNameSize" type="range" min="40" max="124" value="78" oninput="KazeProServices.previewCert()" style="width:100%;margin-top:8px;" /></div>
+              <div class="field"><label>Format Export ZIP</label><select id="certExportFmt"><option value="pdf_png">PDF A4 + PNG HD</option><option value="pdf">PDF A4 Saja</option><option value="png">PNG HD Saja</option></select></div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="field"><label>Nama Penandatangan</label><input id="certSigner" class="input" value="Raka Mahendra, S.Kom" oninput="KazeProServices.previewCert()" /></div>
               <div class="field"><label>Jabatan Penandatangan</label><input id="certSignerTitle" class="input" value="Ketua Pelaksana" oninput="KazeProServices.previewCert()" /></div>
             </div>
-            <button type="button" id="certGenBtn" class="btn btn-primary btn-block" onclick="KazeProServices.generateAllCertsZip()">Bayar Rp 25.000 &amp; Generate Semua Sertifikat PDF (.ZIP)</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label>Logo Instansi (Opsional PNG)</label><input type="file" accept="image/*" class="input" onchange="KazeProServices.handleCertLogoUpload(this)" /></div>
+              <div class="field"><label>Tanda Tangan PNG Transparan</label><input type="file" accept="image/*" class="input" onchange="KazeProServices.handleCertSignUpload(this)" /></div>
+            </div>
+            <button type="button" id="certGenBtn" class="btn btn-primary btn-block" onclick="KazeProServices.generateAllCertsZip()">Bayar Rp 25.000 &amp; Generate Semua Sertifikat (.ZIP)</button>
           </div>
           <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-              <span class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.1em;">LIVE PREVIEW A4 LANDSCAPE (NAMA #1)</span>
-              <span id="certCountBadge" class="mono" style="font-size:10.5px;background:#1d1d21;padding:4px 10px;">5 Peserta Siap Generate</span>
+              <span id="certCountBadge" class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.08em;">5 Peserta · Preview #1</span>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <button type="button" class="r-pill" onclick="KazeProServices.stepCertPreview(-1)">◀</button>
+                <span id="certNavLbl" class="mono" style="font-size:10.5px;padding:0 6px;">1 / 5</span>
+                <button type="button" class="r-pill" onclick="KazeProServices.stepCertPreview(1)">▶</button>
+              </div>
             </div>
-            <canvas id="certPreviewCanvas" style="width:100%;height:auto;"></canvas>
+            <canvas id="certPreviewCanvas" style="width:100%;height:auto;border:1px solid #2c2c34;"></canvas>
+            <div style="font-size:11px;color:#a8a59e;margin-top:8px;">Tips: Pakai tombol ◀ ▶ untuk cek nama terpanjang. Jika upload blanko sendiri, klik &amp; geser kotak teks langsung di atas gambar!</div>
           </div>
         </div>
       </div>
 
-      <!-- PRO #2 -->
+      <!-- PRO #2: UNDANGAN WEB /u + 5 TEMA + GENERATOR LINK PERSONAL TAMU -->
       <div id="pro-invite" class="pro-pane" style="display:none;">
         <div class="ads-layout">
           <div class="card-box">
-            <h3 style="font-size:16.5px;margin-bottom:4px;">Pembuat Undangan Web Interaktif (Custom Link Live)</h3>
-            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Cover amplop buka-tutup, countdown hari-H, Google Maps, Amplop Digital &amp; RSVP langsung ke WhatsApp.</p>
+            <h3 style="font-size:16.5px;margin-bottom:4px;">Pembuat Undangan Web Interaktif (Custom Link Live + Blast Tamu WA)</h3>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Cover amplop buka-tutup, 5 tema mewah, countdown hari-H, Google Maps, Amplop Digital, RSVP WhatsApp &amp; link personal per nama tamu.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="field"><label>Jenis Acara</label><select id="invType" onchange="KazeProServices.previewWebInvite()"><option value="THE WEDDING INVITATION">Pernikahan / Akad</option><option value="TASYAKURAN AQIQAH">Aqiqah &amp; Khitanan</option><option value="BIRTHDAY CELEBRATION">Ulang Tahun / Sweet 17</option><option value="GRADUATION PARTY">Syukuran Wisuda</option></select></div>
-              <div class="field"><label>Tema Warna</label><select id="invTheme" onchange="KazeProServices.previewWebInvite()"><option value="ivory">Ivory Gold Floral</option><option value="emerald">Emerald Islamic Sage</option><option value="rose">Blush Rose Romantic</option></select></div>
+              <div class="field"><label>Tema Warna (5 Pilihan)</label><select id="invTheme" onchange="KazeProServices.previewWebInvite()"><option value="ivory">Ivory Gold Floral</option><option value="obsidian">Obsidian Champagne Luxury</option><option value="javanese">Royal Bronze Keraton</option><option value="emerald">Emerald Islamic Sage</option><option value="rose">Blush Rose Romantic</option></select></div>
             </div>
             <div class="field"><label>Nama Mempelai / Yang Beracara</label><input id="invNames" class="input" value="Dinda &amp; Raka" oninput="KazeProServices.previewWebInvite()" /></div>
+            <div class="field"><label>Kutipan / Doa Pembuka (Opsional)</label><input id="invQuote" class="input" value="Dengan memohon rahmat dan ridho Tuhan YME, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara bahagia kami." oninput="KazeProServices.previewWebInvite()" /></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="field"><label>Tanggal (Countdown)</label><input id="invDateIso" type="date" class="input" value="2027-05-25" onchange="KazeProServices.previewWebInvite()" /></div>
               <div class="field"><label>Teks Tanggal Tampil</label><input id="invDateText" class="input" value="Minggu, 25 Mei 2027" oninput="KazeProServices.previewWebInvite()" /></div>
@@ -275,149 +325,295 @@ Fajar Ramadhan</textarea></div>
               <div class="field"><label>No. Rekening</label><input id="invAcct" class="input" value="081234567890" oninput="KazeProServices.previewWebInvite()" /></div>
               <div class="field"><label>Atas Nama</label><input id="invHolder" class="input" value="Dinda &amp; Raka" oninput="KazeProServices.previewWebInvite()" /></div>
             </div>
-            <div class="field"><label>Link Undangan Shareable Kamu</label><input id="invShareUrl" class="input" readonly /></div>
+            <div class="field"><label>Link Undangan Shareable Kamu</label><input id="invShareUrl" class="input mono" readonly /></div>
             <button type="button" id="invActionBtn" class="btn btn-primary btn-block" onclick="KazeProServices.actionWebInvite(this)">Bayar Rp 59.000 &amp; Aktifkan Link Undangan Live</button>
+            <div class="field" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+              <label>Generator Link Personal &amp; Pesan WA per Tamu (1 nama per baris)</label>
+              <textarea id="invGuestList" rows="3" oninput="KazeProServices.previewWebInvite()">Bpk. Budi Santoso &amp; Keluarga
+Ibu Siti Aisyah
+Rizky Pratama, S.Kom</textarea>
+              <div id="invGuestOutput" style="max-height:190px;overflow-y:auto;margin-top:8px;"></div>
+            </div>
           </div>
           <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
             <div class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.1em;margin-bottom:12px;">LIVE PREVIEW MOBILE (KLIK BUKA UNDANGAN LANGSUNG)</div>
-            <iframe id="invLiveFrame" style="width:375px;max-width:100%;height:620px;border:1px solid #2e2e36;background:#faf7f0;"></iframe>
+            <iframe id="invLiveFrame" style="width:375px;max-width:100%;height:680px;border:1px solid #2e2e36;background:#faf7f0;"></iframe>
           </div>
         </div>
       </div>
 
-      <!-- PRO #3 -->
+      <!-- PRO #3: COPYWRITER & KALENDER KONTEN 30 HARI -->
       <div id="pro-aical" class="pro-pane" style="display:none;">
         <div class="ads-layout">
           <div class="card-box">
             <h3 style="font-size:16.5px;margin-bottom:4px;">Copywriter &amp; Kalender Konten 30 Hari Brand Lokal</h3>
-            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Hasilkan 30 hari penuh Hook TikTok/Reels, Caption Instagram, Ide Visual, Hashtag &amp; Jam Posting pasar Indonesia.</p>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Hasilkan 30 hari penuh Hook TikTok/Reels, Caption Instagram, Ide Visual, Hashtag, Filter Format &amp; 1-Klik Salin.</p>
             <div class="field"><label>Jenis Usaha / Niche</label><select id="aiNiche"><option value="kuliner">Kuliner, Cafe &amp; Minuman</option><option value="skincare">Skincare, Salon &amp; Beauty</option><option value="fashion">Fashion, Hijab &amp; Boutique</option><option value="olshop">Shopee &amp; TikTok Shop</option><option value="jasa">Jasa / Barbershop / Studio</option><option value="properti">Properti, Kost &amp; Travel</option></select></div>
-            <div class="field"><label>Nama Brand / Toko</label><input id="aiBrand" class="input" value="Kedai Kopi Senja" /></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label>Nama Brand / Toko</label><input id="aiBrand" class="input" value="Kedai Kopi Senja" /></div>
+              <div class="field"><label>Kota / Target Lokasi</label><input id="aiCity" class="input" value="Medan" /></div>
+            </div>
             <div class="field"><label>Produk / Layanan Andalan</label><input id="aiProduk" class="input" value="Es Kopi Susu Gula Aren &amp; Croissant" /></div>
             <div class="field"><label>Promo yang Diangkat</label><input id="aiPromo" class="input" value="Beli 2 Gratis 1 Khusus Minggu Ini" /></div>
-            <div class="field"><label>Gaya Bahasa</label><select id="aiTone"><option value="elegan">Editorial Elegan</option><option value="santai">Santai Gen-Z / Viral TikTok</option><option value="hardsell">Direct Promo Cepat Laku</option></select></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label>Gaya Bahasa</label><select id="aiTone"><option value="elegan">Editorial Elegan</option><option value="santai">Santai Gen-Z / Viral TikTok</option><option value="hardsell">Direct Promo Cepat Laku</option></select></div>
+              <div class="field"><label>Link Bio / WA CTA (Opsional)</label><input id="aiCta" class="input" placeholder="wa.me/628... atau link bio" /></div>
+            </div>
             <button type="button" id="aiCalBtn" class="btn btn-primary btn-block" onclick="KazeProServices.generateAiCalendar()">Preview Hari 1–3 Gratis Sekarang</button>
           </div>
           <div class="card-box" style="background:var(--bg);">
-            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--bronze);letter-spacing:.1em;margin-bottom:10px;">HASIL KALENDER KONTEN 30 HARI (EXPORT CSV / TXT)</div>
-            <div id="aiCalOutput" style="max-height:600px;overflow-y:auto;">
-              <p style="font-size:13px;color:var(--muted);">Klik tombol <strong>Preview Hari 1–3 Gratis</strong> di kiri untuk langsung melihat contoh Hook, Ide Visual, dan Caption siap posting untuk brand kamu.</p>
+            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--bronze);letter-spacing:.1em;margin-bottom:10px;">HASIL KALENDER KONTEN 30 HARI (FILTER + SALIN + CSV/TXT)</div>
+            <div id="aiCalOutput" style="max-height:620px;overflow-y:auto;">
+              <p style="font-size:13px;color:var(--muted);">Klik tombol <strong>Preview Hari 1–3 Gratis</strong> di kiri untuk langsung melihat contoh Hook, Ide Visual, dan Caption siap salin untuk brand kamu.</p>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- PRO #4 -->
+      <!-- PRO #4: BINGKAI & WATERMARK MASSAL (50 FOTO + LOGO + 1:1/4:5 + SWITCHER) -->
       <div id="pro-bulkframe" class="pro-pane" style="display:none;">
         <div class="ads-layout">
           <div class="card-box">
-            <h3 style="font-size:16.5px;margin-bottom:4px;">Bingkai &amp; Watermark Massal Foto Produk (Shopee / TikTok Shop)</h3>
-            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Upload 1 sampai 25 foto produk sekaligus — otomatis tempel bingkai Official Mall, badge diskon &amp; watermark toko dalam 1 ZIP.</p>
-            <div class="field"><label>Pilih 1–25 Foto Produk Sekaligus (PNG/JPG/WEBP)</label><input type="file" multiple accept="image/*" class="input" onchange="KazeProServices.handleBulkFiles(this)" /></div>
-            <div class="field"><label>Gaya Bingkai Marketplace</label><select id="bfTheme" onchange="KazeProServices.previewBulkFrame()"><option value="mall">Official Mall Editorial (Obsidian &amp; Gold)</option><option value="clean">Minimalist Studio (Clean Border)</option><option value="shopee">Shopee Flash Sale</option><option value="tiktok">TikTok Shop Live</option></select></div>
+            <h3 style="font-size:16.5px;margin-bottom:4px;">Bingkai &amp; Watermark Massal Foto Produk (Shopee / TikTok / IG)</h3>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Upload 1 sampai <strong>50 foto produk</strong> sekaligus — otomatis tempel bingkai Official Mall, logo toko, badge diskon &amp; watermark dalam 1 ZIP.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field"><label>Upload 1–50 Foto Produk</label><input type="file" multiple accept="image/*" class="input" onchange="KazeProServices.handleBulkFiles(this)" /></div>
+              <div class="field"><label>Logo Toko PNG (Opsional)</label><input type="file" accept="image/*" class="input" onchange="KazeProServices.handleBulkLogo(this)" /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+              <div class="field"><label>Tema Bingkai (5)</label><select id="bfTheme" onchange="KazeProServices.previewBulkFrame()"><option value="mall">Official Mall (Obsidian Gold)</option><option value="clean">Minimalist Ivory</option><option value="shopee">Shopee Flash Sale</option><option value="tiktok">TikTok Shop Live</option><option value="ramadhan">Ramadhan Emerald Gold</option></select></div>
+              <div class="field"><label>Rasio Output</label><select id="bfRatio" onchange="KazeProServices.previewBulkFrame()"><option value="1:1">1:1 Marketplace (1080×1080)</option><option value="4:5">4:5 IG Feed (1080×1350)</option></select></div>
+              <div class="field"><label>Mode Foto</label><select id="bfFit" onchange="KazeProServices.previewBulkFrame()"><option value="contain">Muat Utuh</option><option value="cover">Isi Penuh (Crop)</option></select></div>
+            </div>
             <div class="field"><label>Teks Pita Atas</label><input id="bfTop" class="input" value="OFFICIAL STORE · GRATIS ONGKIR XTRA" oninput="KazeProServices.previewBulkFrame()" /></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div class="field"><label>Stiker Diskon</label><input id="bfBadge" class="input" value="50% OFF" oninput="KazeProServices.previewBulkFrame()" /></div>
+              <div class="field"><label>Stiker Diskon (kosongkan jika tidak perlu)</label><input id="bfBadge" class="input" value="50% OFF" oninput="KazeProServices.previewBulkFrame()" /></div>
               <div class="field"><label>Watermark Toko</label><input id="bfShop" class="input" value="@tokokamu.id" oninput="KazeProServices.previewBulkFrame()" /></div>
             </div>
             <div class="field"><label>Teks Pita Bawah</label><input id="bfBot" class="input" value="READY STOCK · BISA COD · 100% ORIGINAL" oninput="KazeProServices.previewBulkFrame()" /></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;"><input id="bfWmCenter" type="checkbox" checked onchange="KazeProServices.previewBulkFrame()" /> Watermark Diagonal Tengah</label>
+              <label style="display:flex;align-items:center;gap:6px;margin:0;">Opasitas <input id="bfWmOp" type="range" min="6" max="35" value="14" oninput="KazeProServices.previewBulkFrame()" style="width:90px;" /></label>
+            </div>
             <div id="bfCountLbl" style="font-size:12px;color:var(--bronze);font-weight:700;margin-bottom:10px;">Upload foto produkmu di atas untuk melihat hasil preview langsung.</div>
             <button type="button" id="bfProcessBtn" class="btn btn-primary btn-block" onclick="KazeProServices.processBulkFramesZip()">Bayar Rp 19.000 &amp; Proses Semua Foto (.ZIP)</button>
           </div>
           <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
-            <div class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.1em;margin-bottom:10px;">LIVE PREVIEW FOTO PRODUK #1 (1080×1080 HD)</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;">
+              <span class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.1em;">LIVE PREVIEW HD</span>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <button type="button" class="r-pill" onclick="KazeProServices.stepBulkPreview(-1)">◀</button>
+                <span id="bfNavLbl" class="mono" style="font-size:10.5px;padding:0 6px;">0 / 0</span>
+                <button type="button" class="r-pill" onclick="KazeProServices.stepBulkPreview(1)">▶</button>
+              </div>
+            </div>
             <canvas id="bfPreviewCanvas" style="width:100%;max-width:440px;height:auto;"></canvas>
           </div>
         </div>
       </div>
-    <!-- PRO #5-#9 -->
+
+      <!-- PRO #5: KIT CETAK KASIR UMKM (4 TAB LIVE PREVIEW + 4 TEMA + QR WA) -->
       <div id="pro-umkmkit" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">Kit Cetak Kasir UMKM</h3>
-          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Standee QRIS A5 + Kartu Terima Kasih + Stiker Kemasan + Nota Lunas. Semua PDF + PNG dalam 1 ZIP.</p>
-          <div class="field"><label>Nama Toko</label><input id="umkmStore" class="input" value="Kedai Senja" oninput="KazePro2.umkmPreview()" /></div>
-          <div class="field"><label>Nomor WA</label><input id="umkmWa" class="input" value="0812-3456-7890" oninput="KazePro2.umkmPreview()" /></div>
-          <div class="field"><label>Gambar QRIS Toko</label><input type="file" accept="image/*" class="input" onchange="KazePro2.umkmQrisPicked(this)" /></div>
-          <div class="field"><label>Logo (opsional)</label><input type="file" accept="image/*" class="input" onchange="KazePro2.umkmLogoPicked(this)" /></div>
-          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.umkmGenerate()">Bayar Rp 29.000 & Unduh Kit (.ZIP)</button>
+          <h3 style="font-size:16.5px;margin-bottom:4px;">Kit Cetak Kasir UMKM (4 Desain PDF + PNG dalam 1 ZIP)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Standee QRIS A5 + Kartu Terima Kasih (auto QR WA repeat order) + Stiker Kemasan + Nota Lunas. Klik tab di kanan untuk cek keempat preview!</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Nama Toko</label><input id="umkmStore" class="input" value="Kedai Senja" oninput="KazePro2.umkmPreview()" /></div>
+            <div class="field"><label>Tema Warna Brand</label><select id="umkmTheme" onchange="KazePro2.umkmPreview()"><option value="obsidian">Obsidian Gold</option><option value="emerald">Emerald Roastery</option><option value="terracotta">Terracotta Cafe</option><option value="ivory">Minimalist Ivory</option></select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Nomor WA Kasir</label><input id="umkmWa" class="input" value="0812-3456-7890" oninput="KazePro2.umkmPreview()" /></div>
+            <div class="field"><label>Username IG / TikTok</label><input id="umkmIg" class="input" value="@kedaisenja.id" oninput="KazePro2.umkmPreview()" /></div>
+          </div>
+          <div class="field"><label>Alamat Singkat / Cabang</label><input id="umkmAddr" class="input" value="Jl. Sudirman No. 88, Medan" oninput="KazePro2.umkmPreview()" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Gambar QRIS Toko</label><input type="file" accept="image/*" class="input" onchange="KazePro2.umkmQrisPicked(this)" /></div>
+            <div class="field"><label>Logo Toko (Opsional)</label><input type="file" accept="image/*" class="input" onchange="KazePro2.umkmLogoPicked(this)" /></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.umkmGenerate()">Bayar Rp 29.000 &amp; Unduh 4 Kit Cetak (.ZIP)</button>
         </div>
-        <div class="card-box" style="background:#0e0e10;text-align:center;"><canvas id="umkmPreview" style="width:100%;max-width:340px;height:auto;"></canvas></div>
+        <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
+          <div id="umkmPrevTabs" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" class="r-pill active" onclick="KazePro2.umkmSetTab('standee', this)">01 Standee QRIS</button>
+            <button type="button" class="r-pill" onclick="KazePro2.umkmSetTab('thanks', this)">02 Kartu Terima Kasih</button>
+            <button type="button" class="r-pill" onclick="KazePro2.umkmSetTab('sticker', this)">03 Stiker Seal</button>
+            <button type="button" class="r-pill" onclick="KazePro2.umkmSetTab('invoice', this)">04 Nota Lunas</button>
+          </div>
+          <canvas id="umkmPreview" style="width:100%;max-width:380px;height:auto;border:1px solid #2c2c34;"></canvas>
+        </div>
       </div></div>
 
+      <!-- PRO #6: QR MENU /m + DUAL LIVE PREVIEW (MOBILE INTERAKTIF + POSTER QR A5) -->
       <div id="pro-qrmenu" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">QR Menu Interaktif + Pesan via WhatsApp</h3>
-          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Satu baris per item: <code>Nama | Harga</code> (maks 60 item). Link /m ditandatangani HMAC-SHA256 dan tidak bisa dipalsukan.</p>
-          <div class="field"><label>Nama Kedai</label><input id="qmStore" class="input" value="Kedai Senja" /></div>
-          <div class="field"><label>WA Kasir (628...)</label><input id="qmWa" class="input" value="6281234567890" /></div>
-          <div class="field"><label>Nomor Meja (opsional)</label><input id="qmTable" class="input" value="" /></div>
-          <div class="field"><label>Daftar Menu</label><textarea id="qmItems" rows="6">Es Kopi Susu | 18000
-Butter Croissant | 24000
-Matcha Latte | 26000</textarea></div>
-          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.qmGenerate()">Bayar Rp 49.000 & Terbitkan Menu + Poster QR</button>
-          <div id="qmOut" class="tool-out" style="word-break:break-all;">Link live akan muncul di sini.</div>
+          <h3 style="font-size:16.5px;margin-bottom:4px;">QR Menu Interaktif + Pesan via WhatsApp (/m)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Satu baris per item: <code>Nama | Harga | Kategori</code> (maks 60 item). Link <code>/m</code> ditandatangani HMAC-SHA256 + langsung dapat Poster QR A5 siap cetak!</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Nama Kedai / Resto</label><input id="qmStore" class="input" value="Kedai Senja" oninput="KazePro2.qmPreview()" /></div>
+            <div class="field"><label>Tema Menu &amp; Poster</label><select id="qmTheme" onchange="KazePro2.qmPreview()"><option value="ivory">Editorial Ivory</option><option value="obsidian">Obsidian Espresso</option><option value="matcha">Matcha Sage</option></select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>WA Kasir (628...)</label><input id="qmWa" class="input" value="6281234567890" oninput="KazePro2.qmPreview()" /></div>
+            <div class="field"><label>Nomor Meja (Opsional)</label><input id="qmTable" class="input" value="04" oninput="KazePro2.qmPreview()" /></div>
+          </div>
+          <div class="field"><label>Jam Buka / Info Singkat</label><input id="qmNote" class="input" value="Buka 08.00 – 22.00 WIB · Pesan langsung dari meja" oninput="KazePro2.qmPreview()" /></div>
+          <div class="field"><label>Daftar Menu (<code>Nama | Harga | Kategori</code>)</label><textarea id="qmItems" rows="6" oninput="KazePro2.qmPreview()">Es Kopi Susu Aren | 18000 | SIGNATURE COFFEE
+Ceremonial Uji Matcha | 26000 | SIGNATURE COFFEE
+Single Origin V60 | 28000 | SIGNATURE COFFEE
+Butter Croissant | 24000 | PASTRY &amp; SNACK
+Truffle Fries | 29000 | PASTRY &amp; SNACK</textarea></div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.qmGenerate()">Bayar Rp 49.000 &amp; Terbitkan Menu + Poster QR A5</button>
+          <div id="qmOut" class="tool-out" style="word-break:break-all;">Link live terverifikasi akan muncul di sini.</div>
         </div>
-        <div class="card-box"><p style="font-size:13px;color:var(--muted);">Pelanggan scan QR di meja, pilih item & jumlah, lalu pesanan masuk ke WhatsApp kasir dalam format rapi. Poster QR A5 siap cetak ikut terunduh.</p></div>
+        <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
+          <div id="qmPrevTabs" style="display:flex;justify-content:center;gap:6px;margin-bottom:12px;">
+            <button type="button" class="r-pill active" onclick="KazePro2.qmSetPrevMode('mobile', this)">Preview HP Interaktif (/m)</button>
+            <button type="button" class="r-pill" onclick="KazePro2.qmSetPrevMode('poster', this)">Preview Poster QR A5</button>
+          </div>
+          <iframe id="qmLiveFrame" style="width:360px;max-width:100%;height:610px;border:1px solid #2e2e36;background:#f6f3ec;"></iframe>
+          <canvas id="qmPosterPreview" style="display:none;width:100%;max-width:380px;height:auto;border:1px solid #2c2c34;"></canvas>
+        </div>
       </div></div>
 
+      <!-- PRO #7: ID CARD PANITIA & TIKET QR UNIK + LIVE PREVIEW + LOGO + CSV -->
       <div id="pro-eventpass" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">ID Card Panitia & Tiket QR Unik</h3>
-          <div class="field"><label>Nama Acara</label><input id="epEvent" class="input" value="Pensi Akbar 2027" /></div>
-          <div class="field"><label>Nama | Divisi (satu per baris, maks 200)</label><textarea id="epNames" rows="7">Rizky Pratama | Ketua
-Siti Aisyah | Acara
-Budi Santoso | Humas</textarea></div>
-          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.epGenerate()">Bayar Rp 39.000 & Cetak PDF A4 (8 Kartu/Lembar)</button>
+          <h3 style="font-size:16.5px;margin-bottom:4px;">ID Card Panitia &amp; Tiket QR Unik (PDF A4 · 8 Kartu/Lembar)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Setiap kartu otomatis diberi kode QR unik <code>KPEVT-XXXXXXXX</code> + garis potong (*crop marks*). Maks 300 kartu.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Nama Acara</label><input id="epEvent" class="input" value="Pensi Akbar 2027" oninput="KazePro2.epPreview()" /></div>
+            <div class="field"><label>Tanggal &amp; Lokasi</label><input id="epDateLoc" class="input" value="25 Jan 2027 · Hall Utama" oninput="KazePro2.epPreview()" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Mode Kartu</label><select id="epMode" onchange="KazePro2.epPreview()"><option value="idcard">ID Card Panitia / Staff</option><option value="ticket">Tiket Masuk Event (Stub Garis Putus)</option></select></div>
+            <div class="field"><label>Tema Warna (4)</label><select id="epTheme" onchange="KazePro2.epPreview()"><option value="navy">Royal Navy Gold</option><option value="obsidian">Obsidian Crimson</option><option value="emerald">Emerald Summit</option><option value="swiss">Swiss Monochrome</option></select></div>
+          </div>
+          <div class="field"><label>Logo Acara PNG (Opsional)</label><input type="file" accept="image/*" class="input" onchange="KazePro2.epLogoPicked(this)" /></div>
+          <div class="field">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <label style="margin:0;">Daftar <code>Nama | Divisi / Kategori</code> (Maks 300)</label>
+              <label style="font-size:11px;color:var(--bronze);font-weight:700;cursor:pointer;margin:0;">📄 Import .CSV / .TXT<input type="file" accept=".csv,.txt" style="display:none;" onchange="KazePro2.epCsvPicked(this)" /></label>
+            </div>
+            <textarea id="epNames" rows="6" oninput="KazePro2.epPreview()">Rizky Pratama | KETUA PELAKSANA
+Siti Aisyah | DIVISI ACARA
+Budi Santoso | HUMAS &amp; SPONSOR
+Dinda Kartika | VIP GUEST</textarea>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.epGenerate()">Bayar Rp 39.000 &amp; Cetak PDF A4 (8 Kartu/Lembar)</button>
         </div>
-        <div class="card-box"><p style="font-size:13px;color:var(--muted);">Setiap kartu punya kode QR unik <code>KPEVT-XXXXXXXX</code> + crop marks. Cocok untuk check-in panitia & tiket masuk.</p></div>
+        <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <span class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.1em;">LIVE PREVIEW KARTU + QR UNIK</span>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <button type="button" class="r-pill" onclick="KazePro2.epStep(-1)">◀</button>
+              <span id="epNavLbl" class="mono" style="font-size:10.5px;padding:0 6px;">1 / 4</span>
+              <button type="button" class="r-pill" onclick="KazePro2.epStep(1)">▶</button>
+            </div>
+          </div>
+          <canvas id="epPreviewCanvas" style="width:100%;max-width:480px;height:auto;border:1px solid #2c2c34;"></canvas>
+          <div style="font-size:11.5px;color:#a8a59e;margin-top:10px;">Siap cetak di kertas Art Carton A4 (8 kartu per lembar lengkap dengan crop marks).</div>
+        </div>
       </div></div>
 
+      <!-- PRO #8: CV ATS TRUE-TEXT PDF + LIVE 2-PAGE PREVIEW & SKOR ATS REAL-TIME -->
       <div id="pro-cvats" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">CV ATS True-Text PDF + Surat Lamaran</h3>
-          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">PDF berisi teks asli (bukan gambar) — bisa diseleksi & dibaca sistem ATS.</p>
-          <div class="field"><label>Nama Lengkap</label><input id="cvName" class="input" value="Rizky Pratama, S.Kom" /></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;"><div class="field"><label>Email</label><input id="cvEmail" class="input" value="rizky@email.com" /></div><div class="field"><label>WA</label><input id="cvPhone" class="input" value="0812-3456-7890" /></div><div class="field"><label>Kota</label><input id="cvCity" class="input" value="Medan" /></div></div>
-          <div class="field"><label>Ringkasan Profil</label><textarea id="cvSummary" rows="3">Profesional adaptif dengan pengalaman pemasaran digital dan operasional.</textarea></div>
-          <div class="field"><label>Pengalaman Kerja</label><textarea id="cvExp" rows="4">Digital Growth Lead - Studio Lokal (2025 - Sekarang)
-- Menaikkan konversi penjualan online 65%.</textarea></div>
-          <div class="field"><label>Pendidikan</label><textarea id="cvEdu" rows="2">S1 Sistem Informasi - Universitas Nusantara (IPK 3.82)</textarea></div>
-          <div class="field"><label>Keahlian</label><textarea id="cvSkills" rows="2">Digital Marketing, Excel, SQL, Desain Grafis</textarea></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="field"><label>Posisi Dilamar</label><input id="cvTarget" class="input" value="Marketing Executive" /></div><div class="field"><label>Perusahaan</label><input id="cvCompany" class="input" value="HRD PT Maju Jaya" /></div></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button type="button" class="btn btn-primary" onclick="KazePro2.cvGenerate('id')">PDF CV + Surat (ID)</button><button type="button" class="btn btn-ghost" onclick="KazePro2.cvGenerate('en')">PDF CV + Letter (EN)</button></div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">Rp 25.000 · dapat dibuka dengan Pro Pass.</div>
+          <h3 style="font-size:16.5px;margin-bottom:4px;">CV ATS True-Text PDF + Surat Lamaran Otomatis (ID &amp; EN)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">PDF 100% teks asli (bisa diblok/dicopy mesin HRD ATS) + cek skor kelayakan ATS secara real-time di kanan!</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Nama Lengkap</label><input id="cvName" class="input" value="Rizky Pratama, S.Kom" oninput="KazePro2.cvPreview()" /></div>
+            <div class="field"><label>LinkedIn / Portfolio URL</label><input id="cvLinkedin" class="input" value="linkedin.com/in/rizkypratama" oninput="KazePro2.cvPreview()" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div class="field"><label>Email</label><input id="cvEmail" class="input" value="rizky@email.com" oninput="KazePro2.cvPreview()" /></div>
+            <div class="field"><label>WA</label><input id="cvPhone" class="input" value="0812-3456-7890" oninput="KazePro2.cvPreview()" /></div>
+            <div class="field"><label>Kota</label><input id="cvCity" class="input" value="Medan" oninput="KazePro2.cvPreview()" /></div>
+          </div>
+          <div class="field"><label>Ringkasan Profil</label><textarea id="cvSummary" rows="2" oninput="KazePro2.cvPreview()">Profesional adaptif dengan pengalaman pemasaran digital dan operasional yang mendorong pertumbuhan penjualan hingga 65%.</textarea></div>
+          <div class="field"><label>Pengalaman Kerja / Organisasi</label><textarea id="cvExp" rows="4" oninput="KazePro2.cvPreview()">Digital Growth Lead - Studio Lokal (2025 - Sekarang)
+- Menaikkan konversi penjualan online sebesar 65% melalui kampanye konten &amp; optimasi funnel.
+- Mengelola 12 proyek branding UMKM dan sistem automasi marketing.</textarea></div>
+          <div class="field"><label>Pendidikan</label><textarea id="cvEdu" rows="2" oninput="KazePro2.cvPreview()">S1 Sistem Informasi - Universitas Nusantara (IPK 3.82)</textarea></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Keahlian (Pisahkan Koma)</label><textarea id="cvSkills" rows="2" oninput="KazePro2.cvPreview()">Digital Marketing, Excel, SQL, Copywriting, Desain Grafis</textarea></div>
+            <div class="field"><label>Sertifikasi &amp; Bahasa</label><textarea id="cvCerts" rows="2" oninput="KazePro2.cvPreview()">Google Digital Garage · Bahasa Indonesia (Aktif), Inggris (Profesional)</textarea></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Posisi Dilamar</label><input id="cvTarget" class="input" value="Marketing Executive" oninput="KazePro2.cvPreview()" /></div>
+            <div class="field"><label>Perusahaan / Tujuan</label><input id="cvCompany" class="input" value="HRD PT Maju Jaya" oninput="KazePro2.cvPreview()" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="btn btn-primary" onclick="KazePro2.cvGenerate('id')">Unduh PDF CV + Surat (ID)</button>
+            <button type="button" class="btn btn-ghost" onclick="KazePro2.cvGenerate('en')">Unduh PDF CV + Letter (EN)</button>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">Rp 25.000 · otomatis terbuka dengan KazePlay Pro Pass.</div>
         </div>
-        <div class="card-box"><p style="font-size:13px;color:var(--muted);">Halaman 1: CV ATS. Halaman 2: surat lamaran Indonesia atau Inggris, otomatis dari data yang kamu isi.</p></div>
+        <div class="card-box" style="background:#0e0e10;color:#faf9f6;">
+          <div id="cvAtsScoreBox" style="background:#18181c;border:1px solid #2e2d34;padding:12px 14px;margin-bottom:12px;"></div>
+          <div id="cvPrevTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" class="r-pill active" onclick="KazePro2.cvSetPreviewPage('cv', this)">Hal. 1 · CV ATS</button>
+            <button type="button" class="r-pill" onclick="KazePro2.cvSetPreviewPage('letter_id', this)">Hal. 2 · Surat (ID)</button>
+            <button type="button" class="r-pill" onclick="KazePro2.cvSetPreviewPage('letter_en', this)">Hal. 2 · Letter (EN)</button>
+          </div>
+          <div id="cvLivePreview" style="background:#ffffff;padding:22px 24px;min-height:460px;max-height:560px;overflow-y:auto;border:1px solid #2c2c34;"></div>
+        </div>
       </div></div>
 
+      <!-- PRO #9: CAROUSEL EDITORIAL 7 SLIDE (LIVE 1-7 NAVIGATOR + 4 PALET + 1:1/4:5 + LOGO) -->
       <div id="pro-carousel" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">Carousel Editorial 7 Slide</h3>
-          <div class="field"><label>Topik</label><input id="crTopic" class="input" value="5 Strategi Konten UMKM 2027" oninput="KazePro2.crPreview()" /></div>
-          <div class="field"><label>5 Poin (format Judul: penjelasan)</label><textarea id="crPoints" rows="6" oninput="KazePro2.crPreview()">Riset audiens: kenali siapa pembelimu.
+          <h3 style="font-size:16.5px;margin-bottom:4px;">Carousel Editorial 7 Slide (Canva .PPTX + 7 PNG HD)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Cek seluruh 7 slide langsung di preview kanan sebelum export ke Canva Editable `.PPTX` + 7 gambar PNG!</p>
+          <div class="field"><label>Judul Cover (Slide 1)</label><input id="crTopic" class="input" value="5 Strategi Konten UMKM 2027" oninput="KazePro2.crPreview()" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Palet Editorial (4)</label><select id="crTheme" onchange="KazePro2.crPreview()"><option value="obsidian">Obsidian &amp; Ivory Classic</option><option value="emerald">Emerald Botanical</option><option value="navy">Midnight Navy Gold</option><option value="swiss">Swiss Red Editorial</option></select></div>
+            <div class="field"><label>Rasio IG / LinkedIn</label><select id="crRatio" onchange="KazePro2.crPreview()"><option value="1:1">1:1 Square (1080×1080)</option><option value="4:5">4:5 IG Portrait (1080×1350)</option></select></div>
+          </div>
+          <div class="field"><label>5 Poin Isi (Slide 2–6 · format <code>Judul: penjelasan</code>)</label><textarea id="crPoints" rows="6" oninput="KazePro2.crPreview()">Riset audiens: kenali siapa pembelimu.
 Konsisten: jadwal tetap tiap hari.
 Hook 3 detik: tarik perhatian dulu.
 Ukur hasil: lihat data tiap minggu.
 Kolaborasi: gandeng komunitas lokal.</textarea></div>
-          <div class="field"><label>Handle</label><input id="crHandle" class="input" value="@brandkamu" oninput="KazePro2.crPreview()" /></div>
-          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.crGenerate()">Bayar Rp 29.000 & Unduh (Canva .PPTX + PNG)</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>Handle Akun</label><input id="crHandle" class="input" value="@brandkamu" oninput="KazePro2.crPreview()" /></div>
+            <div class="field"><label>CTA Penutup (Slide 7)</label><input id="crCta" class="input" value="Simpan &amp; bagikan." oninput="KazePro2.crPreview()" /></div>
+          </div>
+          <div class="field"><label>Avatar / Logo Akun (Opsional PNG/JPG)</label><input type="file" accept="image/*" class="input" onchange="KazePro2.crLogoPicked(this)" /></div>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.crGenerate()">Bayar Rp 29.000 &amp; Unduh 7 Slide (Canva .PPTX + PNG)</button>
         </div>
-        <div class="card-box" style="background:#0e0e10;text-align:center;"><canvas id="crPreview" style="width:100%;max-width:460px;height:auto;"></canvas></div>
+        <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;flex-wrap:wrap;">
+            <span id="crSlideLbl" class="mono" style="font-size:10.5px;font-weight:700;color:#d4b886;letter-spacing:.1em;">Slide 1 / 7</span>
+            <div id="crSlidePills" style="display:flex;gap:4px;align-items:center;">
+              <button type="button" class="r-pill" onclick="KazePro2.crStep(-1)">◀</button>
+              <button type="button" class="r-pill active" onclick="KazePro2.crSetSlide(0)">1</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crSetSlide(1)">2</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crSetSlide(2)">3</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crSetSlide(3)">4</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crSetSlide(4)">5</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crSetSlide(5)">6</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crSetSlide(6)">7</button>
+              <button type="button" class="r-pill" onclick="KazePro2.crStep(1)">▶</button>
+            </div>
+          </div>
+          <canvas id="crPreview" style="width:100%;max-width:440px;height:auto;border:1px solid #2c2c34;"></canvas>
+        </div>
       </div></div>
     </section>
 
-    <!-- TAB 3: DISTRIBUSI MEDIA OTOMATIS (7 KANAL AKTIF + CLICK TRACKER) -->
+    <!-- TAB 3: DISTRIBUSI MEDIA OTOMATIS (8 KANAL AKTIF + CLICK TRACKER) -->
     <section id="tab-iklan" class="section">
       <div class="card-box" style="margin-bottom:22px;">
         <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--bronze);letter-spacing:.14em;text-transform:uppercase;">KAZEPLAY All-Media Network · 100% Anti-Judol &amp; Click Tracker</div>
-        <h2 class="serif" style="font-size:34px;font-weight:400;margin:4px 0 8px;">Distribusi Kampanye Otomatis ke 7 Kanal Media Sekaligus</h2>
-        <p id="mediaKitLine" style="font-size:13.5px;color:var(--muted);">Begitu bukti transfer diverifikasi &amp; di-ACC admin, server langsung mendistribusikan materi iklan motion graphics 9:16 &amp; poster editorial ke seluruh 7 kanal media (TikTok, X, Instagram, Facebook, Telegram, Discord, Bluesky) lengkap dengan pelacakan klik real-time.</p>
+        <h2 class="serif" style="font-size:34px;font-weight:400;margin:4px 0 8px;">Distribusi Kampanye Otomatis ke 8 Kanal Media Sekaligus</h2>
+        <p id="mediaKitLine" style="font-size:13.5px;color:var(--muted);">Begitu bukti transfer diverifikasi &amp; di-ACC admin, server langsung mendistribusikan materi iklan motion graphics &amp; poster editorial ke seluruh 8 kanal media (TikTok, X, Instagram, Facebook, LinkedIn, Telegram, Discord, Bluesky) lengkap dengan pelacakan klik real-time.</p>
         <div class="media-pills">
           <span class="m-pill">Telegram Pin 24j</span>
           <span class="m-pill">TikTok Video 9:16</span>
-          <span class="m-pill">X / Twitter</span>
-          <span class="m-pill">Instagram</span>
+          <span class="m-pill">Instagram Reels</span>
           <span class="m-pill">Facebook Page</span>
+          <span class="m-pill">LinkedIn B2B</span>
+          <span class="m-pill">X / Twitter</span>
           <span class="m-pill">Discord Partner</span>
           <span class="m-pill">Bluesky</span>
           <span class="m-pill">Banner Web 7 Hari</span>
@@ -525,7 +721,7 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
       <div class="faq-col">
         <div class="mono faq-k">01 / LISENSI KOMERSIAL</div>
         <h3 class="serif faq-t">Bebas dipakai jualan &amp; proyek klien.</h3>
-        <p class="faq-p">Seluruh 37+ sistem visual, 4 website live, dan output Otomatisasi Pro berlisensi komersial untuk brand pribadi, UMKM, panitia acara, maupun proyek agensi klien (dilarang menjual ulang file mentah sebagai template kompetitor).</p>
+        <p class="faq-p">Seluruh 42+ karya seni museum, 4 website live, dan output Otomatisasi Pro berlisensi komersial untuk brand pribadi, UMKM, panitia acara, maupun proyek agensi klien (dilarang menjual ulang file mentah sebagai template kompetitor).</p>
       </div>
       <div class="faq-col">
         <div class="mono faq-k">02 / KEAMANAN KRIPTOGRAFI</div>
@@ -1019,15 +1215,15 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     </div>
   </div>
 
-  <script src="/fine_art_core.js?v=20261226b"></script>
-  <script src="/fine_art_packs_a.js?v=20261226b"></script>
-  <script src="/fine_art_packs_b.js?v=20261226b"></script>
-  <script src="/canva_exporter.js?v=20261226b"></script>
-  <script src="/canva_pro_workspace.js?v=20261226b"></script>
-  <script src="/studio_editor.js?v=20261226b"></script>
-  <script src="/pro_services.js?v=20261226b"></script>
-  <script src="/pro_services_v2.js?v=20261226b"></script>
-  <script src="/app.js?v=20261226b"></script>
-  <script src="/checkout_v2.js?v=20261226b"></script>
+  <script src="/fine_art_core.js?v=20261226c"></script>
+  <script src="/fine_art_packs_a.js?v=20261226c"></script>
+  <script src="/fine_art_packs_b.js?v=20261226c"></script>
+  <script src="/canva_exporter.js?v=20261226c"></script>
+  <script src="/canva_pro_workspace.js?v=20261226c"></script>
+  <script src="/studio_editor.js?v=20261226c"></script>
+  <script src="/pro_services.js?v=20261226c"></script>
+  <script src="/pro_services_v2.js?v=20261226c"></script>
+  <script src="/app.js?v=20261226c"></script>
+  <script src="/checkout_v2.js?v=20261226c"></script>
 </body>
 </html>

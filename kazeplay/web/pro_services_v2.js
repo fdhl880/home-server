@@ -1,6 +1,9 @@
-// KazePlay Pro Services v2 — Pro #5..#9: UMKM Print Kit, QR Menu (/m), Event Pass Kit,
-// True-Text ATS CV PDF + Cover Letter, 7-Slide Carousel (Canva multi-slide PPTX + ZIP PNG).
-// Includes a pure-JS QR encoder (byte mode, ECC-M, versions 1-20) and a multi-page PDF writer.
+// KazePlay Pro Services v2 (Maximized Edition) — Pro #5..#9:
+//   5. Kit Cetak Kasir UMKM (4 Tab Live Preview + 4 Tema Brand + QR WA + Standee/Thanks/Stiker/Nota ZIP)
+//   6. QR Menu Interaktif (/m) (Live Dual Preview: Interactive Mobile Iframe + A5 QR Poster + Kategori + 3 Tema)
+//   7. ID Card Panitia & Tiket QR Unik (Live Card Preview + Switcher + 4 Tema + Logo + CSV Import + 8/A4 PDF)
+//   8. CV ATS True-Text PDF + Cover Letter (Live 2-Page Preview + Real-Time ATS Score 0-100% + LinkedIn + Sertifikasi)
+//   9. Carousel Editorial 7 Slide (Live 1-7 Slide Navigator + 4 Palet + 1:1/4:5 Ratio + Avatar/Logo + Custom CTA + PPTX/PNG ZIP)
 (function () {
   const $ = (id) => document.getElementById(id);
   const val = (id, d) => (($(id) && $(id).value) || d || '').trim();
@@ -39,7 +42,6 @@
       put(0, Math.min(4, cap - bits.length)); while (bits.length % 8) bits.push(0);
       for (let p = 0xec; bits.length < cap; p ^= 0xec ^ 0x11) put(p, 8);
       const data = []; for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; data.push(b); }
-      // ECC + interleave
       const nb = BLK[ver - 1], eb = ECC[ver - 1], raw = Math.floor(rawModules(ver) / 8);
       const nShort = nb - (raw % nb), shortLen = Math.floor(raw / nb), div = rsDiv(eb);
       const blocks = []; let k = 0;
@@ -49,7 +51,6 @@
       }
       const all = [];
       for (let i = 0; i < blocks[0].length; i++) blocks.forEach((bl, j) => { if (i !== shortLen - eb || j >= nShort) all.push(bl[i]); });
-      // matrix
       const size = ver * 4 + 17;
       const m = Array.from({ length: size }, () => new Array(size).fill(false));
       const fn = Array.from({ length: size }, () => new Array(size).fill(false));
@@ -140,7 +141,6 @@
   const canvasJpeg = async (c) => new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93))).arrayBuffer());
   const canvasPng = async (c) => new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/png'))).arrayBuffer());
 
-  // Multi-page PDF 1.4: page = { w, h, jpeg?, iw?, ih?, ops? }  (ops = raw text/vector operators using /F1 /F2 /F3)
   function buildPdf(pages, meta) {
     const chunks = []; const offs = []; let pos = 0;
     const S = (s) => { const u = enc.encode(s); chunks.push(u); pos += u.length; };
@@ -202,57 +202,111 @@
   }
   const hashHex = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).toUpperCase().padStart(8, '0'); };
 
-  // ================= PRO #5 UMKM PRINT KIT =================
+  // ================= PRO #5 UMKM PRINT KIT (4 LIVE PREVIEWS + 4 THEMES + QR WA) =================
+  const UMKM_THEMES = {
+    obsidian: { bg: '#F6F3EC', hdr: '#0E0E10', acc: '#D4B886', ink: '#0E0E10', mut: '#57534E', dark: '#0E0E10' },
+    emerald: { bg: '#F2F6F2', hdr: '#0E281D', acc: '#D4A843', ink: '#0E281D', mut: '#486054', dark: '#0E281D' },
+    terracotta: { bg: '#FAF4EE', hdr: '#5A2A1B', acc: '#D99B52', ink: '#2B1812', mut: '#6E554B', dark: '#3B1C12' },
+    ivory: { bg: '#FFFFFF', hdr: '#1C1917', acc: '#9A7640', ink: '#1C1917', mut: '#6B665F', dark: '#1C1917' },
+  };
+  let UMKM_TAB = 'standee';
+
+  function _umkmCfg() {
+    const thKey = val('umkmTheme', 'obsidian');
+    return {
+      store: val('umkmStore', 'Kedai Senja'),
+      wa: val('umkmWa', '0812-3456-7890'),
+      ig: val('umkmIg', '@kedaisenja.id'),
+      addr: val('umkmAddr', 'Jl. Sudirman No. 88'),
+      th: UMKM_THEMES[thKey] || UMKM_THEMES.obsidian,
+    };
+  }
   function drawStandee(ctx, W, H, cfg, qrisImg, logo) {
-    ctx.fillStyle = '#F6F3EC'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#0E0E10'; ctx.fillRect(0, 0, W, H * 0.16);
-    ctx.fillStyle = '#F6F3EC'; ctx.font = `400 ${W * 0.07}px "Instrument Serif", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(cfg.store, W / 2, H * 0.08);
-    ctx.fillStyle = '#0E0E10'; ctx.font = `700 ${W * 0.03}px "JetBrains Mono", monospace`;
-    ctx.fillText('SCAN UNTUK BAYAR · QRIS', W / 2, H * 0.21);
-    const box = W * 0.72, bx = (W - box) / 2, by = H * 0.25;
-    ctx.fillStyle = '#fff'; ctx.fillRect(bx - 20, by - 20, box + 40, box + 40); ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 3; ctx.strokeRect(bx - 20, by - 20, box + 40, box + 40);
+    const th = cfg.th;
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = th.hdr; ctx.fillRect(0, 0, W, H * 0.17);
+    ctx.fillStyle = '#FAF9F6'; ctx.font = `400 ${W * 0.072}px "Instrument Serif", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(cfg.store, W / 2, H * 0.085);
+    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`;
+    ctx.fillText((cfg.ig || '').toUpperCase(), W / 2, H * 0.14);
+    ctx.fillStyle = th.ink; ctx.font = `700 ${W * 0.03}px "JetBrains Mono", monospace`;
+    ctx.fillText('SCAN UNTUK BAYAR · QRIS', W / 2, H * 0.22);
+    const box = W * 0.68, bx = (W - box) / 2, by = H * 0.26;
+    ctx.fillStyle = '#fff'; ctx.fillRect(bx - 18, by - 18, box + 36, box + 36); ctx.strokeStyle = th.hdr; ctx.lineWidth = 3; ctx.strokeRect(bx - 18, by - 18, box + 36, box + 36);
     if (qrisImg) { const s = Math.min(box / qrisImg.width, box / qrisImg.height); ctx.drawImage(qrisImg, bx + (box - qrisImg.width * s) / 2, by + (box - qrisImg.height * s) / 2, qrisImg.width * s, qrisImg.height * s); }
-    else { ctx.fillStyle = '#9a9690'; ctx.font = `400 ${W * 0.035}px sans-serif`; ctx.fillText('Upload gambar QRIS toko', W / 2, by + box / 2); }
-    if (logo) ctx.drawImage(logo, W / 2 - 50, H * 0.88 - 50, 100, 100 * logo.height / logo.width);
-    ctx.fillStyle = '#57534E'; ctx.font = `400 ${W * 0.03}px "Plus Jakarta Sans", sans-serif`; ctx.fillText('GoPay · DANA · OVO · ShopeePay · Semua Bank', W / 2, H * 0.84);
-    ctx.fillStyle = '#9A7640'; ctx.font = `700 ${W * 0.026}px "JetBrains Mono", monospace`; ctx.fillText(cfg.wa ? 'WA ' + cfg.wa : '', W / 2, H * 0.95);
+    else { ctx.fillStyle = '#9a9690'; ctx.font = `600 ${W * 0.034}px sans-serif`; ctx.fillText('Upload gambar QRIS toko', W / 2, by + box / 2); }
+    if (logo) { const lh = H * 0.06; const lw = lh * (logo.width / Math.max(1, logo.height)); ctx.drawImage(logo, W / 2 - lw / 2, H * 0.875, lw, lh); }
+    ctx.fillStyle = th.mut; ctx.font = `500 ${W * 0.028}px "Plus Jakarta Sans", sans-serif`; ctx.fillText('GoPay · DANA · OVO · ShopeePay · Semua Bank', W / 2, H * 0.835);
+    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`; ctx.fillText([cfg.wa ? 'WA ' + cfg.wa : '', cfg.addr].filter(Boolean).join(' · '), W / 2, H * 0.955);
   }
   function drawThanks(ctx, W, H, cfg) {
-    ctx.fillStyle = '#0E1C14'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 2; ctx.strokeRect(24, 24, W - 48, H - 48);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#D4B886'; ctx.font = `700 ${W * 0.028}px "JetBrains Mono", monospace`; ctx.fillText('TERIMA KASIH SUDAH BERBELANJA', W / 2, H * 0.22);
-    ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.11}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, W / 2, H * 0.5);
-    ctx.fillStyle = '#C9D6CE'; ctx.font = `400 ${W * 0.034}px "Plus Jakarta Sans", sans-serif`; ctx.fillText('Pesananmu dikemas dengan hati. Beri ulasan bintang 5 ya!', W / 2, H * 0.68);
-    ctx.fillStyle = '#D4B886'; ctx.fillText(cfg.wa ? 'Order lagi: WA ' + cfg.wa : '', W / 2, H * 0.84);
+    const th = cfg.th;
+    ctx.fillStyle = th.dark; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = th.acc; ctx.lineWidth = 3; ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.textAlign = 'left'; ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`;
+    ctx.fillText('TERIMA KASIH SUDAH BERBELANJA', 68, H * 0.20);
+    ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.092}px "Instrument Serif", Georgia, serif`;
+    ctx.fillText(cfg.store, 68, H * 0.42);
+    ctx.fillStyle = '#D5D2CA'; ctx.font = `400 ${W * 0.03}px "Plus Jakarta Sans", sans-serif`;
+    wrap(ctx, 'Pesananmu dikemas dengan sepenuh hati. Jangan lupa tag kami & beri ulasan bintang 5 ya!', W * 0.56).forEach((ln, i) => ctx.fillText(ln, 68, H * 0.58 + i * (W * 0.042)));
+    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`;
+    ctx.fillText([cfg.ig, cfg.wa ? 'WA ' + cfg.wa : ''].filter(Boolean).join('  ·  '), 68, H * 0.84);
+    const waDigits = String(cfg.wa || '').replace(/\D/g, '');
+    if (waDigits) {
+      const qsz = Math.round(H * 0.38);
+      try { drawQr(ctx, `https://wa.me/${waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits}`, W - qsz - 68, H / 2 - qsz / 2 - 14, qsz, '#0e0e10'); } catch (_) {}
+      ctx.textAlign = 'center'; ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.018}px "JetBrains Mono", monospace`;
+      ctx.fillText('SCAN REPEAT ORDER', W - qsz / 2 - 68, H / 2 + qsz / 2 + 24);
+    }
   }
   function drawSticker(ctx, W, H, cfg) {
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.beginPath(); ctx.arc(W / 2, H / 2, W * 0.46, 0, 7); ctx.fillStyle = '#0E0E10'; ctx.fill();
-    ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(W / 2, H / 2, W * 0.41, 0, 7); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.1}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, W / 2, H * 0.52);
-    ctx.fillStyle = '#D4B886'; ctx.font = `700 ${W * 0.04}px "JetBrains Mono", monospace`; ctx.fillText('HANDLE WITH CARE', W / 2, H * 0.32); ctx.fillText(cfg.wa || 'EST. 2027', W / 2, H * 0.7);
+    const th = cfg.th;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, W * 0.46, 0, Math.PI * 2); ctx.fillStyle = th.hdr; ctx.fill();
+    ctx.strokeStyle = th.acc; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(W / 2, H / 2, W * 0.41, 0, Math.PI * 2); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.1}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, W / 2, H * 0.51);
+    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.036}px "JetBrains Mono", monospace`; ctx.fillText('HANDLE WITH CARE · SEAL', W / 2, H * 0.31);
+    ctx.fillText(cfg.ig || cfg.wa || 'EST. 2027', W / 2, H * 0.69);
   }
   function drawInvoice(ctx, W, H, cfg) {
-    ctx.fillStyle = '#FBF9F3'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#141416'; ctx.textAlign = 'left';
-    ctx.font = `400 ${W * 0.07}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, 60, 110);
-    ctx.font = `700 ${W * 0.026}px "JetBrains Mono", monospace`; ctx.fillStyle = '#6E6C68'; ctx.fillText('NOTA / INVOICE · ' + new Date().toLocaleDateString('id-ID'), 60, 160);
-    ctx.fillStyle = '#141416'; ctx.fillRect(60, 190, W - 120, 2);
-    const lines = ['Pesanan: ______________________', 'Jumlah : ______________________', 'Total  : Rp ___________________', 'Catatan: ______________________'];
-    ctx.font = `500 ${W * 0.034}px "JetBrains Mono", monospace`; lines.forEach((l, i) => ctx.fillText(l, 60, 270 + i * 80));
-    ctx.save(); ctx.translate(W - 220, H - 240); ctx.rotate(-0.14); ctx.strokeStyle = '#B91C1C'; ctx.lineWidth = 5; ctx.strokeRect(-110, -40, 220, 80); ctx.fillStyle = '#B91C1C'; ctx.textAlign = 'center'; ctx.font = `800 ${W * 0.06}px sans-serif`; ctx.fillText('LUNAS', 0, 20); ctx.restore();
-    ctx.fillStyle = '#6E6C68'; ctx.textAlign = 'left'; ctx.font = `400 ${W * 0.026}px sans-serif`; ctx.fillText(cfg.wa ? 'Konfirmasi via WA ' + cfg.wa : '', 60, H - 60);
+    const th = cfg.th;
+    ctx.fillStyle = '#FBF9F3'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = th.hdr; ctx.fillRect(0, 0, W, 24);
+    ctx.fillStyle = th.ink; ctx.textAlign = 'left';
+    ctx.font = `400 ${W * 0.072}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, 60, 118);
+    ctx.font = `700 ${W * 0.025}px "JetBrains Mono", monospace`; ctx.fillStyle = th.mut;
+    ctx.fillText('NOTA RESMI / INVOICE · ' + new Date().toLocaleDateString('id-ID'), 60, 164);
+    ctx.fillStyle = th.acc; ctx.fillRect(60, 194, W - 120, 3);
+    const lines = ['Kepada : ______________________', 'Pesanan: ______________________', 'Jumlah : ______________________', 'Total  : Rp ___________________', 'Catatan: ______________________'];
+    ctx.fillStyle = th.ink; ctx.font = `500 ${W * 0.032}px "JetBrains Mono", monospace`; lines.forEach((l, i) => ctx.fillText(l, 60, 272 + i * 74));
+    ctx.save(); ctx.translate(W - 220, H - 230); ctx.rotate(-0.14); ctx.strokeStyle = '#B91C1C'; ctx.lineWidth = 5; ctx.strokeRect(-110, -40, 220, 80); ctx.fillStyle = '#B91C1C'; ctx.textAlign = 'center'; ctx.font = `800 ${W * 0.06}px sans-serif`; ctx.fillText('LUNAS', 0, 20); ctx.restore();
+    ctx.fillStyle = th.mut; ctx.textAlign = 'left'; ctx.font = `500 ${W * 0.025}px sans-serif`; ctx.fillText([cfg.addr, cfg.wa ? 'WA ' + cfg.wa : '', cfg.ig].filter(Boolean).join(' · '), 60, H - 56);
+  }
+  function umkmSetTab(tab, btn) {
+    UMKM_TAB = tab || 'standee';
+    document.querySelectorAll('#umkmPrevTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    umkmPreview();
   }
   async function umkmPreview() {
     const c = $('umkmPreview'); if (!c) return;
-    const cfg = { store: val('umkmStore', 'Toko Saya'), wa: val('umkmWa', '') };
-    c.width = 620; c.height = 880; drawStandee(c.getContext('2d'), 620, 880, cfg, window.__umkmQris || null, window.__umkmLogo || null);
+    const cfg = _umkmCfg();
+    if (UMKM_TAB === 'thanks') { c.width = 750; c.height = 500; drawThanks(c.getContext('2d'), 750, 500, cfg); }
+    else if (UMKM_TAB === 'sticker') { c.width = 600; c.height = 600; drawSticker(c.getContext('2d'), 600, 600, cfg); }
+    else if (UMKM_TAB === 'invoice') { c.width = 620; c.height = 880; drawInvoice(c.getContext('2d'), 620, 880, cfg); }
+    else { c.width = 620; c.height = 880; drawStandee(c.getContext('2d'), 620, 880, cfg, window.__umkmQris || null, window.__umkmLogo || null); }
   }
   async function umkmQrisPicked(input) { window.__umkmQris = await loadFile(input); umkmPreview(); }
   async function umkmLogoPicked(input) { window.__umkmLogo = await loadFile(input); umkmPreview(); }
   async function umkmGenerate() {
     const a = await gate('SVC_UMKM_PRINT_KIT'); if (!a) return;
-    const cfg = { store: val('umkmStore', 'Toko Saya'), wa: val('umkmWa', '') };
+    const cfg = _umkmCfg();
     const files = [];
-    const jobs = [['01_Standee_QRIS_A5', 1240, 1748, (c, w, h) => drawStandee(c, w, h, cfg, window.__umkmQris, window.__umkmLogo)], ['02_Kartu_Terima_Kasih', 1500, 1000, (c, w, h) => drawThanks(c, w, h, cfg)], ['03_Stiker_Kemasan', 900, 900, (c, w, h) => drawSticker(c, w, h, cfg)], ['04_Nota_Invoice_Lunas', 1240, 1748, (c, w, h) => drawInvoice(c, w, h, cfg)]];
+    const jobs = [
+      ['01_Standee_QRIS_A5', 1240, 1748, (c, w, h) => drawStandee(c, w, h, cfg, window.__umkmQris, window.__umkmLogo)],
+      ['02_Kartu_Terima_Kasih', 1500, 1000, (c, w, h) => drawThanks(c, w, h, cfg)],
+      ['03_Stiker_Kemasan', 900, 900, (c, w, h) => drawSticker(c, w, h, cfg)],
+      ['04_Nota_Invoice_Lunas', 1240, 1748, (c, w, h) => drawInvoice(c, w, h, cfg)],
+    ];
     for (const [name, w, h, fn] of jobs) {
       const [cv, cx] = mk(w, h); fn(cx, w, h);
       const jpg = await canvasJpeg(cv); const ptW = w >= h ? 842 : 419.5; const ptH = Math.round(ptW * h / w * 100) / 100;
@@ -262,56 +316,274 @@
     dl(zip(files), 'KazePlay_UMKM_Print_Kit.zip');
   }
 
-  // ================= PRO #6 QR MENU =================
-  function parseMenu(raw) { return String(raw || '').split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 60).map((l) => { const p = l.split('|'); return { n: (p[0] || '').trim().slice(0, 60), p: parseInt(String(p[1] || '0').replace(/\D/g, ''), 10) || 0 }; }); }
-  function menuPayload(wl) { return { s: val('qmStore', 'Kedai Saya'), wa: val('qmWa', '').replace(/\D/g, ''), t: val('qmTable', ''), m: parseMenu($('qmItems') && $('qmItems').value), w: wl ? 1 : 0 }; }
+  // ================= PRO #6 QR MENU INTERAKTIF (/m) + DUAL LIVE PREVIEW =================
+  let QM_PREV_MODE = 'mobile';
+  function parseMenu(raw) {
+    return String(raw || '').split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 60).map((l) => {
+      const p = l.split('|');
+      return { n: (p[0] || '').trim().slice(0, 60), p: parseInt(String(p[1] || '0').replace(/\D/g, ''), 10) || 0, c: (p[2] || '').trim().slice(0, 30) };
+    });
+  }
+  function menuPayload(wl) {
+    return {
+      s: val('qmStore', 'Kedai Senja'),
+      wa: val('qmWa', '6281234567890').replace(/\D/g, ''),
+      t: val('qmTable', ''),
+      th: val('qmTheme', 'ivory'),
+      note: val('qmNote', 'Buka 08.00 – 22.00 WIB · Pesan langsung dari meja'),
+      m: parseMenu($('qmItems') && $('qmItems').value),
+      w: wl ? 1 : 0,
+    };
+  }
   const b64u = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  function _drawQrPoster(cx, url, payload, whitelabel) {
+    const dark = payload.th === 'obsidian';
+    const match = payload.th === 'matcha';
+    cx.fillStyle = dark ? '#0E0E10' : (match ? '#F2F6F2' : '#F6F3EC');
+    cx.fillRect(0, 0, 1240, 1748);
+    cx.strokeStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : '#9A7640');
+    cx.lineWidth = 4; cx.strokeRect(48, 48, 1144, 1652);
+    cx.textAlign = 'center';
+    cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10';
+    cx.font = '400 106px "Instrument Serif", Georgia, serif'; cx.fillText(payload.s.slice(0, 24), 620, 210);
+    cx.font = '700 32px "JetBrains Mono", monospace';
+    cx.fillStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : '#9A7640');
+    cx.fillText('SCAN · PILIH MENU · PESAN VIA WA', 620, 290);
+    try { drawQr(cx, url, 190, 360, 860, '#0E0E10'); } catch (_) { cx.fillStyle = '#B91C1C'; cx.font = '700 32px sans-serif'; cx.fillText('Menu terlalu panjang untuk 1 QR (kurangi item)', 620, 780); }
+    if (payload.t) { cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10'; cx.font = '400 84px "Instrument Serif", serif'; cx.fillText('Meja ' + payload.t, 620, 1370); }
+    if (payload.note) { cx.fillStyle = dark ? '#A8A59E' : '#57534E'; cx.font = '500 28px "Plus Jakarta Sans", sans-serif'; cx.fillText(payload.note.slice(0, 52), 620, 1468); }
+    if (!whitelabel) { cx.fillStyle = '#8a8680'; cx.font = '600 26px "JetBrains Mono", monospace'; cx.fillText('MENU DIGITAL BY KAZEPLAY', 620, 1620); }
+  }
+
+  function qmSetPrevMode(mode, btn) {
+    QM_PREV_MODE = mode || 'mobile';
+    document.querySelectorAll('#qmPrevTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    qmPreview();
+  }
+
+  function qmPreview() {
+    const frame = $('qmLiveFrame');
+    const cv = $('qmPosterPreview');
+    const payload = menuPayload(false);
+    const d = b64u(payload);
+    const prevUrl = `${location.origin}/m?d=${d}&p=1`;
+    if (frame) {
+      frame.style.display = QM_PREV_MODE === 'mobile' ? 'inline-block' : 'none';
+      if (QM_PREV_MODE === 'mobile') frame.src = prevUrl;
+    }
+    if (cv) {
+      cv.style.display = QM_PREV_MODE === 'poster' ? 'inline-block' : 'none';
+      if (QM_PREV_MODE === 'poster') {
+        const [off, ox] = mk(1240, 1748);
+        _drawQrPoster(ox, prevUrl.slice(0, 320), payload, false);
+        cv.width = 440; cv.height = 620;
+        cv.getContext('2d').drawImage(off, 0, 0, 440, 620);
+      }
+    }
+  }
+
   async function qmGenerate() {
     const a = await gate('SVC_QR_MENU'); if (!a) return;
-    const d = b64u(menuPayload(a.wl));
+    const payload = menuPayload(a.wl);
+    const d = b64u(payload);
     const r = await fetch('/api/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sign-menu', d, tokens: window.getLicenseTokens() }) });
     const res = await r.json().catch(() => ({}));
     if (!r.ok || !res.sig) { $('qmOut').textContent = res.error || 'Gagal menandatangani.'; return; }
     const url = `${location.origin}/m?d=${d}&sig=${encodeURIComponent(res.sig)}`;
-    $('qmOut').textContent = url;
+    $('qmOut').innerHTML = `<strong>Link Live Terverifikasi:</strong> <a href="${url}" target="_blank" rel="noopener" style="color:var(--bronze);">${url}</a> <button type="button" class="btn btn-ghost" style="padding:4px 9px;font-size:10.5px;margin-left:6px;" onclick="navigator.clipboard.writeText(${JSON.stringify(url)});this.textContent='Tersalin ✓'">Salin Link</button>`;
     const [cv, cx] = mk(1240, 1748);
-    cx.fillStyle = '#F6F3EC'; cx.fillRect(0, 0, 1240, 1748); cx.textAlign = 'center'; cx.fillStyle = '#0E0E10';
-    cx.font = '400 110px "Instrument Serif", Georgia, serif'; cx.fillText(menuPayload().s, 620, 220);
-    cx.font = '700 36px "JetBrains Mono", monospace'; cx.fillStyle = '#9A7640'; cx.fillText('SCAN · PILIH MENU · PESAN VIA WA', 620, 300);
-    try { drawQr(cx, url, 170, 380, 900, '#0E0E10'); } catch (e) { cx.fillStyle = '#B91C1C'; cx.fillText('Menu terlalu panjang untuk QR (kurangi item)', 620, 800); }
-    if (menuPayload().t) { cx.fillStyle = '#0E0E10'; cx.font = '400 90px "Instrument Serif", serif'; cx.fillText('Meja ' + menuPayload().t, 620, 1420); }
-    if (!res.whitelabel) { cx.fillStyle = '#9a9690'; cx.font = '600 28px "JetBrains Mono", monospace'; cx.fillText('MENU DIGITAL BY KAZEPLAY', 620, 1650); }
+    _drawQrPoster(cx, url, payload, Boolean(res.whitelabel));
     const jpg = await canvasJpeg(cv);
     dl(buildPdf([{ w: 419.5, h: 595.3, jpeg: jpg, iw: 1240, ih: 1748 }], { title: 'Poster QR Menu', subject: a.seal }), 'KazePlay_Poster_QR_Menu.pdf');
     window.open(url, '_blank', 'noopener');
   }
 
-  // ================= PRO #7 EVENT PASS =================
+  // ================= PRO #7 EVENT PASS / ID CARD & TIKET QR (LIVE PREVIEW + 4 THEMES + LOGO + CSV) =================
+  const EP_THEMES = {
+    navy: { bg: '#0E1C44', bar: '#C99E48', ink: '#FAF8F2', sub: '#9BB0E3', acc: '#C99E48' },
+    obsidian: { bg: '#0E0E10', bar: '#E11D48', ink: '#FAF9F6', sub: '#A1A1AA', acc: '#FACC15' },
+    emerald: { bg: '#0C291E', bar: '#D4B886', ink: '#FAF7F0', sub: '#9DC4B1', acc: '#D4B886' },
+    swiss: { bg: '#FAF9F6', bar: '#0E0E10', ink: '#0E0E10', sub: '#6E6C68', acc: '#B91C1C' },
+  };
+  let EP_PREV_IDX = 0;
+
+  function _epPeople() {
+    const list = val('epNames', 'Rizky Pratama | Ketua\nSiti Aisyah | Acara\nBudi Santoso | Humas')
+      .split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 300)
+      .map((l) => { const p = l.split(/[|;]/); return { n: (p[0] || '').trim(), d: (p[1] || 'PESERTA').trim() }; });
+    return list.length ? list : [{ n: 'Rizky Pratama', d: 'Ketua' }];
+  }
+
+  function _drawEventPassCard(cx, x, y, cw, ch, p, idx, cfg) {
+    const th = EP_THEMES[cfg.theme] || EP_THEMES.navy;
+    cx.fillStyle = th.bg; cx.fillRect(x, y, cw, ch);
+    cx.fillStyle = th.bar; cx.fillRect(x, y, 16, ch);
+    if (cfg.mode === 'ticket') {
+      cx.setLineDash([6, 6]); cx.strokeStyle = th.acc; cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(x + cw - 235, y + 18); cx.lineTo(x + cw - 235, y + ch - 18); cx.stroke();
+      cx.setLineDash([]);
+    }
+    if (window.__epLogo) {
+      const lh = 46; const lw = Math.min(110, Math.round(lh * (window.__epLogo.width / Math.max(1, window.__epLogo.height))));
+      cx.drawImage(window.__epLogo, x + 36, y + 22, lw, lh);
+    }
+    cx.textAlign = 'left';
+    cx.fillStyle = th.sub; cx.font = '700 16px "JetBrains Mono", monospace';
+    cx.fillText((cfg.mode === 'ticket' ? 'TIKET RESMI · ' : '') + cfg.ev.toUpperCase().slice(0, 26), x + 36, y + (window.__epLogo ? 92 : 48));
+    cx.fillStyle = th.ink; cx.font = '400 44px "Instrument Serif", Georgia, serif';
+    wrap(cx, p.n, 290).slice(0, 2).forEach((ln, j) => cx.fillText(ln, x + 36, y + (window.__epLogo ? 150 : 126) + j * 50));
+    if (cfg.dateLoc) {
+      cx.fillStyle = th.sub; cx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+      cx.fillText(cfg.dateLoc.slice(0, 34), x + 36, y + ch - 84);
+    }
+    cx.fillStyle = th.acc; cx.font = '700 20px "JetBrains Mono", monospace';
+    cx.fillText(p.d.toUpperCase().slice(0, 22), x + 36, y + ch - 42);
+    const code = `KPEVT-${hashHex(cfg.ev + p.n + idx)}`;
+    try { drawQr(cx, code, x + cw - 216, y + 66, 186, '#0E0E10'); } catch (_) {}
+    cx.fillStyle = th.sub; cx.font = '700 13px "JetBrains Mono", monospace'; cx.textAlign = 'center';
+    cx.fillText(code, x + cw - 123, y + 278);
+    cx.fillStyle = th.acc; cx.font = '700 12px "JetBrains Mono", monospace';
+    cx.fillText(`#${String(idx + 1).padStart(3, '0')}`, x + cw - 123, y + 302);
+  }
+
+  function epPreview() {
+    const c = $('epPreviewCanvas'); if (!c) return;
+    const people = _epPeople();
+    if (EP_PREV_IDX >= people.length) EP_PREV_IDX = 0;
+    const cfg = { ev: val('epEvent', 'Pensi Akbar 2027'), dateLoc: val('epDateLoc', '25 Jan 2027 · Hall Utama'), theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard') };
+    c.width = 600; c.height = 440;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#18181c'; cx.fillRect(0, 0, 600, 440);
+    _drawEventPassCard(cx, 20, 20, 560, 400, people[EP_PREV_IDX], EP_PREV_IDX, cfg);
+    const nav = $('epNavLbl'); if (nav) nav.textContent = `${EP_PREV_IDX + 1} / ${people.length}`;
+  }
+
+  function epStep(delta) {
+    const people = _epPeople();
+    EP_PREV_IDX = (EP_PREV_IDX + delta + people.length) % people.length;
+    epPreview();
+  }
+
+  async function epLogoPicked(input) { window.__epLogo = await loadFile(input); epPreview(); }
+
+  function epCsvPicked(input) {
+    const f = input && input.files && input.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = (e) => {
+      const rows = String(e.target.result || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+        .filter((l, i) => !(i === 0 && /^(nama|name)/i.test(l)))
+        .map((l) => l.includes('|') ? l : l.replace(/[,;]/, ' | '));
+      if (rows.length && $('epNames')) $('epNames').value = rows.slice(0, 300).join('\n');
+      EP_PREV_IDX = 0; epPreview();
+    };
+    r.readAsText(f, 'utf-8');
+  }
+
   async function epGenerate() {
     const a = await gate('SVC_EVENT_PASS_KIT'); if (!a) return;
-    const ev = val('epEvent', 'Acara 2027');
-    const people = val('epNames', '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 200).map((l) => { const p = l.split('|'); return { n: p[0].trim(), d: (p[1] || 'PESERTA').trim() }; });
-    if (!people.length) { alert('Isi daftar Nama | Divisi dulu.'); return; }
+    const cfg = { ev: val('epEvent', 'Acara 2027'), dateLoc: val('epDateLoc', ''), theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard') };
+    const people = _epPeople();
     const pages = [], W = 1240, H = 1754, cw = 560, ch = 400, gx = (W - cw * 2) / 3, gy = (H - ch * 4) / 5;
     for (let i = 0; i < people.length; i += 8) {
       const [cv, cx] = mk(W, H); cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
       people.slice(i, i + 8).forEach((p, k) => {
         const x = gx + (k % 2) * (cw + gx), y = gy + Math.floor(k / 2) * (ch + gy);
-        cx.fillStyle = '#0E1C44'; cx.fillRect(x, y, cw, ch); cx.fillStyle = '#C99E48'; cx.fillRect(x, y, 14, ch);
-        cx.textAlign = 'left'; cx.fillStyle = '#9BB0E3'; cx.font = '700 17px "JetBrains Mono", monospace'; cx.fillText(ev.toUpperCase().slice(0, 30), x + 36, y + 44);
-        cx.fillStyle = '#FAF8F2'; cx.font = '400 46px "Instrument Serif", Georgia, serif'; wrap(cx, p.n, 300).slice(0, 2).forEach((ln, j) => cx.fillText(ln, x + 36, y + 130 + j * 52));
-        cx.fillStyle = '#C99E48'; cx.font = '700 20px "JetBrains Mono", monospace'; cx.fillText(p.d.toUpperCase().slice(0, 22), x + 36, y + ch - 44);
-        const code = `KPEVT-${hashHex(ev + p.n + (i + k))}`;
-        try { drawQr(cx, code, x + cw - 220, y + 60, 190, '#0E0E10'); } catch (_) {}
-        cx.fillStyle = '#9BB0E3'; cx.font = '600 13px "JetBrains Mono", monospace'; cx.textAlign = 'center'; cx.fillText(code, x + cw - 125, y + 275);
-        cx.strokeStyle = '#999'; cx.lineWidth = 1.5; [[x, y], [x + cw, y], [x, y + ch], [x + cw, y + ch]].forEach(([mx, my]) => { cx.beginPath(); cx.moveTo(mx - 22, my); cx.lineTo(mx - 6, my); cx.moveTo(mx + 6, my); cx.lineTo(mx + 22, my); cx.moveTo(mx, my - 22); cx.lineTo(mx, my - 6); cx.moveTo(mx, my + 6); cx.lineTo(mx, my + 22); cx.stroke(); });
+        _drawEventPassCard(cx, x, y, cw, ch, p, i + k, cfg);
+        cx.strokeStyle = '#999'; cx.lineWidth = 1.5;
+        [[x, y], [x + cw, y], [x, y + ch], [x + cw, y + ch]].forEach(([mx, my]) => { cx.beginPath(); cx.moveTo(mx - 22, my); cx.lineTo(mx - 6, my); cx.moveTo(mx + 6, my); cx.lineTo(mx + 22, my); cx.moveTo(mx, my - 22); cx.lineTo(mx, my - 6); cx.moveTo(mx, my + 6); cx.lineTo(mx, my + 22); cx.stroke(); });
       });
       pages.push({ w: 595.28, h: 841.89, jpeg: await canvasJpeg(cv), iw: W, ih: H });
     }
-    dl(buildPdf(pages, { title: 'Event Pass ' + ev, subject: a.seal }), 'KazePlay_EventPass_' + people.length + '.pdf');
+    dl(buildPdf(pages, { title: 'Event Pass ' + cfg.ev, subject: a.seal }), 'KazePlay_EventPass_' + people.length + '.pdf');
   }
 
-  // ================= PRO #8 CV ATS TRUE-TEXT PDF =================
+  // ================= PRO #8 CV ATS TRUE-TEXT PDF + LIVE 2-PAGE PREVIEW & ATS SCORE =================
+  let CV_PREV_PAGE = 'cv';
+
+  function _cvData() {
+    const g = (id) => val(id, '');
+    return {
+      name: g('cvName') || 'Rizky Pratama, S.Kom',
+      email: g('cvEmail'),
+      phone: g('cvPhone'),
+      city: g('cvCity'),
+      linkedin: g('cvLinkedin'),
+      summary: g('cvSummary'),
+      exp: g('cvExp'),
+      edu: g('cvEdu'),
+      skills: g('cvSkills'),
+      certs: g('cvCerts'),
+      target: g('cvTarget') || 'Marketing Executive',
+      company: g('cvCompany') || 'HRD PT Maju Jaya',
+    };
+  }
+
+  function _computeAtsScore(d) {
+    let score = 0; const notes = [];
+    if (d.name.length >= 4 && d.email.includes('@') && d.phone.length >= 8) { score += 20; notes.push('✓ Kontak lengkap'); } else notes.push('• Lengkapi email & WA');
+    if (d.summary.length >= 40) { score += 15; notes.push('✓ Ringkasan profil jelas'); } else notes.push('• Tambah ringkasan 2–3 kalimat');
+    if (d.exp.length >= 40) { score += 20; notes.push('✓ Pengalaman kerja terisi'); } else notes.push('• Isi pengalaman / organisasi');
+    if (/\d+%|\d+\+|\brp\b|\d{2,}/i.test(d.exp + ' ' + d.summary)) { score += 15; notes.push('✓ Ada angka pencapaian terukur'); } else notes.push('• Tambahkan angka hasil (mis. +45%)');
+    if (d.edu.length >= 10) { score += 10; notes.push('✓ Pendidikan terisi'); } else notes.push('• Lengkapi pendidikan');
+    if (d.skills.split(/,|\n/).filter((x) => x.trim()).length >= 4) { score += 10; notes.push('✓ Minimal 4 keyword skill ATS'); } else notes.push('• Tambah minimal 4 skill');
+    if (d.linkedin || d.certs) { score += 10; notes.push('✓ Bonus LinkedIn / Sertifikasi'); } else notes.push('• Opsional: isi LinkedIn / Sertifikasi');
+    return { score: Math.min(100, score), notes };
+  }
+
+  function cvSetPreviewPage(pg, btn) {
+    CV_PREV_PAGE = pg || 'cv';
+    document.querySelectorAll('#cvPrevTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    cvPreview();
+  }
+
+  function cvPreview() {
+    const box = $('cvLivePreview');
+    const scoreBox = $('cvAtsScoreBox');
+    if (!box) return;
+    const d = _cvData();
+    const ats = _computeAtsScore(d);
+    const escH = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (scoreBox) {
+      const col = ats.score >= 80 ? '#10b981' : ats.score >= 60 ? '#d4b886' : '#f87171';
+      scoreBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span class="mono" style="font-size:10.5px;color:#d4b886;letter-spacing:.1em;">SKOR KELAYAKAN ATS REAL-TIME</span>
+        <strong class="mono" style="font-size:15px;color:${col};">${ats.score}/100</strong>
+      </div>
+      <div style="height:5px;background:#26262d;margin-bottom:8px;"><div style="height:100%;width:${ats.score}%;background:${col};transition:width .2s;"></div></div>
+      <div style="font-size:11px;color:#c7c4bd;display:flex;flex-wrap:wrap;gap:6px 12px;">${ats.notes.map((n) => `<span>${escH(n)}</span>`).join('')}</div>`;
+    }
+    const contactLine = [d.email, d.phone, d.city, d.linkedin].filter(Boolean).join('  |  ');
+    if (CV_PREV_PAGE === 'letter_en') {
+      box.innerHTML = `<div style="font-family:Helvetica,Arial,sans-serif;color:#111;text-align:left;font-size:12px;line-height:1.65;">
+        <div style="margin-bottom:14px;color:#555;">${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+        <p style="margin-bottom:10px;">Dear ${escH(d.company)},</p>
+        <p style="margin-bottom:10px;">I am writing to apply for the <strong>${escH(d.target)}</strong> position. ${escH(d.summary)}</p>
+        <p style="margin-bottom:10px;">My core competencies include: ${escH(d.skills)}. I would welcome the opportunity to discuss how I can contribute measurable impact to your team.</p>
+        <p>Sincerely,<br><strong>${escH(d.name)}</strong><br><span style="color:#555;font-size:11px;">${escH(contactLine)}</span></p>
+      </div>`;
+    } else if (CV_PREV_PAGE === 'letter_id') {
+      box.innerHTML = `<div style="font-family:Helvetica,Arial,sans-serif;color:#111;text-align:left;font-size:12px;line-height:1.65;">
+        <div style="margin-bottom:14px;color:#555;">${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+        <p style="margin-bottom:10px;">Yth. ${escH(d.company)},</p>
+        <p style="margin-bottom:10px;">Dengan hormat, saya bermaksud melamar posisi <strong>${escH(d.target)}</strong>. ${escH(d.summary)}</p>
+        <p style="margin-bottom:10px;">Keahlian utama saya meliputi: ${escH(d.skills)}. Saya berharap dapat berdiskusi lebih lanjut mengenai kontribusi yang dapat saya berikan.</p>
+        <p>Hormat saya,<br><strong>${escH(d.name)}</strong><br><span style="color:#555;font-size:11px;">${escH(contactLine)}</span></p>
+      </div>`;
+    } else {
+      const sec = (t, b) => b ? `<div style="margin-top:11px;border-top:1px solid #222;padding-top:5px;"><div style="font-weight:800;font-size:11px;letter-spacing:.08em;margin-bottom:4px;">${t}</div><div style="white-space:pre-wrap;font-size:11.5px;color:#222;">${escH(b)}</div></div>` : '';
+      box.innerHTML = `<div style="font-family:Helvetica,Arial,sans-serif;color:#111;text-align:left;line-height:1.48;">
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.01em;">${escH(d.name)}</div>
+        <div style="font-size:11px;color:#444;margin-top:2px;">${escH(contactLine)}</div>
+        ${sec('RINGKASAN PROFIL', d.summary)}
+        ${sec('PENGALAMAN KERJA', d.exp)}
+        ${sec('PENDIDIKAN', d.edu)}
+        ${sec('KEAHLIAN', d.skills)}
+        ${sec('SERTIFIKASI & BAHASA', d.certs)}
+      </div>`;
+    }
+  }
+
   function textBlock(state, text, font, size, opts) {
     const o = opts || {}; const f = font === 'b' ? '/F2' : font === 't' ? '/F3' : '/F1'; const cw = (font === 'b' ? 0.56 : font === 't' ? 0.47 : 0.52) * size;
     const maxChars = Math.floor((state.W - state.m * 2 - (o.indent || 0)) / cw);
@@ -320,24 +592,23 @@
     state.y -= o.after || 0;
   }
   function cvBuild(kind) {
-    const g = (id) => val(id, '');
+    const d = _cvData();
     const pages = []; const W = 595.28, Hh = 841.89;
-    const st = { W, m: 54, y: Hh - 64, ops: '' };
-    textBlock(st, g('cvName') || 'Nama Lengkap', 'b', 22, { after: 4 });
-    textBlock(st, [g('cvEmail'), g('cvPhone'), g('cvCity')].filter(Boolean).join('  |  '), 'h', 10.5, { after: 10 });
-    const sec = (title, body) => { if (!body) return; st.ops += `${54} ${st.y + 2} m ${W - 54} ${st.y + 2} l S\n`; textBlock(st, title.toUpperCase(), 'b', 11.5, { after: 3 }); textBlock(st, body, 'h', 10.5, { after: 10 }); };
-    sec('Ringkasan Profil', g('cvSummary'));
-    sec('Pengalaman Kerja', g('cvExp'));
-    sec('Pendidikan', g('cvEdu'));
-    sec('Keahlian', g('cvSkills'));
+    const st = { W, m: 54, y: Hh - 62, ops: '' };
+    textBlock(st, d.name, 'b', 22, { after: 4 });
+    textBlock(st, [d.email, d.phone, d.city, d.linkedin].filter(Boolean).join('  |  '), 'h', 10, { after: 10 });
+    const sec = (title, body) => { if (!body) return; st.ops += `${54} ${st.y + 2} m ${W - 54} ${st.y + 2} l S\n`; textBlock(st, title.toUpperCase(), 'b', 11.5, { after: 3 }); textBlock(st, body, 'h', 10.5, { after: 9 }); };
+    sec('Ringkasan Profil', d.summary);
+    sec('Pengalaman Kerja', d.exp);
+    sec('Pendidikan', d.edu);
+    sec('Keahlian', d.skills);
+    sec('Sertifikasi & Bahasa', d.certs);
     pages.push({ w: W, h: Hh, ops: '0.5 w\n' + st.ops });
     const cl = { W, m: 64, y: Hh - 90, ops: '' };
     const en = kind === 'en';
-    const pos = g('cvTarget') || (en ? 'the advertised position' : 'posisi yang Bapak/Ibu buka');
-    const co = g('cvCompany') || (en ? 'Hiring Manager' : 'HRD');
     const body = en
-      ? `Dear ${co},\n\nI am writing to apply for ${pos}. ${g('cvSummary') || 'I am a motivated professional eager to contribute.'}\n\nMy background includes: ${g('cvSkills') || 'relevant skills'}. I would welcome the opportunity to discuss how I can support your team.\n\nSincerely,\n${g('cvName')}`
-      : `Yth. ${co},\n\nDengan hormat, saya bermaksud melamar ${pos}. ${g('cvSummary') || 'Saya adalah pribadi yang berdedikasi dan siap berkontribusi.'}\n\nKeahlian saya meliputi: ${g('cvSkills') || 'keahlian yang relevan'}. Saya berharap dapat berdiskusi lebih lanjut mengenai kontribusi yang dapat saya berikan.\n\nHormat saya,\n${g('cvName')}`;
+      ? `Dear ${d.company},\n\nI am writing to apply for ${d.target}. ${d.summary || 'I am a motivated professional eager to contribute.'}\n\nMy background includes: ${d.skills || 'relevant skills'}. I would welcome the opportunity to discuss how I can support your team.\n\nSincerely,\n${d.name}`
+      : `Yth. ${d.company},\n\nDengan hormat, saya bermaksud melamar posisi ${d.target}. ${d.summary || 'Saya adalah pribadi yang berdedikasi dan siap berkontribusi.'}\n\nKeahlian saya meliputi: ${d.skills || 'keahlian yang relevan'}. Saya berharap dapat berdiskusi lebih lanjut mengenai kontribusi yang dapat saya berikan.\n\nHormat saya,\n${d.name}`;
     textBlock(cl, new Date().toLocaleDateString(en ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 'h', 11, { after: 18 });
     textBlock(cl, body, 'h', 11.5, { lead: 1.6 });
     pages.push({ w: W, h: Hh, ops: cl.ops });
@@ -348,46 +619,95 @@
     dl(buildPdf(cvBuild(kind), { title: 'CV ' + val('cvName', ''), subject: a.seal }), `CV_ATS_${val('cvName', 'KazePlay').replace(/\W+/g, '_')}.pdf`);
   }
 
-  // ================= PRO #9 CAROUSEL =================
+  // ================= PRO #9 CAROUSEL 7 SLIDE (LIVE 1-7 NAVIGATOR + 4 PALET + 1:1/4:5 + LOGO) =================
+  const CR_THEMES = {
+    obsidian: { cBg: '0E0E10', cFg: 'FAF9F6', cAcc: 'D4B886', cMut: 'A8A59E', lBg: 'F6F3EC', lFg: '0E0E10', lAcc: '9A7640', lMut: '6E6C68', eBg: '123C2D' },
+    emerald: { cBg: '0E281D', cFg: 'FAF7F0', cAcc: 'D4A843', cMut: 'B6CFC1', lBg: 'F4F7F3', lFg: '0E281D', lAcc: '1E6B4B', lMut: '536B5E', eBg: '0E0E10' },
+    navy: { cBg: '0B132B', cFg: 'FAF7F0', cAcc: 'D4AF37', cMut: '94A3B8', lBg: 'F8F9FC', lFg: '0B132B', lAcc: '1D4ED8', lMut: '64748B', eBg: '141F3D' },
+    swiss: { cBg: '0E0E10', cFg: 'FAF8F3', cAcc: 'E63928', cMut: 'A8A59E', lBg: 'FAF8F3', lFg: '0E0E10', lAcc: 'D92D20', lMut: '66645E', eBg: 'E63928' },
+  };
+  let CR_SLIDE_IDX = 0;
+
   function carouselSlides() {
-    const topic = val('crTopic', 'Strategi Konten 2027');
+    const th = CR_THEMES[val('crTheme', 'obsidian')] || CR_THEMES.obsidian;
+    const topic = val('crTopic', '5 Strategi Konten UMKM 2027');
+    const ctaText = val('crCta', 'Simpan & bagikan ke tim kamu.');
     const pts = val('crPoints', '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 5);
-    while (pts.length < 5) pts.push(['Mulai dari riset audiens', 'Konsisten posting jadwal tetap', 'Hook kuat di 3 detik pertama', 'Ukur, evaluasi, ulangi', 'Kolaborasi dengan komunitas'][pts.length]);
+    while (pts.length < 5) pts.push(['Riset audiens: kenali siapa pembelimu.', 'Konsisten: jadwal tetap tiap hari.', 'Hook 3 detik: tarik perhatian dulu.', 'Ukur hasil: lihat data tiap minggu.', 'Kolaborasi: gandeng komunitas lokal.'][pts.length]);
     const handle = val('crHandle', '@brandkamu');
-    const slides = [{ kicker: 'CAROUSEL EDITORIAL', title: topic, body: 'Geser untuk membaca 5 poin penting →', footer: handle, bg: '0E0E10', fg: 'FAF9F6', accent: 'D4B886', muted: 'A8A59E' }];
-    pts.forEach((p, i) => { const parts = p.split(':'); slides.push({ kicker: `POIN 0${i + 1}`, title: parts[0].trim(), body: (parts[1] || '').trim() || 'Terapkan langsung hari ini dan lihat bedanya.', footer: handle, bg: i % 2 ? '0E0E10' : 'F6F3EC', fg: i % 2 ? 'FAF9F6' : '0E0E10', accent: i % 2 ? 'D4B886' : '9A7640', muted: i % 2 ? 'A8A59E' : '6E6C68' }); });
-    slides.push({ kicker: 'TERIMA KASIH', title: 'Simpan & bagikan.', body: 'Follow ' + handle + ' untuk konten berikutnya.', footer: handle, bg: '123C2D', fg: 'FAF9F6', accent: 'D4B886', muted: 'C9D6CE' });
+    const slides = [{ kicker: 'CAROUSEL EDITORIAL', title: topic, body: 'Geser untuk membaca 5 poin penting →', footer: handle, bg: th.cBg, fg: th.cFg, accent: th.cAcc, muted: th.cMut }];
+    pts.forEach((p, i) => {
+      const parts = p.split(':');
+      const isDark = i % 2 === 1;
+      slides.push({ kicker: `POIN 0${i + 1}`, title: parts[0].trim(), body: (parts[1] || '').trim() || 'Terapkan langsung hari ini dan lihat bedanya.', footer: handle, bg: isDark ? th.cBg : th.lBg, fg: isDark ? th.cFg : th.lFg, accent: isDark ? th.cAcc : th.lAcc, muted: isDark ? th.cMut : th.lMut });
+    });
+    slides.push({ kicker: 'TERIMA KASIH', title: ctaText, body: 'Follow ' + handle + ' untuk strategi & konten berikutnya.', footer: handle, bg: th.eBg, fg: 'FAF9F6', accent: th.cAcc, muted: 'E2E0D8' });
     return slides;
   }
-  function drawSlide(ctx, s, idx, total, wl) {
-    const W = 1080, H = 1080, hx = (x) => '#' + x;
-    ctx.fillStyle = hx(s.bg); ctx.fillRect(0, 0, W, H); ctx.strokeStyle = hx(s.accent); ctx.lineWidth = 2; ctx.strokeRect(54, 54, W - 108, H - 108);
+  function drawSlide(ctx, s, idx, total, wl, H) {
+    const W = 1080, hh = H || 1080, hx = (x) => '#' + x;
+    ctx.fillStyle = hx(s.bg); ctx.fillRect(0, 0, W, hh); ctx.strokeStyle = hx(s.accent); ctx.lineWidth = 2; ctx.strokeRect(54, 54, W - 108, hh - 108);
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = hx(s.accent); ctx.font = '700 22px "JetBrains Mono", monospace'; ctx.fillText(s.kicker, 100, 100);
     ctx.textAlign = 'right'; ctx.fillStyle = hx(s.muted); ctx.fillText(`0${idx + 1} / 0${total}`, W - 100, 100); ctx.textAlign = 'left';
-    if (idx > 0 && idx < total - 1) { ctx.fillStyle = hx(s.accent); ctx.globalAlpha = 0.28; ctx.font = 'italic 400 260px "Instrument Serif", serif'; ctx.fillText(`0${idx}`, 90, 150); ctx.globalAlpha = 1; }
-    ctx.fillStyle = hx(s.fg); const ts = idx === 0 ? 112 : 78; ctx.font = `${idx === 0 ? 'italic ' : ''}400 ${ts}px "Instrument Serif", Georgia, serif`;
-    let y = idx === 0 ? 330 : 440; wrap(ctx, s.title, W - 200).slice(0, 4).forEach((ln) => { ctx.fillText(ln, 100, y); y += ts * 1.02; });
-    ctx.fillStyle = hx(s.muted); ctx.font = '400 34px "Plus Jakarta Sans", sans-serif'; y += 20; wrap(ctx, s.body, W - 200).slice(0, 4).forEach((ln) => { ctx.fillText(ln, 100, y); y += 48; });
-    ctx.fillStyle = hx(s.muted); ctx.fillRect(100, H - 150, W - 200, 1.5);
-    ctx.font = '700 22px "JetBrains Mono", monospace'; ctx.fillText(s.footer + (wl ? '' : '  ·  KAZEPLAY'), 100, H - 122);
-    ctx.textAlign = 'right'; ctx.fillStyle = hx(s.accent); ctx.fillText(idx < total - 1 ? 'SWIPE →' : 'SAVE ↗', W - 100, H - 122);
+    if (window.__crLogo) {
+      const lr = 52;
+      ctx.save(); ctx.beginPath(); ctx.arc(100 + lr / 2, hh - 122 + 12, lr / 2, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(window.__crLogo, 100, hh - 122 - 14, lr, lr); ctx.restore();
+    }
+    if (idx > 0 && idx < total - 1) { ctx.fillStyle = hx(s.accent); ctx.globalAlpha = 0.25; ctx.font = 'italic 400 260px "Instrument Serif", serif'; ctx.fillText(`0${idx}`, 90, 165); ctx.globalAlpha = 1; }
+    ctx.fillStyle = hx(s.fg); const ts = idx === 0 ? 110 : 76; ctx.font = `${idx === 0 ? 'italic ' : ''}400 ${ts}px "Instrument Serif", Georgia, serif`;
+    let y = idx === 0 ? Math.round(hh * 0.30) : Math.round(hh * 0.40);
+    wrap(ctx, s.title, W - 200).slice(0, 4).forEach((ln) => { ctx.fillText(ln, 100, y); y += ts * 1.04; });
+    ctx.fillStyle = hx(s.muted); ctx.font = '400 34px "Plus Jakarta Sans", sans-serif'; y += 22;
+    wrap(ctx, s.body, W - 200).slice(0, 4).forEach((ln) => { ctx.fillText(ln, 100, y); y += 48; });
+    ctx.fillStyle = hx(s.muted); ctx.fillRect(100, hh - 150, W - 200, 1.5);
+    ctx.font = '700 22px "JetBrains Mono", monospace'; ctx.fillText(s.footer + (wl ? '' : '  ·  KAZEPLAY'), window.__crLogo ? 168 : 100, hh - 122);
+    ctx.textAlign = 'right'; ctx.fillStyle = hx(s.accent); ctx.fillText(idx < total - 1 ? 'SWIPE →' : 'SAVE ↗', W - 100, hh - 122);
   }
+  function crSetSlide(idx) {
+    CR_SLIDE_IDX = Math.max(0, Math.min(6, idx));
+    crPreview();
+  }
+  function crStep(delta) {
+    CR_SLIDE_IDX = (CR_SLIDE_IDX + delta + 7) % 7;
+    crPreview();
+  }
+  async function crLogoPicked(input) { window.__crLogo = await loadFile(input); crPreview(); }
   async function crPreview() {
-    const c = $('crPreview'); if (!c) return; c.width = 540; c.height = 540; const sl = carouselSlides();
-    const [t, tx] = mk(1080, 1080); drawSlide(tx, sl[1], 1, 7, true); c.getContext('2d').drawImage(t, 0, 0, 540, 540);
+    const c = $('crPreview'); if (!c) return;
+    const is45 = val('crRatio', '1:1') === '4:5';
+    const fullH = is45 ? 1350 : 1080;
+    const sl = carouselSlides();
+    const [t, tx] = mk(1080, fullH);
+    drawSlide(tx, sl[CR_SLIDE_IDX] || sl[0], CR_SLIDE_IDX, sl.length, false, fullH);
+    c.width = 540; c.height = is45 ? 675 : 540;
+    c.getContext('2d').drawImage(t, 0, 0, c.width, c.height);
+    const lbl = $('crSlideLbl'); if (lbl) lbl.textContent = `Slide ${CR_SLIDE_IDX + 1} / ${sl.length}`;
+    document.querySelectorAll('#crSlidePills .r-pill').forEach((b, i) => b.classList.toggle('active', i === CR_SLIDE_IDX));
   }
   async function crGenerate() {
     const a = await gate('SVC_CAROUSEL_PRO'); if (!a) return;
+    const is45 = val('crRatio', '1:1') === '4:5';
+    const fullH = is45 ? 1350 : 1080;
     const sl = carouselSlides(), files = [];
-    for (let i = 0; i < sl.length; i++) { const [cv, cx] = mk(1080, 1080); drawSlide(cx, sl[i], i, sl.length, a.wl); files.push({ name: `Slide_0${i + 1}.png`, bytes: await canvasPng(cv) }); }
-    const pptx = window.KazeCanvaExporter.buildMultiSlideCanvaPptxBlob(sl, 'feed', a.wl ? 'WHITELABEL' : a.seal);
+    for (let i = 0; i < sl.length; i++) {
+      const [cv, cx] = mk(1080, fullH);
+      drawSlide(cx, sl[i], i, sl.length, a.wl, fullH);
+      files.push({ name: `Slide_0${i + 1}.png`, bytes: await canvasPng(cv) });
+    }
+    const pptx = window.KazeCanvaExporter.buildMultiSlideCanvaPptxBlob(sl, is45 ? 'portrait' : 'feed', a.wl ? 'WHITELABEL' : a.seal);
     files.push({ name: 'Carousel_Canva_Editable.pptx', bytes: new Uint8Array(await pptx.arrayBuffer()) });
     dl(zip(files), 'KazePlay_Carousel_7Slide.zip');
   }
 
-  const api = { umkmPreview, umkmQrisPicked, umkmLogoPicked, umkmGenerate, qmGenerate, epGenerate, cvGenerate, crPreview, crGenerate, _qr: QR, _drawQr: drawQr, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild };
+  const api = {
+    umkmPreview, umkmSetTab, umkmQrisPicked, umkmLogoPicked, umkmGenerate,
+    qmPreview, qmSetPrevMode, qmGenerate,
+    epPreview, epStep, epLogoPicked, epCsvPicked, epGenerate,
+    cvPreview, cvSetPreviewPage, cvGenerate,
+    crPreview, crSetSlide, crStep, crLogoPicked, crGenerate,
+    _qr: QR, _drawQr: drawQr, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild,
+  };
   if (typeof window !== 'undefined') window.KazePro2 = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();
-
-
