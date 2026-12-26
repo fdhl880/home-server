@@ -65,7 +65,12 @@ class SocialHub:
             active.append("discord")
         if self.settings.bluesky_handle and self.settings.bluesky_app_password:
             active.append("bluesky")
-        if self.settings.ig_user_id and self.settings.ig_access_token:
+        has_ig_buffer = bool(
+            self.settings.buffer_api_key
+            and self.settings.buffer_org_id
+            and os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip()
+        )
+        if has_ig_buffer or (self.settings.ig_user_id and self.settings.ig_access_token):
             active.append("instagram")
         elif self.settings.make_social_webhook_url:
             active.append("instagram")
@@ -134,7 +139,7 @@ class SocialHub:
                 elif p == "bluesky":
                     res = self._post_bluesky(title, text, target_url, image_path)
                 elif p == "instagram":
-                    res = self._post_instagram(title, text, image_url, video_path)
+                    res = self._post_instagram(title, text, image_url, video_path, image_path)
                 elif p == "threads":
                     res = self._post_threads(title, text, target_url, image_url)
                 elif p == "facebook":
@@ -580,13 +585,32 @@ class SocialHub:
             return {"ok": True, "status": "SENT", "external_id": f"buffer:tiktok:{post_obj['id']}"}
         return {"ok": False, "status": "FAILED", "error": str(cp.get("message") or r)[:220]}
 
-    def _post_instagram(self, title: str, text: str, image_url: str, video_path: Optional[str] = None) -> Dict[str, Any]:
-        # Priority 1: Buffer Instagram Channel (supports Motion Graphics Reels MP4!)
+    def _post_instagram(
+        self,
+        title: str,
+        text: str,
+        image_url: str,
+        video_path: Optional[str] = None,
+        image_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        # Priority 1: Buffer Instagram Channel (supports BOTH Full HD Reels MP4 & Feed JPEG/PNG!)
         ig_buf_ch = os.environ.get("BUFFER_INSTAGRAM_CHANNEL_ID", "").strip()
-        if self.settings.buffer_api_key and self.settings.buffer_org_id and ig_buf_ch and video_path and os.path.exists(video_path):
-            aid = self._buffer_upload_asset(video_path, "video/mp4")
-            if aid:
-                caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}"[:2100]
+        if self.settings.buffer_api_key and self.settings.buffer_org_id and ig_buf_ch:
+            assets_payload: List[Dict[str, Any]] = []
+            ig_type = "post"
+            if video_path and os.path.exists(video_path):
+                aid = self._buffer_upload_asset(video_path, "video/mp4")
+                if aid:
+                    assets_payload.append({"video": {"id": aid, "metadata": {"thumbnailOffset": 1500}}})
+                    ig_type = "reel"
+            if not assets_payload and image_path and os.path.exists(image_path):
+                mime = "image/jpeg" if image_path.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                aid = self._buffer_upload_asset(image_path, mime)
+                if aid:
+                    assets_payload.append({"image": {"id": aid}})
+                    ig_type = "post"
+            if assets_payload:
+                caption = f"{self._plain_text(title)}\n\n{self._plain_text(text)}\n\n#KazePlay #desaineditorial #umkmindonesia #brandlokal"[:2100]
                 mutation = (
                     "mutation CreateIG($input: CreatePostInput!) {"
                     "  createPost(input: $input) {"
@@ -607,7 +631,8 @@ class SocialHub:
                                 "schedulingType": "automatic",
                                 "mode": "shareNow",
                                 "needsApproval": False,
-                                "assets": [{"video": {"id": aid}}],
+                                "assets": assets_payload,
+                                "metadata": {"instagram": {"type": ig_type, "shouldShareToFeed": True}},
                             }
                         },
                     },
@@ -617,18 +642,20 @@ class SocialHub:
                 pobj = cp.get("post") if isinstance(cp, dict) else None
                 if pobj and pobj.get("id"):
                     return {"ok": True, "status": "SENT", "external_id": f"buffer:instagram:{pobj['id']}"}
+                logger.warning("Buffer IG failed: %s", str(cp.get("message") or rb)[:220])
         uid, tok = self.settings.ig_user_id, self.settings.ig_access_token
         if (not uid or not tok) and self.settings.make_social_webhook_url:
             return self._post_via_make_webhook("instagram", title, text, self.settings.public_base_url, image_url)
         if not uid or not tok:
-            return {"ok": False, "status": "NOT_CONFIGURED", "error": "IG_USER_ID/IG_ACCESS_TOKEN atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
-        if not image_url or not image_url.startswith("https://"):
+            return {"ok": False, "status": "NOT_CONFIGURED", "error": "IG_USER_ID/IG_ACCESS_TOKEN, BUFFER_INSTAGRAM_CHANNEL_ID, atau MAKE_SOCIAL_WEBHOOK_URL belum diisi"}
+        pub_img = self._resolve_public_jpeg_url(image_url, title, text)
+        if not pub_img.startswith("https://"):
             return {"ok": False, "status": "NEEDS_PUBLIC_HTTPS_IMAGE", "error": "IG Graph API memerlukan image_url HTTPS publik"}
         clean_t = self._plain_text(title)
         clean_b = self._plain_text(text)
         c_res = requests.post(
             f"https://graph.facebook.com/v21.0/{uid}/media",
-            data={"image_url": image_url, "caption": f"{clean_t}\n\n{clean_b}"[:2100], "access_token": tok},
+            data={"image_url": pub_img, "caption": f"{clean_t}\n\n{clean_b}"[:2100], "access_token": tok},
             timeout=20,
         ).json()
         cid = c_res.get("id")
