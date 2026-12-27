@@ -77,6 +77,7 @@ function updateMotionLockUI() {
   // Never double-stack CSS .pro-wm-locked on #motionStageWrap because drawMotionAntiRipMesh protects #motionCanvas directly!
   if (wrap) wrap.classList.remove('pro-wm-locked');
   applyMotionCanvasLock(document.getElementById('motionCanvas'), !clean);
+  applyMotionCanvasLock(document.getElementById('heroCinemaCanvas'), !clean);
 }
 
 function applyMotionCanvasLock(canvas, locked) {
@@ -639,14 +640,44 @@ function showInvoiceStep(inv) {
 // AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
 // =====================================================================================
 const KAZEPLAY_SHOWCASE_PRESETS = [
-  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16 dtk HD)' },
-  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (14 dtk HD)' },
-  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (14 dtk HD)' },
-  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (14 dtk HD)' },
-  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (14 dtk HD)' },
-  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Before/After (15 dtk HD)' },
-  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Cuan 2027 (15 dtk HD)' },
+  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16 dtk HD)', short: 'Keynote Showcase', dur: 16 },
+  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (14 dtk HD)', short: 'Editorial Ribbon', dur: 14 },
+  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (14 dtk HD)', short: 'Picasso Museum', dur: 14 },
+  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (14 dtk HD)', short: 'Nusantara 21-Event', dur: 14 },
+  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (14 dtk HD)', short: 'Luxury Monolith', dur: 14 },
+  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Before/After (15 dtk HD)', short: 'Tahun Baru 2027', dur: 15 },
+  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Cuan 2027 (15 dtk HD)', short: 'Agency White-Label', dur: 15 },
 ];
+
+const HERO_CINEMA = {
+  idx: 0,
+  playing: true,
+  t0: performance.now(),
+  elapsed: 0,
+  visible: true,
+  raf: 0,
+};
+
+function getKazePlayOfficialData() {
+  return {
+    isSelf: true,
+    hookWords: ['Butuh', 'desain', 'kelas', 'dunia?'],
+    introLead: 'Kenalkan',
+    brandLower: 'kazeplay',
+    flankLeft: 'Satu studio',
+    flankRight: 'Semua jadi.',
+    searchTyping: 'Cari desain brand & Canva...',
+    listItems: [
+      { title: 'Menu & Brand Kit 35mm', sub: 'Kopi, Kuliner, Skincare & Flagship UMKM' },
+      { title: '21 Event Nasional & Multikultural', sub: 'Ramadhan, Natal, Deepavali, Nyepi, Waisak & Merdeka' },
+      { title: 'Canva Editable (.PPTX Layer)', sub: 'Semua teks, foto & bentuk bebas diedit 1:1' },
+      { title: 'QR Menu /m & 9 Otomatisasi Pro', sub: 'Sertifikat Massal, Undangan /u & CV ATS' },
+    ],
+    ctaText: 'Buka Studio',
+    url: 'kazeplay.vercel.app',
+    title: 'Butuh desain kelas dunia?',
+  };
+}
 
 const MOTION = {
   preset: 'client_keynote',
@@ -861,8 +892,8 @@ function motionData() {
   };
 }
 
-function drawKazePlayAfterEffectsShowcase(ctx, W, H, t) {
-  const D = motionData();
+function drawKazePlayAfterEffectsShowcase(ctx, W, H, t, customData, silent) {
+  const D = customData || motionData();
   const L = t % 14.0;
   const cx = W / 2, cy = H / 2;
   const isWide = W >= H;
@@ -879,14 +910,16 @@ function drawKazePlayAfterEffectsShowcase(ctx, W, H, t) {
   const MUTED_HEX = '#6E6C68';
   const LINE_HEX = '#E4E0D8';
 
-  // Synchronized subtle UI audio cues
-  const cue = L < 0.30 ? 0 : L < 0.54 ? 1 : L < 0.78 ? 2 : L < 1.02 ? 3 : L < 2.38 ? 4 : L < 4.30 ? 5 : L < 6.00 ? 6 : L < 8.15 ? 7 : L < 9.10 ? 8 : L < 10.60 ? 9 : 10;
-  if (MOTION.playing && cue !== MOTION.lastBeatCue) {
-    MOTION.lastBeatCue = cue;
-    if (cue <= 3) playMotionSfx('pop');
-    else if (cue === 4 || cue === 7 || cue === 8) playMotionSfx('click');
-    else if (cue === 5 || cue === 6) playMotionSfx('whoosh');
-    else if (cue === 9) playMotionSfx('chime');
+  // Synchronized subtle UI audio cues (disabled on silent hero showcase canvas)
+  if (!silent) {
+    const cue = L < 0.30 ? 0 : L < 0.54 ? 1 : L < 0.78 ? 2 : L < 1.02 ? 3 : L < 2.38 ? 4 : L < 4.30 ? 5 : L < 6.00 ? 6 : L < 8.15 ? 7 : L < 9.10 ? 8 : L < 10.60 ? 9 : 10;
+    if (MOTION.playing && cue !== MOTION.lastBeatCue) {
+      MOTION.lastBeatCue = cue;
+      if (cue <= 3) playMotionSfx('pop');
+      else if (cue === 4 || cue === 7 || cue === 8) playMotionSfx('click');
+      else if (cue === 5 || cue === 6) playMotionSfx('whoosh');
+      else if (cue === 9) playMotionSfx('chime');
+    }
   }
 
   // Base warm archival ivory gallery canvas (#FAF9F6)
@@ -1746,6 +1779,151 @@ function initIklanScrollReveal() {
   els.forEach((el) => { el.classList.add('kp-reveal'); io.observe(el); });
 }
 
+function drawKazePlayOfficialFilm(ctx, W, H, t, preset) {
+  const D = getKazePlayOfficialData();
+  const silentCue = { playing: false, lastCue: -1 };
+  if (preset === 'keynote_commerce' && window.KazeMotionEngine) {
+    window.KazeMotionEngine.drawKeynoteCommerce(ctx, W, H, t, D, silentCue);
+    const L1 = t % 16.0;
+    if (L1 >= 2.4 && L1 < 13.6 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
+      window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, false);
+    }
+    return;
+  }
+  if (preset === 'picasso_gallery' && window.KazeMotionEngine) {
+    window.KazeMotionEngine.drawPicassoGalleryReel(ctx, W, H, t, D, silentCue);
+    const L3 = t % 14.0;
+    if (L3 < 11.8 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
+      window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, !(L3 >= 3.2 && L3 < 6.4));
+    }
+    return;
+  }
+  if (preset === 'bhinneka_heritage' && window.KazeMotionExtra) {
+    window.KazeMotionExtra.drawBhinnekaHeritageFilm(ctx, W, H, t, D, silentCue);
+    return;
+  }
+  if (preset === 'agency_monolith' && window.KazeMotionExtra) {
+    window.KazeMotionExtra.drawAgencyMonolithFilm(ctx, W, H, t, D, silentCue);
+    return;
+  }
+  if (preset === 'newyear_before_after' && window.KazeMotionExtra && window.KazeMotionExtra.drawNewYearBeforeAfterFilm) {
+    window.KazeMotionExtra.drawNewYearBeforeAfterFilm(ctx, W, H, t, D, silentCue);
+    return;
+  }
+  if (preset === 'agency_cuan_b2b' && window.KazeMotionExtra && window.KazeMotionExtra.drawAgencyCuanB2bFilm) {
+    window.KazeMotionExtra.drawAgencyCuanB2bFilm(ctx, W, H, t, D, silentCue);
+    return;
+  }
+  drawKazePlayAfterEffectsShowcase(ctx, W, H, t, D, true);
+  const L2 = t % 14.0;
+  if (L2 >= 1.5 && L2 < 12.1 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
+    window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, L2 < 4.5);
+  }
+}
+
+function fmtHeroSec(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `00:${String(s).padStart(2, '0')}`;
+}
+
+function updateHeroDockUI() {
+  const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
+  const idxEl = document.getElementById('heroFilmIdx');
+  const ttlEl = document.getElementById('heroFilmTitle');
+  const playBtn = document.getElementById('heroPlayBtn');
+  if (idxEl) idxEl.textContent = `${String(HERO_CINEMA.idx + 1).padStart(2, '0')} / 07`;
+  if (ttlEl) ttlEl.textContent = film.short || film.label;
+  if (playBtn) playBtn.textContent = HERO_CINEMA.playing ? 'PAUSE' : 'PLAY';
+  document.querySelectorAll('#heroFilmTabs .cinema-film-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === HERO_CINEMA.idx);
+  });
+}
+
+function selectHeroFilm(index, keepPlaying) {
+  const n = KAZEPLAY_SHOWCASE_PRESETS.length;
+  HERO_CINEMA.idx = ((Number(index) || 0) % n + n) % n;
+  HERO_CINEMA.elapsed = 0;
+  HERO_CINEMA.t0 = performance.now();
+  if (typeof keepPlaying === 'boolean') HERO_CINEMA.playing = keepPlaying;
+  else HERO_CINEMA.playing = true;
+  updateHeroDockUI();
+}
+
+function toggleHeroFilm() {
+  HERO_CINEMA.playing = !HERO_CINEMA.playing;
+  if (HERO_CINEMA.playing) HERO_CINEMA.t0 = performance.now() - HERO_CINEMA.elapsed * 1000;
+  updateHeroDockUI();
+}
+
+function nextHeroFilm() {
+  selectHeroFilm(HERO_CINEMA.idx + 1, true);
+}
+
+function scrubHeroFilm(ev) {
+  const track = document.getElementById('heroScrubTrack');
+  if (!track || !ev) return;
+  const r = track.getBoundingClientRect();
+  const pct = Math.max(0, Math.min(0.995, (ev.clientX - r.left) / Math.max(1, r.width)));
+  const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
+  HERO_CINEMA.elapsed = pct * (film.dur || 14);
+  HERO_CINEMA.t0 = performance.now() - HERO_CINEMA.elapsed * 1000;
+}
+
+function openHeroFilmInTheater() {
+  const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
+  setMotionMode('kazeplay');
+  const btn = Array.from(document.querySelectorAll('#motionPresets .r-pill')).find((b) => (b.getAttribute('onclick') || '').includes(film.id));
+  setMotionPreset(film.id, btn || null);
+  document.getElementById('motion-player')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function heroCinemaLoop(now) {
+  const c = document.getElementById('heroCinemaCanvas');
+  if (!c) return;
+  if (!document.hidden && HERO_CINEMA.visible) {
+    const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
+    const dur = film.dur || 14;
+    if (HERO_CINEMA.playing) {
+      HERO_CINEMA.elapsed = (now - HERO_CINEMA.t0) / 1000;
+      if (HERO_CINEMA.elapsed >= dur) {
+        HERO_CINEMA.idx = (HERO_CINEMA.idx + 1) % KAZEPLAY_SHOWCASE_PRESETS.length;
+        HERO_CINEMA.elapsed = 0;
+        HERO_CINEMA.t0 = now;
+        updateHeroDockUI();
+      }
+    }
+    const activeFilm = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
+    const activeDur = activeFilm.dur || 14;
+    const ctx = c.getContext('2d');
+    drawKazePlayOfficialFilm(ctx, c.width, c.height, HERO_CINEMA.elapsed, activeFilm.id);
+    if (!isMotionExportClean() && !_AUTHORIZED_RECORD_ACTIVE) {
+      drawMotionAntiRipMesh(ctx, c.width, c.height);
+    }
+    const fill = document.getElementById('heroScrubFill');
+    if (fill) fill.style.width = `${Math.min(100, (HERO_CINEMA.elapsed / activeDur) * 100).toFixed(2)}%`;
+    const tm = document.getElementById('heroFilmTime');
+    if (tm) tm.textContent = `${fmtHeroSec(HERO_CINEMA.elapsed)} // ${fmtHeroSec(activeDur)}`;
+  }
+  HERO_CINEMA.raf = requestAnimationFrame(heroCinemaLoop);
+}
+
+function initHeroCinemaStage() {
+  const c = document.getElementById('heroCinemaCanvas');
+  if (!c) return;
+  updateHeroDockUI();
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      HERO_CINEMA.visible = entries.some((en) => en.isIntersecting);
+      if (HERO_CINEMA.visible && HERO_CINEMA.playing) {
+        HERO_CINEMA.t0 = performance.now() - HERO_CINEMA.elapsed * 1000;
+      }
+    }, { threshold: 0.05 });
+    io.observe(c);
+  }
+  HERO_CINEMA.t0 = performance.now() - 2200; // Start slightly into Act 1 so frame 1 is immediately rich & alive!
+  HERO_CINEMA.raf = requestAnimationFrame(heroCinemaLoop);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initAdsPage();
   renderMotionPresetButtons();
@@ -1753,5 +1931,6 @@ window.addEventListener('DOMContentLoaded', () => {
   installMotionAntiTamperObserver();
   verifyMotionLicenseOnBoot();
   initIklanScrollReveal();
+  initHeroCinemaStage();
   if (document.getElementById('motionCanvas')) MOTION.raf = requestAnimationFrame(motionLoop);
 });

@@ -11,10 +11,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261227e" />
+  <link rel="stylesheet" href="/styles.css?v=20261227f" />
 </head>
 <body>
-  <!-- OPSI C: Full-Bleed Split Top Bar (1:1 Ref Opsi C — Zero Noisy Promo/LED Bars!) -->
+  <!-- OPSI C: Sticky Full-Bleed Split Top Bar (Every Consumer Menu Unmistakably Visible on Desktop & Mobile!) -->
   <header class="split-topbar">
     <div class="split-tb-left">
       <a href="/" class="split-tb-brand">
@@ -22,14 +22,15 @@
         <span>KAZEPLAY</span>
       </a>
       <span class="split-tb-live"><span class="split-live-dot" aria-hidden="true"></span><span>LIVE STUDIO</span></span>
+      <button type="button" id="sultanNavBtnMob" class="split-tb-pass-mob" onclick="openSultanPassModal()">★ Pro Pass</button>
     </div>
     <nav class="split-tb-right" aria-label="Navigasi Utama">
       <button type="button" class="split-tb-link nav-tab active" data-tab="katalog">Koleksi</button>
-      <button type="button" class="split-tb-link nav-tab" data-tab="layanan">9 Pro Tools</button>
-      <button type="button" class="split-tb-link" onclick="document.getElementById('vaultBand').scrollIntoView({behavior:'smooth'})">Vault</button>
+      <button type="button" class="split-tb-link nav-tab" data-tab="layanan">9 Pro</button>
+      <button type="button" class="split-tb-link" onclick="switchTab('katalog'); setTimeout(()=>document.getElementById('vaultBand')?.scrollIntoView({behavior:'smooth'}),80)">Vault</button>
       <a href="/tools" class="split-tb-link">Tools</a>
       <a href="/iklan" class="split-tb-link">Iklan ↗</a>
-      <button type="button" id="sultanNavBtn" class="split-tb-link pass" onclick="openSultanPassModal()">Pro Pass</button>
+      <button type="button" id="sultanNavBtn" class="split-tb-link pass" onclick="openSultanPassModal()">★ Pro Pass</button>
     </nav>
   </header>
 
@@ -87,11 +88,13 @@
 
     <div class="split-right">
       <div class="split-stage-wrap">
-        <span id="splitStageCat" class="split-stage-tag-l">EDITORIAL</span>
-        <div id="splitStageFrame" class="split-stage-frame" onclick="openActiveSplitStudio()" oncontextmenu="return false;">
-          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227e" alt="VOGUE NOCTURNE 2027" draggable="false" />
+        <div class="split-stage-mob-meta">
+          <span id="splitStageCat" class="split-stage-tag-l">EDITORIAL</span>
+          <span id="splitStageYear" class="split-stage-tag-r">2027</span>
         </div>
-        <span id="splitStageYear" class="split-stage-tag-r">2027</span>
+        <div id="splitStageFrame" class="split-stage-frame" onclick="openActiveSplitStudio()" oncontextmenu="return false;">
+          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227f" alt="VOGUE NOCTURNE 2027" draggable="false" />
+        </div>
       </div>
       <button type="button" class="split-stage-cta" onclick="openActiveSplitStudio()">OPEN IN STUDIO ↗</button>
     </div>
@@ -1329,17 +1332,17 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     <button type="button" class="md-item" onclick="openSultanPassModal()"><span class="md-ic">★</span><span>Pro Pass</span></button>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261227e"></script>
-  <script src="/fine_art_packs_a.js?v=20261227e"></script>
-  <script src="/fine_art_packs_b.js?v=20261227e"></script>
-  <script src="/canva_exporter.js?v=20261227e"></script>
-  <script src="/canva_pro_workspace.js?v=20261227e"></script>
-  <script src="/studio_editor.js?v=20261227e"></script>
-  <script src="/pro_services.js?v=20261227e"></script>
-  <script src="/pro_services_v2.js?v=20261227e"></script>
-  <script src="/app.js?v=20261227e"></script>
-  <script src="/checkout_v2.js?v=20261227e"></script>
-  <script src="/server_status.js?v=20261227e"></script>
-  <script src="/awwwards_fx.js?v=20261227e"></script>
+  <script src="/fine_art_core.js?v=20261227f"></script>
+  <script src="/fine_art_packs_a.js?v=20261227f"></script>
+  <script src="/fine_art_packs_b.js?v=20261227f"></script>
+  <script src="/canva_exporter.js?v=20261227f"></script>
+  <script src="/canva_pro_workspace.js?v=20261227f"></script>
+  <script src="/studio_editor.js?v=20261227f"></script>
+  <script src="/pro_services.js?v=20261227f"></script>
+  <script src="/pro_services_v2.js?v=20261227f"></script>
+  <script src="/app.js?v=20261227f"></script>
+  <script src="/checkout_v2.js?v=20261227f"></script>
+  <script src="/server_status.js?v=20261227f"></script>
+  <script src="/awwwards_fx.js?v=20261227f"></script>
 </body>
 </html>

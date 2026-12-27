@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261227e';
+const ASSET_VER = '20261227f';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -221,11 +221,15 @@ function copyText(text, btn) {
   });
 }
 
-function switchTab(tab) {
+function switchTab(tab, skipScroll) {
   document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.mobile-dock .md-item[data-mdtab]').forEach((b) => b.classList.toggle('active', b.dataset.mdtab === tab));
   document.querySelectorAll('.section').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + tab));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (!skipScroll) {
+    const target = tab === 'layanan' ? document.getElementById('tab-layanan') : null;
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 function setGalleryViewMode(mode) {
@@ -1574,20 +1578,14 @@ async function loadLiveTrends() {
 }
 
 function updateSultanNavUI() {
-  const btn = document.getElementById('sultanNavBtn');
-  if (!btn) return;
-  if (hasActiveProPass()) {
-    const left = getProPassDaysLeft();
-    btn.textContent = `★ Pro Pass · ${left} Hari`;
-    btn.style.background = '#f0fdf4';
-    btn.style.borderColor = '#166534';
-    btn.style.color = '#166534';
-  } else {
-    btn.textContent = 'Pro Pass · 30 Hari';
-    btn.style.background = 'transparent';
-    btn.style.borderColor = '';
-    btn.style.color = '';
-  }
+  const btns = [document.getElementById('sultanNavBtn'), document.getElementById('sultanNavBtnMob')].filter(Boolean);
+  if (!btns.length) return;
+  const active = hasActiveProPass();
+  const left = active ? getProPassDaysLeft() : 0;
+  btns.forEach((btn) => {
+    btn.classList.toggle('is-active', active);
+    btn.textContent = active ? `★ Pro · ${left}Hr` : '★ Pro Pass';
+  });
 }
 
 function openSultanPassModal() {
@@ -1701,6 +1699,15 @@ function openTrendDropInStudio(trendId) {
   }, 60);
 }
 
+function applyInitialHash() {
+  const h = (window.location.hash || '').toLowerCase();
+  if (h === '#tab-layanan') {
+    switchTab('layanan', false);
+  } else if (h === '#vaultband') {
+    setTimeout(() => document.getElementById('vaultBand')?.scrollIntoView({ behavior: 'smooth' }), 350);
+  }
+}
+
 initAntiCopyShield();
 initCatalogWatermarkObserver();
 initScrollChoreography();
@@ -1708,4 +1715,5 @@ updateSultanNavUI();
 verifyStoredLicensesOnBoot();
 loadBootstrap();
 loadLiveTrends();
+applyInitialHash();
 setTimeout(() => { if (window.KazeProServices) { window.KazeProServices.previewCert(); window.KazeProServices.previewBulkFrame(); } }, 400);
