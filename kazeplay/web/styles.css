@@ -485,6 +485,8 @@ canvas#studioCanvas { max-width: 100%; max-height: 530px; width: auto; height: a
 .ratio-pills { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
 .r-pill { background: #18181c; border: 1px solid #2e2e36; color: #c7c4bd; padding: 5px 9px; font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
 .r-pill.active { background: #f7f5f0; border-color: #f7f5f0; color: #0b0b0d; }
+body:not(.theme-broadcast) .modal-sheet:not(.studio-wide) .r-pill { background: var(--bg); border-color: var(--line-strong); color: var(--ink-2); padding: 7px 11px; }
+body:not(.theme-broadcast) .modal-sheet:not(.studio-wide) .r-pill.active { background: #0e0e10; border-color: #0e0e10; color: #faf9f6; }
 .swatch-row { display: flex; gap: 7px; flex-wrap: wrap; margin: 6px 0 10px; }
 .swatch { width: 22px; height: 22px; border-radius: 99px; border: 1.5px solid #fff; cursor: pointer; }
 

@@ -149,6 +149,11 @@ async function callTermuxAccount(path, payload) {
       signal: AbortSignal.timeout(6000),
     });
     const d = await r.json().catch(() => ({}));
+    // If Termux node hasn't pulled /api/accounts/* yet (404/405) or tunnel is waking (502/503/504),
+    // treat as offline so Vercel Cloud Cryptographic Account works 24/7 with zero errors!
+    if (r.status === 404 || r.status === 405 || r.status >= 500) {
+      return { ok: false, offline: true, httpStatus: r.status };
+    }
     return { ...d, httpStatus: r.status, offline: false };
   } catch (_) {
     return { ok: false, offline: true };
