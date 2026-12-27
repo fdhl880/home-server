@@ -880,7 +880,7 @@
       ctx.fillStyle = '#1D4ED8'; ctx.font = `700 12.5px ${MONO}`;
       FA.drawTracked(ctx, 'EXECUTIVE CURRICULUM VITAE · 2027', 148, 182, 2.2, 'left');
       const title = String(cfg.title || 'Nadia Prameswari, S.T.').replace(/\n/g, ' ').trim();
-      FA.fitFont(ctx, title, 780, 68, 42, SERIF, 400, 'normal');
+      FA.fitFont(ctx, title, 635, 66, 38, SERIF, 400, 'normal');
       ctx.fillStyle = '#0E0E10'; ctx.fillText(title, 148, 218);
       ctx.fillStyle = '#57534E'; ctx.font = `600 13px ${MONO}`;
       ctx.fillText(String(cfg.sub || 'PRODUCT DESIGNER · JAKARTA · LINKEDIN.COM/IN/NADIA').toUpperCase().slice(0, 64), 148, 306);

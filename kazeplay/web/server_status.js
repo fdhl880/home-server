@@ -18,14 +18,15 @@
     st.id = 'kpHealthCss';
     st.textContent = `
       .kp-srv-banner {
-        position: fixed; top: 12px; left: 50%; transform: translateX(-50%) translateY(-130%);
+        position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(140%);
         z-index: 9500; width: min(680px, calc(100vw - 24px));
         background: #0d0d11; color: #faf9f6; border: 1px solid #d4b886;
         padding: 13px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-        box-shadow: 0 22px 48px rgba(0,0,0,0.42);
+        box-shadow: 0 22px 48px rgba(0,0,0,0.45);
         transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .3s ease;
         opacity: 0; pointer-events: none;
       }
+      @media (max-width: 860px) { .kp-srv-banner { bottom: 82px; } }
       .kp-srv-banner.show { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
       .kp-srv-banner.is-error { border-color: #ef4444; background: #160a0c; }
       .kp-srv-banner.is-ok { border-color: #22c55e; background: #09170f; }
