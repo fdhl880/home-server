@@ -3,92 +3,396 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Verifikasi Event Pass — KAZEPLAY</title>
+  <title>Panitia Scanner &amp; Data Kehadiran — KAZEPLAY Event Pass</title>
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #09090b; color: #faf9f6; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .card { width: min(440px, 100%); background: #111115; border: 1px solid #2b2b34; overflow: hidden; box-shadow: 0 28px 64px rgba(0,0,0,0.65); }
-    .top-bar { background: linear-gradient(90deg, #14532d 0%, #166534 100%); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #dcfce7; }
-    .top-bar.checked { background: linear-gradient(90deg, #78350f 0%, #92400e 100%); color: #fef3c7; }
-    .body { padding: 28px 24px; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #08080a; color: #faf9f6; min-height: 100vh; padding: 24px 16px 48px; }
+    .wrap { width: min(760px, 100%); margin: 0 auto; }
     .mono { font-family: 'JetBrains Mono', monospace; }
     .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
-    .event-lbl { font-size: 10.5px; color: #d4b886; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
-    h1 { font-size: 40px; line-height: 1.02; margin-bottom: 8px; color: #faf9f6; }
-    .role-pill { display: inline-block; border: 1px solid #d4b886; color: #d4b886; padding: 4px 11px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 20px; }
-    .meta { border-top: 1px solid #24242d; border-bottom: 1px solid #24242d; padding: 14px 0; display: grid; gap: 10px; margin-bottom: 20px; }
-    .row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
-    .row span { color: #9c9992; }
-    .row b { color: #faf9f6; text-align: right; }
-    .btn { width: 100%; border: none; padding: 13px 18px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; background: #d4b886; color: #09090b; }
-    .btn.done { background: #1f2937; color: #9ca3af; }
-    .foot { margin-top: 16px; text-align: center; font-size: 10px; color: #71717a; letter-spacing: .1em; }
+    .panel { background: #101014; border: 1px solid #24242d; overflow: hidden; margin-bottom: 18px; }
+    .bar { padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid #24242d; }
+    .bar.ok { background: #0f2419; color: #86efac; border-bottom-color: #1c4430; }
+    .bar.warn { background: #261b0b; color: #fcd34d; border-bottom-color: #4b3414; }
+    .bar.lock { background: #1f1215; color: #fca5a5; border-bottom-color: #3d1d24; }
+    .pad { padding: 22px 20px; }
+    h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.04; margin: 6px 0 8px; }
+    .sub { font-size: 13px; color: #9c9992; line-height: 1.55; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #24242d; background: #0b0b0e; margin: 16px 0; }
+    .st { padding: 14px 16px; border-right: 1px solid #24242d; }
+    .st:last-child { border-right: none; }
+    .st b { display: block; font-family: 'Instrument Serif', Georgia, serif; font-size: 32px; line-height: 1; color: #faf9f6; }
+    .st span { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .12em; color: #d4b886; text-transform: uppercase; }
+    .cam-box { position: relative; background: #050507; border: 1px solid #2a2a35; aspect-ratio: 16 / 10; max-height: 340px; width: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .cam-box video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .cam-reticle { position: absolute; width: 180px; height: 180px; border: 2px solid rgba(212,184,134,0.75); pointer-events: none; display: none; box-shadow: 0 0 0 999px rgba(0,0,0,0.42); }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { border: 1px solid #32323d; background: transparent; color: #faf9f6; padding: 10px 15px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
+    .btn.primary { background: #faf9f6; color: #08080a; border-color: #faf9f6; }
+    .btn.gold { background: #d4b886; color: #08080a; border-color: #d4b886; }
+    .input { width: 100%; background: #09090c; border: 1px solid #2c2c36; color: #faf9f6; padding: 10px 12px; font-family: inherit; font-size: 13px; }
+    .scan-toast { padding: 14px 16px; border: 1px solid #2a2a34; background: #141419; margin-top: 12px; display: none; }
+    .scan-toast.ok { border-color: #166534; background: #0c1f15; color: #bbf7d0; }
+    .scan-toast.dup { border-color: #92400e; background: #221809; color: #fde68a; }
+    .scan-toast.bad { border-color: #991b1b; background: #220d10; color: #fecaca; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #1e1e26; }
+    th { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .12em; color: #d4b886; text-transform: uppercase; background: #0c0c10; }
+    .badge { display: inline-block; padding: 2px 7px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; border: 1px solid #2c2c36; }
+    .badge.in { color: #86efac; border-color: #166534; background: #0f2419; }
+    .badge.wait { color: #9c9992; }
+    .foot { text-align: center; font-size: 10px; color: #6e6c68; letter-spacing: .12em; margin-top: 20px; }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div id="statusBar" class="top-bar"><span>✓ PASS TERVERIFIKASI</span><span id="seqBadge">#001</span></div>
-    <div class="body">
-      <div id="evName" class="event-lbl mono">ACARA RESMI</div>
-      <h1 id="pName" class="serif">Nama Peserta</h1>
-      <div id="pRole" class="role-pill mono">PESERTA</div>
-      <div class="meta">
-        <div class="row"><span>Kode Pass Unik</span><b id="pCode" class="mono">KPEVT-00000000</b></div>
-        <div class="row"><span>Jadwal / Lokasi</span><b id="evLoc">-</b></div>
-        <div class="row"><span>Waktu Scan</span><b id="scanTs" class="mono">-</b></div>
-        <div class="row"><span>Status Check-In</span><b id="chkStatus" style="color:#86efac;">SIAP MASUK</b></div>
-      </div>
-      <button id="chkBtn" type="button" class="btn" onclick="toggleCheckIn()">✓ Tandai Sudah Check-In</button>
-      <div class="foot mono">VERIFIKASI DIGITAL · KAZEPLAY EVENT PASS SYSTEM</div>
-    </div>
-  </main>
+  <main class="wrap" id="appMount"></main>
   <script>
     const qs = new URLSearchParams(location.search);
-    const code = (qs.get('c') || 'KPEVT-VALID').toUpperCase().slice(0, 28);
-    const name = (qs.get('n') || 'Pemegang Pass Resmi').slice(0, 80);
-    const role = (qs.get('d') || 'PESERTA').toUpperCase().slice(0, 40);
-    const ev = (qs.get('e') || 'KAZEPLAY EVENT 2027').slice(0, 80);
-    const loc = (qs.get('l') || 'Lokasi Resmi Acara').slice(0, 80);
-    const seq = (qs.get('i') || '001').slice(0, 8);
-    document.title = `${name} — ${ev}`;
-    document.getElementById('pName').textContent = name;
-    document.getElementById('pRole').textContent = role;
-    document.getElementById('evName').textContent = ev;
-    document.getElementById('evLoc').textContent = loc;
-    document.getElementById('pCode').textContent = code;
-    document.getElementById('seqBadge').textContent = '#' + seq;
-    document.getElementById('scanTs').textContent = new Date().toLocaleString('id-ID');
+    const mount = document.getElementById('appMount');
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    const storeKey = 'kp_pass_checkin_' + code;
-    function syncUi() {
-      const ts = localStorage.getItem(storeKey);
-      const bar = document.getElementById('statusBar');
-      const st = document.getElementById('chkStatus');
-      const btn = document.getElementById('chkBtn');
-      if (ts) {
-        bar.classList.add('checked');
-        bar.firstElementChild.textContent = '★ SUDAH CHECK-IN';
-        st.textContent = 'CHECKED-IN · ' + ts;
-        st.style.color = '#fbbf24';
-        btn.classList.add('done');
-        btn.textContent = '↺ Batalkan Status Check-In';
-      } else {
-        bar.classList.remove('checked');
-        bar.firstElementChild.textContent = '✓ PASS TERVERIFIKASI';
-        st.textContent = 'SIAP MASUK';
-        st.style.color = '#86efac';
-        btn.classList.remove('done');
-        btn.textContent = '✓ Tandai Sudah Check-In';
+    function b64uDecodeObj(b) {
+      const s = String(b || '').replace(/-/g, '+').replace(/_/g, '/');
+      const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4));
+      return JSON.parse(decodeURIComponent(escape(atob(s + pad))));
+    }
+
+    async function computePassSig(passKey, code, name, role, seq) {
+      const msg = `${passKey}|${code}|${name}|${role}|${seq}`;
+      if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12).toUpperCase();
       }
+      let h = 2166136261;
+      for (let i = 0; i < msg.length; i++) { h ^= msg.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(16).padStart(8, '0').toUpperCase();
     }
-    function toggleCheckIn() {
-      if (localStorage.getItem(storeKey)) localStorage.removeItem(storeKey);
-      else localStorage.setItem(storeKey, new Date().toLocaleTimeString('id-ID'));
-      syncUi();
+
+    function getSavedOrganizerSession(evId) {
+      try {
+        const raw = localStorage.getItem('kp_org_scanner_' + evId);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
     }
-    syncUi();
+
+    function saveOrganizerSession(evObj, sig) {
+      try {
+        localStorage.setItem('kp_org_scanner_' + evObj.id, JSON.stringify({ ev: evObj, sig, savedAt: Date.now() }));
+      } catch (_) {}
+    }
+
+    function getAttendanceMap(evId) {
+      try {
+        return JSON.parse(localStorage.getItem('kp_att_' + evId) || '{}') || {};
+      } catch (_) { return {}; }
+    }
+
+    function saveAttendanceMap(evId, map) {
+      try { localStorage.setItem('kp_att_' + evId, JSON.stringify(map)); } catch (_) {}
+    }
+
+    // ==================== MODE A: BUYER-ONLY PANITIA SCANNER & ATTENDANCE DATA ====================
+    async function bootScannerMode() {
+      const d = qs.get('d') || '';
+      const sig = qs.get('sig') || '';
+      let evObj = null;
+      try { evObj = b64uDecodeObj(d); } catch (_) {}
+      if (!evObj || !evObj.id || !evObj.k || !sig) {
+        renderLockedScreen('Link Scanner Panitia tidak lengkap atau rusak.');
+        return;
+      }
+      // Verify server-side HMAC signature so ONLY genuine paid buyers can open Scanner Mode!
+      let authentic = false;
+      try {
+        const r = await fetch(`/api/license?action=verify-scanner&d=${encodeURIComponent(d)}&sig=${encodeURIComponent(sig)}`);
+        const j = await r.json().catch(() => ({}));
+        authentic = Boolean(r.ok && j.authentic);
+      } catch (_) {}
+      if (!authentic) {
+        renderLockedScreen('Akses Scanner Panitia ditolak. Link ini tidak memiliki tanda tangan lisensi pembelian resmi KAZEPLAY.');
+        return;
+      }
+
+      saveOrganizerSession(evObj, sig);
+      document.title = `Scanner Panitia — ${evObj.e}`;
+      const att = getAttendanceMap(evObj.id);
+      let camStream = null;
+      let scanTimer = null;
+      let lastScannedRaw = '';
+      let lastScanMs = 0;
+
+      mount.innerHTML = `
+        <section class="panel">
+          <div class="bar ok"><span>PORTAL SCANNER PANITIA TERVERIFIKASI</span><span>ID: ${esc(evObj.id)}</span></div>
+          <div class="pad">
+            <div class="mono" style="font-size:10px;color:#d4b886;letter-spacing:.16em;">KHUSUS PEMBELI PAKET · ANTI-TIKET PALSU HMAC</div>
+            <h1 class="serif">${esc(evObj.e)}</h1>
+            <p class="sub">${esc(evObj.l || 'Portal check-in & rekap data kehadiran real-time')} — hanya perangkat panitia yang membuka link ini yang bisa memindai &amp; mencatat kehadiran.</p>
+            <div class="stats">
+              <div class="st"><b id="stPresent">0</b><span>Sudah Hadir</span></div>
+              <div class="st"><b id="stTotal">${Number(evObj.t || 0)}</b><span>Total Kartu</span></div>
+              <div class="st"><b id="stPct">0%</b><span>Kehadiran</span></div>
+            </div>
+            <div class="cam-box">
+              <video id="camVid" playsinline muted></video>
+              <div id="camRet" class="cam-reticle"></div>
+              <div id="camPlaceholder" class="mono" style="font-size:11px;color:#9c9992;text-align:center;padding:20px;">Klik <strong>Aktifkan Kamera Scanner</strong> di bawah untuk memindai QR ID Card / Tiket peserta.</div>
+            </div>
+            <div class="row-actions">
+              <button type="button" id="camToggleBtn" class="btn gold">Aktifkan Kamera Scanner</button>
+              <button type="button" id="exportCsvBtn" class="btn primary">Unduh Data Kehadiran (.CSV)</button>
+              <button type="button" id="copyPortalBtn" class="btn">Salin Link Panitia</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px;">
+              <input id="manualInput" class="input mono" placeholder="Atau tempel link QR / ketik kode pass (KPEVT-...)" />
+              <button type="button" id="manualBtn" class="btn">Verifikasi</button>
+            </div>
+            <div id="scanToast" class="scan-toast"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="bar"><span>DATA KEHADIRAN PESERTA</span><input id="searchAtt" class="input" style="max-width:210px;padding:5px 9px;font-size:11.5px;" placeholder="Cari nama / kode..." /></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>#</th><th>Nama Peserta</th><th>Peran</th><th>Kode</th><th>Status &amp; Waktu</th></tr></thead>
+              <tbody id="attBody"></tbody>
+            </table>
+          </div>
+        </section>
+        ${evObj.w ? '' : '<div class="foot mono">KAZEPLAY EVENT PASS · SISTEM CHECK-IN TERENKRIPSI</div>'}
+      `;
+
+      function showToast(kind, title, detail) {
+        const el = document.getElementById('scanToast');
+        el.className = 'scan-toast ' + kind;
+        el.style.display = 'block';
+        el.innerHTML = `<div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;margin-bottom:4px;">${esc(title)}</div><div style="font-size:13px;">${esc(detail)}</div>`;
+      }
+
+      function renderTable() {
+        const q = (document.getElementById('searchAtt')?.value || '').trim().toLowerCase();
+        const rowsMap = new Map();
+        (evObj.r || []).forEach((it) => rowsMap.set(it.c, { code: it.c, name: it.n, role: it.d, ts: '' }));
+        Object.entries(att).forEach(([c, v]) => {
+          const prev = rowsMap.get(c) || { code: c, name: v.name || c, role: v.role || 'PESERTA', ts: '' };
+          prev.name = v.name || prev.name;
+          prev.role = v.role || prev.role;
+          prev.ts = v.ts || '';
+          rowsMap.set(c, prev);
+        });
+        const list = Array.from(rowsMap.values()).filter((r) => !q || (r.name + ' ' + r.code + ' ' + r.role).toLowerCase().includes(q));
+        const presentCnt = Object.keys(att).length;
+        const tot = Math.max(Number(evObj.t || 0), rowsMap.size, presentCnt);
+        document.getElementById('stPresent').textContent = String(presentCnt);
+        document.getElementById('stTotal').textContent = String(tot);
+        document.getElementById('stPct').textContent = tot ? `${Math.round((presentCnt / tot) * 100)}%` : '0%';
+        document.getElementById('attBody').innerHTML = list.length
+          ? list.map((r, idx) => `<tr>
+              <td class="mono">${String(idx + 1).padStart(2, '0')}</td>
+              <td><strong>${esc(r.name)}</strong></td>
+              <td class="mono" style="font-size:11px;color:#d4b886;">${esc(r.role)}</td>
+              <td class="mono" style="font-size:11px;">${esc(r.code)}</td>
+              <td>${r.ts ? `<span class="badge in">HADIR · ${esc(r.ts)}</span>` : '<span class="badge wait">BELUM SCAN</span>'}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="5" class="mono" style="color:#9c9992;text-align:center;padding:20px;">Belum ada data scan. Arahkan kamera ke QR peserta.</td></tr>';
+      }
+
+      async function processScannedValue(raw) {
+        const clean = String(raw || '').trim();
+        if (!clean) return;
+        let pCode = '', pName = '', pRole = 'PESERTA', pSeq = '001', pEv = '', pSig = '';
+        if (clean.includes('?')) {
+          try {
+            const u = new URL(clean.startsWith('http') ? clean : location.origin + (clean.startsWith('/') ? clean : '/' + clean));
+            const sp = u.searchParams;
+            pCode = (sp.get('c') || '').toUpperCase();
+            pName = sp.get('n') || '';
+            pRole = (sp.get('d') || 'PESERTA').toUpperCase();
+            pSeq = sp.get('i') || '001';
+            pEv = (sp.get('ev') || '').toUpperCase();
+            pSig = (sp.get('s') || '').toUpperCase();
+          } catch (_) {}
+        } else {
+          pCode = clean.toUpperCase();
+          const hit = (evObj.r || []).find((x) => x.c === pCode);
+          if (hit) { pName = hit.n; pRole = hit.d; pEv = evObj.id; }
+        }
+        if (!pCode) {
+          showToast('bad', 'QR TIDAK DIKENALI', 'Kode tidak sesuai format Event Pass KAZEPLAY.');
+          return;
+        }
+        if (pEv && pEv !== evObj.id) {
+          showToast('bad', 'BUKAN TIKET ACARA INI', `Pass ${pCode} terdaftar untuk event ID ${pEv}, bukan ${evObj.id}.`);
+          return;
+        }
+        if (pSig) {
+          const expSig = await computePassSig(evObj.k, pCode, pName, pRole, pSeq);
+          if (pSig !== expSig) {
+            showToast('bad', 'PERINGATAN: TIKET PALSU / DIMODIFIKASI', `Tanda tangan kriptografi untuk ${pCode} tidak cocok dengan kunci panitia!`);
+            return;
+          }
+        } else if (!(evObj.r || []).some((x) => x.c === pCode)) {
+          showToast('bad', 'TIKET TIDAK TERDAFTAR', `Kode ${pCode} tidak memiliki segel kriptografi acara ini.`);
+          return;
+        }
+
+        if (att[pCode]) {
+          showToast('dup', 'DUPLIKAT — SUDAH CHECK-IN', `${att[pCode].name} (${pCode}) sudah check-in pada ${att[pCode].ts}.`);
+          return;
+        }
+        const ts = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        att[pCode] = { name: pName || pCode, role: pRole, ts, date: new Date().toLocaleDateString('id-ID') };
+        saveAttendanceMap(evObj.id, att);
+        showToast('ok', 'CHECK-IN BERHASIL TERVERIFIKASI', `${att[pCode].name} · ${pRole} (${pCode}) dicatat hadir pukul ${ts}.`);
+        renderTable();
+      }
+
+      document.getElementById('searchAtt').addEventListener('input', renderTable);
+      document.getElementById('manualBtn').addEventListener('click', () => {
+        const inp = document.getElementById('manualInput');
+        processScannedValue(inp.value);
+        inp.value = '';
+      });
+      document.getElementById('copyPortalBtn').addEventListener('click', (e) => {
+        navigator.clipboard.writeText(location.href).then(() => { e.target.textContent = 'Link Tersalin ✓'; setTimeout(() => { e.target.textContent = 'Salin Link Panitia'; }, 1600); });
+      });
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const lines = ['No,Kode Pass,Nama Peserta,Peran,Status,Waktu Check-In'];
+        const rowsMap = new Map();
+        (evObj.r || []).forEach((it) => rowsMap.set(it.c, { code: it.c, name: it.n, role: it.d }));
+        Object.entries(att).forEach(([c, v]) => { if (!rowsMap.has(c)) rowsMap.set(c, { code: c, name: v.name, role: v.role }); });
+        let n = 1;
+        rowsMap.forEach((r) => {
+          const a = att[r.code];
+          const csvEsc = (v) => '"' + String(v || '').replace(/"/g, '""') + '"';
+          lines.push([n++, csvEsc(r.code), csvEsc(r.name), csvEsc(r.role), a ? 'HADIR' : 'BELUM', csvEsc(a ? `${a.date} ${a.ts}` : '-')].join(','));
+        });
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Kehadiran_${evObj.id}.csv`;
+        a.click();
+      });
+
+      document.getElementById('camToggleBtn').addEventListener('click', async (e) => {
+        const vid = document.getElementById('camVid');
+        const ret = document.getElementById('camRet');
+        const ph = document.getElementById('camPlaceholder');
+        if (camStream) {
+          camStream.getTracks().forEach((t) => t.stop());
+          camStream = null;
+          if (scanTimer) clearInterval(scanTimer);
+          vid.style.display = 'none'; ret.style.display = 'none'; ph.style.display = 'block';
+          e.target.textContent = 'Aktifkan Kamera Scanner';
+          return;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+          vid.srcObject = camStream;
+          await vid.play();
+          vid.style.display = 'block'; ret.style.display = 'block'; ph.style.display = 'none';
+          e.target.textContent = 'Hentikan Kamera';
+          if ('BarcodeDetector' in window) {
+            const det = new BarcodeDetector({ formats: ['qr_code'] });
+            scanTimer = setInterval(async () => {
+              if (!camStream || vid.readyState < 2) return;
+              try {
+                const hits = await det.detect(vid);
+                if (hits && hits.length && hits[0].rawValue) {
+                  const rv = hits[0].rawValue;
+                  if (rv !== lastScannedRaw || Date.now() - lastScanMs > 3000) {
+                    lastScannedRaw = rv; lastScanMs = Date.now();
+                    await processScannedValue(rv);
+                  }
+                }
+              } catch (_) {}
+            }, 350);
+          } else {
+            showToast('dup', 'KAMERA AKTIF (BROWSER TANPA AUTO-DECODE)', 'Browser ini tidak mendukung BarcodeDetector native. Gunakan Chrome Android atau tempel kode manual di bawah.');
+          }
+        } catch (err) {
+          showToast('bad', 'IZIN KAMERA DITOLAK', 'Izinkan akses kamera di browser HP Anda atau masukkan kode pass secara manual.');
+        }
+      });
+
+      renderTable();
+    }
+
+    // ==================== MODE B: TICKET QR SCANNED DIRECTLY BY CAMERA ====================
+    async function bootTicketScanMode() {
+      const code = (qs.get('c') || '').toUpperCase().slice(0, 28);
+      const name = (qs.get('n') || '').slice(0, 90);
+      const role = (qs.get('d') || 'PESERTA').toUpperCase().slice(0, 40);
+      const ev = (qs.get('e') || 'ACARA RESMI').slice(0, 80);
+      const loc = (qs.get('l') || '').slice(0, 80);
+      const seq = (qs.get('i') || '001').slice(0, 8);
+      const evId = (qs.get('ev') || '').toUpperCase();
+      const passSig = (qs.get('s') || '').toUpperCase();
+
+      // Check if THIS device is an authorized Panitia device (previously opened the buyer's Scanner Link)!
+      const orgSess = evId ? getSavedOrganizerSession(evId) : null;
+      if (!orgSess || !orgSess.ev || !orgSess.ev.k) {
+        renderLockedScreen(
+          'QR ID Card / Tiket ini dilindungi kunci panitia. Pemindaian check-in dan akses data kehadiran hanya terbuka bagi pembeli paket resmi melalui Link Scanner Panitia.',
+          { code, ev, seq }
+        );
+        return;
+      }
+
+      const expSig = await computePassSig(orgSess.ev.k, code, name, role, seq);
+      if (!passSig || passSig !== expSig) {
+        renderLockedScreen(`Tanda tangan kriptografi tiket ${code} tidak valid atau telah dimodifikasi!`);
+        return;
+      }
+
+      const att = getAttendanceMap(evId);
+      const already = att[code];
+      mount.innerHTML = `
+        <section class="panel" style="max-width:460px;margin:0 auto;">
+          <div id="tBar" class="bar ${already ? 'warn' : 'ok'}"><span>${already ? 'SUDAH CHECK-IN' : 'PASS ASLI TERVERIFIKASI PANITIA'}</span><span>#${esc(seq)}</span></div>
+          <div class="pad">
+            <div class="mono" style="font-size:10px;color:#d4b886;letter-spacing:.16em;">${esc(ev)}</div>
+            <h1 class="serif">${esc(name || 'Pemegang Pass')}</h1>
+            <div class="badge in" style="margin:6px 0 18px;">${esc(role)}</div>
+            <div style="border-top:1px solid #24242d;border-bottom:1px solid #24242d;padding:12px 0;display:grid;gap:8px;margin-bottom:18px;font-size:12.5px;">
+              <div style="display:flex;justify-content:space-between;"><span style="color:#9c9992;">Kode Pass</span><b class="mono">${esc(code)}</b></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#9c9992;">Jadwal / Lokasi</span><b>${esc(loc || '-')}</b></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#9c9992;">Status</span><b id="tStat" style="color:${already ? '#fcd34d' : '#86efac'};">${already ? 'HADIR · ' + esc(already.ts) : 'SIAP MASUK'}</b></div>
+            </div>
+            <button id="tChkBtn" type="button" class="btn gold" style="width:100%;">${already ? 'Batalkan Check-In' : 'Catat Kehadiran Sekarang'}</button>
+          </div>
+        </section>`;
+      document.getElementById('tChkBtn').addEventListener('click', () => {
+        const cur = getAttendanceMap(evId);
+        if (cur[code]) delete cur[code];
+        else cur[code] = { name, role, ts: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), date: new Date().toLocaleDateString('id-ID') };
+        saveAttendanceMap(evId, cur);
+        location.reload();
+      });
+    }
+
+    function renderLockedScreen(msg, meta) {
+      mount.innerHTML = `
+        <section class="panel" style="max-width:460px;margin:40px auto 0;">
+          <div class="bar lock"><span>AKSES SCAN KHUSUS PANITIA BERLISENSI</span><span>TERKUNCI</span></div>
+          <div class="pad">
+            <div class="mono" style="font-size:10px;color:#d4b886;letter-spacing:.16em;">KAZEPLAY EVENT PASS SECURITY</div>
+            <h1 class="serif" style="font-size:34px;">Verifikasi Panitia Diperlukan</h1>
+            <p class="sub" style="margin-bottom:18px;">${esc(msg)}</p>
+            ${meta && meta.code ? `<div style="border-top:1px solid #24242d;padding-top:12px;font-size:12px;display:grid;gap:6px;margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;"><span style="color:#9c9992;">Acara</span><b>${esc(meta.ev)}</b></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#9c9992;">Kode Terdaftar</span><b class="mono">${esc(meta.code)}</b></div>
+            </div>` : ''}
+            <a href="/" class="btn primary" style="display:block;text-align:center;text-decoration:none;">Buka KAZEPLAY Studio →</a>
+          </div>
+        </section>`;
+    }
+
+    if (qs.get('mode') === 'scanner') bootScannerMode();
+    else bootTicketScanMode();
   </script>
 </body>
 </html>

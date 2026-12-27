@@ -6,6 +6,9 @@ const {
   verifyInviteSignature,
   signMenuPayload,
   verifyMenuSignature,
+  signEventScannerPayload,
+  verifyEventScannerSignature,
+  deriveEventPassKey,
   computeExportSeal,
   verifyAdminQaCode,
   checkRateLimit,
@@ -36,6 +39,9 @@ module.exports = async (req, res) => {
     }
     if (action === 'verify-menu') {
       return res.status(200).json({ ok: true, authentic: verifyMenuSignature(d, sig) });
+    }
+    if (action === 'verify-scanner') {
+      return res.status(200).json({ ok: true, authentic: verifyEventScannerSignature(d, sig) });
     }
     return res.status(400).json({ ok: false, error: 'Unsupported action' });
   }
@@ -219,6 +225,51 @@ module.exports = async (req, res) => {
     const sig = signMenuPayload(dataB64);
     if (!sig) return res.status(503).json({ ok: false, error: 'Signing key unavailable' });
     return res.status(200).json({ ok: true, sig, whitelabel: wl });
+  }
+
+  // 5. Issue buyer-only Event Pass QR Scanner Portal Link & cryptographic Event Key (Pro #7)
+  if (op === 'sign-event-pass') {
+    const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.token ? [body.token] : []);
+    let authorized = false;
+    let oid = '';
+    let wl = false;
+    for (const tok of tokens) {
+      const chk = verifyLicenseToken(tok, 'SVC_EVENT_PASS_KIT');
+      if (chk.valid) {
+        authorized = true;
+        oid = chk.payload.oid || 'KP-PASS';
+        if (chk.whitelabel) wl = true;
+        break;
+      }
+    }
+    if (!authorized) {
+      return res.status(403).json({ ok: false, error: 'Aktifkan paket ID Card & Tiket QR atau Pro Pass untuk menerbitkan Link Scanner Panitia.' });
+    }
+    const evName = String(body.ev || 'Acara Resmi 2027').trim().slice(0, 80);
+    const dateLoc = String(body.date_loc || '').trim().slice(0, 80);
+    const totalCount = Math.max(1, Math.min(500, Number(body.total || 1)));
+    const evId = 'EV' + require('crypto').randomBytes(4).toString('hex').toUpperCase();
+    const passKey = deriveEventPassKey(oid, evId);
+    const roster = Array.isArray(body.roster)
+      ? body.roster.slice(0, 300).map((x) => ({
+          c: String(x.c || '').slice(0, 24),
+          n: String(x.n || '').slice(0, 90),
+          d: String(x.d || '').slice(0, 32),
+        }))
+      : [];
+    const payloadObj = {
+      id: evId,
+      e: evName,
+      l: dateLoc,
+      t: totalCount,
+      k: passKey,
+      w: wl ? 1 : 0,
+      r: roster.length <= 120 ? roster : [],
+    };
+    const d = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const sig = signEventScannerPayload(d);
+    if (!sig) return res.status(503).json({ ok: false, error: 'Signing key unavailable' });
+    return res.status(200).json({ ok: true, ev_id: evId, pass_key: passKey, d, sig, whitelabel: wl });
   }
 
   return res.status(400).json({ ok: false, error: 'Unknown action' });

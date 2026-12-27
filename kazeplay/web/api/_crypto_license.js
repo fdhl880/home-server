@@ -152,6 +152,31 @@ function verifyMenuSignature(encodedData, sig) {
   return safeEqualStr(String(sig).trim(), expected);
 }
 
+function signEventScannerPayload(encodedData) {
+  const key = deriveKey('kazeplay/event-scanner-hmac-v1');
+  if (!key) return '';
+  const clean = String(encodedData || '').trim();
+  if (!clean || clean.length > 16000) return '';
+  return b64urlEncode(crypto.createHmac('sha256', key).update(`EVSCAN1.${clean}`).digest());
+}
+
+function verifyEventScannerSignature(encodedData, sig) {
+  const expected = signEventScannerPayload(encodedData);
+  if (!expected || !sig) return false;
+  return safeEqualStr(String(sig).trim(), expected);
+}
+
+function deriveEventPassKey(orderId, eventId) {
+  const key = deriveKey('kazeplay/event-pass-key-v1');
+  if (!key) return '';
+  return crypto
+    .createHmac('sha256', key)
+    .update(`${String(orderId || '').trim().toUpperCase()}|${String(eventId || '').trim().toUpperCase()}`)
+    .digest('hex')
+    .slice(0, 20)
+    .toUpperCase();
+}
+
 function computeExportSeal(orderId, sku) {
   const key = deriveKey('kaze-atelier/export-seal-v1');
   if (!key) return '';
@@ -236,6 +261,9 @@ module.exports = {
   verifyInviteSignature,
   signMenuPayload,
   verifyMenuSignature,
+  signEventScannerPayload,
+  verifyEventScannerSignature,
+  deriveEventPassKey,
   signOrderInvoice,
   verifyOrderInvoice,
   computeExportSeal,

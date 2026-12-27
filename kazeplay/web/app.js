@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261227d';
+const ASSET_VER = '20261227e';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -492,7 +492,7 @@ function renderProducts() {
     const meaningTxt = DESIGN_MEANINGS[p.sku] || p.description || '';
     const idxNum = String(idx + 1).padStart(2, '0');
 
-    const metaBadge = isProPassSku ? 'PRO PASS · 30 HARI' : (isFree ? 'STARTER GRATIS' : esc(archTag));
+    const metaBadge = isProPassSku ? 'Pro Pass · 30 Hari' : (isFree ? 'Starter Gratis' : esc(archTag));
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
@@ -505,7 +505,7 @@ function renderProducts() {
           <div class="p-body">
             <div class="p-meta-top">
               <span>${idxNum} — ${metaBadge}</span>
-              <span class="${isUnlocked ? 'p-status-ok' : ''}">${isUnlocked ? (isFree ? 'GRATIS' : 'TERBUKA ✓') : '🔒 PREVIEW · EDIT ↗'}</span>
+              <span class="${isUnlocked ? 'p-status-ok' : ''}">${isUnlocked ? (isFree ? 'Gratis' : 'Aktif') : (isFree ? 'Rp 0' : rp(p.price_idr))}</span>
             </div>
             <h3>${esc(p.name)}</h3>
             ${meaningTxt ? `<p class="p-meaning serif-italic">${esc(meaningTxt)}</p>` : ''}
@@ -513,13 +513,9 @@ function renderProducts() {
           </div>
         </div>
         <div class="p-footer">
-          <div class="p-price-row">
-            <div><span class="p-price" style="${isFree ? 'color:var(--emerald);' : ''}">${isFree ? 'Rp 0' : rp(p.price_idr)}${isProPassSku ? '<span style="font-size:12px;font-weight:500;color:var(--muted);"> / 30 hr</span>' : ''}</span><span class="p-strike">${rp(p.original_price_idr)}</span></div>
-            ${isFree ? '<span class="p-disc">FREE</span>' : (discPct ? `<span class="p-disc">-${discPct}%</span>` : '')}
-          </div>
           <div class="p-actions">
-            <button type="button" class="btn btn-ghost" onclick="openStudioEditor('${esc(p.sku)}')">Buka Studio ↗</button>
-            <button type="button" class="btn ${isFree ? 'btn-emerald' : 'btn-primary'}" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Pakai Gratis' : (isUnlocked ? 'Export HD' : (isProPassSku ? 'Aktifkan 30 Hr' : 'Beli Kit'))}</button>
+            <button type="button" class="p-link-btn" onclick="openStudioEditor('${esc(p.sku)}')">Buka Studio ↗</button>
+            <button type="button" class="p-link-btn accent" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Pakai Gratis →' : (isUnlocked ? 'Export HD →' : (isProPassSku ? 'Aktifkan 30 Hr →' : `Beli ${rp(p.price_idr)} →`))}</button>
           </div>
         </div>
       </article>

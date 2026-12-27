@@ -378,10 +378,116 @@ window.KazeProServices = (function () {
     im.src = pad.toDataURL('image/png');
   }
 
+  // Strip academic/honorific prefixes & post-nominal degrees so Auto-TTD signs the person's actual name (never "Prof.")!
+  function _extractCorePersonName(fullName) {
+    let base = String(fullName || '').split(',')[0].trim();
+    const prefixRe = /^(?:(?:prof|dr|drg|ir|drs|dra|ns|apt|kh|k\.h|h|hj|ust|ustadz|ustadzah|tgl|tgh|mayjen|brigjen|kol|letkol|komjen|irjen|akbp|pdt|rm|rd|sr|br)\.?\s*|\([^)]{1,14}\)\s*)+/i;
+    base = base.replace(prefixRe, '').trim();
+    return base || String(fullName || 'Raka Mahendra').replace(/,.*$/, '').trim() || 'Raka Mahendra';
+  }
+
+  // Museum-grade auto-fitting multi-line text renderer (handles 120+ char academic names cleanly with ZERO overflow!)
+  function _drawFittedMultiline(ctx, rawText, cx, cy, maxW, maxH, maxLines, family, startSz, minSz, weight, align) {
+    const text = String(rawText || '').trim();
+    if (!text) return { topY: cy, bottomY: cy, lines: [], fontSize: startSz };
+    ctx.save();
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'middle';
+
+    const buildWrapped = (str, sz) => {
+      ctx.font = _certFontSpec(family, sz, weight);
+      if (ctx.measureText(str).width <= maxW) return [str];
+      // Smart Indonesian academic break: if there's a comma separating full name & degrees, try breaking right after that comma first!
+      const firstComma = str.indexOf(',');
+      if (firstComma > 8 && firstComma < str.length - 4) {
+        const partA = str.slice(0, firstComma + 1).trim();
+        const partB = str.slice(firstComma + 1).trim();
+        const wrapPart = (s) => {
+          const ws = s.split(/\s+/).filter(Boolean);
+          const out = [];
+          let cur = '';
+          for (const w of ws) {
+            const t = cur ? cur + ' ' + w : w;
+            if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; }
+            else cur = t;
+          }
+          if (cur) out.push(cur);
+          return out;
+        };
+        const cand = [...wrapPart(partA), ...wrapPart(partB)];
+        if (cand.length <= maxLines && cand.every((l) => ctx.measureText(l).width <= maxW)) return cand;
+      }
+      // Balanced word wrap
+      const words = str.split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const t = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && cur) {
+          lines.push(cur);
+          cur = w;
+        } else {
+          cur = t;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    };
+
+    let chosenSz = startSz;
+    let chosenLines = [text];
+    // Step 1: Try single line down to 70% of startSz before wrapping
+    let fitSingle = false;
+    for (let sz = startSz; sz >= Math.max(minSz, startSz * 0.70); sz -= 2) {
+      ctx.font = _certFontSpec(family, sz, weight);
+      if (ctx.measureText(text).width <= maxW) {
+        chosenSz = sz;
+        chosenLines = [text];
+        fitSingle = true;
+        break;
+      }
+    }
+    // Step 2: Otherwise wrap cleanly up to maxLines and shrink smoothly until BOTH width & height fit!
+    if (!fitSingle) {
+      let found = false;
+      for (let sz = Math.round(startSz * 0.86); sz >= minSz; sz -= 2) {
+        const ls = buildWrapped(text, sz);
+        const lh = sz * 1.24;
+        const totH = ls.length * lh;
+        const allFitW = ls.every((l) => { ctx.font = _certFontSpec(family, sz, weight); return ctx.measureText(l).width <= maxW; });
+        if (ls.length <= maxLines && allFitW && totH <= maxH) {
+          chosenSz = sz;
+          chosenLines = ls;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        chosenSz = minSz;
+        chosenLines = buildWrapped(text, minSz).slice(0, maxLines);
+      }
+    }
+
+    ctx.font = _certFontSpec(family, chosenSz, weight);
+    const lh = chosenSz * 1.24;
+    const totalH = (chosenLines.length - 1) * lh;
+    const startY = cy - totalH / 2;
+    chosenLines.forEach((ln, idx) => {
+      ctx.fillText(ln, cx, startY + idx * lh, maxW);
+    });
+    ctx.restore();
+    return {
+      topY: startY - chosenSz * 0.52,
+      bottomY: startY + totalH + chosenSz * 0.52,
+      lines: chosenLines,
+      fontSize: chosenSz,
+    };
+  }
+
   // Instant Auto-Generate Executive Signature from Signer Name (4 Curated Styles!)
   function autoGenerateCertSignature(styleOverride) {
     const style = styleOverride || document.getElementById('certAutoSignStyle')?.value || 'calligraphic';
-    const rawName = (document.getElementById('certSigner')?.value || 'Raka Mahendra').replace(/,.*$/, '').trim() || 'Raka Mahendra';
+    const rawName = _extractCorePersonName(document.getElementById('certSigner')?.value || 'Raka Mahendra');
     const ink = CERT_STATE.signInk || '#0e0e10';
     const cv = document.createElement('canvas');
     cv.width = 640; cv.height = 240;
@@ -570,14 +676,13 @@ window.KazeProServices = (function () {
       const scaleK = W / 1600;
       const nm = String(pObj.name || 'Nama Peserta').trim();
       const baseSz = (cfg.nameSize || 78) * scaleK;
-      const dynSz = nm.length > 30 ? baseSz * 0.76 : nm.length > 22 ? baseSz * 0.88 : baseSz;
+      const safeMaxW = Math.round(W * 0.84);
 
-      // 1. Nama Peserta
+      // 1. Nama Peserta (auto-fit & smart multi-line wrapping for long academic titles!)
       const nx = CERT_STATE.pos.name.x * W;
       const ny = CERT_STATE.pos.name.y * H;
-      ctx.font = _certFontSpec(cfg.fontFamily, dynSz, '700');
       ctx.fillStyle = cfg.nameColor || '#1c1917';
-      ctx.fillText(nm, nx, ny);
+      _drawFittedMultiline(ctx, nm, nx, ny, safeMaxW, Math.round(H * 0.22), 3, cfg.fontFamily, baseSz, Math.round(24 * scaleK), '700', cfg.align || 'center');
 
       // 2. Peran / Predikat (opsional)
       if (cfg.showRoleCustom && pObj.role) {
@@ -585,7 +690,7 @@ window.KazeProServices = (function () {
         const ry = CERT_STATE.pos.role.y * H;
         ctx.font = `700 ${Math.round(30 * scaleK)}px "Plus Jakarta Sans", sans-serif`;
         ctx.fillStyle = cfg.nameColor || '#1c1917';
-        ctx.fillText(String(pObj.role).toUpperCase(), rx, ry);
+        ctx.fillText(String(pObj.role).toUpperCase(), rx, ry, safeMaxW);
       }
 
       // 3. Nomor Sertifikat (opsional)
@@ -594,7 +699,7 @@ window.KazeProServices = (function () {
         const uy = CERT_STATE.pos.num.y * H;
         ctx.font = `700 ${Math.round(22 * scaleK)}px "JetBrains Mono", monospace`;
         ctx.fillStyle = cfg.nameColor || '#1c1917';
-        ctx.fillText(`No. ${pObj.regNo}`, ux, uy);
+        ctx.fillText(`No. ${pObj.regNo}`, ux, uy, safeMaxW);
       }
 
       // Optional Logo top-left & Signature bottom-right on custom blanko if uploaded
@@ -661,76 +766,104 @@ window.KazeProServices = (function () {
         ctx.drawImage(CERT_STATE.logoImg, 118, 110, lw, lh);
       }
 
-      ctx.fillStyle = th.acc;
-      ctx.fillRect(W / 2 - 230, 122, 460, 44);
+      const orgTxt = (cfg.org || 'PANITIA RESMI').toUpperCase();
       ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
+      const orgRibbonW = Math.min(820, Math.max(460, Math.round(ctx.measureText(orgTxt).width + 72)));
+      ctx.fillStyle = th.acc;
+      ctx.fillRect(W / 2 - orgRibbonW / 2, 122, orgRibbonW, 44);
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText((cfg.org || 'PANITIA RESMI').toUpperCase().slice(0, 38), W / 2, 144);
+      ctx.fillText(orgTxt, W / 2, 144, orgRibbonW - 36);
 
-      ctx.font = '700 66px "Instrument Serif", Georgia, serif';
+      ctx.font = '700 64px "Instrument Serif", Georgia, serif';
       ctx.fillStyle = th.ink;
-      ctx.fillText(th.badge, W / 2, 240);
+      ctx.fillText(th.badge, W / 2, 234, 1280);
 
       ctx.font = '600 23px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = th.mut;
-      ctx.fillText('Diberikan dengan bangga kepada:', W / 2, 316);
+      ctx.fillText('Diberikan dengan bangga kepada:', W / 2, 304);
 
+      // Smart Academic-Title-Proof Multi-Line Auto-Fit Name Block (never overflows or collides!)
       const nm = String(pObj.name || 'Nama Peserta').trim();
       const baseSz = cfg.nameSize || 78;
-      const nmSize = nm.length > 28 ? Math.round(baseSz * 0.74) : nm.length > 20 ? Math.round(baseSz * 0.88) : baseSz;
-      ctx.font = _certFontSpec(cfg.fontFamily, nmSize, '700');
       ctx.fillStyle = th.acc;
-      ctx.fillText(nm, W / 2, 414);
+      const nmBox = _drawFittedMultiline(ctx, nm, W / 2, 412, 1260, 178, 3, cfg.fontFamily, baseSz, 28, '700', 'center');
 
+      const ruleY = Math.max(474, Math.min(524, Math.round(nmBox.bottomY + 18)));
       ctx.fillStyle = th.acc2;
-      ctx.fillRect(W / 2 - 310, 470, 620, 3);
+      ctx.fillRect(W / 2 - 310, ruleY, 620, 3);
 
-      ctx.font = '800 25px "Plus Jakarta Sans", sans-serif';
+      const roleY = ruleY + 46;
+      ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = th.ink;
-      ctx.fillText(`Atas partisipasinya sebagai ${(pObj.role || cfg.role || 'PESERTA').toUpperCase()} dalam kegiatan:`, W / 2, 536);
+      ctx.fillText(`Atas partisipasinya sebagai ${(pObj.role || cfg.role || 'PESERTA').toUpperCase()} dalam kegiatan:`, W / 2, roleY, 1260);
 
-      ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = th.ink;
-      ctx.fillText((cfg.eventName || 'Webinar Nasional Kreatif 2027').slice(0, 58), W / 2, 606);
+      const evBox = _drawFittedMultiline(
+        ctx,
+        cfg.eventName || 'Webinar Nasional Kreatif 2027',
+        W / 2,
+        roleY + 64,
+        1240,
+        88,
+        2,
+        '"Plus Jakarta Sans", sans-serif',
+        40,
+        24,
+        '800',
+        'center'
+      );
 
-      ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
+      const dateY = Math.min(732, Math.max(roleY + 116, Math.round(evBox.bottomY + 26)));
+      ctx.font = '500 21px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = th.mut;
-      ctx.fillText(`Diselenggarakan pada ${cfg.dateText || '25 Januari 2027'}  •  No. Reg: ${pObj.regNo}`, W / 2, 672);
+      ctx.fillText(`Diselenggarakan pada ${cfg.dateText || '25 Januari 2027'}  •  No. Reg: ${pObj.regNo}`, W / 2, dateY, 1260);
 
       // Official Seal Emblem Left
       ctx.beginPath();
-      ctx.arc(360, 872, 74, 0, Math.PI * 2);
+      ctx.arc(360, 882, 72, 0, Math.PI * 2);
       ctx.fillStyle = th.acc;
       ctx.fill();
       ctx.lineWidth = 5; ctx.strokeStyle = th.acc2; ctx.stroke();
       ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText('VERIFIED', 360, 860);
-      ctx.fillText('OFFICIAL', 360, 886);
+      ctx.fillText('VERIFIED', 360, 870);
+      ctx.fillText('OFFICIAL', 360, 896);
 
-      // Signatory Block Right (supports transparent signature PNG!)
+      // Signatory Block Right (supports transparent signature PNG + long Professor signatory names!)
       ctx.strokeStyle = th.mut;
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(990, 906); ctx.lineTo(1370, 906); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(960, 902); ctx.lineTo(1400, 902); ctx.stroke();
       if (CERT_STATE.signImg) {
         const isDarkCert = !['gold', 'ivory'].includes(cfg.theme || 'gold');
         const drawSrc = _getContrastAwareSignCanvas(CERT_STATE.signImg, isDarkCert);
         const sh = 104;
         const sw = Math.min(280, Math.round(sh * (CERT_STATE.signImg.width / Math.max(1, CERT_STATE.signImg.height))));
-        ctx.drawImage(drawSrc, 1180 - sw / 2, 898 - sh, sw, sh);
+        ctx.drawImage(drawSrc, 1180 - sw / 2, 894 - sh, sw, sh);
       } else {
         ctx.font = 'italic 700 44px "Instrument Serif", Georgia, serif';
         ctx.fillStyle = th.acc;
-        ctx.fillText((cfg.signerName || 'Ketua Panitia').split(' ')[0], 1180, 868);
+        ctx.fillText(_extractCorePersonName(cfg.signerName || 'Ketua Panitia').split(/\s+/)[0], 1180, 864, 380);
       }
-      ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = th.ink;
-      ctx.fillText(cfg.signerName || 'Raka Mahendra, S.Kom', 1180, 940);
-      ctx.font = '600 19px "Plus Jakarta Sans", sans-serif';
+      const sigBox = _drawFittedMultiline(
+        ctx,
+        cfg.signerName || 'Raka Mahendra, S.Kom',
+        1180,
+        938,
+        520,
+        54,
+        2,
+        '"Plus Jakarta Sans", sans-serif',
+        23,
+        14,
+        '800',
+        'center'
+      );
+      ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = th.mut;
-      ctx.fillText(cfg.signerTitle || 'Ketua Pelaksana', 1180, 972);
+      ctx.fillText(cfg.signerTitle || 'Ketua Pelaksana', 1180, Math.min(1012, Math.round(sigBox.bottomY + 18)), 520);
     }
 
     if (window.KazeStudio && window.KazeStudio.applyCanvasExportLock) {
@@ -1277,7 +1410,7 @@ window.KazeProServices = (function () {
     ctx.fillStyle = th.topTxt;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText((cfg.topText || 'OFFICIAL STORE · GRATIS ONGKIR XTRA').toUpperCase().slice(0, 42), W / 2, topH / 2);
+    ctx.fillText((cfg.topText || 'OFFICIAL STORE · GRATIS ONGKIR XTRA').toUpperCase(), W / 2, topH / 2, W - 72);
 
     // Optional Store Logo Top-Left
     if (BULK_LOGO_IMG) {
@@ -1295,17 +1428,17 @@ window.KazeProServices = (function () {
       ctx.lineWidth = 2; ctx.strokeStyle = th.acc; ctx.strokeRect(tx, ty, tagW, tagH);
       ctx.font = '700 28px "JetBrains Mono", monospace';
       ctx.fillStyle = th.tagTxt;
-      ctx.fillText(cfg.badge.toUpperCase().slice(0, 10), tx + tagW / 2, ty + tagH / 2);
+      ctx.fillText(cfg.badge.toUpperCase().slice(0, 14), tx + tagW / 2, ty + tagH / 2, tagW - 22);
     }
 
     // Bottom Promo & Store Watermark Dock
     ctx.fillStyle = th.bot; ctx.fillRect(0, H - botH, W, botH);
     ctx.font = '700 29px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText((cfg.botText || 'READY STOCK · BISA COD · 100% ORIGINAL').slice(0, 44), W / 2, H - 80);
+    ctx.fillText(cfg.botText || 'READY STOCK · BISA COD · 100% ORIGINAL', W / 2, H - 80, W - 72);
     ctx.font = '700 20px "JetBrains Mono", monospace';
     ctx.fillStyle = th.acc;
-    ctx.fillText(cfg.shopName || '@tokokamu.id', W / 2, H - 34);
+    ctx.fillText(cfg.shopName || '@tokokamu.id', W / 2, H - 34, W - 72);
 
     if (window.KazeStudio && window.KazeStudio.applyCanvasExportLock) {
       window.KazeStudio.applyCanvasExportLock(canvas, !unlocked);

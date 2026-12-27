@@ -26,7 +26,14 @@
       ]
     },
     {
-      "source": "/(|index\\.html|iklan|iklan\\.html|u|u\\.html|m|m\\.html|pass|pass\\.html|tools|tools\\.html)",
+      "source": "/(pass|pass\\.html)",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=(), payment=(), interest-cohort=()" },
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(|index\\.html|iklan|iklan\\.html|u|u\\.html|m|m\\.html|tools|tools\\.html)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]

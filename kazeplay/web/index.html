@@ -11,53 +11,37 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261227d" />
+  <link rel="stylesheet" href="/styles.css?v=20261227e" />
 </head>
 <body>
-  <!-- Quiet Architectural Announcement Strip -->
-  <div class="promo-bar">
-    <span id="promoBarText">Edisi Tahun Baru 2027 · Diskon otomatis 15% seluruh koleksi satuan &amp; website</span>
-    <button type="button" class="promo-code-chip" id="promoCopyBtn" onclick="copyEventCode()">NEWYEAR27 · SALIN</button>
-  </div>
-
-  <!-- Minimalist Architectural Studio Navigation -->
-  <div class="navbar-wrap">
-    <div class="container">
-      <nav class="navbar">
-        <a href="/" class="brand-logo">
-          <span class="brand-mark"><img src="/assets/brand/favicon.svg" alt="KAZEPLAY" width="28" height="28" /></span>
-          <span>KAZEPLAY</span>
-        </a>
-        <div class="nav-links">
-          <button type="button" class="nav-tab active" data-tab="katalog">Koleksi (42)</button>
-          <button type="button" class="nav-tab" data-tab="layanan">Otomatisasi Pro (9)</button>
-          <button type="button" class="nav-tab" onclick="document.getElementById('vaultBand').scrollIntoView({behavior:'smooth'})">Vault 1-of-1</button>
-          <a href="/tools" class="nav-tab" style="text-decoration:none;">Tools Gratis</a>
-          <a href="/iklan" class="nav-tab" style="text-decoration:none;">Pasang Iklan ↗</a>
-        </div>
-        <div class="nav-right">
-          <button type="button" id="sultanNavBtn" class="nav-pass-btn" onclick="openSultanPassModal()">Pro Pass · 30 Hr</button>
-          <button type="button" class="nav-cta" style="border-radius:99px;" onclick="scrollToCatalog()">Buka Studio ↗</button>
-        </div>
-      </nav>
+  <!-- OPSI C: Full-Bleed Split Top Bar (1:1 Ref Opsi C — Zero Noisy Promo/LED Bars!) -->
+  <header class="split-topbar">
+    <div class="split-tb-left">
+      <a href="/" class="split-tb-brand">
+        <span class="brand-mark"><img src="/assets/brand/favicon.svg" alt="KAZEPLAY" width="24" height="24" /></span>
+        <span>KAZEPLAY</span>
+      </a>
+      <span class="split-tb-live"><span class="split-live-dot" aria-hidden="true"></span><span>LIVE STUDIO</span></span>
     </div>
-  </div>
+    <nav class="split-tb-right" aria-label="Navigasi Utama">
+      <button type="button" class="split-tb-link nav-tab active" data-tab="katalog">Koleksi</button>
+      <button type="button" class="split-tb-link nav-tab" data-tab="layanan">9 Pro Tools</button>
+      <button type="button" class="split-tb-link" onclick="document.getElementById('vaultBand').scrollIntoView({behavior:'smooth'})">Vault</button>
+      <a href="/tools" class="split-tb-link">Tools</a>
+      <a href="/iklan" class="split-tb-link">Iklan ↗</a>
+      <button type="button" id="sultanNavBtn" class="split-tb-link pass" onclick="openSultanPassModal()">Pro Pass</button>
+    </nav>
+  </header>
 
-  <!-- OPSI C: Full-Bleed Avant-Garde Swiss Split-Stage Hero (Studio Dumbar x Readymag x Unseen) -->
-  <section class="split-hero" aria-label="Pameran Unggulan KAZEPLAY">
+  <!-- OPSI C: Pure 50/50 Avant-Garde Swiss Split-Stage Hero (Exact 1:1 Ref Opsi C!) -->
+  <section class="split-hero" aria-label="Karya Pilihan KAZEPLAY">
     <div class="split-left">
-      <div>
-        <div class="split-head-kicker"><span class="split-live-dot" aria-hidden="true"></span><span>LIVE STUDIO · DESIGN HOUSE INDONESIA</span></div>
-        <h1>Art Direction, <em>bukan template.</em></h1>
-        <p class="split-sub">42+ karya seni museum (Picasso, Ikko Tanaka, Swiss Op-Art, Pentagram) — edit langsung di browser ala Canva Pro &amp; export HD .PPTX / .SVG / .PDF.</p>
-      </div>
-
       <div class="split-index" role="tablist" aria-label="Karya Pilihan">
         <button type="button" class="split-row active" onmouseenter="selectSplitWork(0)" onclick="selectSplitWork(0)">
           <span class="split-row-num">01 —</span>
           <span class="split-row-main">
             <span class="split-row-title">VOGUE NOCTURNE 2027 <span class="split-row-dot" aria-hidden="true"></span></span>
-            <span class="split-row-sub">Editorial &amp; Motion · Tahun Baru 2027</span>
+            <span class="split-row-sub">Editorial &amp; Motion</span>
           </span>
           <span class="split-row-arrow">↗</span>
         </button>
@@ -65,7 +49,7 @@
           <span class="split-row-num">02 —</span>
           <span class="split-row-main">
             <span class="split-row-title">KEDAI SENJU ROASTERY <span class="split-row-dot" aria-hidden="true"></span></span>
-            <span class="split-row-sub">Identity &amp; Menu · UMKM Cafe</span>
+            <span class="split-row-sub">Identity &amp; Packaging</span>
           </span>
           <span class="split-row-arrow">↗</span>
         </button>
@@ -73,7 +57,7 @@
           <span class="split-row-num">03 —</span>
           <span class="split-row-main">
             <span class="split-row-title">SACRED MIHRAB RAMADHAN <span class="split-row-dot" aria-hidden="true"></span></span>
-            <span class="split-row-sub">Architectural Light · Ramadhan 1448H</span>
+            <span class="split-row-sub">Architectural Light</span>
           </span>
           <span class="split-row-arrow">↗</span>
         </button>
@@ -81,7 +65,7 @@
           <span class="split-row-num">04 —</span>
           <span class="split-row-main">
             <span class="split-row-title">PICASSO LOVERS INVITATION <span class="split-row-dot" aria-hidden="true"></span></span>
-            <span class="split-row-sub">Exhibition &amp; Print · Undangan Nikah</span>
+            <span class="split-row-sub">Exhibition &amp; Print</span>
           </span>
           <span class="split-row-arrow">↗</span>
         </button>
@@ -89,7 +73,7 @@
           <span class="split-row-num">05 —</span>
           <span class="split-row-main">
             <span class="split-row-title">AGENCY MONOLITH B2B <span class="split-row-dot" aria-hidden="true"></span></span>
-            <span class="split-row-sub">White-Label Architecture · Pro Pass</span>
+            <span class="split-row-sub">White-Label Architecture</span>
           </span>
           <span class="split-row-arrow">↗</span>
         </button>
@@ -97,92 +81,59 @@
 
       <div class="split-left-foot">
         <span id="splitCounterLbl" class="split-counter">01 / 05 — SELECTED WORKS</span>
-        <div class="split-ctas">
-          <button type="button" class="btn btn-primary" onclick="scrollToCatalog()">Jelajahi 42 Karya ↓</button>
-          <button type="button" class="btn btn-ghost" onclick="openSultanPassModal()">Pro Pass · Rp 49rb</button>
-        </div>
+        <button type="button" class="split-explore-link" onclick="scrollToCatalog()">JELAJAHI 42 KOLEKSI ↓</button>
       </div>
     </div>
 
     <div class="split-right">
       <div class="split-stage-wrap">
-        <span id="splitStageCat" class="split-stage-tag-l">EDITORIAL · MOTION</span>
+        <span id="splitStageCat" class="split-stage-tag-l">EDITORIAL</span>
         <div id="splitStageFrame" class="split-stage-frame" onclick="openActiveSplitStudio()" oncontextmenu="return false;">
-          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227d" alt="VOGUE NOCTURNE 2027" draggable="false" />
+          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227e" alt="VOGUE NOCTURNE 2027" draggable="false" />
         </div>
         <span id="splitStageYear" class="split-stage-tag-r">2027</span>
-        <div class="split-stage-caption">
-          <span id="splitStageMeaning" class="split-stage-meaning">Gerhana matahari emas &amp; meridian astronomi — kemewahan editorial 2027.</span>
-          <button type="button" class="split-stage-cta" onclick="openActiveSplitStudio()">OPEN IN STUDIO ↗</button>
-        </div>
       </div>
+      <button type="button" class="split-stage-cta" onclick="openActiveSplitStudio()">OPEN IN STUDIO ↗</button>
     </div>
   </section>
-
-  <!-- Luxury Architectural LED Running Ticker Banner (Bridges Split-Stage into Museum Gallery) -->
-  <div class="led-ticker-bar" id="kazeLedBanner" role="region" aria-label="Siaran Langsung dan Promo KAZEPLAY">
-    <div class="led-beacon"><span class="led-beacon-dot" aria-hidden="true"></span><span>LIVE STUDIO</span></div>
-    <div class="led-viewport">
-      <div class="led-track" id="kazeLedTrack">
-        <div class="led-seq">
-          <button type="button" class="led-item" onclick="copyEventCode(); scrollToCatalog();"><span class="led-tag gold">PROMO</span><span>Edisi Tahun Baru 2027 · Kode NEWYEAR27 Diskon 15%</span></button><span class="led-sep" aria-hidden="true">◆</span>
-          <button type="button" class="led-item" onclick="scrollToCatalog()"><span class="led-tag">42 KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button><span class="led-sep" aria-hidden="true">◆</span>
-          <button type="button" class="led-item" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button><span class="led-sep" aria-hidden="true">◆</span>
-          <button type="button" class="led-item" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Akses Penuh 42+ Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button><span class="led-sep" aria-hidden="true">◆</span>
-          <button type="button" class="led-item" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko &amp; TTD Web · Undangan /u · QR Menu /m · CV ATS</span></button><span class="led-sep" aria-hidden="true">◆</span>
-          <a href="/iklan" class="led-item"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics Otomatis · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a><span class="led-sep" aria-hidden="true">◆</span>
-        </div>
-        <div class="led-seq" aria-hidden="true">
-          <button type="button" class="led-item" tabindex="-1" onclick="copyEventCode(); scrollToCatalog();"><span class="led-tag gold">PROMO</span><span>Edisi Tahun Baru 2027 · Kode NEWYEAR27 Diskon 15%</span></button><span class="led-sep">◆</span>
-          <button type="button" class="led-item" tabindex="-1" onclick="scrollToCatalog()"><span class="led-tag">42 KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button><span class="led-sep">◆</span>
-          <button type="button" class="led-item" tabindex="-1" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button><span class="led-sep">◆</span>
-          <button type="button" class="led-item" tabindex="-1" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Akses Penuh 42+ Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button><span class="led-sep">◆</span>
-          <button type="button" class="led-item" tabindex="-1" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko &amp; TTD Web · Undangan /u · QR Menu /m · CV ATS</span></button><span class="led-sep">◆</span>
-          <a href="/iklan" class="led-item" tabindex="-1"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics Otomatis · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a><span class="led-sep">◆</span>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <main class="container">
     <div id="sponsoredBanners" class="sponsored-wrap"></div>
 
-    <!-- TAB 1: OPSI A — MUSEUM MONOGRAPH & PLINTH GALLERY (42 FINE-ART SYSTEMS) -->
+    <!-- TAB 1: OPSI A — MUSEUM MONOGRAPH & FLOATING SHELF GALLERY (Exact 1:1 Ref Opsi A!) -->
     <section id="tab-katalog" class="section active">
       <div class="museum-wall-head kp-reveal">
-        <span class="mono">CURATED EXHIBITION · 42 FINE-ART SYSTEMS · 21 EVENT INDONESIA</span>
-        <h2>Karya Seni <em>Museum.</em></h2>
-        <p>Setiap karya dirancang seperti cetakan pameran galeri — langsung edit teks, logo usaha, alamat &amp; QR WhatsApp di browser HP atau export Canva Editable (.PPTX).</p>
-      </div>
-
-      <!-- 21 Indonesian Events Interactive Calendar Rail -->
-      <div class="event-rail-wrap kp-reveal" style="border-top:none;padding-top:0;margin-bottom:18px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span class="mono" style="font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);">Kalender 21 Event Indonesia · Klik untuk Langsung Edit</span>
-          <span class="mono" style="font-size:10px;color:var(--muted);letter-spacing:.06em;">OTOMATIS SOROT MENDEKATI HARI-H</span>
-        </div>
-        <div id="eventCalendarRail" class="event-rail"></div>
+        <h2>Art Direction, Not Templates.</h2>
+        <span class="museum-italic-sub">Karya Seni Museum.</span>
       </div>
 
       <div class="catalog-toolbar">
         <div class="filter-pills" id="filterPills">
-          <button type="button" class="f-pill active" data-cat="ALL">Semua Koleksi (42)</button>
-          <button type="button" class="f-pill" data-cat="BUNDLE_AND_FREE">Pro Pass &amp; Gratis</button>
-          <button type="button" class="f-pill" data-cat="EVENT_SEASONAL">21 Event ID (16)</button>
-          <button type="button" class="f-pill" data-cat="UNDANGAN_ACARA">Undangan (3)</button>
-          <button type="button" class="f-pill" data-cat="UMKM_EVERGREEN">UMKM &amp; Brand (6)</button>
-          <button type="button" class="f-pill" data-cat="CREATOR_COMMERCE">Commerce &amp; Kreator (4)</button>
-          <button type="button" class="f-pill" data-cat="STUDENT_EVERGREEN">CV, Deck &amp; Edukasi (6)</button>
-          <button type="button" class="f-pill" data-cat="WEBSITE_TEMPLATE">Website Live (4)</button>
+          <button type="button" class="f-pill active" data-cat="ALL">Semua (42)</button>
+          <button type="button" class="f-pill" data-cat="BUNDLE_AND_FREE">Pro Pass</button>
+          <button type="button" class="f-pill" data-cat="EVENT_SEASONAL">21 Event</button>
+          <button type="button" class="f-pill" data-cat="UNDANGAN_ACARA">Undangan</button>
+          <button type="button" class="f-pill" data-cat="UMKM_EVERGREEN">UMKM</button>
+          <button type="button" class="f-pill" data-cat="CREATOR_COMMERCE">Kreator</button>
+          <button type="button" class="f-pill" data-cat="STUDENT_EVERGREEN">CV &amp; Edu</button>
+          <button type="button" class="f-pill" data-cat="WEBSITE_TEMPLATE">Website</button>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <button type="button" class="promo-code-chip" id="promoCopyBtn" onclick="copyEventCode()" style="color:#9a7640;border-color:rgba(154,118,64,0.45);">NEWYEAR27 · -15%</button>
+          <span id="promoBarText" style="display:none;"></span>
           <div class="gallery-mode-bar" aria-label="Mode Tampilan Galeri">
-            <button type="button" id="galModeGrid" class="active" onclick="setGalleryViewMode('grid')">Plinth Gallery</button>
-            <button type="button" id="galModeExh" onclick="setGalleryViewMode('exhibition')">✦ Dark Exhibition</button>
+            <button type="button" id="galModeGrid" class="active" onclick="setGalleryViewMode('grid')">Ivory</button>
+            <button type="button" id="galModeExh" onclick="setGalleryViewMode('exhibition')">Darkroom</button>
           </div>
-          <input id="catalogSearch" class="search-box" type="search" placeholder="Cari koleksi (Paskah, Menu, Undangan, CV...)" oninput="renderProducts()" />
+          <input id="catalogSearch" class="search-box" type="search" placeholder="Cari koleksi..." oninput="renderProducts()" />
         </div>
       </div>
+
+      <details style="margin:-24px 0 32px;">
+        <summary class="mono" style="font-size:10px;letter-spacing:.14em;color:#6e6c68;cursor:pointer;text-transform:uppercase;">Kalender 21 Event Indonesia ▾</summary>
+        <div id="eventCalendarRail" class="event-rail" style="margin-top:8px;"></div>
+      </details>
+
       <div id="productGrid" class="product-grid"></div>
 
       <!-- Architectural 3-Tier Pricing Clarity Band -->
@@ -557,51 +508,63 @@ Rizky Pratama, S.Kom</textarea>
         </div>
       </div></div>
 
-      <!-- PRO #6: QR MENU GALERI FOTO SENI /m + DUAL LIVE PREVIEW (MOBILE INTERAKTIF + POSTER QR A5) -->
+      <!-- PRO #6: QR MENU SUPER-SIMPLE (3 LANGKAH · TANPA KODE GARIS | ) -->
       <div id="pro-qrmenu" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">QR Menu Galeri Foto Seni + Pesan via WhatsApp (/m)</h3>
-          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Tampilan <strong>Galeri Seni Grid Foto</strong> &amp; filter kategori interaktif! Format baris: <code>Nama | Harga | Kategori | URL_Foto</code> (atau upload foto langsung di bawah).</p>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-            <div class="field"><label>Nama Kedai / Resto</label><input id="qmStore" class="input" value="Kedai Senja" oninput="KazePro2.qmPreview()" /></div>
-            <div class="field"><label>Tema Galeri (4)</label><select id="qmTheme" onchange="KazePro2.qmPreview()"><option value="ivory">Editorial Ivory</option><option value="obsidian">Obsidian Espresso</option><option value="matcha">Matcha Kyoto</option><option value="terracotta">Terracotta Bistro</option></select></div>
-            <div class="field"><label>Mode Tampilan</label><select id="qmViewMode" onchange="KazePro2.qmPreview()"><option value="gallery">Galeri Foto Seni</option><option value="list">Editorial List</option></select></div>
-          </div>
+          <h3 style="font-size:17px;margin-bottom:4px;">QR Menu Digital &amp; Order WhatsApp (/m)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Cukup 3 langkah: isi nama kedai &amp; WA, tambah menu langsung (bisa pasang foto per menu dengan 1 klik), lalu cetak Poster QR A5.</p>
+
+          <div class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.12em;margin-bottom:8px;">01 · INFO KEDAI &amp; TEMA</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div class="field"><label>WA Kasir (628...)</label><input id="qmWa" class="input" value="6281234567890" oninput="KazePro2.qmPreview()" /></div>
-            <div class="field"><label>Nomor Meja (Opsional)</label><input id="qmTable" class="input" value="04" oninput="KazePro2.qmPreview()" /></div>
+            <div class="field"><label>Nama Kedai / Usaha</label><input id="qmStore" class="input" value="Kedai Senja" oninput="KazePro2.qmPreview()" /></div>
+            <div class="field"><label>No. WA Penerima Pesanan</label><input id="qmWa" class="input" value="6281234567890" oninput="KazePro2.qmPreview()" /></div>
           </div>
-          <div class="field"><label>Jam Buka / Info Singkat</label><input id="qmNote" class="input" value="Buka 08.00 – 22.00 WIB · Pesan langsung dari meja" oninput="KazePro2.qmPreview()" /></div>
-          <div style="border:1px solid var(--line);background:var(--bg);padding:10px;margin-bottom:10px;">
-            <div class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.12em;margin-bottom:6px;">FOTO BANNER KEDAI &amp; FOTO PER ITEM MENU (GALERI SENI)</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div class="field" style="margin-bottom:4px;">
-                <label>Foto Banner Utama (Upload / URL)</label>
-                <input type="file" accept="image/*" class="input" onchange="KazePro2.qmHeroPicked(this)" />
-                <input id="qmHeroUrl" class="input" style="margin-top:4px;font-size:11.5px;" placeholder="Atau URL foto https://..." oninput="KazePro2.qmPreview()" />
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;"><span id="qmHeroStatus" style="font-size:10.5px;color:var(--bronze);"></span><button type="button" class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="KazePro2.qmClearHero()">Reset</button></div>
-              </div>
-              <div class="field" style="margin-bottom:4px;">
-                <label>Upload Foto ke Menu Baris ke-#</label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <input id="qmItemPhotoIdx" type="number" min="1" max="60" value="1" class="input" style="width:68px;" />
-                  <input type="file" accept="image/*" class="input" onchange="KazePro2.qmItemPhotoPicked(this)" />
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;"><span id="qmItemPhotoStatus" style="font-size:10.5px;color:var(--bronze);"></span><button type="button" class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="KazePro2.qmClearItemPhotos()">Reset Foto Item</button></div>
-              </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 0.7fr;gap:8px;">
+            <div class="field"><label>Tema Warna</label><select id="qmTheme" onchange="KazePro2.qmPreview()"><option value="ivory">Editorial Ivory</option><option value="obsidian">Obsidian Dark</option><option value="matcha">Matcha Kyoto</option><option value="terracotta">Terracotta Bistro</option></select></div>
+            <div class="field"><label>Tampilan Menu</label><select id="qmViewMode" onchange="KazePro2.qmPreview()"><option value="gallery">Galeri Foto</option><option value="list">Daftar Ringkas</option></select></div>
+            <div class="field"><label>No. Meja</label><input id="qmTable" class="input" value="04" placeholder="Opsional" oninput="KazePro2.qmPreview()" /></div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 8px;">
+            <span class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.12em;">02 · DAFTAR MENU (KLIK + FOTO DI TIAP BARIS)</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:10.5px;" onclick="KazePro2.qmApplyPreset('kopi')">Preset Kopi</button>
+              <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:10.5px;" onclick="KazePro2.qmApplyPreset('resto')">Preset Resto</button>
+              <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:10.5px;" onclick="KazePro2.qmApplyPreset('bakery')">Preset Bakery</button>
             </div>
           </div>
-          <div class="field"><label>Daftar Menu (<code>Nama | Harga | Kategori | URL_Foto_Opsional</code>)</label><textarea id="qmItems" rows="6" oninput="KazePro2.qmPreview()">Es Kopi Susu Aren | 18000 | SIGNATURE COFFEE
-Ceremonial Uji Matcha | 26000 | SIGNATURE COFFEE
-Single Origin V60 | 28000 | SIGNATURE COFFEE
-Butter Croissant | 24000 | PASTRY &amp; SNACK
-Truffle Fries | 29000 | PASTRY &amp; SNACK</textarea></div>
-          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.qmGenerate()">Bayar Rp 49.000 &amp; Terbitkan Menu Galeri + Poster QR A5</button>
-          <div id="qmOut" class="tool-out" style="word-break:break-all;">Link live terverifikasi akan muncul di sini.</div>
+          <div id="qmRowsMount"></div>
+          <button type="button" class="btn btn-ghost btn-block" style="padding:8px;font-size:12px;margin:6px 0 12px;" onclick="KazePro2.qmAddRow()">+ Tambah Menu Baru</button>
+
+          <details style="margin-bottom:12px;border:1px solid var(--line);padding:8px 10px;background:var(--bg);">
+            <summary class="mono" style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.1em;cursor:pointer;">PENGATURAN OPSIONAL (FOTO BANNER, JAM BUKA &amp; IMPORT MASSAL) ▾</summary>
+            <div style="margin-top:10px;">
+              <div class="field"><label>Jam Buka / Info Singkat</label><input id="qmNote" class="input" value="Buka 08.00 – 22.00 WIB · Pesan langsung dari meja" oninput="KazePro2.qmPreview()" /></div>
+              <div class="field">
+                <label>Foto Banner Utama Kedai (Opsional)</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input type="file" accept="image/*" class="input" onchange="KazePro2.qmHeroPicked(this)" />
+                  <button type="button" class="btn btn-ghost" style="padding:7px 10px;font-size:11px;" onclick="KazePro2.qmClearHero()">Reset</button>
+                </div>
+                <input id="qmHeroUrl" class="input" style="margin-top:6px;font-size:11.5px;" placeholder="Atau tempel URL foto https://..." oninput="KazePro2.qmPreview()" />
+                <div id="qmHeroStatus" style="font-size:10.5px;color:var(--bronze);margin-top:3px;"></div>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Import Teks Massal (Opsional: <code>Nama | Harga | Kategori</code>)</label>
+                <textarea id="qmItems" rows="4" oninput="KazePro2.qmSyncFromTextarea()">Es Kopi Susu Aren | 18000 | Kopi
+Matcha Latte Kyoto | 26000 | Non-Kopi
+Single Origin V60 | 28000 | Kopi
+Butter Croissant | 24000 | Snack</textarea>
+              </div>
+            </div>
+          </details>
+
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.qmGenerate()">Terbitkan Menu Live &amp; Cetak Poster QR A5</button>
+          <div id="qmOut" class="tool-out" style="word-break:break-all;">Link menu live terverifikasi akan muncul di sini.</div>
         </div>
         <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
           <div id="qmPrevTabs" style="display:flex;justify-content:center;gap:6px;margin-bottom:12px;">
-            <button type="button" class="r-pill active" onclick="KazePro2.qmSetPrevMode('mobile', this)">Preview HP Interaktif (/m)</button>
+            <button type="button" class="r-pill active" onclick="KazePro2.qmSetPrevMode('mobile', this)">Preview HP (/m)</button>
             <button type="button" class="r-pill" onclick="KazePro2.qmSetPrevMode('poster', this)">Preview Poster QR A5</button>
           </div>
           <iframe id="qmLiveFrame" style="width:360px;max-width:100%;height:610px;border:1px solid #2e2e36;background:#f6f3ec;"></iframe>
@@ -609,11 +572,11 @@ Truffle Fries | 29000 | PASTRY &amp; SNACK</textarea></div>
         </div>
       </div></div>
 
-      <!-- PRO #7: ID CARD PANITIA & TIKET QR UNIK + BARCODE CODE-128B (300 DPI) -->
+      <!-- PRO #7: ID CARD PANITIA & TIKET QR UNIK + LINK SCANNER PANITIA KHUSUS PEMBELI (300 DPI) -->
       <div id="pro-eventpass" class="pro-pane" style="display:none;"><div class="ads-layout">
         <div class="card-box">
-          <h3 style="font-size:16.5px;margin-bottom:4px;">ID Card Panitia &amp; Tiket QR Check-In + Barcode Code-128B (300 DPI A4)</h3>
-          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Standar ISO QR Check-In (langsung membuka halaman verifikasi <code>/pass</code> saat di-scan kamera HP!) + Barcode 1D Code-128B asli + garis potong (*crop marks*). Maks 300 kartu.</p>
+          <h3 style="font-size:16.5px;margin-bottom:4px;">ID Card Panitia &amp; Tiket QR Terenkripsi + Link Scanner Khusus Pembeli</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Setiap QR dikunci tanda tangan kriptografi HMAC: <strong>hanya pembeli paket</strong> yang mendapat <strong>Link Scanner Panitia &amp; Rekap Data Kehadiran (.CSV)</strong>. Orang luar yang scan QR tidak bisa check-in atau melihat data.</p>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div class="field"><label>Nama Acara</label><input id="epEvent" class="input" value="Pensi Akbar 2027" oninput="KazePro2.epPreview()" /></div>
             <div class="field"><label>Tanggal &amp; Lokasi</label><input id="epDateLoc" class="input" value="25 Jan 2027 · Hall Utama" oninput="KazePro2.epPreview()" /></div>
@@ -626,14 +589,15 @@ Truffle Fries | 29000 | PASTRY &amp; SNACK</textarea></div>
           <div class="field">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
               <label style="margin:0;">Daftar <code>Nama | Divisi / Kategori</code> (Maks 300)</label>
-              <label style="font-size:11px;color:var(--bronze);font-weight:700;cursor:pointer;margin:0;">📄 Import .CSV / .TXT<input type="file" accept=".csv,.txt" style="display:none;" onchange="KazePro2.epCsvPicked(this)" /></label>
+              <label style="font-size:11px;color:var(--bronze);font-weight:700;cursor:pointer;margin:0;">Import .CSV / .TXT<input type="file" accept=".csv,.txt" style="display:none;" onchange="KazePro2.epCsvPicked(this)" /></label>
             </div>
             <textarea id="epNames" rows="6" oninput="KazePro2.epPreview()">Rizky Pratama | KETUA PELAKSANA
 Siti Aisyah | DIVISI ACARA
 Budi Santoso | HUMAS &amp; SPONSOR
 Dinda Kartika | VIP GUEST</textarea>
           </div>
-          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.epGenerate()">Bayar Rp 39.000 &amp; Cetak PDF A4 (8 Kartu/Lembar)</button>
+          <button type="button" class="btn btn-primary btn-block" onclick="KazePro2.epGenerate()">Cetak PDF A4 + Terbitkan Link Scanner Panitia</button>
+          <div id="epOut" class="tool-out" style="display:none;margin-top:10px;word-break:break-all;"></div>
         </div>
         <div class="card-box" style="background:#0e0e10;color:#faf9f6;text-align:center;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -1365,17 +1329,17 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     <button type="button" class="md-item" onclick="openSultanPassModal()"><span class="md-ic">★</span><span>Pro Pass</span></button>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261227d"></script>
-  <script src="/fine_art_packs_a.js?v=20261227d"></script>
-  <script src="/fine_art_packs_b.js?v=20261227d"></script>
-  <script src="/canva_exporter.js?v=20261227d"></script>
-  <script src="/canva_pro_workspace.js?v=20261227d"></script>
-  <script src="/studio_editor.js?v=20261227d"></script>
-  <script src="/pro_services.js?v=20261227d"></script>
-  <script src="/pro_services_v2.js?v=20261227d"></script>
-  <script src="/app.js?v=20261227d"></script>
-  <script src="/checkout_v2.js?v=20261227d"></script>
-  <script src="/server_status.js?v=20261227d"></script>
-  <script src="/awwwards_fx.js?v=20261227d"></script>
+  <script src="/fine_art_core.js?v=20261227e"></script>
+  <script src="/fine_art_packs_a.js?v=20261227e"></script>
+  <script src="/fine_art_packs_b.js?v=20261227e"></script>
+  <script src="/canva_exporter.js?v=20261227e"></script>
+  <script src="/canva_pro_workspace.js?v=20261227e"></script>
+  <script src="/studio_editor.js?v=20261227e"></script>
+  <script src="/pro_services.js?v=20261227e"></script>
+  <script src="/pro_services_v2.js?v=20261227e"></script>
+  <script src="/app.js?v=20261227e"></script>
+  <script src="/checkout_v2.js?v=20261227e"></script>
+  <script src="/server_status.js?v=20261227e"></script>
+  <script src="/awwwards_fx.js?v=20261227e"></script>
 </body>
 </html>

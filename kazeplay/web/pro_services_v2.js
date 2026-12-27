@@ -385,31 +385,31 @@
     ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = th.hdr; ctx.fillRect(0, 0, W, H * 0.17);
     ctx.fillStyle = '#FAF9F6'; ctx.font = `400 ${W * 0.072}px "Instrument Serif", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(cfg.store, W / 2, H * 0.085);
+    ctx.fillText(cfg.store, W / 2, H * 0.085, W - 88);
     ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`;
-    ctx.fillText((cfg.ig || '').toUpperCase(), W / 2, H * 0.14);
+    ctx.fillText((cfg.ig || '').toUpperCase(), W / 2, H * 0.14, W - 88);
     ctx.fillStyle = th.ink; ctx.font = `700 ${W * 0.03}px "JetBrains Mono", monospace`;
-    ctx.fillText('SCAN UNTUK BAYAR · QRIS', W / 2, H * 0.22);
+    ctx.fillText('SCAN UNTUK BAYAR · QRIS', W / 2, H * 0.22, W - 88);
     const box = W * 0.68, bx = (W - box) / 2, by = H * 0.26;
     ctx.fillStyle = '#fff'; ctx.fillRect(bx - 18, by - 18, box + 36, box + 36); ctx.strokeStyle = th.hdr; ctx.lineWidth = 3; ctx.strokeRect(bx - 18, by - 18, box + 36, box + 36);
     if (qrisImg) { const s = Math.min(box / qrisImg.width, box / qrisImg.height); ctx.drawImage(qrisImg, bx + (box - qrisImg.width * s) / 2, by + (box - qrisImg.height * s) / 2, qrisImg.width * s, qrisImg.height * s); }
     else { ctx.fillStyle = '#9a9690'; ctx.font = `600 ${W * 0.034}px sans-serif`; ctx.fillText('Upload gambar QRIS toko', W / 2, by + box / 2); }
     if (logo) { const lh = H * 0.06; const lw = lh * (logo.width / Math.max(1, logo.height)); ctx.drawImage(logo, W / 2 - lw / 2, H * 0.875, lw, lh); }
-    ctx.fillStyle = th.mut; ctx.font = `500 ${W * 0.028}px "Plus Jakarta Sans", sans-serif`; ctx.fillText('GoPay · DANA · OVO · ShopeePay · Semua Bank', W / 2, H * 0.835);
-    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`; ctx.fillText([cfg.wa ? 'WA ' + cfg.wa : '', cfg.addr].filter(Boolean).join(' · '), W / 2, H * 0.955);
+    ctx.fillStyle = th.mut; ctx.font = `500 ${W * 0.028}px "Plus Jakarta Sans", sans-serif`; ctx.fillText('GoPay · DANA · OVO · ShopeePay · Semua Bank', W / 2, H * 0.835, W - 80);
+    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`; ctx.fillText([cfg.wa ? 'WA ' + cfg.wa : '', cfg.addr].filter(Boolean).join(' · '), W / 2, H * 0.955, W - 80);
   }
   function drawThanks(ctx, W, H, cfg) {
     const th = cfg.th;
     ctx.fillStyle = th.dark; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = th.acc; ctx.lineWidth = 3; ctx.strokeRect(28, 28, W - 56, H - 56);
     ctx.textAlign = 'left'; ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`;
-    ctx.fillText('TERIMA KASIH SUDAH BERBELANJA', 68, H * 0.20);
+    ctx.fillText('TERIMA KASIH SUDAH BERBELANJA', 68, H * 0.20, W * 0.56);
     ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.092}px "Instrument Serif", Georgia, serif`;
-    ctx.fillText(cfg.store, 68, H * 0.42);
+    ctx.fillText(cfg.store, 68, H * 0.42, W * 0.55);
     ctx.fillStyle = '#D5D2CA'; ctx.font = `400 ${W * 0.03}px "Plus Jakarta Sans", sans-serif`;
     wrap(ctx, 'Pesananmu dikemas dengan sepenuh hati. Jangan lupa tag kami & beri ulasan bintang 5 ya!', W * 0.56).forEach((ln, i) => ctx.fillText(ln, 68, H * 0.58 + i * (W * 0.042)));
     ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.024}px "JetBrains Mono", monospace`;
-    ctx.fillText([cfg.ig, cfg.wa ? 'WA ' + cfg.wa : ''].filter(Boolean).join('  ·  '), 68, H * 0.84);
+    ctx.fillText([cfg.ig, cfg.wa ? 'WA ' + cfg.wa : ''].filter(Boolean).join('  ·  '), 68, H * 0.84, W * 0.56);
     const waDigits = String(cfg.wa || '').replace(/\D/g, '');
     if (waDigits) {
       const qsz = Math.round(H * 0.38);
@@ -423,23 +423,23 @@
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.beginPath(); ctx.arc(W / 2, H / 2, W * 0.46, 0, Math.PI * 2); ctx.fillStyle = th.hdr; ctx.fill();
     ctx.strokeStyle = th.acc; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(W / 2, H / 2, W * 0.41, 0, Math.PI * 2); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.1}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, W / 2, H * 0.51);
-    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.036}px "JetBrains Mono", monospace`; ctx.fillText('HANDLE WITH CARE · SEAL', W / 2, H * 0.31);
-    ctx.fillText(cfg.ig || cfg.wa || 'EST. 2027', W / 2, H * 0.69);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#FAF7EE'; ctx.font = `italic 400 ${W * 0.1}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, W / 2, H * 0.51, W * 0.72);
+    ctx.fillStyle = th.acc; ctx.font = `700 ${W * 0.036}px "JetBrains Mono", monospace`; ctx.fillText('HANDLE WITH CARE · SEAL', W / 2, H * 0.31, W * 0.62);
+    ctx.fillText(cfg.ig || cfg.wa || 'EST. 2027', W / 2, H * 0.69, W * 0.62);
   }
   function drawInvoice(ctx, W, H, cfg) {
     const th = cfg.th;
     ctx.fillStyle = '#FBF9F3'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = th.hdr; ctx.fillRect(0, 0, W, 24);
     ctx.fillStyle = th.ink; ctx.textAlign = 'left';
-    ctx.font = `400 ${W * 0.072}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, 60, 118);
+    ctx.font = `400 ${W * 0.072}px "Instrument Serif", Georgia, serif`; ctx.fillText(cfg.store, 60, 118, W - 120);
     ctx.font = `700 ${W * 0.025}px "JetBrains Mono", monospace`; ctx.fillStyle = th.mut;
-    ctx.fillText('NOTA RESMI / INVOICE · ' + new Date().toLocaleDateString('id-ID'), 60, 164);
+    ctx.fillText('NOTA RESMI / INVOICE · ' + new Date().toLocaleDateString('id-ID'), 60, 164, W - 120);
     ctx.fillStyle = th.acc; ctx.fillRect(60, 194, W - 120, 3);
     const lines = ['Kepada : ______________________', 'Pesanan: ______________________', 'Jumlah : ______________________', 'Total  : Rp ___________________', 'Catatan: ______________________'];
     ctx.fillStyle = th.ink; ctx.font = `500 ${W * 0.032}px "JetBrains Mono", monospace`; lines.forEach((l, i) => ctx.fillText(l, 60, 272 + i * 74));
     ctx.save(); ctx.translate(W - 220, H - 230); ctx.rotate(-0.14); ctx.strokeStyle = '#B91C1C'; ctx.lineWidth = 5; ctx.strokeRect(-110, -40, 220, 80); ctx.fillStyle = '#B91C1C'; ctx.textAlign = 'center'; ctx.font = `800 ${W * 0.06}px sans-serif`; ctx.fillText('LUNAS', 0, 20); ctx.restore();
-    ctx.fillStyle = th.mut; ctx.textAlign = 'left'; ctx.font = `500 ${W * 0.025}px sans-serif`; ctx.fillText([cfg.addr, cfg.wa ? 'WA ' + cfg.wa : '', cfg.ig].filter(Boolean).join(' · '), 60, H - 56);
+    ctx.fillStyle = th.mut; ctx.textAlign = 'left'; ctx.font = `500 ${W * 0.025}px sans-serif`; ctx.fillText([cfg.addr, cfg.wa ? 'WA ' + cfg.wa : '', cfg.ig].filter(Boolean).join(' · '), 60, H - 56, W - 120);
   }
   function umkmSetTab(tab, btn) {
     UMKM_TAB = tab || 'standee';
@@ -476,9 +476,150 @@
     dl(zip(files), 'KazePlay_UMKM_Print_Kit.zip');
   }
 
-  // ================= PRO #6 QR MENU GALERI FOTO INTERAKTIF (/m) + DUAL LIVE PREVIEW =================
+  // ================= PRO #6 QR MENU GALERI FOTO INTERAKTIF (/m) — SUPER-SIMPLE VISUAL MENU BUILDER =================
   let QM_PREV_MODE = 'mobile';
-  const QM_STATE = { heroData: '', itemImgs: {} };
+  const QM_STATE = { heroData: '', itemImgs: {}, rows: [] };
+  const QM_PRESETS = {
+    kopi: {
+      store: 'Kedai Senja',
+      note: 'Buka 08.00 – 22.00 WIB · Pesan langsung dari meja',
+      theme: 'ivory',
+      rows: [
+        { n: 'Es Kopi Susu Aren', p: 18000, c: 'Kopi', img: '', url: '' },
+        { n: 'Matcha Latte Kyoto', p: 26000, c: 'Non-Kopi', img: '', url: '' },
+        { n: 'Single Origin V60', p: 28000, c: 'Kopi', img: '', url: '' },
+        { n: 'Butter Croissant', p: 24000, c: 'Snack', img: '', url: '' },
+      ],
+    },
+    resto: {
+      store: 'Warung Nusantara',
+      note: 'Buka 10.00 – 21.00 WIB · Halal & Fresh Setiap Hari',
+      theme: 'terracotta',
+      rows: [
+        { n: 'Ayam Bakar Madu + Nasi', p: 28000, c: 'Makanan', img: '', url: '' },
+        { n: 'Nasi Goreng Spesial', p: 25000, c: 'Makanan', img: '', url: '' },
+        { n: 'Es Teh Tarik', p: 10000, c: 'Minuman', img: '', url: '' },
+        { n: 'Es Jeruk Peras Murni', p: 12000, c: 'Minuman', img: '', url: '' },
+      ],
+    },
+    bakery: {
+      store: 'Maison Roti & Cake',
+      note: 'Fresh from the oven · Terima pesanan hampers & ulang tahun',
+      theme: 'matcha',
+      rows: [
+        { n: 'Burnt Basque Cheesecake', p: 34000, c: 'Cake', img: '', url: '' },
+        { n: 'Sourdough Garlic Toast', p: 22000, c: 'Pastry', img: '', url: '' },
+        { n: 'Cromboloni Pistachio', p: 29000, c: 'Pastry', img: '', url: '' },
+        { n: 'Iced Earl Grey Milk', p: 24000, c: 'Minuman', img: '', url: '' },
+      ],
+    },
+  };
+
+  function _qmSyncTextareaFromRows() {
+    const ta = $('qmItems');
+    if (!ta) return;
+    ta.value = QM_STATE.rows
+      .map((r) => [r.n || '', r.p || 0, r.c || 'Menu', r.url || ''].filter((v, i) => i < 3 || v).join(' | '))
+      .join('\n');
+  }
+
+  function _qmEnsureRowsInit() {
+    if (QM_STATE.rows.length) return;
+    const ta = $('qmItems');
+    if (ta && ta.value.trim()) {
+      QM_STATE.rows = ta.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 60).map((l, idx) => {
+        const p = l.split('|');
+        const urlField = (p[3] || '').trim();
+        return {
+          n: (p[0] || '').trim(),
+          p: parseInt(String(p[1] || '0').replace(/\D/g, ''), 10) || 0,
+          c: (p[2] || 'Menu').trim(),
+          img: QM_STATE.itemImgs[idx] || '',
+          url: /^https?:\/\//i.test(urlField) ? urlField : '',
+        };
+      });
+    } else {
+      QM_STATE.rows = QM_PRESETS.kopi.rows.map((r) => ({ ...r }));
+    }
+  }
+
+  function _qmRenderRowsUI() {
+    const mount = $('qmRowsMount');
+    if (!mount) return;
+    _qmEnsureRowsInit();
+    const escA = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    mount.innerHTML = QM_STATE.rows.map((r, i) => {
+      const thumb = r.img || r.url;
+      return `<div class="qm-row-card">
+        <label class="qm-photo-btn" title="Upload foto menu ini">
+          ${thumb ? `<img src="${escA(thumb)}" alt="" />` : '<span>+ Foto</span>'}
+          <input type="file" accept="image/*" style="display:none;" onchange="KazePro2.qmRowPhotoPicked(${i}, this)" />
+        </label>
+        <input class="input qm-in-name" value="${escA(r.n)}" placeholder="Nama menu" oninput="KazePro2.qmUpdateRow(${i}, 'n', this.value)" />
+        <input class="input qm-in-price" type="number" value="${r.p || ''}" placeholder="Harga" oninput="KazePro2.qmUpdateRow(${i}, 'p', this.value)" />
+        <input class="input qm-in-cat" value="${escA(r.c)}" placeholder="Kategori" oninput="KazePro2.qmUpdateRow(${i}, 'c', this.value)" />
+        <button type="button" class="qm-del-btn" title="Hapus menu" onclick="KazePro2.qmRemoveRow(${i})">×</button>
+      </div>`;
+    }).join('');
+  }
+
+  function qmApplyPreset(key) {
+    const pre = QM_PRESETS[key];
+    if (!pre) return;
+    if ($('qmStore')) $('qmStore').value = pre.store;
+    if ($('qmNote')) $('qmNote').value = pre.note;
+    if ($('qmTheme')) $('qmTheme').value = pre.theme;
+    QM_STATE.rows = pre.rows.map((r) => ({ ...r }));
+    _qmSyncTextareaFromRows();
+    _qmRenderRowsUI();
+    qmPreview();
+  }
+
+  function qmAddRow() {
+    _qmEnsureRowsInit();
+    if (QM_STATE.rows.length >= 60) return;
+    const lastCat = QM_STATE.rows.length ? (QM_STATE.rows[QM_STATE.rows.length - 1].c || 'Menu') : 'Menu';
+    QM_STATE.rows.push({ n: '', p: 15000, c: lastCat, img: '', url: '' });
+    _qmSyncTextareaFromRows();
+    _qmRenderRowsUI();
+    qmPreview();
+  }
+
+  function qmRemoveRow(idx) {
+    _qmEnsureRowsInit();
+    QM_STATE.rows.splice(idx, 1);
+    if (!QM_STATE.rows.length) QM_STATE.rows.push({ n: 'Menu Baru', p: 15000, c: 'Menu', img: '', url: '' });
+    _qmSyncTextareaFromRows();
+    _qmRenderRowsUI();
+    qmPreview();
+  }
+
+  function qmUpdateRow(idx, field, valIn) {
+    _qmEnsureRowsInit();
+    if (!QM_STATE.rows[idx]) return;
+    if (field === 'p') QM_STATE.rows[idx].p = parseInt(String(valIn || '0').replace(/\D/g, ''), 10) || 0;
+    else QM_STATE.rows[idx][field] = String(valIn || '');
+    _qmSyncTextareaFromRows();
+    qmPreview();
+  }
+
+  async function qmRowPhotoPicked(idx, input) {
+    const f = input && input.files && input.files[0];
+    if (!f || !QM_STATE.rows[idx]) return;
+    const dataUrl = await _compressImgFile(f, 200, 0.66);
+    if (dataUrl) {
+      QM_STATE.rows[idx].img = dataUrl;
+      _qmRenderRowsUI();
+      qmPreview();
+    }
+  }
+
+  function qmSyncFromTextarea() {
+    QM_STATE.rows = [];
+    _qmEnsureRowsInit();
+    _qmRenderRowsUI();
+    qmPreview();
+  }
 
   function _compressImgFile(file, maxW, quality) {
     return new Promise((res) => {
@@ -535,6 +676,15 @@
   }
 
   function parseMenu(raw, stripDataImgs) {
+    _qmEnsureRowsInit();
+    if (QM_STATE.rows.length) {
+      return QM_STATE.rows.filter((r) => (r.n || '').trim()).slice(0, 60).map((r) => {
+        const img = (!stripDataImgs && r.img) ? r.img : (r.url || '');
+        const obj = { n: String(r.n || '').trim().slice(0, 60), p: Number(r.p) || 0, c: String(r.c || 'Menu').trim().slice(0, 30) };
+        if (img) obj.img = img;
+        return obj;
+      });
+    }
     return String(raw || '').split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 60).map((l, idx) => {
       const p = l.split('|');
       const urlField = (p[3] || '').trim();
@@ -573,13 +723,13 @@
     cx.lineWidth = 4; cx.strokeRect(48, 48, 1144, 1652);
     cx.textAlign = 'center';
     cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10';
-    cx.font = '400 106px "Instrument Serif", Georgia, serif'; cx.fillText(payload.s.slice(0, 24), 620, 210);
+    cx.font = '400 106px "Instrument Serif", Georgia, serif'; cx.fillText(payload.s, 620, 210, 1080);
     cx.font = '700 32px "JetBrains Mono", monospace';
     cx.fillStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : (terra ? '#B85D38' : '#9A7640'));
-    cx.fillText('SCAN · GALERI MENU · PESAN VIA WA', 620, 290);
-    try { drawQr(cx, url, 190, 360, 860, '#0E0E10'); } catch (_) { cx.fillStyle = '#B91C1C'; cx.font = '700 32px sans-serif'; cx.fillText('Menu terlalu panjang untuk 1 QR (gunakan URL HTTPS foto)', 620, 780); }
-    if (payload.t) { cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10'; cx.font = '400 84px "Instrument Serif", serif'; cx.fillText('Meja ' + payload.t, 620, 1370); }
-    if (payload.note) { cx.fillStyle = dark ? '#A8A59E' : '#57534E'; cx.font = '500 28px "Plus Jakarta Sans", sans-serif'; cx.fillText(payload.note.slice(0, 52), 620, 1468); }
+    cx.fillText('SCAN · GALERI MENU · PESAN VIA WA', 620, 290, 1080);
+    try { drawQr(cx, url, 190, 360, 860, '#0E0E10'); } catch (_) { cx.fillStyle = '#B91C1C'; cx.font = '700 32px sans-serif'; cx.fillText('Menu terlalu panjang untuk 1 QR (gunakan URL HTTPS foto)', 620, 780, 1080); }
+    if (payload.t) { cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10'; cx.font = '400 84px "Instrument Serif", serif'; cx.fillText('Meja ' + payload.t, 620, 1370, 1080); }
+    if (payload.note) { cx.fillStyle = dark ? '#A8A59E' : '#57534E'; cx.font = '500 28px "Plus Jakarta Sans", sans-serif'; cx.fillText(payload.note, 620, 1468, 1080); }
     if (!whitelabel) { cx.fillStyle = '#8a8680'; cx.font = '600 26px "JetBrains Mono", monospace'; cx.fillText('MENU DIGITAL BY KAZEPLAY', 620, 1620); }
   }
 
@@ -590,6 +740,7 @@
   }
 
   function qmPreview() {
+    if ($('qmRowsMount') && !$('qmRowsMount').children.length) _qmRenderRowsUI();
     const frame = $('qmLiveFrame');
     const cv = $('qmPosterPreview');
     const payload = menuPayload(false, false);
@@ -675,22 +826,43 @@
     cx.textAlign = 'left';
     cx.textBaseline = 'alphabetic';
     cx.fillStyle = th.sub; cx.font = `700 ${Math.round(15.5 * sc)}px "JetBrains Mono", monospace`;
-    cx.fillText((cfg.mode === 'ticket' ? 'TIKET RESMI · ' : '') + cfg.ev.toUpperCase().slice(0, 26), x + 36 * sc, y + (window.__epLogo ? 92 : 48) * sc);
-    cx.fillStyle = th.ink; cx.font = `400 ${Math.round(42 * sc)}px "Instrument Serif", Georgia, serif`;
-    wrap(cx, p.n, 278 * sc).slice(0, 2).forEach((ln, j) => cx.fillText(ln, x + 36 * sc, y + (window.__epLogo ? 148 : 124) * sc + j * 48 * sc));
-    if (cfg.dateLoc) {
-      cx.fillStyle = th.sub; cx.font = `500 ${Math.round(15 * sc)}px "Plus Jakarta Sans", sans-serif`;
-      cx.fillText(cfg.dateLoc.slice(0, 34), x + 36 * sc, y + ch - 118 * sc);
+    cx.fillText((cfg.mode === 'ticket' ? 'TIKET RESMI · ' : '') + cfg.ev.toUpperCase(), x + 36 * sc, y + (window.__epLogo ? 92 : 48) * sc, 286 * sc);
+    // Auto-scale Event Pass participant name so even 120-char Professor titles fit cleanly in 1-3 lines without clipping!
+    cx.fillStyle = th.ink;
+    const epMaxW = 286 * sc;
+    let epSz = Math.round(40 * sc);
+    let epLines = [];
+    for (let trySz = Math.round(40 * sc); trySz >= Math.round(18 * sc); trySz -= Math.max(1, Math.round(2 * sc))) {
+      cx.font = `400 ${trySz}px "Instrument Serif", Georgia, serif`;
+      const ls = wrap(cx, p.n, epMaxW);
+      if (ls.length <= 3 && ls.every((l) => cx.measureText(l).width <= epMaxW)) {
+        epSz = trySz;
+        epLines = ls;
+        break;
+      }
+      epSz = trySz;
+      epLines = ls.slice(0, 3);
     }
-    cx.fillStyle = th.acc; cx.font = `700 ${Math.round(19 * sc)}px "JetBrains Mono", monospace`;
-    cx.fillText(p.d.toUpperCase().slice(0, 22), x + 36 * sc, y + ch - 82 * sc);
+    cx.font = `400 ${epSz}px "Instrument Serif", Georgia, serif`;
+    const epLead = Math.round(epSz * 1.16);
+    const epBaseY = y + (window.__epLogo ? 136 : 112) * sc;
+    epLines.forEach((ln, j) => cx.fillText(ln, x + 36 * sc, epBaseY + j * epLead, epMaxW));
+    if (cfg.dateLoc) {
+      cx.fillStyle = th.sub; cx.font = `500 ${Math.round(14.5 * sc)}px "Plus Jakarta Sans", sans-serif`;
+      cx.fillText(cfg.dateLoc, x + 36 * sc, y + ch - 118 * sc, epMaxW);
+    }
+    cx.fillStyle = th.acc; cx.font = `700 ${Math.round(18 * sc)}px "JetBrains Mono", monospace`;
+    cx.fillText(p.d.toUpperCase(), x + 36 * sc, y + ch - 82 * sc, epMaxW);
 
     const seqStr = String(idx + 1).padStart(3, '0');
     const code = cfg.previewLocked ? 'KAZEPLAY-LOCKED' : `KPEVT-${hashHex(cfg.ev + p.n + idx)}`;
     const origin = (typeof location !== 'undefined' && location.origin && location.origin.startsWith('http')) ? location.origin : 'https://kazeplay.vercel.app';
+    const passSig = (cfg.passSigs && cfg.passSigs[idx]) || '';
+    const evIdParam = cfg.evId ? `&ev=${encodeURIComponent(cfg.evId)}` : '';
+    const sigParam = passSig ? `&s=${encodeURIComponent(passSig)}` : '';
     const qrPayload = cfg.previewLocked
       ? `${origin}/pass?c=PREVIEW-LOCKED&n=Aktifkan+Lisensi&e=KAZEPLAY`
-      : `${origin}/pass?c=${encodeURIComponent(code)}&n=${encodeURIComponent(p.n.slice(0, 32))}&d=${encodeURIComponent(p.d.slice(0, 22))}&e=${encodeURIComponent(cfg.ev.slice(0, 28))}&l=${encodeURIComponent((cfg.dateLoc || '').slice(0, 30))}&i=${seqStr}`;
+      : `${origin}/pass?c=${encodeURIComponent(code)}&n=${encodeURIComponent(p.n.slice(0, 48))}&d=${encodeURIComponent(p.d.slice(0, 24))}&e=${encodeURIComponent(cfg.ev.slice(0, 28))}&l=${encodeURIComponent((cfg.dateLoc || '').slice(0, 30))}&i=${seqStr}${evIdParam}${sigParam}`;
 
     // Crisp ISO 4-module quiet-zone QR Code (Verifiable Check-In URL!)
     const qBox = Math.round(194 * sc);
@@ -740,17 +912,75 @@
     r.onload = (e) => {
       const rows = String(e.target.result || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
         .filter((l, i) => !(i === 0 && /^(nama|name)/i.test(l)))
-        .map((l) => l.includes('|') ? l : l.replace(/[,;]/, ' | '));
+        .map((l) => {
+          if (l.includes('|')) return l;
+          if (l.includes(';')) return l.replace(/;/, ' | ');
+          const parts = l.split(',');
+          if (parts.length === 2 && !/^\s*(S\.|M\.|Ph\.|Dr|Ir|IPU|ACPE|ASEAN|APEC|SMIEEE|A\.Md|Sp\.)/i.test(parts[1])) {
+            return parts[0].trim() + ' | ' + parts[1].trim();
+          }
+          return l;
+        });
       if (rows.length && $('epNames')) $('epNames').value = rows.slice(0, 300).join('\n');
       EP_PREV_IDX = 0; epPreview();
     };
     r.readAsText(f, 'utf-8');
   }
 
+  async function _epPassSig(passKey, code, name, role, seq) {
+    const msg = `${passKey}|${code}|${name}|${role}|${seq}`;
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+      return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12).toUpperCase();
+    }
+    return hashHex(msg);
+  }
+
   async function epGenerate() {
     const a = await gate('SVC_EVENT_PASS_KIT'); if (!a) return;
-    const cfg = { ev: val('epEvent', 'Acara 2027'), dateLoc: val('epDateLoc', ''), theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard') };
+    const evName = val('epEvent', 'Acara 2027');
+    const dateLoc = val('epDateLoc', '');
     const people = _epPeople();
+    const roster = people.map((p, idx) => ({
+      c: `KPEVT-${hashHex(evName + p.n + idx)}`,
+      n: p.n.slice(0, 90),
+      d: p.d.toUpperCase().slice(0, 32),
+    }));
+
+    // Request buyer-only Cryptographic Organizer Scanner Portal Link & Event Key!
+    let evId = '';
+    let passKey = '';
+    let scannerUrl = '';
+    try {
+      const r = await fetch('/api/license', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sign-event-pass',
+          ev: evName,
+          date_loc: dateLoc,
+          total: people.length,
+          roster,
+          tokens: window.getLicenseTokens ? window.getLicenseTokens() : [],
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok && j.d && j.sig) {
+        evId = j.ev_id || '';
+        passKey = j.pass_key || '';
+        scannerUrl = `${location.origin}/pass?mode=scanner&d=${encodeURIComponent(j.d)}&sig=${encodeURIComponent(j.sig)}`;
+      }
+    } catch (_) {}
+
+    const passSigs = [];
+    for (let idx = 0; idx < people.length; idx++) {
+      const p = people[idx];
+      const code = `KPEVT-${hashHex(evName + p.n + idx)}`;
+      const seqStr = String(idx + 1).padStart(3, '0');
+      passSigs.push(passKey ? await _epPassSig(passKey, code, p.n.slice(0, 48), p.d.toUpperCase().slice(0, 24), seqStr) : '');
+    }
+
+    const cfg = { ev: evName, dateLoc, theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard'), evId, passSigs };
     // TRUE 300-DPI Print A4 (2480x3508) so every QR module & Code-128 bar is razor-crisp for instant phone scanning!
     const pages = [], W = 2480, H = 3508, cw = 1120, ch = 800, gx = (W - cw * 2) / 3, gy = (H - ch * 4) / 5;
     for (let i = 0; i < people.length; i += 8) {
@@ -772,6 +1002,16 @@
       pages.push({ w: 595.28, h: 841.89, jpeg: jpg, iw: W, ih: H });
     }
     dl(buildPdf(pages, { title: 'Event Pass ' + cfg.ev, subject: a.seal }), 'KazePlay_EventPass_' + people.length + '.pdf');
+
+    const outBox = $('epOut');
+    if (outBox && scannerUrl) {
+      outBox.style.display = 'block';
+      outBox.innerHTML = `<div style="margin-bottom:6px;"><strong>Link Scanner Panitia &amp; Data Kehadiran (Khusus Pembeli · ID ${evId}):</strong></div>` +
+        `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">` +
+        `<a href="${scannerUrl}" target="_blank" rel="noopener" class="btn btn-primary" style="padding:8px 14px;font-size:11px;text-decoration:none;">Buka Scanner &amp; Data Kehadiran ↗</a>` +
+        `<button type="button" class="btn btn-ghost" style="padding:8px 12px;font-size:11px;" onclick="navigator.clipboard.writeText(${JSON.stringify(scannerUrl)});this.textContent='Link Tersalin ✓'">Salin Link Panitia</button>` +
+        `</div><div style="font-size:11px;color:var(--muted);margin-top:6px;">Orang luar yang men-scan QR kartu tidak bisa mengakses check-in atau data kehadiran — hanya perangkat panitia yang membuka link ini.</div>`;
+    }
   }
 
   // ================= PRO #8 CV ATS TRUE-TEXT PDF + LIVE 2-PAGE PREVIEW & ATS SCORE =================
@@ -850,8 +1090,8 @@
       </div>`;
     } else {
       const sec = (t, b) => b ? `<div style="margin-top:11px;border-top:1px solid #222;padding-top:5px;"><div style="font-weight:800;font-size:11px;letter-spacing:.08em;margin-bottom:4px;">${t}</div><div style="white-space:pre-wrap;font-size:11.5px;color:#222;">${escH(b)}</div></div>` : '';
-      box.innerHTML = `<div style="font-family:Helvetica,Arial,sans-serif;color:#111;text-align:left;line-height:1.48;">
-        <div style="font-size:20px;font-weight:800;letter-spacing:-.01em;">${escH(d.name)}</div>
+      box.innerHTML = `<div style="font-family:Helvetica,Arial,sans-serif;color:#111;text-align:left;line-height:1.48;overflow-wrap:anywhere;">
+        <div style="font-size:${d.name.length > 52 ? 15 : d.name.length > 34 ? 17 : 20}px;font-weight:800;letter-spacing:-.01em;line-height:1.25;">${escH(d.name)}</div>
         <div style="font-size:11px;color:#444;margin-top:2px;">${escH(contactLine)}</div>
         ${sec('RINGKASAN PROFIL', d.summary)}
         ${sec('PENGALAMAN KERJA', d.exp)}
@@ -1110,6 +1350,7 @@
   const api = Object.freeze({
     umkmPreview, umkmSetTab, umkmQrisPicked, umkmLogoPicked, umkmGenerate,
     qmPreview, qmSetPrevMode, qmGenerate, qmHeroPicked, qmClearHero, qmItemPhotoPicked, qmClearItemPhotos,
+    qmApplyPreset, qmAddRow, qmRemoveRow, qmUpdateRow, qmRowPhotoPicked, qmSyncFromTextarea,
     epPreview, epStep, epLogoPicked, epCsvPicked, epGenerate,
     cvPreview, cvSetPreviewPage, cvGenerate,
     crPreview, crSetSlide, crStep, crLogoPicked, crGenerate,
