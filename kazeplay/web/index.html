@@ -3,11 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#faf9f6" />
+  <meta name="theme-color" content="#0e0e10" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="canonical" href="https://kazeplay.vercel.app/" />
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <title>KAZEPLAY — Anti-Canva Editorial Design &amp; Campaign House Indonesia</title>
   <meta name="description" content="Rumah desain editorial &amp; seni grafis kelas museum untuk brand lokal, UMKM, kreator &amp; 21 event Indonesia. 42+ koleksi siap edit di browser ala Canva Pro, 4 website live, 9 otomatisasi pro &amp; distribusi 8 kanal media." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KAZEPLAY" />
+  <meta property="og:locale" content="id_ID" />
+  <meta property="og:url" content="https://kazeplay.vercel.app/" />
+  <meta property="og:title" content="KAZEPLAY — Art Direction, Not Templates." />
+  <meta property="og:description" content="42+ karya seni grafis kelas museum siap edit di browser &amp; Canva gratis (.PPTX), 9 Otomatisasi Pro, dan Distribusi Iklan 8 Kanal." />
+  <meta property="og:image" content="https://kazeplay.vercel.app/assets/brand/og_home.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KAZEPLAY — Art Direction, Not Templates." />
+  <meta name="twitter:description" content="42+ koleksi desain kelas museum siap edit di browser &amp; Canva gratis (.PPTX) + 9 Otomatisasi Pro." />
+  <meta name="twitter:image" content="https://kazeplay.vercel.app/assets/brand/og_home.jpg" />
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"KAZEPLAY Design Studio","applicationCategory":"DesignApplication","operatingSystem":"Web","url":"https://kazeplay.vercel.app/","description":"Studio desain grafis editorial kelas museum dengan 42+ koleksi siap edit Canva (.PPTX), 9 Otomatisasi Pro, dan jaringan iklan 8 kanal Indonesia.","offers":{"@type":"AggregateOffer","priceCurrency":"IDR","lowPrice":"0","highPrice":"149000"}}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
@@ -888,7 +906,13 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong style="color:var(--ink);letter-spacing:.1em;" class="mono">KAZEPLAY</strong> — Anti-Canva Editorial Design &amp; Campaign House Indonesia.</div>
-      <div class="mono" style="font-size:10.5px;letter-spacing:.06em;">HMAC-SHA256 LICENSE · ANTI-COPY PROTECTED · <a href="mailto:kazeplayid@gmail.com" style="color:var(--ink);text-decoration:none;font-weight:700;">KAZEPLAYID@GMAIL.COM ↗</a></div>
+      <div class="mono" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:10.5px;letter-spacing:.06em;">
+        <button type="button" onclick="KazeGuide.openLegal('lisensi')" style="background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0;">LISENSI</button>
+        <button type="button" onclick="KazeGuide.openLegal('refund')" style="background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0;">REFUND</button>
+        <button type="button" onclick="KazeGuide.openLegal('privasi')" style="background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0;">PRIVASI</button>
+        <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--bronze);text-decoration:none;font-weight:700;">CS TELEGRAM ↗</a>
+        <a href="mailto:kazeplayid@gmail.com" style="color:var(--ink);text-decoration:none;font-weight:700;">KAZEPLAYID@GMAIL.COM ↗</a>
+      </div>
     </div>
   </footer>
 
@@ -909,6 +933,7 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
             <option value="jpg">JPG HD (.JPG · Kualitas 96%)</option>
             <option value="html">Dokumen Print (.HTML)</option>
           </select>
+          <button type="button" class="btn btn-ghost" style="padding:7px 11px;font-size:11px;color:#d4b886;border-color:#383846;" onclick="KazeGuide.open('studio')">? Panduan</button>
           <button type="button" id="stUnlockOrDownloadBtn" class="btn tier-btn-inv" style="padding:8px 14px;font-size:12.5px;" onclick="proceedFromEditorToPay()">Beli &amp; Download HD Tanpa Watermark</button>
           <button type="button" class="modal-close" onclick="closeStudioEditor()">×</button>
         </div>
@@ -1384,7 +1409,7 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
   <script src="/pro_services_v2.js?v=20261227g"></script>
   <script src="/app.js?v=20261227g"></script>
   <script src="/checkout_v2.js?v=20261227g"></script>
-  <script src="/account_guide.js?v=20261227g"></script>
+  <script src="/account_guide.js?v=20261227i"></script>
   <script src="/server_status.js?v=20261227g"></script>
   <script src="/awwwards_fx.js?v=20261227g"></script>
 </body>

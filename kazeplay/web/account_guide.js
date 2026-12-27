@@ -525,8 +525,63 @@
     _claimOrder: claimOrder,
     _checkAdStats: checkAdStats,
   };
+  const LEGAL_DOCS = {
+    lisensi: {
+      title: 'Lisensi Komersial KAZEPLAY',
+      items: [
+        ['Boleh Digunakan Untuk', 'Promosi UMKM, brand pribadi, panitia acara/kampus, konten media sosial (IG, TikTok, FB, LinkedIn, X), cetak fisik (poster, kartu nama, stiker, undangan, sertifikat, ID card), serta proyek klien bagi freelancer/agensi.'],
+        ['White-Label Agensi', 'Pemegang <b>KazePlay Agency White-Label Pass</b> berhak menghapus seluruh atribut/branding KAZEPLAY pada Undangan <code>/u</code>, QR Menu <code>/m</code>, CV ATS, dan file ekspor klien.'],
+        ['Yang Tidak Diperbolehkan', 'Menjual ulang atau mendistribusikan file mentah KAZEPLAY sebagai paket template kompetitor, mengklaim hak cipta dasar karya seni, atau memakai konten untuk judi online, penipuan, maupun aktivitas ilegal.'],
+      ],
+    },
+    refund: {
+      title: 'Kebijakan Transaksi & Refund',
+      items: [
+        ['Produk Digital & Pro Pass', 'Karena seluruh produk digital, kode lisensi HMAC-SHA256, dan akses Pro Pass terbuka permanen segera setelah ACC Admin, transaksi yang sudah diterbitkan tidak dapat dibatalkan sepihak.'],
+        ['Jaminan Salah Nominal / Gagal Akses', 'Jika terjadi kesalahan transfer ganda, kendala teknis aktivasi, atau penolakan moderasi pada kampanye iklan (Anti-Judol/Scam), tim kami memproses pengembalian dana penuh atau perbaikan akses dalam 1×24 jam.'],
+        ['Cara Klaim Bantuan', 'Kirim Kode Order (<code>KP...</code>) dan tangkapan layar ke <b>kazeplayid@gmail.com</b> atau kanal Telegram resmi <b>@Kazeplayid</b>.'],
+      ],
+    },
+    privasi: {
+      title: 'Privasi & Keamanan Data',
+      items: [
+        ['Tanpa Wajib Login & Proses Lokal', 'Mayoritas alat (Editor Studio, 4 Tools Gratis UMKM/CPNS, TTD Studio, E-Sertifikat) memproses gambar dan dokumen langsung di browser perangkat Anda tanpa mengunggah data pribadi ke server pihak ketiga.'],
+        ['Data Pembayaran & Akun Opsional', 'Foto bukti transfer hanya dipakai untuk verifikasi ACC Admin & perlindungan anti-duplikat SHA-256. Jika Anda memilih membuat Akun Opsional, password di-hash dengan <code>scrypt</code> dan sesi dilindungi cookie <code>HttpOnly</code> HMAC-SHA256.'],
+      ],
+    },
+  };
+
+  function openLegalModal(tabId) {
+    const k = LEGAL_DOCS[tabId] ? tabId : 'lisensi';
+    const doc = LEGAL_DOCS[k];
+    const m = ensureGuideModal();
+    const body = document.getElementById('kpGuideBody');
+    if (body) {
+      body.innerHTML = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
+          <button type="button" class="r-pill ${k === 'lisensi' ? 'active' : ''}" onclick="KazeGuide.openLegal('lisensi')">Lisensi Komersial</button>
+          <button type="button" class="r-pill ${k === 'refund' ? 'active' : ''}" onclick="KazeGuide.openLegal('refund')">Kebijakan Refund</button>
+          <button type="button" class="r-pill ${k === 'privasi' ? 'active' : ''}" onclick="KazeGuide.openLegal('privasi')">Privasi &amp; Data</button>
+        </div>
+        <h4 class="serif" style="font-size:28px;font-weight:400;line-height:1.1;margin-bottom:14px;">${esc(doc.title)}</h4>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${doc.items.map(([h, p]) => `
+            <div style="border:1px solid var(--line);background:var(--bg);padding:13px 15px;">
+              <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;color:var(--ink);">${esc(h)}</div>
+              <div style="font-size:12.5px;color:var(--ink-2);line-height:1.6;">${p}</div>
+            </div>`).join('')}
+        </div>
+        <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);">
+          <span>CS Resmi: <a href="mailto:kazeplayid@gmail.com" style="color:var(--ink);font-weight:700;">kazeplayid@gmail.com</a> · <a href="https://t.me/Kazeplayid" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700;">@Kazeplayid ↗</a></span>
+          <button type="button" class="btn btn-primary" style="padding:8px 16px;font-size:11.5px;" onclick="KazeGuide.close()">Tutup</button>
+        </div>`;
+    }
+    m.classList.add('open');
+  }
+
   root.KazeGuide = {
     open: openGuideModal,
+    openLegal: openLegalModal,
     close: closeGuideModal,
   };
 

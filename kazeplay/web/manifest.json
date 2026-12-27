@@ -1,0 +1,25 @@
+{
+  "name": "KAZEPLAY — Editorial Design & Media House",
+  "short_name": "KAZEPLAY",
+  "description": "42+ karya seni grafis kelas museum siap edit di browser & Canva gratis (.PPTX), 9 Otomatisasi Pro, dan Distribusi Iklan 8 Kanal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e0e10",
+  "theme_color": "#0e0e10",
+  "orientation": "portrait-primary",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

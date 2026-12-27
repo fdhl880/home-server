@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /pass
+Disallow: /pass.html
+
+Sitemap: https://kazeplay.vercel.app/sitemap.xml
