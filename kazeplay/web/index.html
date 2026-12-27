@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261227c" />
+  <link rel="stylesheet" href="/styles.css?v=20261227d" />
 </head>
 <body>
   <!-- Quiet Architectural Announcement Strip -->
@@ -20,7 +20,7 @@
     <button type="button" class="promo-code-chip" id="promoCopyBtn" onclick="copyEventCode()">NEWYEAR27 · SALIN</button>
   </div>
 
-  <!-- Minimalist Architectural Studio Navigation (Zero Gaming Clutter!) -->
+  <!-- Minimalist Architectural Studio Navigation -->
   <div class="navbar-wrap">
     <div class="container">
       <nav class="navbar">
@@ -36,14 +36,90 @@
           <a href="/iklan" class="nav-tab" style="text-decoration:none;">Pasang Iklan ↗</a>
         </div>
         <div class="nav-right">
-          <button type="button" id="sultanNavBtn" class="nav-pass-btn" onclick="openSultanPassModal()">Pro Pass · 30 Hari</button>
-          <button type="button" class="nav-cta" onclick="scrollToCatalog()">Buka Studio ↗</button>
+          <button type="button" id="sultanNavBtn" class="nav-pass-btn" onclick="openSultanPassModal()">Pro Pass · 30 Hr</button>
+          <button type="button" class="nav-cta" style="border-radius:99px;" onclick="scrollToCatalog()">Buka Studio ↗</button>
         </div>
       </nav>
     </div>
   </div>
 
-  <!-- Luxury Architectural LED Running Ticker Banner -->
+  <!-- OPSI C: Full-Bleed Avant-Garde Swiss Split-Stage Hero (Studio Dumbar x Readymag x Unseen) -->
+  <section class="split-hero" aria-label="Pameran Unggulan KAZEPLAY">
+    <div class="split-left">
+      <div>
+        <div class="split-head-kicker"><span class="split-live-dot" aria-hidden="true"></span><span>LIVE STUDIO · DESIGN HOUSE INDONESIA</span></div>
+        <h1>Art Direction, <em>bukan template.</em></h1>
+        <p class="split-sub">42+ karya seni museum (Picasso, Ikko Tanaka, Swiss Op-Art, Pentagram) — edit langsung di browser ala Canva Pro &amp; export HD .PPTX / .SVG / .PDF.</p>
+      </div>
+
+      <div class="split-index" role="tablist" aria-label="Karya Pilihan">
+        <button type="button" class="split-row active" onmouseenter="selectSplitWork(0)" onclick="selectSplitWork(0)">
+          <span class="split-row-num">01 —</span>
+          <span class="split-row-main">
+            <span class="split-row-title">VOGUE NOCTURNE 2027 <span class="split-row-dot" aria-hidden="true"></span></span>
+            <span class="split-row-sub">Editorial &amp; Motion · Tahun Baru 2027</span>
+          </span>
+          <span class="split-row-arrow">↗</span>
+        </button>
+        <button type="button" class="split-row" onmouseenter="selectSplitWork(1)" onclick="selectSplitWork(1)">
+          <span class="split-row-num">02 —</span>
+          <span class="split-row-main">
+            <span class="split-row-title">KEDAI SENJU ROASTERY <span class="split-row-dot" aria-hidden="true"></span></span>
+            <span class="split-row-sub">Identity &amp; Menu · UMKM Cafe</span>
+          </span>
+          <span class="split-row-arrow">↗</span>
+        </button>
+        <button type="button" class="split-row" onmouseenter="selectSplitWork(2)" onclick="selectSplitWork(2)">
+          <span class="split-row-num">03 —</span>
+          <span class="split-row-main">
+            <span class="split-row-title">SACRED MIHRAB RAMADHAN <span class="split-row-dot" aria-hidden="true"></span></span>
+            <span class="split-row-sub">Architectural Light · Ramadhan 1448H</span>
+          </span>
+          <span class="split-row-arrow">↗</span>
+        </button>
+        <button type="button" class="split-row" onmouseenter="selectSplitWork(3)" onclick="selectSplitWork(3)">
+          <span class="split-row-num">04 —</span>
+          <span class="split-row-main">
+            <span class="split-row-title">PICASSO LOVERS INVITATION <span class="split-row-dot" aria-hidden="true"></span></span>
+            <span class="split-row-sub">Exhibition &amp; Print · Undangan Nikah</span>
+          </span>
+          <span class="split-row-arrow">↗</span>
+        </button>
+        <button type="button" class="split-row" onmouseenter="selectSplitWork(4)" onclick="selectSplitWork(4)">
+          <span class="split-row-num">05 —</span>
+          <span class="split-row-main">
+            <span class="split-row-title">AGENCY MONOLITH B2B <span class="split-row-dot" aria-hidden="true"></span></span>
+            <span class="split-row-sub">White-Label Architecture · Pro Pass</span>
+          </span>
+          <span class="split-row-arrow">↗</span>
+        </button>
+      </div>
+
+      <div class="split-left-foot">
+        <span id="splitCounterLbl" class="split-counter">01 / 05 — SELECTED WORKS</span>
+        <div class="split-ctas">
+          <button type="button" class="btn btn-primary" onclick="scrollToCatalog()">Jelajahi 42 Karya ↓</button>
+          <button type="button" class="btn btn-ghost" onclick="openSultanPassModal()">Pro Pass · Rp 49rb</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="split-right">
+      <div class="split-stage-wrap">
+        <span id="splitStageCat" class="split-stage-tag-l">EDITORIAL · MOTION</span>
+        <div id="splitStageFrame" class="split-stage-frame" onclick="openActiveSplitStudio()" oncontextmenu="return false;">
+          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227d" alt="VOGUE NOCTURNE 2027" draggable="false" />
+        </div>
+        <span id="splitStageYear" class="split-stage-tag-r">2027</span>
+        <div class="split-stage-caption">
+          <span id="splitStageMeaning" class="split-stage-meaning">Gerhana matahari emas &amp; meridian astronomi — kemewahan editorial 2027.</span>
+          <button type="button" class="split-stage-cta" onclick="openActiveSplitStudio()">OPEN IN STUDIO ↗</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Luxury Architectural LED Running Ticker Banner (Bridges Split-Stage into Museum Gallery) -->
   <div class="led-ticker-bar" id="kazeLedBanner" role="region" aria-label="Siaran Langsung dan Promo KAZEPLAY">
     <div class="led-beacon"><span class="led-beacon-dot" aria-hidden="true"></span><span>LIVE STUDIO</span></div>
     <div class="led-viewport">
@@ -53,7 +129,7 @@
           <button type="button" class="led-item" onclick="scrollToCatalog()"><span class="led-tag">42 KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button><span class="led-sep" aria-hidden="true">◆</span>
           <button type="button" class="led-item" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button><span class="led-sep" aria-hidden="true">◆</span>
           <button type="button" class="led-item" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Akses Penuh 42+ Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button><span class="led-sep" aria-hidden="true">◆</span>
-          <button type="button" class="led-item" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko · Undangan /u · QR Menu /m · Carousel Canva 7-Slide</span></button><span class="led-sep" aria-hidden="true">◆</span>
+          <button type="button" class="led-item" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko &amp; TTD Web · Undangan /u · QR Menu /m · CV ATS</span></button><span class="led-sep" aria-hidden="true">◆</span>
           <a href="/iklan" class="led-item"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics Otomatis · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a><span class="led-sep" aria-hidden="true">◆</span>
         </div>
         <div class="led-seq" aria-hidden="true">
@@ -61,7 +137,7 @@
           <button type="button" class="led-item" tabindex="-1" onclick="scrollToCatalog()"><span class="led-tag">42 KOLEKSI</span><span>Karya Seni Museum &amp; 21 Event Indonesia · 100% Editable Canva .PPTX &amp; .SVG</span></button><span class="led-sep">◆</span>
           <button type="button" class="led-item" tabindex="-1" onclick="openStudioEditor('PACK_FREE_STARTER')"><span class="led-tag hot">ULTRA HD</span><span>Export 1440×1440 · 1080×1920 · 1440×1920 2K Print · 1920×1080 Full HD</span></button><span class="led-sep">◆</span>
           <button type="button" class="led-item" tabindex="-1" onclick="openSultanPassModal()"><span class="led-tag gold">PRO PASS</span><span>Rp 49.000 / 30 Hari · Akses Penuh 42+ Kit, 4 Website &amp; 9 Otomatisasi Pro</span></button><span class="led-sep">◆</span>
-          <button type="button" class="led-item" tabindex="-1" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko · Undangan /u · QR Menu /m · Carousel Canva 7-Slide</span></button><span class="led-sep">◆</span>
+          <button type="button" class="led-item" tabindex="-1" onclick="switchTab('layanan')"><span class="led-tag">9 PRO TOOLS</span><span>Sertifikat Custom Blanko &amp; TTD Web · Undangan /u · QR Menu /m · CV ATS</span></button><span class="led-sep">◆</span>
           <a href="/iklan" class="led-item" tabindex="-1"><span class="led-tag hot">8 KANAL LIVE</span><span>Pasang Iklan Motion Graphics Otomatis · TG · IG · TikTok · FB · LinkedIn · X · DC · Bsky ↗</span></a><span class="led-sep">◆</span>
         </div>
       </div>
@@ -71,127 +147,23 @@
   <main class="container">
     <div id="sponsoredBanners" class="sponsored-wrap"></div>
 
-    <!-- Monumental Kinfolk x Pentagram Editorial Hero -->
-    <section class="hero">
-      <div>
-        <div class="eyebrow"><span class="dot"></span><span>Fine-Art &amp; Corporate Design House · Indonesia</span></div>
-        <h1>Seni grafis kelas dunia — <em>bukan template pasaran.</em></h1>
-        <p class="lead">
-          Setiap karya KAZEPLAY dirancang seperti seni poster museum &amp; desain digital korporat (Picasso, Ikko Tanaka, Studio Dumbar, Swiss Op-Art, Pentagram) — penuh makna simbolis, 100% vector editable di browser &amp; Canva (.PPTX / .SVG), tanpa ketergantungan foto stok.
-        </p>
-        <div class="hero-actions">
-          <button type="button" class="btn btn-primary" onclick="scrollToCatalog()">Jelajahi 42 Koleksi</button>
-          <button type="button" class="btn btn-ghost" onclick="openSultanPassModal()">KazePlay Pro Pass · Rp 49rb / 30 Hari</button>
-        </div>
-        <div class="trust-row">
-          <div>
-            <div class="trust-stat-num">42+</div>
-            <div class="trust-stat-lbl">Karya Seni &amp; Web</div>
-          </div>
-          <div>
-            <div class="trust-stat-num">4 + 9</div>
-            <div class="trust-stat-lbl">Web Live &amp; Pro Tools</div>
-          </div>
-          <div>
-            <div class="trust-stat-num">1-of-1</div>
-            <div class="trust-stat-lbl">Vault Eksklusif</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="hero-gallery">
-        <div class="hero-frame hero-frame-tall" onclick="openStudioEditor('PACK_IDUL_ADHA_SANTRI')" oncontextmenu="return false;">
-          <img src="/assets/catalog/PACK_IDUL_ADHA_SANTRI.webp?v=20261227c" alt="Ikko Tanaka Sacred Geometry Monograph" draggable="false" />
-          <div class="p-art-shield" aria-hidden="true"></div>
-          <div class="hero-frame-cap"><span>01 · Ikko Tanaka Sacred Art</span><span>Edit Studio ↗</span></div>
-        </div>
-        <div class="hero-stack">
-          <div class="hero-frame" onclick="openStudioEditor('PACK_NATAL_YEAREND')" oncontextmenu="return false;">
-            <img src="/assets/catalog/PACK_NATAL_YEAREND.webp?v=20261227c" alt="Swiss Op-Art Polaris Fine Print" draggable="false" />
-            <div class="p-art-shield" aria-hidden="true"></div>
-            <div class="hero-frame-cap"><span>02 · Swiss Op-Art</span><span>Edit ↗</span></div>
-          </div>
-          <div class="hero-frame" onclick="openStudioEditor('PACK_PASKAH_EASTER')" oncontextmenu="return false;">
-            <img src="/assets/catalog/PACK_PASKAH_EASTER.webp?v=20261227c" alt="Tadao Ando Light & Picasso Peace Dove" draggable="false" />
-            <div class="p-art-shield" aria-hidden="true"></div>
-            <div class="hero-frame-cap"><span>03 · Ando × Picasso</span><span>Edit ↗</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Architectural 3-Tier Pricing Clarity Band (Closes Indonesian Market Price Gap) -->
-    <section class="pricing-ledger" aria-label="Struktur Harga KAZEPLAY">
-      <div class="tier-col">
-        <div>
-          <div class="tier-kicker"><span>01 / STARTER</span><span>TANPA LOGIN</span></div>
-          <h3 class="tier-name">Starter &amp; Satuan</h3>
-          <div class="tier-price-wrap"><span class="tier-price">Rp 0 – 39rb</span><span class="tier-period">/ per kit</span></div>
-          <p class="tier-desc">Uji kualitas studio gratis Rp 0 atau beli satu kit editorial sesuai acara dan usahamu — bebas biaya langganan.</p>
-          <ul class="tier-list">
-            <li>— Editor browser HP &amp; Laptop tanpa Canva Pro</li>
-            <li>— Export Canva Editable (.PPTX), Vector (.SVG), PNG HD &amp; PDF A4</li>
-            <li>— Bayar via E-Wallet atau Binance Pay, struk 3D otomatis</li>
-          </ul>
-        </div>
-        <button type="button" class="btn btn-ghost btn-block" onclick="openStudioEditor('PACK_FREE_STARTER')">Coba Starter Gratis</button>
-      </div>
-
-      <div class="tier-col featured">
-        <div>
-          <div class="tier-kicker"><span>02 / KazePlay Pro Pass</span><span>HEMAT 62%</span></div>
-          <h3 class="tier-name">Akses Penuh 30 Hari</h3>
-          <div class="tier-price-wrap"><span class="tier-price">Rp 49.000</span><span class="tier-period">/ 30 hari</span></div>
-          <p class="tier-desc">Lebih hemat dari beli 2 kit satuan dan separuh harga Canva Pro. Tanpa perpanjangan otomatis — perpanjang hanya saat butuh.</p>
-          <ul class="tier-list">
-            <li>— Semua 42+ Karya Seni Museum &amp; 21 Event Indonesia bebas watermark</li>
-            <li>— Semua 4 Website Live + 9 Otomatisasi Pro</li>
-            <li>— Akses seluruh Drop Tren Film &amp; Viral Harian</li>
-            <li>— Sinkron lintas HP &amp; Laptop via Kode Order</li>
-          </ul>
-        </div>
-        <button type="button" class="btn tier-btn-inv btn-block" onclick="openProductCheckout('PACK_SULTAN_ALL_ACCESS')">Aktifkan Pro Pass 30 Hari →</button>
-      </div>
-
-      <div class="tier-col">
-        <div>
-          <div class="tier-kicker"><span>03 / ALL-MEDIA ADS</span><span>8 KANAL AKTIF</span></div>
-          <h3 class="tier-name">Distribusi Media</h3>
-          <div class="tier-price-wrap"><span class="tier-price">Mulai Rp 25rb</span><span class="tier-period">/ tayang</span></div>
-          <p class="tier-desc">Publikasikan promosi brand, kafe, atau acaramu serentak ke 8 kanal aktif termasuk TikTok, IG Reels, LinkedIn &amp; X dengan click tracker.</p>
-          <ul class="tier-list">
-            <li>— Telegram Pin, Discord, Bluesky, IG, FB, LinkedIn, TikTok &amp; X</li>
-            <li>— Auto-render video 9:16 + poster editorial bersih</li>
-            <li>— 100% moderasi Anti-Judol &amp; laporan klik real-time</li>
-          </ul>
-        </div>
-        <a href="/iklan" class="btn btn-ghost btn-block" style="text-decoration:none;">Buka Halaman Pasang Iklan →</a>
-      </div>
-    </section>
-
-    <!-- LIVE VIRAL TREND RESEARCHER INDONESIA (Uncropped 35mm, Zero Pill Clutter Over Photos!) -->
-    <section class="trends-section" aria-label="Riset Tren Live Indonesia">
-      <div class="trends-head">
-        <div>
-          <span class="trends-kicker">LIVE RESEARCHER · GOOGLE TRENDS &amp; FILM VIRAL INDONESIA</span>
-          <h2>Sedang Ramai Hari Ini — Langsung Jadi Template Editorial</h2>
-        </div>
-        <span id="trendsSyncBadge" class="trends-status">MEMUAT RISET LIVE...</span>
-      </div>
-      <div id="liveTrendsGrid" class="trends-grid"></div>
-    </section>
-
-    <!-- 21 Indonesian Events Interactive Calendar Rail -->
-    <div class="event-rail-wrap kp-reveal">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span class="mono" style="font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);">Kalender 21 Event Indonesia · Klik untuk Langsung Edit</span>
-        <span class="mono" style="font-size:10px;color:var(--muted);letter-spacing:.06em;">OTOMATIS SOROT MENDEKATI HARI-H</span>
-      </div>
-      <div id="eventCalendarRail" class="event-rail"></div>
-    </div>
-
-    <!-- TAB 1: KOLEKSI 42 SISTEM VISUAL + IN-WEBSITE EDITOR -->
+    <!-- TAB 1: OPSI A — MUSEUM MONOGRAPH & PLINTH GALLERY (42 FINE-ART SYSTEMS) -->
     <section id="tab-katalog" class="section active">
+      <div class="museum-wall-head kp-reveal">
+        <span class="mono">CURATED EXHIBITION · 42 FINE-ART SYSTEMS · 21 EVENT INDONESIA</span>
+        <h2>Karya Seni <em>Museum.</em></h2>
+        <p>Setiap karya dirancang seperti cetakan pameran galeri — langsung edit teks, logo usaha, alamat &amp; QR WhatsApp di browser HP atau export Canva Editable (.PPTX).</p>
+      </div>
+
+      <!-- 21 Indonesian Events Interactive Calendar Rail -->
+      <div class="event-rail-wrap kp-reveal" style="border-top:none;padding-top:0;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span class="mono" style="font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);">Kalender 21 Event Indonesia · Klik untuk Langsung Edit</span>
+          <span class="mono" style="font-size:10px;color:var(--muted);letter-spacing:.06em;">OTOMATIS SOROT MENDEKATI HARI-H</span>
+        </div>
+        <div id="eventCalendarRail" class="event-rail"></div>
+      </div>
+
       <div class="catalog-toolbar">
         <div class="filter-pills" id="filterPills">
           <button type="button" class="f-pill active" data-cat="ALL">Semua Koleksi (42)</button>
@@ -205,13 +177,74 @@
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div class="gallery-mode-bar" aria-label="Mode Tampilan Galeri">
-            <button type="button" id="galModeGrid" class="active" onclick="setGalleryViewMode('grid')">Katalog</button>
-            <button type="button" id="galModeExh" onclick="setGalleryViewMode('exhibition')">✦ Galeri Seni</button>
+            <button type="button" id="galModeGrid" class="active" onclick="setGalleryViewMode('grid')">Plinth Gallery</button>
+            <button type="button" id="galModeExh" onclick="setGalleryViewMode('exhibition')">✦ Dark Exhibition</button>
           </div>
           <input id="catalogSearch" class="search-box" type="search" placeholder="Cari koleksi (Paskah, Menu, Undangan, CV...)" oninput="renderProducts()" />
         </div>
       </div>
       <div id="productGrid" class="product-grid"></div>
+
+      <!-- Architectural 3-Tier Pricing Clarity Band -->
+      <section class="pricing-ledger" aria-label="Struktur Harga KAZEPLAY" style="margin-top:56px;">
+        <div class="tier-col">
+          <div>
+            <div class="tier-kicker"><span>01 / STARTER</span><span>TANPA LOGIN</span></div>
+            <h3 class="tier-name">Starter &amp; Satuan</h3>
+            <div class="tier-price-wrap"><span class="tier-price">Rp 0 – 39rb</span><span class="tier-period">/ per kit</span></div>
+            <p class="tier-desc">Uji kualitas studio gratis Rp 0 atau beli satu kit editorial sesuai acara dan usahamu — bebas biaya langganan.</p>
+            <ul class="tier-list">
+              <li>— Editor browser HP &amp; Laptop tanpa Canva Pro</li>
+              <li>— Export Canva Editable (.PPTX), Vector (.SVG), PNG HD &amp; PDF A4</li>
+              <li>— Bayar via E-Wallet atau Binance Pay, struk 3D otomatis</li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-ghost btn-block" onclick="openStudioEditor('PACK_FREE_STARTER')">Coba Starter Gratis</button>
+        </div>
+
+        <div class="tier-col featured">
+          <div>
+            <div class="tier-kicker"><span>02 / KazePlay Pro Pass</span><span>HEMAT 62%</span></div>
+            <h3 class="tier-name">Akses Penuh 30 Hari</h3>
+            <div class="tier-price-wrap"><span class="tier-price">Rp 49.000</span><span class="tier-period">/ 30 hari</span></div>
+            <p class="tier-desc">Lebih hemat dari beli 2 kit satuan dan separuh harga Canva Pro. Tanpa perpanjangan otomatis — perpanjang hanya saat butuh.</p>
+            <ul class="tier-list">
+              <li>— Semua 42+ Karya Seni Museum &amp; 21 Event Indonesia bebas watermark</li>
+              <li>— Semua 4 Website Live + 9 Otomatisasi Pro</li>
+              <li>— Akses seluruh Drop Tren Film &amp; Viral Harian</li>
+              <li>— Sinkron lintas HP &amp; Laptop via Kode Order</li>
+            </ul>
+          </div>
+          <button type="button" class="btn tier-btn-inv btn-block" onclick="openProductCheckout('PACK_SULTAN_ALL_ACCESS')">Aktifkan Pro Pass 30 Hari →</button>
+        </div>
+
+        <div class="tier-col">
+          <div>
+            <div class="tier-kicker"><span>03 / ALL-MEDIA ADS</span><span>8 KANAL AKTIF</span></div>
+            <h3 class="tier-name">Distribusi Media</h3>
+            <div class="tier-price-wrap"><span class="tier-price">Mulai Rp 25rb</span><span class="tier-period">/ tayang</span></div>
+            <p class="tier-desc">Publikasikan promosi brand, kafe, atau acaramu serentak ke 8 kanal aktif termasuk TikTok, IG Reels, LinkedIn &amp; X dengan click tracker.</p>
+            <ul class="tier-list">
+              <li>— Telegram Pin, Discord, Bluesky, IG, FB, LinkedIn, TikTok &amp; X</li>
+              <li>— Auto-render video 9:16 + poster editorial bersih</li>
+              <li>— 100% moderasi Anti-Judol &amp; laporan klik real-time</li>
+            </ul>
+          </div>
+          <a href="/iklan" class="btn btn-ghost btn-block" style="text-decoration:none;">Buka Halaman Pasang Iklan →</a>
+        </div>
+      </section>
+
+      <!-- LIVE VIRAL TREND RESEARCHER INDONESIA -->
+      <section class="trends-section" aria-label="Riset Tren Live Indonesia">
+        <div class="trends-head">
+          <div>
+            <span class="trends-kicker">LIVE RESEARCHER · GOOGLE TRENDS &amp; FILM VIRAL INDONESIA</span>
+            <h2>Sedang Ramai Hari Ini — Langsung Jadi Template Editorial</h2>
+          </div>
+          <span id="trendsSyncBadge" class="trends-status">MEMUAT RISET LIVE...</span>
+        </div>
+        <div id="liveTrendsGrid" class="trends-grid"></div>
+      </section>
 
       <!-- Quiet Partner / Reseller 30% Strip -->
       <div class="card-box" style="margin-top:32px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
@@ -321,14 +354,17 @@ Fajar Ramadhan | PESERTA</textarea>
             <div style="border:1px solid var(--line);background:var(--bg);padding:12px;margin-bottom:12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <span class="mono" style="font-size:10px;font-weight:700;color:var(--bronze);letter-spacing:.12em;">STUDIO TANDA TANGAN LANGSUNG &amp; AUTO-GENERATE TTD</span>
-                <div id="certInkSwatches" style="display:flex;align-items:center;gap:6px;">
-                  <button type="button" title="Tinta Obsidian" onclick="KazeProServices.setCertSignInk('#0e0e10', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#0e0e10;cursor:pointer;outline:2px solid #d4b886;"></button>
-                  <button type="button" title="Tinta Royal Navy" onclick="KazeProServices.setCertSignInk('#1e3a8a', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#1e3a8a;cursor:pointer;"></button>
-                  <button type="button" title="Tinta Antique Gold" onclick="KazeProServices.setCertSignInk('#9a7640', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#9a7640;cursor:pointer;"></button>
-                  <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:10px;" onclick="KazeProServices.clearCertSignPad()">Hapus TTD</button>
+                <div id="certInkSwatches" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button type="button" data-ink="1" title="Tinta Obsidian" onclick="KazeProServices.setCertSignInk('#0e0e10', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#0e0e10;cursor:pointer;outline:2px solid #d4b886;"></button>
+                  <button type="button" data-ink="1" title="Tinta Royal Navy" onclick="KazeProServices.setCertSignInk('#1e3a8a', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#1e3a8a;cursor:pointer;"></button>
+                  <button type="button" data-ink="1" title="Tinta Antique Gold" onclick="KazeProServices.setCertSignInk('#9a7640', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#9a7640;cursor:pointer;"></button>
+                  <button type="button" data-ink="1" title="Tinta Crimson" onclick="KazeProServices.setCertSignInk('#b91c1c', this)" style="width:20px;height:20px;border-radius:50%;border:1px solid #999;background:#b91c1c;cursor:pointer;"></button>
+                  <label class="mono" style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:var(--muted);">Tebal<input type="range" min="1.5" max="8" step="0.5" value="3.6" oninput="KazeProServices.setCertSignWidth(this.value)" style="width:52px;" /></label>
+                  <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:10px;" onclick="KazeProServices.undoCertSignPad()">↶ Undo</button>
+                  <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:10px;" onclick="KazeProServices.clearCertSignPad()">Hapus</button>
                 </div>
               </div>
-              <canvas id="certSignPad" width="520" height="145" style="width:100%;height:115px;background:#ffffff;border:1px dashed var(--bronze);touch-action:none;cursor:crosshair;display:block;"></canvas>
+              <canvas id="certSignPad" width="520" height="145" style="width:100%;height:122px;background:#ffffff;border:1.5px dashed var(--bronze);pointer-events:auto !important;touch-action:none;cursor:crosshair;display:block;"></canvas>
               <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px;align-items:center;">
                 <select id="certAutoSignStyle" style="font-size:12px;">
                   <option value="calligraphic">Gaya 1 · Calligraphic Classic</option>
@@ -338,7 +374,7 @@ Fajar Ramadhan | PESERTA</textarea>
                 </select>
                 <button type="button" class="btn btn-ghost" style="padding:8px 12px;font-size:11px;white-space:nowrap;" onclick="KazeProServices.autoGenerateCertSignature()">✦ Auto-Generate TTD</button>
               </div>
-              <div id="certSignStatus" style="font-size:11px;color:var(--muted);margin-top:6px;">Coret tanda tangan pakai jari/mouse di kotak putih di atas, atau klik <strong>Auto-Generate TTD</strong>!</div>
+              <div id="certSignStatus" style="font-size:11px;color:var(--muted);margin-top:6px;">Coret tanda tangan pakai jari/mouse di kotak putih di atas (otomatis kontras terang di tema gelap!), atau klik <strong>Auto-Generate TTD</strong>.</div>
             </div>
             <button type="button" id="certGenBtn" class="btn btn-primary btn-block" onclick="KazeProServices.generateAllCertsZip()">Bayar Rp 25.000 &amp; Generate Semua Sertifikat (.ZIP)</button>
           </div>
@@ -1329,17 +1365,17 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     <button type="button" class="md-item" onclick="openSultanPassModal()"><span class="md-ic">★</span><span>Pro Pass</span></button>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261227c"></script>
-  <script src="/fine_art_packs_a.js?v=20261227c"></script>
-  <script src="/fine_art_packs_b.js?v=20261227c"></script>
-  <script src="/canva_exporter.js?v=20261227c"></script>
-  <script src="/canva_pro_workspace.js?v=20261227c"></script>
-  <script src="/studio_editor.js?v=20261227c"></script>
-  <script src="/pro_services.js?v=20261227c"></script>
-  <script src="/pro_services_v2.js?v=20261227c"></script>
-  <script src="/app.js?v=20261227c"></script>
-  <script src="/checkout_v2.js?v=20261227c"></script>
-  <script src="/server_status.js?v=20261227c"></script>
-  <script src="/awwwards_fx.js?v=20261227c"></script>
+  <script src="/fine_art_core.js?v=20261227d"></script>
+  <script src="/fine_art_packs_a.js?v=20261227d"></script>
+  <script src="/fine_art_packs_b.js?v=20261227d"></script>
+  <script src="/canva_exporter.js?v=20261227d"></script>
+  <script src="/canva_pro_workspace.js?v=20261227d"></script>
+  <script src="/studio_editor.js?v=20261227d"></script>
+  <script src="/pro_services.js?v=20261227d"></script>
+  <script src="/pro_services_v2.js?v=20261227d"></script>
+  <script src="/app.js?v=20261227d"></script>
+  <script src="/checkout_v2.js?v=20261227d"></script>
+  <script src="/server_status.js?v=20261227d"></script>
+  <script src="/awwwards_fx.js?v=20261227d"></script>
 </body>
 </html>

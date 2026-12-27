@@ -139,7 +139,12 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
 
     @app.after_request
     def _add_security_and_cors_headers(resp):
-        resp.headers["Access-Control-Allow-Origin"] = "*"
+        origin = (request.headers.get("Origin") or "").strip()
+        pub_origin = (cfg.public_base_url or "https://kazeplay.vercel.app").rstrip("/")
+        allowed_origins = {pub_origin, "https://kazeplay.vercel.app"}
+        if origin in allowed_origins or origin.startswith("http://localhost:") or origin.startswith("http://127.0.0.1:"):
+            resp.headers["Access-Control-Allow-Origin"] = origin
+            resp.headers["Vary"] = "Origin"
         resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Key"
         resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
         resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -150,17 +155,17 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         return resp
 
     def _check_hq_auth() -> Optional[Response]:
-        """Constant-time HQ PIN verification with brute-force IP lockout (max 8 fails / 5 min)."""
+        """Constant-time HQ PIN verification with brute-force IP lockout (HTTP header X-Admin-Key ONLY)."""
         ip = _client_ip()
         if limiter.count(f"hq_fail:{ip}", 300) >= 8:
             return jsonify({"ok": False, "error": "Terlalu banyak percobaan PIN salah. Tunggu 5 menit."}), 429
         expected = (cfg.admin_api_key or "").strip()
         if not expected:
             return jsonify({"ok": False, "error": "ADMIN_API_KEY belum diset di .env server."}), 503
-        got = (request.headers.get("X-Admin-Key") or request.args.get("key") or "").strip()
+        got = (request.headers.get("X-Admin-Key") or "").strip()
         if not got or not hmac.compare_digest(got.encode("utf-8"), expected.encode("utf-8")):
             limiter.record(f"hq_fail:{ip}", 300)
-            return jsonify({"ok": False, "error": "Unauthorized — masukkan Admin PIN yang benar."}), 401
+            return jsonify({"ok": False, "error": "Unauthorized — kirim Admin PIN lewat header X-Admin-Key."}), 401
         return None
 
     # ---------- Static Commercial Storefront + Separate Local HQ Preview ----------

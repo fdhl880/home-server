@@ -74,7 +74,8 @@ function updateMotionLockUI() {
   }
   if (recBtn) recBtn.textContent = clean ? 'Unduh Video 1080p HD (Bersih)' : '🔒 Unduh HD Tanpa WM (Berlisensi)';
   if (pv) pv.classList.toggle('pro-wm-locked', !clean);
-  if (wrap) wrap.classList.toggle('pro-wm-locked', !clean);
+  // Never double-stack CSS .pro-wm-locked on #motionStageWrap because drawMotionAntiRipMesh protects #motionCanvas directly!
+  if (wrap) wrap.classList.remove('pro-wm-locked');
   applyMotionCanvasLock(document.getElementById('motionCanvas'), !clean);
 }
 
@@ -100,8 +101,8 @@ function drawMotionAntiRipMesh(ctx, W, H) {
   ctx.globalAlpha = 1;
   ctx.translate(W / 2, H / 2);
   const maxSpan = Math.hypot(W, H) * 0.74;
-  const gridGap = Math.max(82, Math.round(112 * s));
-  // Dual-contrast thick crisscross strokes — unmistakably crisp even when scaled to 300px on phones!
+  const gridGap = Math.max(135, Math.round(190 * s));
+  // Museum-grade archival hairline mesh — crystal clear motion preview while blocking unauthorized rips!
   for (const ang of [-0.52, 0.52]) {
     ctx.save();
     ctx.rotate(ang);
@@ -110,40 +111,40 @@ function drawMotionAntiRipMesh(ctx, W, H) {
       ctx.moveTo(-maxSpan, p);
       ctx.lineTo(maxSpan, p);
     }
-    ctx.lineWidth = Math.max(3.6, 4.4 * s);
-    ctx.strokeStyle = 'rgba(14,14,16,0.44)';
+    ctx.lineWidth = Math.max(1.1, 1.4 * s);
+    ctx.strokeStyle = 'rgba(14,14,16,0.16)';
     ctx.stroke();
-    ctx.lineWidth = Math.max(1.8, 2.2 * s);
-    ctx.strokeStyle = 'rgba(232,206,152,0.58)';
+    ctx.lineWidth = Math.max(0.7, 0.9 * s);
+    ctx.strokeStyle = 'rgba(212,184,134,0.22)';
     ctx.stroke();
     ctx.restore();
   }
   ctx.rotate(-0.46);
-  const wmSz = Math.max(22, Math.round(34 * s));
-  ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
+  const wmSz = Math.max(14, Math.round(21 * s));
+  ctx.font = `600 ${wmSz}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const stepY = Math.max(125, Math.round(175 * s));
-  const stepX = Math.max(360, Math.round(510 * s));
+  const stepY = Math.max(165, Math.round(240 * s));
+  const stepX = Math.max(360, Math.round(520 * s));
   for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
     for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
-      const txt = `KAZEPLAY · PROTECTED · ${MOTION_SESSION_TAG}`;
-      ctx.lineWidth = Math.max(3, 4 * s);
-      ctx.strokeStyle = 'rgba(14,14,16,0.68)';
+      const txt = `KAZEPLAY · PREVIEW · ${MOTION_SESSION_TAG}`;
+      ctx.lineWidth = Math.max(1.2, 1.6 * s);
+      ctx.strokeStyle = 'rgba(14,14,16,0.32)';
       ctx.strokeText(txt, xx, yy);
       ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0)
-        ? 'rgba(232,206,152,0.78)'
-        : 'rgba(250,249,246,0.66)';
+        ? 'rgba(232,206,152,0.28)'
+        : 'rgba(250,249,246,0.24)';
       ctx.fillText(txt, xx, yy);
     }
   }
   ctx.restore();
 }
 
-// Anti-Tamper DOM MutationObserver: re-enforces .pro-wm-locked if stripped in DevTools while unpaid!
+// Anti-Tamper DOM MutationObserver: re-enforces .pro-wm-locked on HTML multi-preview mount if stripped in DevTools!
 function installMotionAntiTamperObserver() {
   if (typeof MutationObserver === 'undefined') return;
-  const guardIds = ['motionStageWrap', 'adMultiPreviewMount'];
+  const guardIds = ['adMultiPreviewMount'];
   const enforce = () => {
     if (isMotionExportClean() || _AUTHORIZED_RECORD_ACTIVE) return;
     guardIds.forEach((id) => {

@@ -98,12 +98,13 @@ function parseProofImageDataUrl(dataUrl) {
   return { ok: true, mime, buf, ext: isPng ? 'png' : (isWebp ? 'webp' : 'jpg') };
 }
 
-async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr, amountUsdt, methodLabel, buyerName, buyerEmail, note, proof }) {
+async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr, amountUsdt, methodLabel, buyerName, buyerEmail, note, proof, proofHash }) {
   const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
   if (!tok || !cid) return { ok: false, reason: 'telegram_not_configured' };
 
   const cleanSku = String(sku || 'PACK_SULTAN_ALL_ACCESS').toUpperCase().slice(0, 28);
+  const hashTag = proofHash ? `\n🔐 SHA-256 Bukti: <code>${escapeHtml(String(proofHash).slice(0, 16).toUpperCase())}</code>` : '';
   const caption =
     `🧾 <b>[BUKTI TRANSFER MASUK — KAZEPLAY]</b>\n` +
     `🆔 Order: <code>${escapeHtml(orderId)}</code>\n` +
@@ -111,8 +112,9 @@ async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr,
     `💳 Jalur: <b>${escapeHtml(methodLabel)}</b>\n` +
     `💰 Nominal: <b>Rp ${Number(amountIdr || 0).toLocaleString('id-ID')}</b>` +
     (amountUsdt ? ` (~<b>${escapeHtml(amountUsdt)} USDT</b>)` : '') +
-    `\n👤 Pembeli: ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})\n` +
-    `📝 Catatan: ${escapeHtml(String(note || '-').slice(0, 160))}\n\n` +
+    `\n👤 Pembeli: ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})` +
+    hashTag +
+    `\n📝 Catatan: ${escapeHtml(String(note || '-').slice(0, 140))}\n\n` +
     `<i>Cek mutasi ${EWALLET_NUMBER} / Binance (${BINANCE_USER_ID}) lalu tap ACC atau TOLAK di bawah:</i>`;
 
   const replyMarkup = {
@@ -359,6 +361,7 @@ module.exports = async (req, res) => {
         buyerEmail: String(body.buyer_email || '').slice(0, 120),
         note: body.note || '',
         proof: parsed,
+        proofHash,
       });
     }
 

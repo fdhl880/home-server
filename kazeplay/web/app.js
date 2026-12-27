@@ -480,7 +480,7 @@ function renderProducts() {
     PACK_WEB_LINK_BIO: 'Kartu identitas obsidian minimalis — menyatukan seluruh tautan bisnis dalam satu pintu.',
   };
 
-  grid.innerHTML = prods.map((p) => {
+  grid.innerHTML = prods.map((p, idx) => {
     const isWeb = p.category === 'WEBSITE_TEMPLATE';
     const def = window.KazeStudio.DEFAULTS[p.sku] || { archetype: 'editorial_event', badge: p.format_label.slice(0, 30), title: p.name.split('—')[0], sub: p.description };
     const archTag = isWeb ? 'WEB BUILDER' : (ARCH_LABELS[def.archetype] || 'EDITORIAL').toUpperCase();
@@ -489,24 +489,26 @@ function renderProducts() {
     const isProPassSku = p.sku === 'PACK_SULTAN_ALL_ACCESS';
     const isUnlocked = isSkuUnlocked(p.sku, p.price_idr);
     const bespokeCatalogImg = `/assets/catalog/${p.sku}.webp?v=${ASSET_VER}`;
-    const meaningTxt = DESIGN_MEANINGS[p.sku] || '';
+    const meaningTxt = DESIGN_MEANINGS[p.sku] || p.description || '';
+    const idxNum = String(idx + 1).padStart(2, '0');
 
     const metaBadge = isProPassSku ? 'PRO PASS · 30 HARI' : (isFree ? 'STARTER GRATIS' : esc(archTag));
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
-          <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
-            <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
-            <div class="p-art-shield${isUnlocked || isFree ? ' unlocked-clean' : ''}" aria-hidden="true"></div>
-            ${!isUnlocked && !isFree ? '<span class="p-wm-pill">🔒 PROTECTED PREVIEW</span>' : ''}
+          <div class="p-plinth-stage">
+            <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
+              <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
+              <div class="p-art-shield${isUnlocked || isFree ? ' unlocked-clean' : ''}" aria-hidden="true"></div>
+            </div>
           </div>
           <div class="p-body">
             <div class="p-meta-top">
-              <span>${metaBadge}</span>
-              <span class="${isUnlocked ? 'p-status-ok' : ''}">${isUnlocked ? (isFree ? 'GRATIS' : 'TERBUKA ✓') : 'EDIT DI BROWSER ↗'}</span>
+              <span>${idxNum} — ${metaBadge}</span>
+              <span class="${isUnlocked ? 'p-status-ok' : ''}">${isUnlocked ? (isFree ? 'GRATIS' : 'TERBUKA ✓') : '🔒 PREVIEW · EDIT ↗'}</span>
             </div>
             <h3>${esc(p.name)}</h3>
-            ${meaningTxt ? `<p class="p-meaning serif-italic">“${esc(meaningTxt)}”</p>` : ''}
+            ${meaningTxt ? `<p class="p-meaning serif-italic">${esc(meaningTxt)}</p>` : ''}
             <p class="p-desc">${esc(p.description)}</p>
           </div>
         </div>
@@ -516,13 +518,55 @@ function renderProducts() {
             ${isFree ? '<span class="p-disc">FREE</span>' : (discPct ? `<span class="p-disc">-${discPct}%</span>` : '')}
           </div>
           <div class="p-actions">
-            <button type="button" class="btn btn-ghost" style="padding:9px 10px;font-size:12px;" onclick="openStudioEditor('${esc(p.sku)}')">Edit Studio</button>
-            <button type="button" class="btn ${isFree ? 'btn-emerald' : 'btn-primary'}" style="padding:9px 10px;font-size:12px;" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Pakai Gratis' : (isUnlocked ? 'Export HD' : (isProPassSku ? 'Aktifkan 30 Hr' : 'Beli Kit'))}</button>
+            <button type="button" class="btn btn-ghost" onclick="openStudioEditor('${esc(p.sku)}')">Buka Studio ↗</button>
+            <button type="button" class="btn ${isFree ? 'btn-emerald' : 'btn-primary'}" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Pakai Gratis' : (isUnlocked ? 'Export HD' : (isProPassSku ? 'Aktifkan 30 Hr' : 'Beli Kit'))}</button>
           </div>
         </div>
       </article>
     `;
   }).join('');
+}
+
+// === OPSI C: AVANT-GARDE SWISS SPLIT-STAGE HERO CONTROLLER ===
+const SPLIT_HERO_WORKS = [
+  { num: '01', sku: 'PACK_NEWYEAR_2027', tag: 'EDITORIAL · MOTION', year: '2027', title: 'VOGUE NOCTURNE 2027', sub: 'Celestial Art Deco Eclipse · Tahun Baru', meaning: 'Gerhana matahari emas & meridian astronomi — kemewahan editorial 2027.' },
+  { num: '02', sku: 'PACK_UMKM_CAFE', tag: 'IDENTITY · MENU', year: '2027', title: 'KEDAI SENJU ROASTERY', sub: 'Kyoto Paper & Artisan Coffee System', meaning: 'Kesederhanaan kertas Kinfolk — menaikkan nilai rasa tiap cangkir.' },
+  { num: '03', sku: 'PACK_RAMADHAN_2027', tag: 'ARCHITECTURAL LIGHT', year: '1448H', title: 'SACRED MIHRAB RAMADHAN', sub: 'Sacred Light & Emerald Calligraphy', meaning: 'Ketenangan cahaya mihrab emas — khidmat, berwibawa & bebas klise.' },
+  { num: '04', sku: 'PACK_UNDANGAN_NIKAH', tag: 'EXHIBITION · PRINT', year: 'PICASSO', title: 'PICASSO LOVERS INVITATION', sub: 'Continuous-Line Fine Art Wedding', meaning: 'Dua jiwa dalam satu garis tak terputus & Vesica Piscis emas.' },
+  { num: '05', sku: 'PACK_AGENCY_WHITELABEL', tag: 'B2B · WHITE-LABEL', year: 'PRO', title: 'AGENCY MONOLITH B2B', sub: 'Isometric 3-Layer White-Label Studio', meaning: 'Infrastruktur studio agensi 100% bebas logo untuk jual ulang klien.' },
+];
+let ACTIVE_SPLIT_IDX = 0;
+
+function selectSplitWork(idx) {
+  const item = SPLIT_HERO_WORKS[idx] || SPLIT_HERO_WORKS[0];
+  ACTIVE_SPLIT_IDX = idx;
+  document.querySelectorAll('.split-row').forEach((btn, i) => btn.classList.toggle('active', i === idx));
+  const frame = document.getElementById('splitStageFrame');
+  const img = document.getElementById('splitStageImg');
+  const tagL = document.getElementById('splitStageCat');
+  const tagR = document.getElementById('splitStageYear');
+  const meanEl = document.getElementById('splitStageMeaning');
+  const cntEl = document.getElementById('splitCounterLbl');
+  if (tagL) tagL.textContent = item.tag;
+  if (tagR) tagR.textContent = item.year;
+  if (meanEl) meanEl.textContent = item.meaning;
+  if (cntEl) cntEl.textContent = `${item.num} / 0${SPLIT_HERO_WORKS.length} — SELECTED WORKS`;
+  if (img) {
+    const nextSrc = `/assets/catalog/${item.sku}.webp?v=${ASSET_VER}`;
+    if (img.getAttribute('src') !== nextSrc) {
+      if (frame) frame.classList.add('switching');
+      setTimeout(() => {
+        img.src = nextSrc;
+        img.alt = item.title;
+        if (frame) frame.classList.remove('switching');
+      }, 120);
+    }
+  }
+}
+
+function openActiveSplitStudio() {
+  const item = SPLIT_HERO_WORKS[ACTIVE_SPLIT_IDX] || SPLIT_HERO_WORKS[0];
+  openStudioEditor(item.sku);
 }
 
 // === CANVA-STYLE IN-WEBSITE STUDIO EDITOR ===

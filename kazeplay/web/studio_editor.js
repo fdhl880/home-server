@@ -3958,9 +3958,10 @@ window.KazeStudio = (function () {
 
     applyCanvasExportLock(canvas, !isUnlocked);
     const stageBox = canvas && canvas.id === 'studioCanvas' ? document.getElementById('cpCanvasStageBox') : null;
-    if (stageBox) stageBox.classList.toggle('pro-wm-locked', !isUnlocked);
+    // Never double-stack CSS .pro-wm-locked on #studioCanvas because drawAntiRipMesh already protects the pixels cleanly!
+    if (stageBox) stageBox.classList.remove('pro-wm-locked');
 
-    // Multi-layer Cryptographic Anti-Rip Preview Watermark Mesh (vanishes ONLY upon verified license!)
+    // Single-Layer Archival Hairline Anti-Rip Watermark Mesh (vanishes ONLY upon verified license!)
     if (!isUnlocked) {
       drawAntiRipMesh(ctx, W, H, Boolean(cfg.light));
     }
@@ -3977,11 +3978,11 @@ window.KazeStudio = (function () {
     ctx.globalAlpha = 1;
     ctx.translate(W / 2, H / 2);
     const maxSpan = Math.hypot(W, H) * 0.74;
-    const gridGap = Math.max(54, Math.round(92 * s));
+    const gridGap = Math.max(115, Math.round(185 * s));
 
-    // Dual-contrast crisscross diagonal mesh lines (-30 deg and +30 deg) — razor-visible even on 320px phone screens!
-    const darkLine = isLight ? 'rgba(14,14,16,0.28)' : 'rgba(0,0,0,0.46)';
-    const goldLine = isLight ? 'rgba(154,118,64,0.42)' : 'rgba(232,206,152,0.48)';
+    // Museum-grade archival hairline crisscross mesh — keeps art luminous & clear while blocking clean rips!
+    const darkLine = isLight ? 'rgba(14,14,16,0.10)' : 'rgba(0,0,0,0.22)';
+    const goldLine = isLight ? 'rgba(154,118,64,0.16)' : 'rgba(212,184,134,0.20)';
     for (const ang of [-0.52, 0.52]) {
       ctx.save();
       ctx.rotate(ang);
@@ -3990,32 +3991,32 @@ window.KazeStudio = (function () {
         ctx.moveTo(-maxSpan, p);
         ctx.lineTo(maxSpan, p);
       }
-      ctx.lineWidth = Math.max(2.6, 3.4 * s);
+      ctx.lineWidth = Math.max(1.0, 1.3 * s);
       ctx.strokeStyle = darkLine;
       ctx.stroke();
-      ctx.lineWidth = Math.max(1.3, 1.8 * s);
+      ctx.lineWidth = Math.max(0.65, 0.85 * s);
       ctx.strokeStyle = goldLine;
       ctx.stroke();
       ctx.restore();
     }
 
-    // Repeated cryptographic session watermark text with dual contrast outline
+    // Subtle museum archival micro-watermark text (sparse & refined — never hides typography or illustration!)
     ctx.rotate(-0.46);
-    const wmSz = Math.max(16, Math.round(28 * s));
-    ctx.font = `700 ${wmSz}px "JetBrains Mono", monospace`;
+    const wmSz = Math.max(12, Math.round(19 * s));
+    ctx.font = `600 ${wmSz}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const stepY = Math.max(82, Math.round(145 * s));
-    const stepX = Math.max(240, Math.round(420 * s));
+    const stepY = Math.max(145, Math.round(235 * s));
+    const stepX = Math.max(310, Math.round(490 * s));
     for (let yy = -maxSpan; yy <= maxSpan; yy += stepY) {
       for (let xx = -maxSpan; xx <= maxSpan; xx += stepX) {
-        const txt = `KAZEPLAY · PROTECTED · ${PREVIEW_SESSION_TAG}`;
-        ctx.lineWidth = Math.max(2, 3 * s);
-        ctx.strokeStyle = isLight ? 'rgba(250,249,246,0.58)' : 'rgba(14,14,16,0.68)';
+        const txt = `KAZEPLAY · PREVIEW · ${PREVIEW_SESSION_TAG}`;
+        ctx.lineWidth = Math.max(1.0, 1.5 * s);
+        ctx.strokeStyle = isLight ? 'rgba(250,249,246,0.28)' : 'rgba(14,14,16,0.34)';
         ctx.strokeText(txt, xx, yy);
         ctx.fillStyle = ((Math.round(yy / stepY) + Math.round(xx / stepX)) % 2 === 0)
-          ? (isLight ? 'rgba(14,14,16,0.42)' : 'rgba(250,249,246,0.48)')
-          : (isLight ? 'rgba(154,118,64,0.54)' : 'rgba(232,206,152,0.58)');
+          ? (isLight ? 'rgba(14,14,16,0.20)' : 'rgba(250,249,246,0.23)')
+          : (isLight ? 'rgba(154,118,64,0.24)' : 'rgba(232,206,152,0.27)');
         ctx.fillText(txt, xx, yy);
       }
     }

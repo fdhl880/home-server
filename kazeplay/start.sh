@@ -38,8 +38,11 @@ if ! command -v ffmpeg >/dev/null 2>&1 && command -v pkg >/dev/null 2>&1; then
   pkg install -y ffmpeg || true
 fi
 
-# 2. Auto-isi .env dari Vercel Encrypted Vault (ZERO nano .env!)
-# Selalu auto-sync jika key terbaru (QiosPay / Make / Buffer TikTok & X) belum masuk ke .env atau FORCE_SYNC=1!
+# 2. Auto-isi .env dari Vercel Encrypted Vault (ZERO hardcoded PIN di Git!)
+# Simpan PIN pribadi di ~/.kazeplay_sync_pin atau jalankan: SYNC_PIN=<PIN> bash start.sh
+if [ -z "${SYNC_PIN:-}" ] && [ -f "$HOME/.kazeplay_sync_pin" ]; then
+  SYNC_PIN="$(tr -d ' \r\n' < "$HOME/.kazeplay_sync_pin")"
+fi
 if ! grep -qE "^QIOSPAY_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^MAKE_SOCIAL_WEBHOOK_URL=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^BUFFER_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
@@ -47,7 +50,11 @@ if ! grep -qE "^QIOSPAY_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^BUFFER_INSTAGRAM_CHANNEL_ID=" "$APP_DIR/.env" 2>/dev/null \
    || ! grep -qE "^ZERNIO_API_KEY=" "$APP_DIR/.env" 2>/dev/null \
    || [ "${FORCE_SYNC:-0}" = "1" ]; then
-  SYNC_PIN="${SYNC_PIN:-KP8429X7M3}" python3 "$APP_DIR/auto_env.py" --force || true
+  if [ -n "${SYNC_PIN:-}" ]; then
+    SYNC_PIN="$SYNC_PIN" python3 "$APP_DIR/auto_env.py" --force || true
+  else
+    echo "[!] .env belum sinkron & SYNC_PIN tidak ditemukan. Simpan PIN di ~/.kazeplay_sync_pin atau jalankan SYNC_PIN=... bash start.sh"
+  fi
 fi
 
 # 3. Hentikan instance KazePlay lama (jika sedang jalan) supaya tidak bentrok port 8090

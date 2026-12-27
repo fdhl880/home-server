@@ -64,9 +64,16 @@ if ! command -v ffmpeg >/dev/null 2>&1 && command -v pkg >/dev/null 2>&1; then
   pkg install -y ffmpeg || true
 fi
 
-# 4. Auto-sync .env jika belum ada
+# 4. Auto-sync .env jika belum ada (ZERO hardcoded PIN di Git!)
+if [ -z "${SYNC_PIN:-}" ] && [ -f "$HOME/.kazeplay_sync_pin" ]; then
+  SYNC_PIN="$(tr -d ' \r\n' < "$HOME/.kazeplay_sync_pin")"
+fi
 if [ ! -f "$APP_DIR/.env" ]; then
-  SYNC_PIN="${SYNC_PIN:-KP8429X7M3}" python3 "$APP_DIR/auto_env.py" --force || true
+  if [ -n "${SYNC_PIN:-}" ]; then
+    SYNC_PIN="$SYNC_PIN" python3 "$APP_DIR/auto_env.py" --force || true
+  else
+    echo "[KazePlay] .env belum ada — isi ~/.kazeplay_sync_pin atau jalankan SYNC_PIN=... bash run_forever.sh"
+  fi
 fi
 
 echo "============================================================"

@@ -128,7 +128,7 @@ function signInvitePayload(encodedData) {
   const key = deriveKey('kaze-atelier/invite-hmac-v1');
   if (!key) return '';
   const clean = String(encodedData || '').trim();
-  if (!clean || clean.length > 6000) return '';
+  if (!clean || clean.length > 32000) return '';
   return b64urlEncode(crypto.createHmac('sha256', key).update(`INV1.${clean}`).digest());
 }
 
@@ -142,7 +142,7 @@ function signMenuPayload(encodedData) {
   const key = deriveKey('kazeplay/menu-hmac-v1');
   if (!key) return '';
   const clean = String(encodedData || '').trim();
-  if (!clean || clean.length > 8000) return '';
+  if (!clean || clean.length > 32000) return '';
   return b64urlEncode(crypto.createHmac('sha256', key).update(`MENU1.${clean}`).digest());
 }
 

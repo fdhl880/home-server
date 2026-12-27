@@ -56,7 +56,7 @@
   // 3. Kinetic Split-Word Reveal for Hero H1
   function mountSplitHeroHeading() {
     if (REDUCED) return;
-    const h1 = document.querySelector('.hero h1, .ad-hero h1');
+    const h1 = document.querySelector('.split-left h1, .hero h1, .ad-hero h1');
     if (!h1 || h1.dataset.kpSplit) return;
     h1.dataset.kpSplit = '1';
     let idx = 0;
@@ -92,7 +92,7 @@
   // 4. 60FPS Generative Fine-Art Canvas Behind Hero
   function mountGenerativeHeroCanvas() {
     if (REDUCED) return;
-    const hero = document.querySelector('.hero, .ad-hero');
+    const hero = document.querySelector('.split-right, .hero, .ad-hero');
     if (!hero || hero.querySelector('.kp-hero-art-bg')) return;
     hero.style.position = 'relative';
     const cv = document.createElement('canvas');
@@ -102,6 +102,7 @@
 
     const ctx = cv.getContext('2d');
     const isBroadcast = document.body.classList.contains('theme-broadcast');
+    const isDarkHero = isBroadcast || hero.classList.contains('split-right');
     let W = 0, H = 0, mx = 0.65, my = 0.45, tx = 0.65, ty = 0.45, raf = 0;
 
     const resize = () => {
@@ -142,7 +143,7 @@
             const y = H * (0.35 + w * 0.16) + Math.sin(x * 0.0085 + dt * (1.2 + w * 0.35) + mx * 3.5) * amp;
             if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
           }
-          ctx.strokeStyle = w === 0 ? 'rgba(154,118,64,0.16)' : 'rgba(14,14,16,0.065)';
+          ctx.strokeStyle = w === 0 ? 'rgba(212,184,134,0.22)' : 'rgba(250,249,246,0.06)';
           ctx.lineWidth = w === 0 ? 1.5 : 1;
           ctx.stroke();
         }
@@ -150,7 +151,7 @@
       } else {
         // Fine-Art Museum Golden-Ratio Orbital Geometry + Picasso Single-Line Ribbon
         ctx.save();
-        ctx.strokeStyle = 'rgba(154,118,64,0.14)';
+        ctx.strokeStyle = isDarkHero ? 'rgba(212,184,134,0.16)' : 'rgba(154,118,64,0.14)';
         ctx.lineWidth = 1.1;
         [140, 226, 366].forEach((rad, i) => {
           ctx.beginPath();
@@ -158,13 +159,13 @@
           ctx.stroke();
         });
         // Delicate diagonal Swiss construction axis
-        ctx.strokeStyle = 'rgba(14,14,16,0.055)';
+        ctx.strokeStyle = isDarkHero ? 'rgba(250,249,246,0.06)' : 'rgba(14,14,16,0.055)';
         ctx.beginPath();
         ctx.moveTo(0, cy + 160);
         ctx.lineTo(W, cy - 160);
         ctx.stroke();
         // Flowing Picasso continuous gold line
-        ctx.strokeStyle = 'rgba(154,118,64,0.19)';
+        ctx.strokeStyle = isDarkHero ? 'rgba(212,184,134,0.22)' : 'rgba(154,118,64,0.19)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         const ox = W * 0.44 + (mx - 0.5) * 40;
@@ -186,7 +187,7 @@
   // 5. 3D Museum Plinth Perspective Tilt + Dynamic Gallery Light Sheen
   function mountMuseumPlinthTilt() {
     if (REDUCED || !FINE_POINTER) return;
-    const selector = '.hero-frame, .p-card, .trend-card, .rm-cell';
+    const selector = '.split-stage-frame, .hero-frame, .p-card, .trend-card, .rm-cell';
     let activeCard = null;
 
     document.addEventListener('pointermove', (e) => {
@@ -230,7 +231,7 @@
     document.addEventListener('mousemove', (e) => {
       tx = e.clientX;
       ty = e.clientY;
-      const art = e.target && e.target.closest ? e.target.closest('.hero-frame, .p-art-wrap, .trend-thumb, .rm-cell') : null;
+      const art = e.target && e.target.closest ? e.target.closest('.split-stage-frame, .hero-frame, .p-art-wrap, .trend-thumb, .rm-cell') : null;
       if (art) {
         dot.textContent = art.classList.contains('rm-cell') ? 'SERI ↗' : 'EDIT ↗';
         if (!visible) { visible = true; dot.classList.add('active'); }

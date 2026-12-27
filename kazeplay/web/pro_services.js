@@ -125,10 +125,11 @@ window.KazeProServices = (function () {
     signImg: null,
     signMode: 'draw',
     signInk: '#0e0e10',
-    signWidth: 3.4,
+    signWidth: 3.6,
     padBound: false,
     padDrawing: false,
     padHasInk: false,
+    padHistory: [],
     previewIdx: 0,
     dragTarget: null,
     pos: {
@@ -139,6 +140,38 @@ window.KazeProServices = (function () {
     },
     dragBound: false,
   };
+
+  // Auto-adapt dark-ink signatures so they stay razor-visible on dark certificate themes (navy/emerald/batik/esports)
+  function _getContrastAwareSignCanvas(img, isDarkBg) {
+    if (!img || !isDarkBg) return img;
+    const w = Math.max(16, img.naturalWidth || img.width || 16);
+    const h = Math.max(16, img.naturalHeight || img.height || 16);
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0, w, h);
+    try {
+      const id = cx.getImageData(0, 0, w, h);
+      const d = id.data;
+      let lumSum = 0, visCount = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 35) {
+          lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          visCount++;
+        }
+      }
+      if (visCount > 0 && (lumSum / visCount) < 110) {
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] > 20) {
+            d[i] = 246; d[i + 1] = 236; d[i + 2] = 208;
+          }
+        }
+        cx.putImageData(id, 0, 0);
+        return cv;
+      }
+    } catch (_) {}
+    return img;
+  }
 
   function compressImageToDataUrl(file, maxW, quality, cb) {
     if (!file) { cb(''); return; }
@@ -218,6 +251,8 @@ window.KazeProServices = (function () {
     const pad = document.getElementById('certSignPad');
     if (!pad || CERT_STATE.padBound) return;
     CERT_STATE.padBound = true;
+    pad.style.pointerEvents = 'auto';
+    pad.style.touchAction = 'none';
     const ctx = pad.getContext('2d');
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -231,9 +266,17 @@ window.KazeProServices = (function () {
       };
     };
     const start = (e) => {
+      if (e.button != null && e.button !== 0 && e.pointerType === 'mouse') return;
+      try {
+        CERT_STATE.padHistory.push(ctx.getImageData(0, 0, pad.width, pad.height));
+        if (CERT_STATE.padHistory.length > 20) CERT_STATE.padHistory.shift();
+      } catch (_) {}
       CERT_STATE.padDrawing = true;
       CERT_STATE.padHasInk = true;
       lastPt = getPt(e);
+      if (pad.setPointerCapture && e.pointerId != null) {
+        try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+      }
       ctx.strokeStyle = CERT_STATE.signInk;
       ctx.lineWidth = CERT_STATE.signWidth;
       ctx.beginPath();
@@ -262,22 +305,57 @@ window.KazeProServices = (function () {
       lastPt = null;
       applyCertSignPad();
     };
-    pad.addEventListener('mousedown', start);
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', end);
-    pad.addEventListener('touchstart', start, { passive: false });
-    pad.addEventListener('touchmove', move, { passive: false });
-    pad.addEventListener('touchend', end);
+    if (window.PointerEvent) {
+      pad.addEventListener('pointerdown', start);
+      pad.addEventListener('pointermove', move);
+      pad.addEventListener('pointerup', end);
+      pad.addEventListener('pointercancel', end);
+    } else {
+      pad.addEventListener('mousedown', start);
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      pad.addEventListener('touchstart', start, { passive: false });
+      pad.addEventListener('touchmove', move, { passive: false });
+      pad.addEventListener('touchend', end);
+    }
   }
 
   function setCertSignInk(hex, btn) {
     CERT_STATE.signInk = hex || '#0e0e10';
-    document.querySelectorAll('#certInkSwatches button').forEach((b) => { b.style.outline = b === btn ? '2px solid #d4b886' : 'none'; });
+    document.querySelectorAll('#certInkSwatches button[data-ink]').forEach((b) => { b.style.outline = b === btn ? '2px solid #d4b886' : 'none'; });
+  }
+
+  function setCertSignWidth(val) {
+    const n = parseFloat(val);
+    if (!Number.isNaN(n)) CERT_STATE.signWidth = Math.max(1.5, Math.min(9, n));
+  }
+
+  function undoCertSignPad() {
+    const pad = document.getElementById('certSignPad');
+    if (!pad || !CERT_STATE.padHistory.length) return;
+    const prev = CERT_STATE.padHistory.pop();
+    pad.getContext('2d').putImageData(prev, 0, 0);
+    if (!CERT_STATE.padHistory.length) {
+      // Check if canvas still has visible pixels
+      const id = pad.getContext('2d').getImageData(0, 0, pad.width, pad.height).data;
+      let hasPx = false;
+      for (let i = 3; i < id.length; i += 4) { if (id[i] > 20) { hasPx = true; break; } }
+      CERT_STATE.padHasInk = hasPx;
+      if (!hasPx) {
+        CERT_STATE.signImg = null;
+        const st = document.getElementById('certSignStatus');
+        if (st) st.textContent = 'Coretan di-undo (kosong).';
+        previewCert();
+        return;
+      }
+    }
+    applyCertSignPad();
   }
 
   function clearCertSignPad() {
     const pad = document.getElementById('certSignPad');
     if (pad) pad.getContext('2d').clearRect(0, 0, pad.width, pad.height);
+    CERT_STATE.padHistory = [];
     CERT_STATE.padHasInk = false;
     CERT_STATE.signImg = null;
     const st = document.getElementById('certSignStatus');
@@ -637,9 +715,11 @@ window.KazeProServices = (function () {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(990, 906); ctx.lineTo(1370, 906); ctx.stroke();
       if (CERT_STATE.signImg) {
+        const isDarkCert = !['gold', 'ivory'].includes(cfg.theme || 'gold');
+        const drawSrc = _getContrastAwareSignCanvas(CERT_STATE.signImg, isDarkCert);
         const sh = 104;
         const sw = Math.min(280, Math.round(sh * (CERT_STATE.signImg.width / Math.max(1, CERT_STATE.signImg.height))));
-        ctx.drawImage(CERT_STATE.signImg, 1180 - sw / 2, 898 - sh, sw, sh);
+        ctx.drawImage(drawSrc, 1180 - sw / 2, 898 - sh, sw, sh);
       } else {
         ctx.font = 'italic 700 44px "Instrument Serif", Georgia, serif';
         ctx.fillStyle = th.acc;
@@ -833,6 +913,7 @@ window.KazeProServices = (function () {
   function previewCert() {
     const c = document.getElementById('certPreviewCanvas');
     if (!c) return;
+    c.style.pointerEvents = 'auto';
     _initCertSignPad();
     _bindCertCanvasDrag(c);
     const cfg = getCertCfg();
@@ -1330,6 +1411,10 @@ window.KazeProServices = (function () {
     triggerDownload(buildZipBlob(files), `KazePlay_FotoProduk_${files.length}pcs.zip`);
   }
 
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => { _initCertSignPad(); });
+  }
+
   return Object.freeze({
     previewCert,
     generateAllCertsZip,
@@ -1338,6 +1423,8 @@ window.KazeProServices = (function () {
     handleCertLogoUpload,
     handleCertSignUpload,
     setCertSignInk,
+    setCertSignWidth,
+    undoCertSignPad,
     clearCertSignPad,
     applyCertSignPad,
     autoGenerateCertSignature,
