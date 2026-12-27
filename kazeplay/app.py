@@ -596,8 +596,25 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         banner_url = str(body.get("banner_image_url") or "").strip()
         if banner_url and not banner_url.startswith("/media/ad_banner_"):
             banner_url = ""
+        # Accept verified base64 poster directly from Vercel /iklan checkout so custom posters always appear!
+        banner_data = str(body.get("banner_image_data") or "").strip()
+        if not banner_url and banner_data and "," in banner_data:
+            import base64 as _b64
+            try:
+                raw_b = _b64.b64decode(banner_data.split(",", 1)[1])
+                if 512 <= len(raw_b) <= 2 * 1024 * 1024:
+                    val_b = validate_and_sanitize_ad_image(raw_b, MEDIA_DIR)
+                    if val_b.get("ok") and val_b.get("filename"):
+                        banner_url = f"/media/{val_b['filename']}"
+            except Exception:
+                pass
 
-        adv_name = str(body.get("advertiser_name") or "Pengiklan Web").strip()[:80]
+        motion_preset = str(body.get("motion_preset") or "client_keynote").strip()[:40]
+        if not motion_preset.startswith("client_"):
+            motion_preset = "client_keynote"
+        accent_hex = str(body.get("accent_hex") or "#9A7640").strip()[:16]
+        buyer_email = str(body.get("buyer_email") or "").strip()[:120]
+        adv_name = str(body.get("advertiser_name") or body.get("buyer_name") or "Pengiklan Web").strip()[:80]
         order = db.create_order(
             order_type="AD_CAMPAIGN",
             sku_or_pkg=pkg_code,
@@ -605,7 +622,8 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             amount_idr=pkg["price_idr"],
             provider=payments.active_provider,
             buyer_name=adv_name,
-            meta={"payment_method": pay_method, "banner_image_url": banner_url},
+            buyer_email=buyer_email,
+            meta={"payment_method": pay_method, "banner_image_url": banner_url, "motion_preset": motion_preset, "accent_hex": accent_hex},
         )
         camp = db.create_ad_campaign(
             order_id=order["order_id"],
@@ -616,6 +634,8 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
             body=mod["sanitized_body"],
             target_url=mod["target_url"],
             banner_image_url=banner_url,
+            motion_preset=motion_preset,
+            accent_hex=accent_hex,
         )
         inv = payments.create_qris_invoice(order, payment_method=pay_method)
         if not inv.get("ok"):
@@ -642,6 +662,48 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 "sandbox": bool(inv.get("sandbox")),
             }
         )
+
+    @app.route("/api/ads/stats/<campaign_id>")
+    def api_ad_stats(campaign_id: str):
+        camp = db.get_ad_by_campaign_id(campaign_id)
+        if not camp:
+            return jsonify({"ok": False, "error": "Kampanye tidak ditemukan."}), 404
+        return jsonify({
+            "ok": True,
+            "campaign_id": camp["campaign_id"],
+            "title": camp["title"],
+            "advertiser_name": camp["advertiser_name"],
+            "status": camp["status"],
+            "click_count": int(camp.get("click_count") or 0),
+            "duration_hours": int(camp.get("duration_hours") or 24),
+            "published_at": int(camp.get("published_at") or 0),
+            "expires_at": int(camp.get("expires_at") or 0),
+        })
+
+    # ---------- Optional Web Account Sync Endpoints (Vercel Serverless <-> SQLite) ----------
+    @app.route("/api/accounts/<op>", methods=["POST"])
+    def api_web_accounts(op: str):
+        if not _check_admin_auth():
+            return jsonify({"ok": False, "error": "Unauthorized"}), 401
+        body = request.get_json(silent=True) or {}
+        em = str(body.get("email") or "").strip().lower()
+        if not em or "@" not in em:
+            return jsonify({"ok": False, "error": "Email wajib diisi."}), 400
+        if op == "register":
+            res = db.register_web_account(em, str(body.get("name") or ""), str(body.get("password_hash") or ""), body.get("local_data") or {})
+            return jsonify(res), (200 if res.get("ok") else 409)
+        if op == "login":
+            res = db.login_web_account(em, str(body.get("password_hash") or ""), body.get("local_data") or {})
+            return jsonify(res), (200 if res.get("ok") else 401)
+        if op == "get":
+            acct = db.get_web_account(em)
+            if not acct:
+                return jsonify({"ok": False, "error": "Not found"}), 404
+            return jsonify({"ok": True, "account": acct})
+        if op == "sync":
+            res = db.sync_web_account(em, body.get("account") or {})
+            return jsonify(res), (200 if res.get("ok") else 404)
+        return jsonify({"ok": False, "error": "Unsupported op"}), 400
 
     @app.route("/api/vault")
     def api_vault_state():

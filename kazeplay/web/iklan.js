@@ -6,6 +6,7 @@ let AD_BOOT = null;
 let SELECTED_AD_PKG = 'AD_PRO_SOCIAL';
 let AD_PREVIEW_MODE = 'tg';
 let UPLOADED_BANNER_LOCAL = '';
+let UPLOADED_BANNER_COMPRESSED = '';
 let UPLOADED_BANNER_URL = '';
 let UPLOADED_BANNER_IMG = null;
 let UPLOADED_LOGO_IMG = null;
@@ -74,10 +75,11 @@ function updateMotionLockUI() {
   }
   if (recBtn) recBtn.textContent = clean ? 'Unduh Video 1080p HD (Bersih)' : '🔒 Unduh HD Tanpa WM (Berlisensi)';
   if (pv) pv.classList.toggle('pro-wm-locked', !clean);
-  // Never double-stack CSS .pro-wm-locked on #motionStageWrap because drawMotionAntiRipMesh protects #motionCanvas directly!
-  if (wrap) wrap.classList.remove('pro-wm-locked');
+  const heroStage = document.getElementById('heroVideoStage');
+  if (heroStage) heroStage.classList.toggle('pro-wm-locked', !clean);
+  // Show hairline WM overlay on #motionStageWrap ONLY when playing official MP4 video; canvas mode draws its own anti-rip mesh!
+  if (wrap) wrap.classList.toggle('pro-wm-locked', !clean && MOTION.mode === 'kazeplay');
   applyMotionCanvasLock(document.getElementById('motionCanvas'), !clean);
-  applyMotionCanvasLock(document.getElementById('heroCinemaCanvas'), !clean);
 }
 
 function applyMotionCanvasLock(canvas, locked) {
@@ -348,6 +350,17 @@ async function handleAdImageUpload(input) {
     const im = new Image();
     im.onload = () => {
       UPLOADED_BANNER_IMG = im;
+      // Compress to lightweight JPEG (<180KB) so Vercel /api/checkout forwards poster seamlessly to Termux!
+      try {
+        const maxSide = 760;
+        const sc = Math.min(1, maxSide / Math.max(im.naturalWidth || 1, im.naturalHeight || 1));
+        const cw = Math.max(64, Math.round((im.naturalWidth || 640) * sc));
+        const ch = Math.max(64, Math.round((im.naturalHeight || 640) * sc));
+        const tmp = document.createElement('canvas');
+        tmp.width = cw; tmp.height = ch;
+        tmp.getContext('2d').drawImage(im, 0, 0, cw, ch);
+        UPLOADED_BANNER_COMPRESSED = tmp.toDataURL('image/jpeg', 0.84);
+      } catch (_) { UPLOADED_BANNER_COMPRESSED = ''; }
       if (MOTION.mode !== 'client') setMotionMode('client');
     };
     im.src = UPLOADED_BANNER_LOCAL;
@@ -356,14 +369,8 @@ async function handleAdImageUpload(input) {
     updateAdPreview();
   };
   reader.readAsDataURL(file);
-  stEl.textContent = 'Memverifikasi keamanan berkas...';
-  try {
-    const fd = new FormData(); fd.append('banner', file);
-    const r = await fetch('/api/ads/upload', { method: 'POST', body: fd });
-    const d = await r.json();
-    if (r.ok && d.ok) { UPLOADED_BANNER_URL = d.banner_url; stEl.textContent = `Poster terverifikasi aman (${d.width}x${d.height}px)`; stEl.style.color = 'var(--emerald)'; return; }
-  } catch (_) {}
-  UPLOADED_BANNER_URL = ''; stEl.textContent = `Poster siap tayang (${file.name})`; stEl.style.color = 'var(--emerald)';
+  stEl.textContent = `Poster siap tayang (${file.name})`;
+  stEl.style.color = 'var(--emerald)';
 }
 
 function renderShowcase() {
@@ -432,6 +439,7 @@ function openAdCheckoutModal() {
       body,
       target_url: url,
       banner_image_url: UPLOADED_BANNER_URL,
+      banner_image_data: UPLOADED_BANNER_COMPRESSED,
       motion_preset: String(MOTION.preset || '').startsWith('client_') ? MOTION.preset : 'client_keynote',
       accent_hex: document.getElementById('adAccent')?.value || '#9A7640',
     },
@@ -474,6 +482,10 @@ async function submitAdCheckout() {
       return;
     }
     showInvoiceStep(d);
+    if (window.KazeAccount) {
+      if (d.order_id) window.KazeAccount.recordOrder(d.order_id);
+      if (d.campaign_id) window.KazeAccount.recordLink('IKLAN', `${d.campaign_id} · ${AD_CHECKOUT_CTX.payload.title.slice(0, 32)}`, `${location.origin}/r/${d.campaign_id}`);
+    }
   } catch (_) {
     errEl.textContent = 'Koneksi terganggu. Coba lagi sebentar.';
   } finally {
@@ -517,6 +529,12 @@ async function adSubmitProof(inv) {
         payment_method_label: inv.payment_method_label,
         buyer_name: document.getElementById('ckBuyerName').value,
         buyer_email: document.getElementById('ckBuyerEmail').value,
+        ad_brief: {
+          title: AD_CHECKOUT_CTX?.payload?.title || '',
+          body: AD_CHECKOUT_CTX?.payload?.body || '',
+          target_url: AD_CHECKOUT_CTX?.payload?.target_url || '',
+          motion_preset: AD_CHECKOUT_CTX?.payload?.motion_preset || 'client_keynote',
+        },
         proof_image: AD_PROOF,
       }),
     });
@@ -599,6 +617,14 @@ function showInvoiceStep(inv) {
         <div id="adProofMsg" class="mono" style="font-size:11px;color:#d4b886;margin-top:8px;"></div>
       </div>
       <div id="pollStatusLine" class="mono" style="font-size:10.5px;color:#a8a59e;margin-top:10px;">Verifikasi hanya diproses setelah bukti transfer diunggah &amp; di-ACC Admin. Bantuan: ${CONTACT_EMAIL}</div>
+      <details style="margin-top:10px;border-top:1px solid #24242c;padding-top:8px;">
+        <summary class="mono" style="font-size:10px;color:#d4b886;cursor:pointer;letter-spacing:.1em;">PUNYA KODE AKTIVASI KAZE1... DARI ADMIN? TEMPEL DI SINI ▾</summary>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <input id="adDirectTokIn" class="input mono" placeholder="Tempel KAZE1..." style="font-size:11px;" />
+          <button type="button" class="btn tier-btn-inv" style="padding:8px 12px;font-size:11px;white-space:nowrap;" onclick="activateAdTokenDirect()">Aktifkan</button>
+        </div>
+        <div id="adDirectTokMsg" class="mono" style="font-size:11px;margin-top:6px;"></div>
+      </details>
     </div>`;
   document.getElementById('adProofBtn').onclick = () => adSubmitProof(inv);
   CD_TIMER = setInterval(() => {
@@ -640,23 +666,48 @@ function showInvoiceStep(inv) {
 // AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
 // =====================================================================================
 const KAZEPLAY_SHOWCASE_PRESETS = [
-  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16 dtk HD)', short: 'Keynote Showcase', dur: 16 },
-  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (14 dtk HD)', short: 'Editorial Ribbon', dur: 14 },
-  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (14 dtk HD)', short: 'Picasso Museum', dur: 14 },
-  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (14 dtk HD)', short: 'Nusantara 21-Event', dur: 14 },
-  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (14 dtk HD)', short: 'Luxury Monolith', dur: 14 },
-  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Before/After (15 dtk HD)', short: 'Tahun Baru 2027', dur: 15 },
-  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Cuan 2027 (15 dtk HD)', short: 'Agency White-Label', dur: 15 },
+  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16:9 HD)', short: 'Keynote Showcase (16:9)', dur: 16, aspect: '16:9', mp4: '/assets/motion/keynote_commerce_16x9.mp4?v=20261227g' },
+  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (16:9 HD)', short: 'Editorial Ribbon (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/kazeplay_kinetic_16x9.mp4?v=20261227g' },
+  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (16:9 HD)', short: 'Picasso Museum (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/picasso_gallery_16x9.mp4?v=20261227g' },
+  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (16:9 HD)', short: 'Nusantara 21-Event (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/bhinneka_heritage_16x9.mp4?v=20261227g' },
+  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (16:9 HD)', short: 'Luxury Monolith (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/agency_monolith_16x9.mp4?v=20261227g' },
+  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Reels (9:16 HD)', short: 'Tahun Baru 2027 (9:16)', dur: 15, aspect: '9:16', mp4: '/assets/motion/newyear_before_after_9x16.mp4?v=20261227g' },
+  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Reels (9:16 HD)', short: 'Agency White-Label (9:16)', dur: 15, aspect: '9:16', mp4: '/assets/motion/agency_cuan_b2b_9x16.mp4?v=20261227g' },
 ];
 
 const HERO_CINEMA = {
   idx: 0,
   playing: true,
-  t0: performance.now(),
-  elapsed: 0,
-  visible: true,
-  raf: 0,
+  muted: true,
 };
+
+async function activateAdTokenDirect() {
+  const inp = document.getElementById('adDirectTokIn');
+  const msg = document.getElementById('adDirectTokMsg');
+  const tok = (inp?.value || '').trim();
+  if (!tok.startsWith('KAZE1.')) { if (msg) { msg.style.color = '#fca5a5'; msg.textContent = 'Tempel kode lisensi diawali KAZE1.'; } return; }
+  try {
+    const r = await fetch(`/api/checkout?action=pro-pass&order_id=${encodeURIComponent(tok)}`);
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d && d.status === 'PAID') {
+      const cur = getStoredLicenseTokens();
+      if (!cur.includes(tok)) { cur.push(tok); localStorage.setItem('kp_license_tokens', JSON.stringify(cur.slice(0, 50))); }
+      _VERIFIED_MOTION_LICENSE = true;
+      _APPROVED_AD_ORDER_ID = d.order_id || (LAST_AD_INV && LAST_AD_INV.order_id) || '';
+      updateMotionLockUI();
+      if (POLL_TIMER) clearInterval(POLL_TIMER);
+      if (CD_TIMER) clearInterval(CD_TIMER);
+      setSteps(4);
+      if (window.KazeAccount && _APPROVED_AD_ORDER_ID) window.KazeAccount.recordOrder(_APPROVED_AD_ORDER_ID);
+      if (msg) { msg.style.color = '#86efac'; msg.textContent = '✓ Lisensi terverifikasi! Struk 3D & export HD bersih aktif.'; }
+      showAdReceipt3D({ order_id: _APPROVED_AD_ORDER_ID, item_name: (LAST_AD_INV && LAST_AD_INV.item_name) || 'Kampanye Iklan KAZEPLAY', amount_idr: LAST_AD_INV && LAST_AD_INV.amount_idr, campaign_id: (LAST_AD_INV && LAST_AD_INV.campaign_id) || _APPROVED_AD_ORDER_ID, export_seal: d.export_seal });
+    } else if (msg) {
+      msg.style.color = '#fca5a5'; msg.textContent = (d && d.error) || 'Token tidak valid.';
+    }
+  } catch (_) {
+    if (msg) { msg.style.color = '#fca5a5'; msg.textContent = 'Gagal memverifikasi token.'; }
+  }
+}
 
 function getKazePlayOfficialData() {
   return {
@@ -1616,14 +1667,42 @@ function renderMotionPresetButtons() {
   if (lbl && activeItem) lbl.textContent = activeItem.label;
 }
 
+function syncTheaterStageMedia() {
+  const c = document.getElementById('motionCanvas');
+  const v = document.getElementById('theaterOfficialVideo');
+  const wrap = document.getElementById('motionStageWrap');
+  const isOfficial = MOTION.mode === 'kazeplay';
+  if (c) c.style.display = isOfficial ? 'none' : 'block';
+  if (v) {
+    v.style.display = isOfficial ? 'block' : 'none';
+    if (isOfficial) {
+      const film = KAZEPLAY_SHOWCASE_PRESETS.find((x) => x.id === MOTION.preset) || KAZEPLAY_SHOWCASE_PRESETS[0];
+      if (wrap) wrap.style.maxWidth = film.aspect === '9:16' ? '320px' : '580px';
+      if (v.dataset.srcId !== film.id) {
+        v.dataset.srcId = film.id;
+        v.src = film.mp4;
+        v.load();
+      }
+      v.muted = !MOTION.sound;
+      if (MOTION.playing) v.play().catch(() => {}); else v.pause();
+    } else {
+      v.pause();
+      if (wrap) wrap.style.maxWidth = MOTION.aspect === '9:16' ? '320px' : '600px';
+    }
+  }
+  updateMotionLockUI();
+}
+
 function motionLoop(now) {
   const c = document.getElementById('motionCanvas'); if (!c) return;
-  const t = MOTION.playing ? (now - MOTION.t0) / 1000 : MOTION.frozen || 0;
-  if (MOTION.playing) MOTION.frozen = t;
-  const ctx = c.getContext('2d');
-  drawMotion(ctx, c.width, c.height, t, MOTION.preset);
-  if (!isMotionExportClean() && !_AUTHORIZED_RECORD_ACTIVE) {
-    drawMotionAntiRipMesh(ctx, c.width, c.height);
+  if (MOTION.mode === 'client' && !document.hidden) {
+    const t = MOTION.playing ? (now - MOTION.t0) / 1000 : MOTION.frozen || 0;
+    if (MOTION.playing) MOTION.frozen = t;
+    const ctx = c.getContext('2d');
+    drawMotion(ctx, c.width, c.height, t, MOTION.preset);
+    if (!isMotionExportClean() && !_AUTHORIZED_RECORD_ACTIVE) {
+      drawMotionAntiRipMesh(ctx, c.width, c.height);
+    }
   }
   MOTION.raf = requestAnimationFrame(motionLoop);
 }
@@ -1631,19 +1710,14 @@ function motionLoop(now) {
 function setMotionAspect(aspect, btn) {
   MOTION.aspect = aspect;
   const c = document.getElementById('motionCanvas');
-  const wrap = document.getElementById('motionStageWrap');
   if (c) {
-    if (aspect === '9:16') {
-      c.width = 1080; c.height = 1920;
-      if (wrap) wrap.style.maxWidth = '320px';
-    } else {
-      c.width = 1920; c.height = 1080;
-      if (wrap) wrap.style.maxWidth = '600px';
-    }
+    if (aspect === '9:16') { c.width = 1080; c.height = 1920; }
+    else { c.width = 1920; c.height = 1080; }
   }
   MOTION.t0 = performance.now(); MOTION.playing = true; MOTION.lastBeatCue = -1;
   if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
   document.querySelectorAll('#motionAspectTabs .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
+  syncTheaterStageMedia();
 }
 
 function setMotionPreset(p, btn) {
@@ -1651,6 +1725,7 @@ function setMotionPreset(p, btn) {
   if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
   document.querySelectorAll('#motionPresets .r-pill').forEach((b) => b.classList.toggle('active', b === btn));
   const lbl = document.getElementById('motionSel'); if (lbl) lbl.textContent = btn ? btn.textContent : p;
+  syncTheaterStageMedia();
 }
 
 function setMotionMode(mode, btn) {
@@ -1659,11 +1734,14 @@ function setMotionMode(mode, btn) {
   if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
   document.querySelectorAll('#motionModeTabs .r-pill').forEach((b) => b.classList.toggle('active', btn ? b === btn : b.dataset.mode === MOTION.mode));
   renderMotionPresetButtons();
+  syncTheaterStageMedia();
 }
 
 function restartMotion() {
   MOTION.t0 = performance.now(); MOTION.frozen = 0; MOTION.playing = true; MOTION.lastBeatCue = -1;
   if (window.KazeMotionEngine) window.KazeMotionEngine.AudioStudio.resetPattern();
+  const v = document.getElementById('theaterOfficialVideo');
+  if (v && MOTION.mode === 'kazeplay') { v.currentTime = 0; v.play().catch(() => {}); }
 }
 
 function toggleMotionSound(btn) {
@@ -1671,12 +1749,18 @@ function toggleMotionSound(btn) {
   if (window.KazeMotionEngine && window.KazeMotionEngine.AudioStudio) {
     window.KazeMotionEngine.AudioStudio.setEnabled(MOTION.sound);
   }
+  const v = document.getElementById('theaterOfficialVideo');
+  if (v) v.muted = !MOTION.sound;
   if (btn) btn.textContent = MOTION.sound ? 'Suara Studio: ON' : 'Suara Studio: OFF';
 }
 
 function toggleMotion() {
   MOTION.playing = !MOTION.playing;
   if (MOTION.playing) MOTION.t0 = performance.now() - (MOTION.frozen || 0) * 1000;
+  const v = document.getElementById('theaterOfficialVideo');
+  if (v && MOTION.mode === 'kazeplay') {
+    if (MOTION.playing) v.play().catch(() => {}); else v.pause();
+  }
 }
 
 function accMotionPreset() {
@@ -1779,50 +1863,8 @@ function initIklanScrollReveal() {
   els.forEach((el) => { el.classList.add('kp-reveal'); io.observe(el); });
 }
 
-function drawKazePlayOfficialFilm(ctx, W, H, t, preset) {
-  const D = getKazePlayOfficialData();
-  const silentCue = { playing: false, lastCue: -1 };
-  if (preset === 'keynote_commerce' && window.KazeMotionEngine) {
-    window.KazeMotionEngine.drawKeynoteCommerce(ctx, W, H, t, D, silentCue);
-    const L1 = t % 16.0;
-    if (L1 >= 2.4 && L1 < 13.6 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
-      window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, false);
-    }
-    return;
-  }
-  if (preset === 'picasso_gallery' && window.KazeMotionEngine) {
-    window.KazeMotionEngine.drawPicassoGalleryReel(ctx, W, H, t, D, silentCue);
-    const L3 = t % 14.0;
-    if (L3 < 11.8 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
-      window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, !(L3 >= 3.2 && L3 < 6.4));
-    }
-    return;
-  }
-  if (preset === 'bhinneka_heritage' && window.KazeMotionExtra) {
-    window.KazeMotionExtra.drawBhinnekaHeritageFilm(ctx, W, H, t, D, silentCue);
-    return;
-  }
-  if (preset === 'agency_monolith' && window.KazeMotionExtra) {
-    window.KazeMotionExtra.drawAgencyMonolithFilm(ctx, W, H, t, D, silentCue);
-    return;
-  }
-  if (preset === 'newyear_before_after' && window.KazeMotionExtra && window.KazeMotionExtra.drawNewYearBeforeAfterFilm) {
-    window.KazeMotionExtra.drawNewYearBeforeAfterFilm(ctx, W, H, t, D, silentCue);
-    return;
-  }
-  if (preset === 'agency_cuan_b2b' && window.KazeMotionExtra && window.KazeMotionExtra.drawAgencyCuanB2bFilm) {
-    window.KazeMotionExtra.drawAgencyCuanB2bFilm(ctx, W, H, t, D, silentCue);
-    return;
-  }
-  drawKazePlayAfterEffectsShowcase(ctx, W, H, t, D, true);
-  const L2 = t % 14.0;
-  if (L2 >= 1.5 && L2 < 12.1 && window.KazeMotionExtra && window.KazeMotionExtra.drawCornerBrandStamp) {
-    window.KazeMotionExtra.drawCornerBrandStamp(ctx, W, H, D, L2 < 4.5);
-  }
-}
-
 function fmtHeroSec(sec) {
-  const s = Math.max(0, Math.floor(sec));
+  const s = Math.max(0, Math.floor(sec || 0));
   return `00:${String(s).padStart(2, '0')}`;
 }
 
@@ -1831,9 +1873,11 @@ function updateHeroDockUI() {
   const idxEl = document.getElementById('heroFilmIdx');
   const ttlEl = document.getElementById('heroFilmTitle');
   const playBtn = document.getElementById('heroPlayBtn');
+  const soundBtn = document.getElementById('heroSoundBtn');
   if (idxEl) idxEl.textContent = `${String(HERO_CINEMA.idx + 1).padStart(2, '0')} / 07`;
   if (ttlEl) ttlEl.textContent = film.short || film.label;
   if (playBtn) playBtn.textContent = HERO_CINEMA.playing ? 'PAUSE' : 'PLAY';
+  if (soundBtn) soundBtn.textContent = HERO_CINEMA.muted ? 'SUARA: OFF' : 'SUARA: ON';
   document.querySelectorAll('#heroFilmTabs .cinema-film-btn').forEach((b, i) => {
     b.classList.toggle('active', i === HERO_CINEMA.idx);
   });
@@ -1842,16 +1886,35 @@ function updateHeroDockUI() {
 function selectHeroFilm(index, keepPlaying) {
   const n = KAZEPLAY_SHOWCASE_PRESETS.length;
   HERO_CINEMA.idx = ((Number(index) || 0) % n + n) % n;
-  HERO_CINEMA.elapsed = 0;
-  HERO_CINEMA.t0 = performance.now();
   if (typeof keepPlaying === 'boolean') HERO_CINEMA.playing = keepPlaying;
   else HERO_CINEMA.playing = true;
+  const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx];
+  const v = document.getElementById('heroMotionVideo');
+  if (v && film) {
+    v.src = film.mp4;
+    v.muted = HERO_CINEMA.muted;
+    v.load();
+    if (HERO_CINEMA.playing) v.play().catch(() => {});
+  }
   updateHeroDockUI();
 }
 
 function toggleHeroFilm() {
+  const v = document.getElementById('heroMotionVideo');
   HERO_CINEMA.playing = !HERO_CINEMA.playing;
-  if (HERO_CINEMA.playing) HERO_CINEMA.t0 = performance.now() - HERO_CINEMA.elapsed * 1000;
+  if (v) {
+    if (HERO_CINEMA.playing) v.play().catch(() => {}); else v.pause();
+  }
+  updateHeroDockUI();
+}
+
+function toggleHeroSound() {
+  const v = document.getElementById('heroMotionVideo');
+  HERO_CINEMA.muted = !HERO_CINEMA.muted;
+  if (v) {
+    v.muted = HERO_CINEMA.muted;
+    if (!HERO_CINEMA.muted && v.paused) { HERO_CINEMA.playing = true; v.play().catch(() => {}); }
+  }
   updateHeroDockUI();
 }
 
@@ -1861,12 +1924,12 @@ function nextHeroFilm() {
 
 function scrubHeroFilm(ev) {
   const track = document.getElementById('heroScrubTrack');
-  if (!track || !ev) return;
+  const v = document.getElementById('heroMotionVideo');
+  if (!track || !v || !ev) return;
   const r = track.getBoundingClientRect();
-  const pct = Math.max(0, Math.min(0.995, (ev.clientX - r.left) / Math.max(1, r.width)));
-  const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
-  HERO_CINEMA.elapsed = pct * (film.dur || 14);
-  HERO_CINEMA.t0 = performance.now() - HERO_CINEMA.elapsed * 1000;
+  const pct = Math.max(0, Math.min(0.99, (ev.clientX - r.left) / Math.max(1, r.width)));
+  const dur = (v.duration && isFinite(v.duration)) ? v.duration : (KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx]?.dur || 14);
+  try { v.currentTime = pct * dur; } catch (_) {}
 }
 
 function openHeroFilmInTheater() {
@@ -1877,51 +1940,26 @@ function openHeroFilmInTheater() {
   document.getElementById('motion-player')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function heroCinemaLoop(now) {
-  const c = document.getElementById('heroCinemaCanvas');
-  if (!c) return;
-  if (!document.hidden && HERO_CINEMA.visible) {
-    const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
-    const dur = film.dur || 14;
-    if (HERO_CINEMA.playing) {
-      HERO_CINEMA.elapsed = (now - HERO_CINEMA.t0) / 1000;
-      if (HERO_CINEMA.elapsed >= dur) {
-        HERO_CINEMA.idx = (HERO_CINEMA.idx + 1) % KAZEPLAY_SHOWCASE_PRESETS.length;
-        HERO_CINEMA.elapsed = 0;
-        HERO_CINEMA.t0 = now;
-        updateHeroDockUI();
-      }
-    }
-    const activeFilm = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
-    const activeDur = activeFilm.dur || 14;
-    const ctx = c.getContext('2d');
-    drawKazePlayOfficialFilm(ctx, c.width, c.height, HERO_CINEMA.elapsed, activeFilm.id);
-    if (!isMotionExportClean() && !_AUTHORIZED_RECORD_ACTIVE) {
-      drawMotionAntiRipMesh(ctx, c.width, c.height);
-    }
-    const fill = document.getElementById('heroScrubFill');
-    if (fill) fill.style.width = `${Math.min(100, (HERO_CINEMA.elapsed / activeDur) * 100).toFixed(2)}%`;
-    const tm = document.getElementById('heroFilmTime');
-    if (tm) tm.textContent = `${fmtHeroSec(HERO_CINEMA.elapsed)} // ${fmtHeroSec(activeDur)}`;
-  }
-  HERO_CINEMA.raf = requestAnimationFrame(heroCinemaLoop);
-}
-
 function initHeroCinemaStage() {
-  const c = document.getElementById('heroCinemaCanvas');
-  if (!c) return;
+  const v = document.getElementById('heroMotionVideo');
+  if (!v) return;
+  const syncProgress = () => {
+    const film = KAZEPLAY_SHOWCASE_PRESETS[HERO_CINEMA.idx] || KAZEPLAY_SHOWCASE_PRESETS[0];
+    const dur = (v.duration && isFinite(v.duration)) ? v.duration : (film.dur || 14);
+    const cur = v.currentTime || 0;
+    const fill = document.getElementById('heroScrubFill');
+    if (fill) fill.style.width = `${Math.min(100, (cur / Math.max(0.1, dur)) * 100).toFixed(2)}%`;
+    const tm = document.getElementById('heroFilmTime');
+    if (tm) tm.textContent = `${fmtHeroSec(cur)} // ${fmtHeroSec(dur)}`;
+  };
+  v.addEventListener('timeupdate', syncProgress);
+  v.addEventListener('loadedmetadata', syncProgress);
+  v.addEventListener('ended', () => {
+    if (HERO_CINEMA.playing) selectHeroFilm(HERO_CINEMA.idx + 1, true);
+  });
   updateHeroDockUI();
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      HERO_CINEMA.visible = entries.some((en) => en.isIntersecting);
-      if (HERO_CINEMA.visible && HERO_CINEMA.playing) {
-        HERO_CINEMA.t0 = performance.now() - HERO_CINEMA.elapsed * 1000;
-      }
-    }, { threshold: 0.05 });
-    io.observe(c);
-  }
-  HERO_CINEMA.t0 = performance.now() - 2200; // Start slightly into Act 1 so frame 1 is immediately rich & alive!
-  HERO_CINEMA.raf = requestAnimationFrame(heroCinemaLoop);
+  v.muted = true;
+  v.play().catch(() => {});
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -1932,5 +1970,6 @@ window.addEventListener('DOMContentLoaded', () => {
   verifyMotionLicenseOnBoot();
   initIklanScrollReveal();
   initHeroCinemaStage();
+  syncTheaterStageMedia();
   if (document.getElementById('motionCanvas')) MOTION.raf = requestAnimationFrame(motionLoop);
 });

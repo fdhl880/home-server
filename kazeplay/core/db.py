@@ -842,9 +842,25 @@ class KazePlayDB:
                 conn.execute("ALTER TABLE ad_campaigns ADD COLUMN click_count INTEGER DEFAULT 0")
             if "banner_image_url" not in cols:
                 conn.execute("ALTER TABLE ad_campaigns ADD COLUMN banner_image_url TEXT DEFAULT ''")
+            if "motion_preset" not in cols:
+                conn.execute("ALTER TABLE ad_campaigns ADD COLUMN motion_preset TEXT DEFAULT 'client_keynote'")
+            if "accent_hex" not in cols:
+                conn.execute("ALTER TABLE ad_campaigns ADD COLUMN accent_hex TEXT DEFAULT '#9A7640'")
             ord_cols = {r[1] for r in conn.execute("PRAGMA table_info(orders)").fetchall()}
             if "exact_amount_idr" not in ord_cols:
                 conn.execute("ALTER TABLE orders ADD COLUMN exact_amount_idr INTEGER DEFAULT 0")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS web_accounts (
+                    email TEXT PRIMARY KEY,
+                    name TEXT DEFAULT '',
+                    password_hash TEXT NOT NULL,
+                    profile_json TEXT DEFAULT '{}',
+                    created_at INTEGER DEFAULT 0,
+                    updated_at INTEGER DEFAULT 0
+                )
+                """
+            )
             conn.commit()
 
     # ---------- Users & Referrals ----------
@@ -1084,17 +1100,22 @@ class KazePlayDB:
         body: str,
         target_url: str,
         banner_image_url: str = "",
+        motion_preset: str = "client_keynote",
+        accent_hex: str = "#9A7640",
     ) -> Dict[str, Any]:
         now = int(time.time())
         cid = f"AD{time.strftime('%y%m%d')}{secrets.token_hex(3).upper()}"
+        clean_preset = str(motion_preset or "client_keynote").strip()[:40] or "client_keynote"
+        clean_accent = str(accent_hex or "#9A7640").strip()[:16] or "#9A7640"
         with _DB_LOCK, contextlib.closing(self.connect()) as conn:
             conn.execute(
                 """
                 INSERT INTO ad_campaigns
                 (campaign_id, order_id, package_code, advertiser_telegram_id, advertiser_name,
-                 title, body, target_url, banner_image_url, channels_json, pin_post, web_banner, duration_hours,
+                 title, body, target_url, banner_image_url, motion_preset, accent_hex,
+                 channels_json, pin_post, web_banner, duration_hours,
                  status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT', ?)
                 """,
                 (
                     cid,
@@ -1106,6 +1127,8 @@ class KazePlayDB:
                     body,
                     target_url or "",
                     banner_image_url or "",
+                    clean_preset,
+                    clean_accent,
                     json.dumps(package.get("channels") or []),
                     1 if package.get("pin_post") else 0,
                     1 if package.get("web_banner") else 0,
@@ -1115,6 +1138,88 @@ class KazePlayDB:
             )
             conn.commit()
             return dict(conn.execute("SELECT * FROM ad_campaigns WHERE campaign_id = ?", (cid,)).fetchone())
+
+    def get_ad_by_campaign_id(self, campaign_id: str) -> Optional[Dict[str, Any]]:
+        cid = str(campaign_id or "").strip().upper()
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            row = conn.execute("SELECT * FROM ad_campaigns WHERE campaign_id = ?", (cid,)).fetchone()
+            return dict(row) if row else None
+
+    # ---------- Optional Web Accounts (Opsi A — Hybrid) ----------
+    def register_web_account(self, email: str, name: str, password_hash: str, profile: Dict[str, Any]) -> Dict[str, Any]:
+        em = str(email or "").strip().lower()
+        now = int(time.time())
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            ex = conn.execute("SELECT email FROM web_accounts WHERE email = ?", (em,)).fetchone()
+            if ex:
+                return {"ok": False, "error": "Email sudah terdaftar. Silakan pilih tab Masuk."}
+            prof = dict(profile or {})
+            prof["email"] = em
+            prof["name"] = name or prof.get("name") or em.split("@")[0]
+            conn.execute(
+                "INSERT INTO web_accounts (email, name, password_hash, profile_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (em, prof["name"], password_hash, json.dumps(prof, ensure_ascii=False), now, now),
+            )
+            conn.commit()
+            return {"ok": True, "account": prof}
+
+    def login_web_account(self, email: str, password_hash: str, incoming: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        em = str(email or "").strip().lower()
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            row = conn.execute("SELECT * FROM web_accounts WHERE email = ?", (em,)).fetchone()
+            if not row:
+                return {"ok": False, "error": "Email belum terdaftar. Klik tab Daftar untuk membuat akun opsional."}
+            if not secrets.compare_digest(str(row["password_hash"] or ""), str(password_hash or "")):
+                return {"ok": False, "error": "Password / PIN tidak sesuai."}
+            try:
+                prof = json.loads(row["profile_json"] or "{}")
+            except Exception:
+                prof = {}
+            prof["email"] = em
+            prof["name"] = prof.get("name") or row["name"] or em.split("@")[0]
+            if isinstance(incoming, dict):
+                prof["orders"] = list(dict.fromkeys((prof.get("orders") or []) + (incoming.get("orders") or [])))[:40]
+                prof["tokens"] = list(dict.fromkeys((prof.get("tokens") or []) + (incoming.get("tokens") or [])))[:25]
+                conn.execute("UPDATE web_accounts SET profile_json = ?, updated_at = ? WHERE email = ?", (json.dumps(prof, ensure_ascii=False), int(time.time()), em))
+                conn.commit()
+            return {"ok": True, "account": prof}
+
+    def get_web_account(self, email: str) -> Optional[Dict[str, Any]]:
+        em = str(email or "").strip().lower()
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            row = conn.execute("SELECT * FROM web_accounts WHERE email = ?", (em,)).fetchone()
+            if not row:
+                return None
+            try:
+                prof = json.loads(row["profile_json"] or "{}")
+            except Exception:
+                prof = {}
+            prof["email"] = em
+            prof["name"] = prof.get("name") or row["name"] or em.split("@")[0]
+            return prof
+
+    def sync_web_account(self, email: str, profile: Dict[str, Any]) -> Dict[str, Any]:
+        em = str(email or "").strip().lower()
+        now = int(time.time())
+        with _DB_LOCK, contextlib.closing(self.connect()) as conn:
+            row = conn.execute("SELECT * FROM web_accounts WHERE email = ?", (em,)).fetchone()
+            if not row:
+                return {"ok": False, "error": "Akun tidak ditemukan."}
+            try:
+                prev = json.loads(row["profile_json"] or "{}")
+            except Exception:
+                prev = {}
+            merged = dict(prev)
+            merged.update(profile or {})
+            merged["email"] = em
+            merged["orders"] = list(dict.fromkeys((prev.get("orders") or []) + (profile.get("orders") or [])))[:40]
+            merged["tokens"] = list(dict.fromkeys((prev.get("tokens") or []) + (profile.get("tokens") or [])))[:25]
+            conn.execute(
+                "UPDATE web_accounts SET name = ?, profile_json = ?, updated_at = ? WHERE email = ?",
+                (merged.get("name") or row["name"], json.dumps(merged, ensure_ascii=False), now, em),
+            )
+            conn.commit()
+            return {"ok": True, "account": merged}
 
     def get_ad_by_order(self, order_id: str) -> Optional[Dict[str, Any]]:
         with _DB_LOCK, contextlib.closing(self.connect()) as conn:

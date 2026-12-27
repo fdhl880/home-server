@@ -3,6 +3,9 @@
   "redirects": [
     { "source": "/ads", "destination": "/iklan", "permanent": false }
   ],
+  "rewrites": [
+    { "source": "/r/:cid", "destination": "/api/r?cid=:cid" }
+  ],
   "functions": {
     "api/*.js": {
       "includeFiles": "static_catalog.json"
@@ -21,7 +24,7 @@
         { "key": "Cross-Origin-Resource-Policy", "value": "same-origin" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self'; frame-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
         }
       ]
     },
@@ -39,7 +42,7 @@
       ]
     },
     {
-      "source": "/assets/(catalog|templates|trends)/(.*)",
+      "source": "/assets/(catalog|templates|trends|motion)/(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noimageindex, noarchive" },
         { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" }

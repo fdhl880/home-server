@@ -98,13 +98,18 @@ function parseProofImageDataUrl(dataUrl) {
   return { ok: true, mime, buf, ext: isPng ? 'png' : (isWebp ? 'webp' : 'jpg') };
 }
 
-async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr, amountUsdt, methodLabel, buyerName, buyerEmail, note, proof, proofHash }) {
+async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr, amountUsdt, methodLabel, buyerName, buyerEmail, note, proof, proofHash, campaignId, adBrief }) {
   const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
   if (!tok || !cid) return { ok: false, reason: 'telegram_not_configured' };
 
   const cleanSku = String(sku || 'PACK_SULTAN_ALL_ACCESS').toUpperCase().slice(0, 28);
   const hashTag = proofHash ? `\n🔐 SHA-256 Bukti: <code>${escapeHtml(String(proofHash).slice(0, 16).toUpperCase())}</code>` : '';
+  const adMeta = (campaignId || adBrief)
+    ? `\n📣 Campaign: <code>${escapeHtml(campaignId || '-')}</code>` +
+      (adBrief && adBrief.target_url ? `\n🔗 Link: ${escapeHtml(String(adBrief.target_url).slice(0, 120))}` : '') +
+      (adBrief && adBrief.body ? `\n📋 Penawaran: ${escapeHtml(String(adBrief.body).slice(0, 180))}` : '')
+    : '';
   const caption =
     `🧾 <b>[BUKTI TRANSFER MASUK — KAZEPLAY]</b>\n` +
     `🆔 Order: <code>${escapeHtml(orderId)}</code>\n` +
@@ -113,6 +118,7 @@ async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr,
     `💰 Nominal: <b>Rp ${Number(amountIdr || 0).toLocaleString('id-ID')}</b>` +
     (amountUsdt ? ` (~<b>${escapeHtml(amountUsdt)} USDT</b>)` : '') +
     `\n👤 Pembeli: ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})` +
+    adMeta +
     hashTag +
     `\n📝 Catatan: ${escapeHtml(String(note || '-').slice(0, 140))}\n\n` +
     `<i>Cek mutasi ${EWALLET_NUMBER} / Binance (${BINANCE_USER_ID}) lalu tap ACC atau TOLAK di bawah:</i>`;
@@ -198,8 +204,20 @@ module.exports = async (req, res) => {
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const action = String((req.query && req.query.action) || '').toLowerCase();
 
-  // --- GET: Order Status Check / License Restore (Rate-Limited Anti-Enumeration!) ---
+  // --- GET: Order Status Check / License Restore / Ad Campaign Click Stats ---
   if (req.method === 'GET') {
+    if (action === 'ad-stats') {
+      const cid = String((req.query && req.query.cid) || '').trim().toUpperCase();
+      if (!/^AD[A-Z0-9_-]{4,30}$/.test(cid)) return res.status(400).json({ ok: false, error: 'Campaign ID tidak valid.' });
+      if (backend) {
+        try {
+          const r = await fetch(`${backend}/api/ads/stats/${encodeURIComponent(cid)}`, { signal: AbortSignal.timeout(5000) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d && d.ok) return res.status(200).json(d);
+        } catch (_) {}
+      }
+      return res.status(200).json({ ok: true, campaign_id: cid, status: 'SYNCING', click_count: 0, note: 'Statistik real-time tersinkron saat server media aktif.' });
+    }
     const isRestoreReq = action === 'restore' || action === 'sultan-pass' || action === 'pro-pass';
     if (!checkRateLimit(`ck_get:${clientIp}`, isRestoreReq ? 12 : 45, isRestoreReq ? 15 * 60 * 1000 : 60 * 1000)) {
       return res.status(429).json({ ok: false, error: 'Terlalu banyak pengecekan order. Tunggu sebentar.' });
@@ -362,6 +380,8 @@ module.exports = async (req, res) => {
         note: body.note || '',
         proof: parsed,
         proofHash,
+        campaignId: reqCampaign,
+        adBrief: body.ad_brief || null,
       });
     }
 
@@ -421,7 +441,9 @@ module.exports = async (req, res) => {
   const buyerEmail = String(body.buyer_email || '').trim().slice(0, 120);
   const refCode = String(body.referrer || '').trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 32);
 
-  // Sync order creation into Termux SQLite when online so Auto-Mutation & Sold-Out Vault track the exact order_id!
+  // Sync order creation into Termux SQLite when online so Auto-Mutation, Ad Broadcast & Sold-Out Vault track the exact order_id!
+  let syncedExactAmt = 0;
+  let syncedUniqueCode = 0;
   if (backend) {
     const endpoint = kind === 'ad' ? '/api/orders/ad' : '/api/orders/product';
     try {
@@ -429,28 +451,34 @@ module.exports = async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, payment_method: methodKey }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(9000),
       });
       const td = await r.json().catch(() => null);
       if (r.ok && td && td.order_id) {
         orderId = td.order_id;
         if (td.campaign_id) campaignId = td.campaign_id;
+        if (Number(td.amount_idr) > 0) syncedExactAmt = Number(td.amount_idr);
+        if (Number(td.unique_code) > 0) syncedUniqueCode = Number(td.unique_code);
       }
     } catch (_) {}
   }
 
   const isCrypto = methodMeta.rail === 'CRYPTO';
-  const uniqueCode = isCrypto ? 0 : 101 + (parseInt(crypto.createHash('sha256').update(orderId).digest('hex').slice(0, 6), 16) % 880);
-  const exactAmt = amountIdr + uniqueCode;
+  const uniqueCode = isCrypto ? 0 : (syncedUniqueCode || (101 + (parseInt(crypto.createHash('sha256').update(orderId).digest('hex').slice(0, 6), 16) % 880)));
+  const exactAmt = isCrypto ? amountIdr : (syncedExactAmt >= amountIdr ? syncedExactAmt : amountIdr + uniqueCode);
   const amountUsdt = (amountIdr / USDT_IDR_RATE).toFixed(2);
   const orderSig = signOrderInvoice({ orderId, sku: skuOrPkg, amountIdr: exactAmt, campaignId });
 
+  const adExtraTg = kind === 'ad'
+    ? `\n🔗 Target: ${escapeHtml(String(body.target_url || '-').slice(0, 100))}\n🎬 Preset: <code>${escapeHtml(String(body.motion_preset || 'client_keynote'))}</code>`
+    : '';
   await pingTelegramAdmin(
     `🧾 <b>[INVOICE BARU — ${escapeHtml(methodKey)}]</b>\n` +
     `🆔 <code>${orderId}</code>${campaignId ? ` | Ads: <code>${campaignId}</code>` : ''}\n` +
     `📦 ${escapeHtml(itemName)}\n` +
     `💰 Tagihan: <b>${isCrypto ? `${amountUsdt} USDT (Rp ${amountIdr.toLocaleString('id-ID')})` : `Rp ${exactAmt.toLocaleString('id-ID')} (kode +${uniqueCode})`}</b>\n` +
     `👤 ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})` +
+    adExtraTg +
     (refCode ? `\n🤝 Ref: <b>${escapeHtml(refCode)}</b>` : '')
   );
 

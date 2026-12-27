@@ -1235,6 +1235,7 @@ window.KazeProServices = (function () {
       }
       const liveUrl = encodeInviteUrl(false, res.sig);
       LAST_LIVE_INVITE_URL = liveUrl;
+      if (window.KazeAccount) window.KazeAccount.recordLink('UNDANGAN', (document.getElementById('invNames')?.value || 'Undangan /u').trim(), liveUrl);
       const out = document.getElementById('invShareUrl');
       if (out) out.value = liveUrl;
       const frame = document.getElementById('invLiveFrame');

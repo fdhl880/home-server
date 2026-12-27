@@ -774,6 +774,7 @@
     const res = await r.json().catch(() => ({}));
     if (!r.ok || !res.sig) { $('qmOut').textContent = res.error || 'Gagal menandatangani.'; return; }
     const url = `${location.origin}/m?d=${d}&sig=${encodeURIComponent(res.sig)}`;
+    if (window.KazeAccount) window.KazeAccount.recordLink('QR MENU', val('qmStore', 'Kedai'), url);
 
     // Keep printed A5 QR ultra-scannable (if full link has inline base64 photos > 850 chars, sign compact QR link too!)
     let qrUrl = url;
@@ -1004,6 +1005,7 @@
     dl(buildPdf(pages, { title: 'Event Pass ' + cfg.ev, subject: a.seal }), 'KazePlay_EventPass_' + people.length + '.pdf');
 
     const outBox = $('epOut');
+    if (window.KazeAccount && scannerUrl) window.KazeAccount.recordLink('SCANNER', `${evName} (${evId})`, scannerUrl);
     if (outBox && scannerUrl) {
       outBox.style.display = 'block';
       outBox.innerHTML = `<div style="margin-bottom:6px;"><strong>Link Scanner Panitia &amp; Data Kehadiran (Khusus Pembeli · ID ${evId}):</strong></div>` +

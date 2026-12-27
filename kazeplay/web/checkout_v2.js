@@ -30,6 +30,7 @@
 
   window.renderBrokerInvoice = function (inv) {
     LAST_INV = inv; PROOF_DATAURL = '';
+    if (window.KazeAccount && inv && inv.order_id) window.KazeAccount.recordOrder(inv.order_id);
     window.setBrokerStep(2);
     $('ckStep1').style.display = 'none';
     const step2 = $('ckStep2'); step2.style.display = 'block';

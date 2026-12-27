@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261227f" />
+  <link rel="stylesheet" href="/styles.css?v=20261227g" />
   <style>
     .ad-hero { padding: 48px 0 42px; display: grid; grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr); gap: clamp(24px, 3.6vw, 48px); align-items: center; border-bottom: 1px solid #1f1f26; position: relative; max-width: 100%; overflow: hidden; }
     .ad-hero > * { min-width: 0; max-width: 100%; }
@@ -93,9 +93,10 @@
           <a href="#motion-player" class="nav-tab" style="text-decoration:none;">7 Film Motion</a>
           <a href="#paket-iklan" class="nav-tab" style="text-decoration:none;">Tarif</a>
           <a href="#studio-kampanye" class="nav-tab active" style="text-decoration:none;">Pasang Iklan</a>
-          <a href="/tools" class="nav-tab" style="text-decoration:none;">Tools</a>
+          <button type="button" class="nav-tab" onclick="KazeGuide.open('iklan')">Cara Pakai</button>
         </div>
         <div class="nav-right">
+          <button type="button" class="nav-pass-btn" data-kp-account-btn onclick="KazeAccount.open()" style="color:#faf9f6;border-color:#3a3a48;">Akun</button>
           <a href="#studio-kampanye" class="nav-cta" style="text-decoration:none;">Pasang Iklan →</a>
         </div>
       </nav>
@@ -120,15 +121,17 @@
       <div class="cinema-hero-stage">
         <div class="cinema-3d-frame" id="heroCinemaFrame" oncontextmenu="return false;">
           <div class="cinema-frame-hud">
-            <span class="cinema-live-pill"><span class="cinema-live-dot" aria-hidden="true"></span><span>LIVE MOTION · <b id="heroFilmIdx">01 / 07</b></span></span>
-            <span id="heroFilmTitle" class="cinema-frame-title">Keynote Showcase</span>
+            <span class="cinema-live-pill"><span class="cinema-live-dot" aria-hidden="true"></span><span>BROADCAST MASTER · <b id="heroFilmIdx">01 / 07</b></span></span>
+            <span id="heroFilmTitle" class="cinema-frame-title">Keynote Showcase (16:9)</span>
           </div>
-          <canvas id="heroCinemaCanvas" width="960" height="540" aria-label="7 Film Motion Graphics Resmi KAZEPLAY"></canvas>
+          <div id="heroVideoStage" class="cinema-video-stage pro-wm-locked">
+            <video id="heroMotionVideo" autoplay muted playsinline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture src="/assets/motion/keynote_commerce_16x9.mp4?v=20261227g"></video>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- OPSI B: Glass Cinema 7-Film Live Reel Scrubber Dock (Directly Controls Hero Motion Player!) -->
+    <!-- OPSI B: Glass Cinema 7-Film Live Reel Scrubber Dock (100% 1-to-1 Identical Master MP4 Broadcasts!) -->
     <div class="cinema-reel-dock" aria-label="Pemutar 7 Film Motion Graphics KAZEPLAY">
       <div class="cinema-film-tabs" id="heroFilmTabs">
         <button type="button" class="cinema-film-btn active" onclick="selectHeroFilm(0)"><span>01</span> Keynote</button>
@@ -136,8 +139,8 @@
         <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(2)"><span>03</span> Picasso</button>
         <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(3)"><span>04</span> Nusantara</button>
         <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(4)"><span>05</span> Monolith</button>
-        <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(5)"><span>06</span> 2027</button>
-        <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(6)"><span>07</span> Agency</button>
+        <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(5)"><span>06</span> 2027 (9:16)</button>
+        <button type="button" class="cinema-film-btn" onclick="selectHeroFilm(6)"><span>07</span> Agency (9:16)</button>
       </div>
       <div class="cinema-scrub-row">
         <div class="cinema-scrub-track" id="heroScrubTrack" onclick="scrubHeroFilm(event)" title="Klik untuk loncat detik">
@@ -146,7 +149,8 @@
         <div class="cinema-dock-ctrl">
           <span id="heroFilmTime">00:00 // 00:16</span>
           <button type="button" id="heroPlayBtn" onclick="toggleHeroFilm()">PAUSE</button>
-          <button type="button" onclick="nextHeroFilm()">NEXT 07 →</button>
+          <button type="button" id="heroSoundBtn" onclick="toggleHeroSound()">SUARA: OFF</button>
+          <button type="button" onclick="nextHeroFilm()">NEXT →</button>
           <button type="button" onclick="openHeroFilmInTheater()">THEATER HD ↓</button>
         </div>
       </div>
@@ -279,8 +283,9 @@
           <div id="motionAccMsg" class="mono" style="font-size:11px;color:var(--emerald);margin-top:10px;"></div>
         </div>
         <div class="preview-dock" style="position:static;text-align:center;padding:18px;" oncontextmenu="return false;">
-          <div id="motionStageWrap" style="position:relative;display:inline-block;width:100%;max-width:320px;line-height:0;border:1px solid rgba(212,184,134,0.38);border-radius:3px;box-shadow:0 24px 60px -16px rgba(0,0,0,0.9);">
+          <div id="motionStageWrap" style="position:relative;display:inline-block;width:100%;max-width:320px;line-height:0;border:1px solid rgba(212,184,134,0.38);border-radius:3px;box-shadow:0 24px 60px -16px rgba(0,0,0,0.9);overflow:hidden;">
             <canvas id="motionCanvas" width="1080" height="1920" style="width:100%;height:auto;display:block;pointer-events:auto;background:#08080a;"></canvas>
+            <video id="theaterOfficialVideo" autoplay muted loop playsinline preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture style="display:none;width:100%;height:auto;background:#08080a;"></video>
           </div>
           <div id="motionWmBadge" class="mono" style="margin-top:10px;font-size:10px;color:#d4b886;letter-spacing:.1em;">🔒 PRATINJAU DILINDUNGI JARING WM &amp; KRIPTOGRAFI HMAC-SHA256 · BERSIH OTOMATIS SAAT TAYANG / BERLISENSI</div>
         </div>
@@ -479,11 +484,12 @@
     <a href="/" class="md-item"><span class="md-ic">←</span><span>Studio</span></a>
   </nav>
 
-  <script src="/motion_engine.js?v=20261227f"></script>
-  <script src="/motion_engine_extra.js?v=20261227f"></script>
-  <script src="/motion_client_ads.js?v=20261227f"></script>
-  <script src="/iklan.js?v=20261227f"></script>
-  <script src="/server_status.js?v=20261227f"></script>
-  <script src="/awwwards_fx.js?v=20261227f"></script>
+  <script src="/motion_engine.js?v=20261227g"></script>
+  <script src="/motion_engine_extra.js?v=20261227g"></script>
+  <script src="/motion_client_ads.js?v=20261227g"></script>
+  <script src="/iklan.js?v=20261227g"></script>
+  <script src="/account_guide.js?v=20261227g"></script>
+  <script src="/server_status.js?v=20261227g"></script>
+  <script src="/awwwards_fx.js?v=20261227g"></script>
 </body>
 </html>

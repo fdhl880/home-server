@@ -720,15 +720,15 @@ body.theme-tools .tool-card:hover { transform: translateY(-3px); border-color: v
   letter-spacing: 0.14em;
   color: #4a4845;
 }
-.split-tb-pass-mob { display: none; }
+.split-tb-mob-acts { display: none; }
 .split-tb-right {
   background: rgba(11, 11, 13, 0.97);
   backdrop-filter: blur(10px);
-  padding: 0 clamp(16px, 3.6vw, 52px);
+  padding: 0 clamp(14px, 3vw, 44px);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(14px, 1.8vw, 24px);
+  gap: clamp(10px, 1.4vw, 20px);
   border-bottom: 1px solid #1d1d24;
 }
 .split-tb-link {
@@ -738,9 +738,9 @@ body.theme-tools .tool-card:hover { transform: translateY(-3px); border-color: v
   color: #e4e1da;
   text-decoration: none;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
   padding: 7px 2px;
@@ -749,12 +749,20 @@ body.theme-tools .tool-card:hover { transform: translateY(-3px); border-color: v
 }
 .split-tb-link:hover { color: #ffffff; border-bottom-color: rgba(212, 184, 134, 0.6); }
 .split-tb-link.active { color: #ffffff; border-bottom-color: #d4b886; }
+.split-tb-link.acct-desk {
+  border: 1px solid #353542;
+  border-radius: 99px;
+  padding: 5px 11px;
+  color: #e4e1da;
+}
+.split-tb-link.acct-desk:hover { border-color: #d4b886; color: #ffffff; }
+.split-tb-link.acct-desk.is-signed-in { border-color: #4ade80; color: #86efac; }
 .split-tb-link.pass {
   color: #f5dfb2;
   background: rgba(212, 184, 134, 0.14);
   border: 1px solid rgba(212, 184, 134, 0.72);
   border-radius: 99px;
-  padding: 6px 13px;
+  padding: 6px 12px;
 }
 .split-tb-link.pass:hover { background: #d4b886; color: #0b0b0d; border-color: #d4b886; }
 .split-tb-link.pass.is-active { background: #14532d; color: #dcfce7; border-color: #4ade80; }
@@ -763,12 +771,21 @@ body.theme-tools .tool-card:hover { transform: translateY(-3px); border-color: v
   .split-topbar { grid-template-columns: 1fr; height: auto; }
   .split-tb-left { height: 52px; padding: 0 14px; border-bottom: 1px solid #e4e0d8; }
   .split-tb-live { display: none; }
-  .split-tb-pass-mob {
-    display: inline-flex; align-items: center; gap: 5px;
-    background: #0b0b0d; color: #f5dfb2; border: 1px solid #9a7640;
-    border-radius: 99px; padding: 6px 12px;
+  .split-tb-mob-acts { display: inline-flex; align-items: center; gap: 6px; }
+  .split-tb-acct-mob {
+    display: inline-flex; align-items: center;
+    background: #ffffff; color: #0b0b0d; border: 1px solid #cfc9be;
+    border-radius: 99px; padding: 5px 10px;
     font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
-    letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+    letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+  }
+  .split-tb-acct-mob.is-signed-in { border-color: #166534; color: #166534; background: #f0fdf4; }
+  .split-tb-pass-mob {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #0b0b0d; color: #f5dfb2; border: 1px solid #9a7640;
+    border-radius: 99px; padding: 5px 11px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
   }
   .split-tb-pass-mob.is-active { background: #14532d; color: #dcfce7; border-color: #4ade80; }
   .split-tb-right {
@@ -776,9 +793,10 @@ body.theme-tools .tool-card:hover { transform: translateY(-3px); border-color: v
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
     overflow: hidden;
   }
-  .split-tb-right .split-tb-link.pass { display: none; }
+  .split-tb-right .split-tb-link.pass,
+  .split-tb-right .split-tb-link.acct-desk { display: none; }
   .split-tb-link {
-    font-size: 10px; letter-spacing: 0.05em; text-align: center;
+    font-size: 9.8px; letter-spacing: 0.04em; text-align: center;
     padding: 8px 2px; border-bottom-width: 2px;
   }
 }
@@ -1259,7 +1277,26 @@ body { background: #f6f4ef; }
 .cinema-live-pill { display: inline-flex; align-items: center; gap: 7px; color: #f5dfb2; font-weight: 700; }
 .cinema-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.9); animation: kazeLedPulse 1.5s ease-in-out infinite; }
 .cinema-frame-title { color: #e2dfd7; font-weight: 600; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
-.cinema-3d-frame canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; background: #08080a; border: 1px solid #24242e; }
+.cinema-video-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #08080a; border: 1px solid #24242e; overflow: hidden; }
+.cinema-video-stage video, .cinema-3d-frame canvas { width: 100%; height: 100%; object-fit: contain; display: block; background: #08080a; pointer-events: none; }
+
+/* Consumer 4-Step Editorial How-To Band */
+.howto-band { margin: 44px 0 36px; padding-top: 34px; border-top: 1px solid var(--line); }
+.howto-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.howto-ledger { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); background: var(--surface); }
+.howto-ledger > * { min-width: 0; }
+@media (max-width: 920px) { .howto-ledger { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .howto-ledger { grid-template-columns: 1fr; } }
+.howto-cell { padding: 22px 20px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: background .18s; }
+.howto-cell:last-child { border-right: none; }
+.howto-cell:hover { background: var(--bg); }
+@media (max-width: 920px) { .howto-cell { border-bottom: 1px solid var(--line); } .howto-cell:nth-child(2n) { border-right: none; } }
+@media (max-width: 560px) { .howto-cell { border-right: none; padding: 18px 16px; } }
+.howto-num { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 32px; line-height: 1; color: var(--bronze); }
+.howto-cell h3 { font-size: 15px; font-weight: 800; color: var(--ink); letter-spacing: -0.015em; }
+.howto-cell p { font-size: 12.5px; color: var(--ink-2); line-height: 1.55; flex: 1; }
+.howto-cell code { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--bronze); }
+.howto-more { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); padding-top: 8px; border-top: 1px solid var(--line); }
 
 .cinema-reel-dock {
   display: flex;

@@ -11,10 +11,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=20261227f" />
+  <link rel="stylesheet" href="/styles.css?v=20261227g" />
 </head>
 <body>
-  <!-- OPSI C: Sticky Full-Bleed Split Top Bar (Every Consumer Menu Unmistakably Visible on Desktop & Mobile!) -->
+  <!-- OPSI C: Sticky Full-Bleed Split Top Bar (Every Consumer Menu + Optional Akun + Cara Pakai!) -->
   <header class="split-topbar">
     <div class="split-tb-left">
       <a href="/" class="split-tb-brand">
@@ -22,14 +22,18 @@
         <span>KAZEPLAY</span>
       </a>
       <span class="split-tb-live"><span class="split-live-dot" aria-hidden="true"></span><span>LIVE STUDIO</span></span>
-      <button type="button" id="sultanNavBtnMob" class="split-tb-pass-mob" onclick="openSultanPassModal()">★ Pro Pass</button>
+      <div class="split-tb-mob-acts">
+        <button type="button" class="split-tb-acct-mob" data-kp-account-btn onclick="KazeAccount.open()">Akun</button>
+        <button type="button" id="sultanNavBtnMob" class="split-tb-pass-mob" onclick="openSultanPassModal()">★ Pro Pass</button>
+      </div>
     </div>
     <nav class="split-tb-right" aria-label="Navigasi Utama">
       <button type="button" class="split-tb-link nav-tab active" data-tab="katalog">Koleksi</button>
       <button type="button" class="split-tb-link nav-tab" data-tab="layanan">9 Pro</button>
       <button type="button" class="split-tb-link" onclick="switchTab('katalog'); setTimeout(()=>document.getElementById('vaultBand')?.scrollIntoView({behavior:'smooth'}),80)">Vault</button>
-      <a href="/tools" class="split-tb-link">Tools</a>
+      <button type="button" class="split-tb-link" onclick="KazeGuide.open('studio')">Cara Pakai</button>
       <a href="/iklan" class="split-tb-link">Iklan ↗</a>
+      <button type="button" class="split-tb-link acct-desk" data-kp-account-btn onclick="KazeAccount.open()">Akun</button>
       <button type="button" id="sultanNavBtn" class="split-tb-link pass" onclick="openSultanPassModal()">★ Pro Pass</button>
     </nav>
   </header>
@@ -88,12 +92,8 @@
 
     <div class="split-right">
       <div class="split-stage-wrap">
-        <div class="split-stage-mob-meta">
-          <span id="splitStageCat" class="split-stage-tag-l">EDITORIAL</span>
-          <span id="splitStageYear" class="split-stage-tag-r">2027</span>
-        </div>
         <div id="splitStageFrame" class="split-stage-frame" onclick="openActiveSplitStudio()" oncontextmenu="return false;">
-          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227f" alt="VOGUE NOCTURNE 2027" draggable="false" />
+          <img id="splitStageImg" src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261227g" alt="VOGUE NOCTURNE 2027" draggable="false" />
         </div>
       </div>
       <button type="button" class="split-stage-cta" onclick="openActiveSplitStudio()">OPEN IN STUDIO ↗</button>
@@ -188,6 +188,43 @@
         </div>
       </section>
 
+      <!-- PANDUAN SINGKAT CARA PAKAI KAZEPLAY UNTUK KONSUMEN -->
+      <section class="howto-band kp-reveal" id="cara-pakai" aria-label="Panduan Cara Pakai KAZEPLAY">
+        <div class="howto-head">
+          <div>
+            <span class="trends-kicker">PANDUAN KONSUMEN · TANPA WAJIB LOGIN</span>
+            <h2 class="serif" style="font-size:clamp(30px,3.6vw,44px);font-weight:400;line-height:1.04;">Cara Pakai Semua Fitur KAZEPLAY dalam 4 Langkah</h2>
+          </div>
+          <button type="button" class="btn btn-primary" style="padding:10px 18px;font-size:12px;" onclick="KazeGuide.open('studio')">Buka Panduan Lengkap ↗</button>
+        </div>
+        <div class="howto-ledger">
+          <div class="howto-cell" onclick="KazeGuide.open('studio')">
+            <div class="howto-num">01</div>
+            <h3>Edit 42+ Karya &amp; Canva</h3>
+            <p>Klik karya → tekan <strong>Buka Studio</strong> → ganti teks, foto, logo &amp; warna langsung di HP/Laptop. Export <code>.PPTX</code> untuk dibuka &amp; diedit bebas di Canva Gratis.</p>
+            <span class="howto-more">Lihat langkah Studio →</span>
+          </div>
+          <div class="howto-cell" onclick="KazeGuide.open('pro')">
+            <div class="howto-num">02</div>
+            <h3>9 Otomatisasi Pro</h3>
+            <p>Masuk tab <strong>9 Pro</strong> untuk bikin E-Sertifikat + TTD Studio, Undangan <code>/u</code>, QR Menu <code>/m</code> 3 langkah, ID Card + Scanner Panitia, hingga CV ATS &amp; Carousel.</p>
+            <span class="howto-more">Panduan 9 Pro Tools →</span>
+          </div>
+          <div class="howto-cell" onclick="KazeGuide.open('bayar')">
+            <div class="howto-num">03</div>
+            <h3>Bayar, Pro Pass &amp; Akun</h3>
+            <p>Bayar E-Wallet / Binance Pay → unggah bukti transfer → ACC Admin → Struk 3D &amp; akses terbuka. Klik <strong>Akun</strong> (opsional) untuk simpan order &amp; Brand Kit lintas perangkat.</p>
+            <span class="howto-more">Cara Bayar &amp; Akun →</span>
+          </div>
+          <div class="howto-cell" onclick="KazeGuide.open('iklan')">
+            <div class="howto-num">04</div>
+            <h3>Pasang Iklan 8 Kanal</h3>
+            <p>Buka menu <strong>Iklan ↗</strong> → pilih paket mulai Rp 25rb → tulis brief &amp; cek preview 5 platform → bayar &amp; unggah bukti → tayang serentak + lacak klik <code>/r/ID</code>.</p>
+            <span class="howto-more">Cara Pasang Iklan →</span>
+          </div>
+        </div>
+      </section>
+
       <!-- LIVE VIRAL TREND RESEARCHER INDONESIA -->
       <section class="trends-section" aria-label="Riset Tren Live Indonesia">
         <div class="trends-head">
@@ -217,8 +254,13 @@
     <!-- TAB 2: 4 OTOMATISASI PRO -->
     <section id="tab-layanan" class="section">
       <div class="card-box" style="margin-bottom:20px;">
-        <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--bronze);letter-spacing:.14em;text-transform:uppercase;">KAZEPLAY Pro Automation Suite</div>
-        <h2 class="serif" style="font-size:34px;font-weight:400;margin:4px 0 8px;">9 Alat Otomatisasi — Coba Preview Gratis atau Buka Semua via Pro Pass 30 Hari</h2>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--bronze);letter-spacing:.14em;text-transform:uppercase;">KAZEPLAY Pro Automation Suite</div>
+            <h2 class="serif" style="font-size:34px;font-weight:400;margin:4px 0 8px;">9 Alat Otomatisasi — Coba Preview Gratis atau Buka Semua via Pro Pass 30 Hari</h2>
+          </div>
+          <button type="button" class="btn btn-ghost" style="padding:8px 13px;font-size:11.5px;white-space:nowrap;" onclick="KazeGuide.open('pro')">? Cara Pakai 9 Pro</button>
+        </div>
         <div class="filter-pills" id="proSvcTabs" style="margin-top:12px;">
           <button type="button" class="f-pill active" onclick="switchProSub('cert', this)">01 · E-Sertifikat Massal PDF (Rp 25rb)</button>
           <button type="button" class="f-pill" onclick="switchProSub('invite', this)">02 · Undangan Web /u (Rp 59rb)</button>
@@ -1332,17 +1374,18 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     <button type="button" class="md-item" onclick="openSultanPassModal()"><span class="md-ic">★</span><span>Pro Pass</span></button>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261227f"></script>
-  <script src="/fine_art_packs_a.js?v=20261227f"></script>
-  <script src="/fine_art_packs_b.js?v=20261227f"></script>
-  <script src="/canva_exporter.js?v=20261227f"></script>
-  <script src="/canva_pro_workspace.js?v=20261227f"></script>
-  <script src="/studio_editor.js?v=20261227f"></script>
-  <script src="/pro_services.js?v=20261227f"></script>
-  <script src="/pro_services_v2.js?v=20261227f"></script>
-  <script src="/app.js?v=20261227f"></script>
-  <script src="/checkout_v2.js?v=20261227f"></script>
-  <script src="/server_status.js?v=20261227f"></script>
-  <script src="/awwwards_fx.js?v=20261227f"></script>
+  <script src="/fine_art_core.js?v=20261227g"></script>
+  <script src="/fine_art_packs_a.js?v=20261227g"></script>
+  <script src="/fine_art_packs_b.js?v=20261227g"></script>
+  <script src="/canva_exporter.js?v=20261227g"></script>
+  <script src="/canva_pro_workspace.js?v=20261227g"></script>
+  <script src="/studio_editor.js?v=20261227g"></script>
+  <script src="/pro_services.js?v=20261227g"></script>
+  <script src="/pro_services_v2.js?v=20261227g"></script>
+  <script src="/app.js?v=20261227g"></script>
+  <script src="/checkout_v2.js?v=20261227g"></script>
+  <script src="/account_guide.js?v=20261227g"></script>
+  <script src="/server_status.js?v=20261227g"></script>
+  <script src="/awwwards_fx.js?v=20261227g"></script>
 </body>
 </html>
