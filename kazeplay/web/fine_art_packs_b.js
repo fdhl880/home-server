@@ -850,7 +850,11 @@
       ctx.fillStyle = '#FFFFFF'; ctx.fillRect(96, 134, 888, 790);
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.strokeStyle = '#141416'; ctx.lineWidth = 2; ctx.strokeRect(96, 134, 888, 790);
-      ctx.fillStyle = '#0E0E10'; ctx.fillRect(96, 134, 888, 12);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(96, 134, 888, 16);
+      ctx.fillStyle = '#9A7640'; ctx.fillRect(96, 150, 888, 4);
+      // Executive ATS Score Medallion Stamp (Top Right inside Document Sheet)
+      ctx.fillStyle = '#0E0E10'; ctx.beginPath(); ctx.arc(872, 238, 48, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(872, 238, 41, 0, Math.PI * 2); ctx.stroke();
       // Architectural Vertical Career Trajectory Spine + Ascending Nodes
       ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.moveTo(226, 405); ctx.lineTo(226, 845); ctx.stroke();
@@ -899,7 +903,12 @@
         ctx.fillStyle = '#0E0E10'; ctx.font = `700 12px ${MONO}`;
         ctx.fillText(sk, 688, 430 + idx * 82);
       });
-      FA.drawOptionalLogo(ctx, logoImg, 920, 178, 52);
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 11px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ATS', 872, 224);
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `800 22px ${MONO}`;
+      ctx.fillText('100%', 872, 248);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      FA.drawOptionalLogo(ctx, logoImg, 780, 182, 50);
     },
     textLayers: (cfg) => stdTexts(cfg, {
       inkCol: '0E0E10', accCol: '1D4ED8', mutCol: '57534E',
@@ -1209,10 +1218,13 @@
       const items = FA.parseMenuItems(cfg.sub, [['UNIT AC + WIFI', '1.2 JT'], ['VIP BALCONY', '1.8 JT'], ['SURVEY LOKASI', 'CHAT WA']]).slice(0, 3);
       items.forEach(([k, v], idx) => {
         const bx = 68 + idx * 324;
-        ctx.strokeStyle = idx === 0 ? '#D4B886' : '#26443B'; ctx.lineWidth = 1.4;
-        ctx.strokeRect(bx, 788, 296, 106);
-        ctx.fillStyle = '#A8B8B2'; ctx.font = `700 12px ${MONO}`; ctx.fillText(k.toUpperCase().slice(0, 18), bx + 20, 810);
-        ctx.fillStyle = '#D4B886'; ctx.font = `400 36px ${SERIF}`; ctx.fillText(v || 'Tersedia', bx + 20, 838);
+        ctx.fillStyle = idx === 0 ? '#153129' : '#10251F';
+        ctx.fillRect(bx, 784, 296, 114);
+        ctx.strokeStyle = idx === 0 ? '#E5C675' : 'rgba(212,184,134,0.48)'; ctx.lineWidth = idx === 0 ? 2 : 1.4;
+        ctx.strokeRect(bx, 784, 296, 114);
+        ctx.fillStyle = '#E5C675'; ctx.fillRect(bx, 784, 296, 4);
+        ctx.fillStyle = '#D5DFDB'; ctx.font = `700 12.5px ${MONO}`; ctx.fillText(k.toUpperCase().slice(0, 18), bx + 20, 808);
+        ctx.fillStyle = '#FAF8F3'; ctx.font = `400 42px ${SERIF}`; ctx.fillText(v || 'Tersedia', bx + 20, 838);
       });
       FA.drawOptionalLogo(ctx, logoImg, 995, 676, 56);
     },
@@ -1270,11 +1282,12 @@
 
       const title = String(cfg.title || 'ETALASE OFFICIAL MALL').replace(/\n/g, ' ').trim();
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      FA.fitFont(ctx, title, 610, 56, 34, SERIF, 400, 'normal');
-      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 104, 852);
-      ctx.fillStyle = '#D4B886'; ctx.font = `700 14px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.cta || 'SHOPEE · TOKOPEDIA · TIKTOK LIVE 9:16').toUpperCase().slice(0, 44), 104, 938, 1.8, 'left');
-      ctx.fillStyle = '#A1A1AA'; ctx.font = `700 11.5px ${MONO}`; ctx.textAlign = 'center';
+      FA.fitFont(ctx, title, 610, 68, 38, SERIF, 400, 'normal');
+      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 104, 846);
+      ctx.fillStyle = '#E5C675'; ctx.fillRect(104, 922, 120, 3);
+      ctx.fillStyle = '#D4B886'; ctx.font = `700 14.5px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.cta || 'SHOPEE · TOKOPEDIA · TIKTOK LIVE 9:16').toUpperCase().slice(0, 42), 104, 944, 1.8, 'left');
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `700 11.5px ${MONO}`; ctx.textAlign = 'center';
       FA.drawTracked(ctx, 'KLIK KERANJANG KUNING', 856, 944, 1.6, 'center');
     },
     textLayers: (cfg) => stdTexts(cfg, {

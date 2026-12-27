@@ -528,7 +528,9 @@ async function adSubmitProof(inv) {
     }
     msg.style.color = '#fca5a5'; msg.textContent = d.error || 'Gagal mengirim bukti.';
   } catch (_) {
-    msg.style.color = '#fca5a5'; msg.textContent = 'Koneksi terganggu.';
+    msg.style.color = '#fca5a5';
+    msg.textContent = '⚠ Koneksi ke server terganggu/terputus. Cek banner status di atas lalu coba lagi, atau kirim ke kazeplayid@gmail.com.';
+    if (window.KazeHealth) window.KazeHealth.checkNow(true);
   }
   btn.disabled = false; btn.textContent = 'Kirim Bukti & Minta ACC';
 }

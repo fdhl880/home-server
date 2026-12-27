@@ -247,11 +247,13 @@
 
       const title = String(cfg.title || 'Eid Mubarak 1448H').trim();
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      FA.fitFont(ctx, title, 900, 96, 56, SERIF, 400, 'normal');
+      FA.fitFont(ctx, title, 860, 94, 54, SERIF, 400, 'normal');
       ctx.fillStyle = '#0F3124';
-      ctx.fillText(title, 540, 742);
-      ctx.fillStyle = '#9A7640'; ctx.font = `italic 400 34px ${SERIF}`;
-      ctx.fillText('Taqabbalallahu Minna Wa Minkum — Mohon Maaf Lahir & Batin', 540, 854);
+      ctx.fillText(title, 540, 740);
+      const blessing = 'Taqabbalallahu Minna Wa Minkum — Mohon Maaf Lahir & Batin';
+      FA.fitFont(ctx, blessing, 860, 31, 22, SERIF, 400, 'italic');
+      ctx.fillStyle = '#9A7640';
+      ctx.fillText(blessing, 540, 852);
       ctx.fillStyle = '#57534E'; ctx.font = `600 13.5px ${MONO}`;
       FA.drawTracked(ctx, String(cfg.sub || 'HALAL BIHALAL · INFO LIBUR TOKO · KATALOG PARCEL').toUpperCase().slice(0, 56), 540, 916, 1.8, 'center');
       FA.drawOptionalLogo(ctx, logoImg, 995, 112, 62);

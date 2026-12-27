@@ -94,7 +94,11 @@
       const d = await r.json();
       if (r.ok && d.ok) { window.setBrokerStep(3); msg.style.color = '#86efac'; msg.textContent = 'Bukti terkirim ke admin. Menunggu ACC...'; btn.textContent = 'Menunggu ACC Admin'; return; }
       msg.style.color = '#fca5a5'; msg.textContent = d.error || 'Gagal mengirim bukti.';
-    } catch (_) { msg.style.color = '#fca5a5'; msg.textContent = 'Koneksi terganggu.'; }
+    } catch (_) {
+      msg.style.color = '#fca5a5';
+      msg.textContent = '⚠ Koneksi ke server terganggu/terputus. Cek status jaringan di atas lalu coba lagi, atau kirim bukti ke kazeplayid@gmail.com.';
+      if (window.KazeHealth) window.KazeHealth.checkNow(true);
+    }
     btn.disabled = false; btn.textContent = 'Kirim Bukti & Minta Verifikasi';
   };
 
