@@ -113,10 +113,78 @@
   })();
 
   function drawQr(ctx, text, x, y, box, fg) {
-    const q = QR.make(text), quiet = 2, n = q.size + quiet * 2, cell = box / n;
-    ctx.fillStyle = '#fff'; ctx.fillRect(x, y, box, box);
-    ctx.fillStyle = fg || '#0e0e10';
-    for (let r = 0; r < q.size; r++) for (let c = 0; c < q.size; c++) if (q.modules[r][c]) ctx.fillRect(x + (c + quiet) * cell, y + (r + quiet) * cell, Math.ceil(cell), Math.ceil(cell));
+    const q = QR.make(text);
+    const quiet = 4; // Strict ISO/IEC 18004 4-module quiet zone for instant phone camera lock!
+    const n = q.size + quiet * 2;
+    const cell = box / n;
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(box), Math.ceil(box));
+    ctx.fillStyle = fg || '#000000';
+    for (let r = 0; r < q.size; r++) {
+      const y0 = Math.round(y + (r + quiet) * cell);
+      const y1 = Math.round(y + (r + 1 + quiet) * cell);
+      const h = Math.max(1, y1 - y0);
+      for (let c = 0; c < q.size; c++) {
+        if (!q.modules[r][c]) continue;
+        const x0 = Math.round(x + (c + quiet) * cell);
+        const x1 = Math.round(x + (c + 1 + quiet) * cell);
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), h);
+      }
+    }
+    ctx.restore();
+  }
+
+  // ================= REAL ISO/IEC 15417 CODE-128B 1D SCANNABLE BARCODE =================
+  const C128_PAT = [
+    '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+    '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+    '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+    '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+    '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+    '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+    '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+    '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+    '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+    '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+    '114131','311141','411131','211412','211214','211232','2331112',
+  ];
+  function drawCode128(ctx, text, x, y, w, h) {
+    const clean = String(text || 'KPEVT').replace(/[^\x20-\x7E]/g, '').slice(0, 22) || 'KPEVT';
+    const codes = [104]; // Start Code B
+    let sum = 104;
+    for (let i = 0; i < clean.length; i++) {
+      const v = clean.charCodeAt(i) - 32;
+      codes.push(v);
+      sum += v * (i + 1);
+    }
+    codes.push(sum % 103); // Modulo-103 checksum
+    codes.push(106); // Stop pattern (13 modules)
+    const bars = [];
+    codes.forEach((c) => {
+      const pat = C128_PAT[c] || C128_PAT[0];
+      for (let i = 0; i < pat.length; i++) bars.push(Number(pat[i]));
+    });
+    const quietMods = 10;
+    const totalMods = bars.reduce((a, b) => a + b, 0) + quietMods * 2;
+    const unit = w / totalMods;
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
+    ctx.fillStyle = '#000000';
+    let cursor = quietMods;
+    const padY = Math.max(3, Math.round(h * 0.14));
+    const barH = Math.max(8, h - padY * 2);
+    for (let i = 0; i < bars.length; i++) {
+      const mw = bars[i];
+      if (i % 2 === 0) {
+        const x0 = Math.round(x + cursor * unit);
+        const x1 = Math.round(x + (cursor + mw) * unit);
+        ctx.fillRect(x0, Math.round(y + padY), Math.max(1, x1 - x0), barH);
+      }
+      cursor += mw;
+    }
+    ctx.restore();
   }
 
   // ================= ZIP + PDF helpers =================
@@ -141,39 +209,107 @@
   const canvasJpeg = async (c) => new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93))).arrayBuffer());
   const canvasPng = async (c) => new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/png'))).arrayBuffer());
 
+  // True 1-byte WinAnsi (Windows-1252) encoder so PDF /Length & xref offsets NEVER corrupt!
+  const WINANSI_MAP = {
+    '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87,
+    '‰': 0x89, '‹': 0x8b, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95,
+    '–': 0x96, '—': 0x97, '™': 0x99, '›': 0x9b, '·': 0xb7, '©': 0xa9, '®': 0xae,
+    '°': 0xb0, '±': 0xb1, '×': 0xd7, '→': 0x2d, '✓': 0x2a,
+  };
+  function toWinAnsiBytes(str) {
+    const out = [];
+    for (const ch of String(str || '')) {
+      const code = ch.charCodeAt(0);
+      if (WINANSI_MAP[ch] !== undefined) {
+        out.push(WINANSI_MAP[ch]);
+      } else if (code >= 0x20 && code <= 0x7e) {
+        out.push(code);
+      } else if (code === 0x0a || code === 0x0d || code === 0x09) {
+        out.push(code);
+      } else if (code >= 0xa0 && code <= 0xff) {
+        out.push(code);
+      } else {
+        const norm = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const nc = norm.charCodeAt(0);
+        out.push(nc >= 0x20 && nc <= 0x7e ? nc : 0x20);
+      }
+    }
+    return new Uint8Array(out);
+  }
+  function pdfEscBytes(str) {
+    const raw = toWinAnsiBytes(str);
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      const b = raw[i];
+      if (b === 0x28 || b === 0x29 || b === 0x5c) { // ( ) \
+        out.push(0x5c, b);
+      } else if (b < 0x20 || b > 0x7e) {
+        // Octal escape for high WinAnsi bytes (100% pure ASCII PDF stream -> ZERO encoding corruption!)
+        const oct = b.toString(8).padStart(3, '0');
+        out.push(0x5c, oct.charCodeAt(0), oct.charCodeAt(1), oct.charCodeAt(2));
+      } else {
+        out.push(b);
+      }
+    }
+    let s = '';
+    for (let i = 0; i < out.length; i++) s += String.fromCharCode(out[i]);
+    return s;
+  }
+
   function buildPdf(pages, meta) {
-    const chunks = []; const offs = []; let pos = 0;
+    const chunks = []; const offs = {}; let pos = 0;
     const S = (s) => { const u = enc.encode(s); chunks.push(u); pos += u.length; };
     const B = (u) => { chunks.push(u); pos += u.length; };
     const obj = (n) => { offs[n] = pos; S(`${n} 0 obj\n`); };
     const nPages = pages.length;
-    S('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+    // Sequential object IDs (ZERO empty xref gaps!):
+    // 1=Catalog, 2=Pages, 3=Helvetica, 4=Helvetica-Bold, 5=Helvetica-Oblique, 6=Info, then per page (pg, ct, [im])
+    let nextId = 7;
+    const pageMeta = pages.map((p) => {
+      const pg = nextId++;
+      const ct = nextId++;
+      const im = p.jpeg ? nextId++ : 0;
+      return { p, pg, ct, im };
+    });
+
+    S('%PDF-1.4\n');
+    B(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
     obj(1); S('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-    const kids = pages.map((_, i) => `${10 + i * 3} 0 R`).join(' ');
-    obj(2); S(`<< /Type /Pages /Kids [${kids}] /Count ${nPages} >>\nendobj\n`);
+    obj(2); S(`<< /Type /Pages /Kids [${pageMeta.map((x) => `${x.pg} 0 R`).join(' ')}] /Count ${nPages} >>\nendobj\n`);
     obj(3); S('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n');
     obj(4); S('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n');
-    obj(5); S('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>\nendobj\n');
-    obj(6); S(`<< /Producer (KazePlay Studio) /Title (${esc(meta && meta.title || 'KazePlay')}) /Subject (${esc(meta && meta.subject || '')}) >>\nendobj\n`);
-    pages.forEach((p, i) => {
-      const pg = 10 + i * 3, im = pg + 1, ct = pg + 2;
-      const content = p.jpeg ? `q\n${p.w} 0 0 ${p.h} 0 0 cm\n/Im0 Do\nQ\n` : p.ops;
-      obj(pg); S(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${p.jpeg ? ` /XObject << /Im0 ${im} 0 R >>` : ''} >> /Contents ${ct} 0 R >>\nendobj\n`);
-      obj(im);
-      if (p.jpeg) { S(`<< /Type /XObject /Subtype /Image /Width ${p.iw} /Height ${p.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`); B(p.jpeg); S('\nendstream\nendobj\n'); } else S('null\nendobj\n');
-      obj(ct); S(`<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+    obj(5); S('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>\nendobj\n');
+    obj(6); S(`<< /Producer (KazePlay Studio) /Title (${pdfEscBytes(meta && meta.title || 'KazePlay')}) /Subject (${pdfEscBytes(meta && meta.subject || '')}) >>\nendobj\n`);
+
+    pageMeta.forEach(({ p, pg, ct, im }) => {
+      const contentStr = p.jpeg ? `q\n${p.w} 0 0 ${p.h} 0 0 cm\n/Im0 Do\nQ\n` : String(p.ops || '');
+      const contentBytes = enc.encode(contentStr);
+      obj(pg);
+      S(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${im ? ` /XObject << /Im0 ${im} 0 R >>` : ''} >> /Contents ${ct} 0 R >>\nendobj\n`);
+      obj(ct);
+      S(`<< /Length ${contentBytes.length} >>\nstream\n`);
+      B(contentBytes);
+      S('\nendstream\nendobj\n');
+      if (im && p.jpeg) {
+        obj(im);
+        S(`<< /Type /XObject /Subtype /Image /Width ${p.iw} /Height ${p.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`);
+        B(p.jpeg);
+        S('\nendstream\nendobj\n');
+      }
     });
-    const total = 10 + nPages * 3, xr = pos;
+
+    const total = nextId;
+    const xr = pos;
     S(`xref\n0 ${total}\n0000000000 65535 f \n`);
-    for (let n = 1; n < total; n++) S(offs[n] !== undefined ? `${String(offs[n]).padStart(10, '0')} 00000 n \n` : '0000000000 65535 f \n');
+    for (let n = 1; n < total; n++) {
+      S(`${String(offs[n]).padStart(10, '0')} 00000 n \n`);
+    }
     S(`trailer\n<< /Size ${total} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xr}\n%%EOF`);
     return new Blob(chunks, { type: 'application/pdf' });
   }
-  function esc(s) { return String(s).replace(/[\\()]/g, (c) => '\\' + c); }
-  function winAnsi(s) {
-    const map = { '—': '-', '–': '-', '•': '\u0095', '“': '"', '”': '"', '‘': "'", '’': "'", '…': '...', '→': '->' };
-    return String(s).split('').map((ch) => { if (map[ch]) return map[ch]; const c = ch.charCodeAt(0); return c < 256 ? ch : (ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').charCodeAt(0) < 128 ? ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '?'); }).join('');
-  }
+  function esc(s) { return pdfEscBytes(s); }
+  function winAnsi(s) { return String(s || ''); }
 
   // ================= licensing =================
   async function auth(sku) {
@@ -340,41 +476,108 @@
     dl(zip(files), 'KazePlay_UMKM_Print_Kit.zip');
   }
 
-  // ================= PRO #6 QR MENU INTERAKTIF (/m) + DUAL LIVE PREVIEW =================
+  // ================= PRO #6 QR MENU GALERI FOTO INTERAKTIF (/m) + DUAL LIVE PREVIEW =================
   let QM_PREV_MODE = 'mobile';
-  function parseMenu(raw) {
-    return String(raw || '').split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 60).map((l) => {
-      const p = l.split('|');
-      return { n: (p[0] || '').trim().slice(0, 60), p: parseInt(String(p[1] || '0').replace(/\D/g, ''), 10) || 0, c: (p[2] || '').trim().slice(0, 30) };
+  const QM_STATE = { heroData: '', itemImgs: {} };
+
+  function _compressImgFile(file, maxW, quality) {
+    return new Promise((res) => {
+      if (!file) return res('');
+      const r = new FileReader();
+      r.onload = (e) => {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(1, maxW / Math.max(im.width, im.height));
+          const w = Math.max(32, Math.round(im.width * sc)), h = Math.max(32, Math.round(im.height * sc));
+          const [cv, cx] = mk(w, h);
+          cx.drawImage(im, 0, 0, w, h);
+          let out = '';
+          try { out = cv.toDataURL('image/webp', quality); } catch (_) {}
+          if (!out || !out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', quality);
+          res(out);
+        };
+        im.onerror = () => res('');
+        im.src = e.target.result;
+      };
+      r.readAsDataURL(file);
     });
   }
-  function menuPayload(wl) {
-    return {
+
+  async function qmHeroPicked(input) {
+    const f = input && input.files && input.files[0];
+    QM_STATE.heroData = await _compressImgFile(f, 380, 0.70);
+    const st = $('qmHeroStatus');
+    if (st) st.textContent = QM_STATE.heroData ? `✓ Foto Banner terpasang (${Math.round(QM_STATE.heroData.length / 1024)}KB)` : '';
+    qmPreview();
+  }
+  function qmClearHero() {
+    QM_STATE.heroData = '';
+    if ($('qmHeroUrl')) $('qmHeroUrl').value = '';
+    if ($('qmHeroStatus')) $('qmHeroStatus').textContent = '';
+    qmPreview();
+  }
+  async function qmItemPhotoPicked(input) {
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    const idx = Math.max(0, (parseInt(val('qmItemPhotoIdx', '1'), 10) || 1) - 1);
+    const dataUrl = await _compressImgFile(f, 200, 0.66);
+    if (dataUrl) {
+      QM_STATE.itemImgs[idx] = dataUrl;
+      const st = $('qmItemPhotoStatus');
+      if (st) st.textContent = `✓ Foto Menu #${idx + 1} terpasang (${Math.round(dataUrl.length / 1024)}KB · total ${Object.keys(QM_STATE.itemImgs).length} foto)`;
+      qmPreview();
+    }
+  }
+  function qmClearItemPhotos() {
+    QM_STATE.itemImgs = {};
+    if ($('qmItemPhotoStatus')) $('qmItemPhotoStatus').textContent = 'Semua foto upload per item dibersihkan.';
+    qmPreview();
+  }
+
+  function parseMenu(raw, stripDataImgs) {
+    return String(raw || '').split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 60).map((l, idx) => {
+      const p = l.split('|');
+      const urlField = (p[3] || '').trim();
+      const uploaded = stripDataImgs ? '' : (QM_STATE.itemImgs[idx] || '');
+      const img = uploaded || (/^https?:\/\//i.test(urlField) ? urlField : '');
+      const obj = { n: (p[0] || '').trim().slice(0, 60), p: parseInt(String(p[1] || '0').replace(/\D/g, ''), 10) || 0, c: (p[2] || '').trim().slice(0, 30) };
+      if (img) obj.img = img;
+      return obj;
+    });
+  }
+  function menuPayload(wl, stripDataImgs) {
+    const heroUrl = val('qmHeroUrl', '').trim();
+    const hero = (!stripDataImgs && QM_STATE.heroData) ? QM_STATE.heroData : (/^https?:\/\//i.test(heroUrl) ? heroUrl : '');
+    const obj = {
       s: val('qmStore', 'Kedai Senja'),
       wa: val('qmWa', '6281234567890').replace(/\D/g, ''),
       t: val('qmTable', ''),
       th: val('qmTheme', 'ivory'),
+      mode: val('qmViewMode', 'gallery'),
       note: val('qmNote', 'Buka 08.00 – 22.00 WIB · Pesan langsung dari meja'),
-      m: parseMenu($('qmItems') && $('qmItems').value),
+      m: parseMenu($('qmItems') && $('qmItems').value, stripDataImgs),
       w: wl ? 1 : 0,
     };
+    if (hero) obj.hero = hero;
+    return obj;
   }
   const b64u = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
   function _drawQrPoster(cx, url, payload, whitelabel) {
     const dark = payload.th === 'obsidian';
     const match = payload.th === 'matcha';
-    cx.fillStyle = dark ? '#0E0E10' : (match ? '#F2F6F2' : '#F6F3EC');
+    const terra = payload.th === 'terracotta';
+    cx.fillStyle = dark ? '#0E0E10' : (match ? '#F2F6F2' : (terra ? '#FAF4EE' : '#F6F3EC'));
     cx.fillRect(0, 0, 1240, 1748);
-    cx.strokeStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : '#9A7640');
+    cx.strokeStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : (terra ? '#B85D38' : '#9A7640'));
     cx.lineWidth = 4; cx.strokeRect(48, 48, 1144, 1652);
     cx.textAlign = 'center';
     cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10';
     cx.font = '400 106px "Instrument Serif", Georgia, serif'; cx.fillText(payload.s.slice(0, 24), 620, 210);
     cx.font = '700 32px "JetBrains Mono", monospace';
-    cx.fillStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : '#9A7640');
-    cx.fillText('SCAN · PILIH MENU · PESAN VIA WA', 620, 290);
-    try { drawQr(cx, url, 190, 360, 860, '#0E0E10'); } catch (_) { cx.fillStyle = '#B91C1C'; cx.font = '700 32px sans-serif'; cx.fillText('Menu terlalu panjang untuk 1 QR (kurangi item)', 620, 780); }
+    cx.fillStyle = dark ? '#D4B886' : (match ? '#2B6B4B' : (terra ? '#B85D38' : '#9A7640'));
+    cx.fillText('SCAN · GALERI MENU · PESAN VIA WA', 620, 290);
+    try { drawQr(cx, url, 190, 360, 860, '#0E0E10'); } catch (_) { cx.fillStyle = '#B91C1C'; cx.font = '700 32px sans-serif'; cx.fillText('Menu terlalu panjang untuk 1 QR (gunakan URL HTTPS foto)', 620, 780); }
     if (payload.t) { cx.fillStyle = dark ? '#FAF9F6' : '#0E0E10'; cx.font = '400 84px "Instrument Serif", serif'; cx.fillText('Meja ' + payload.t, 620, 1370); }
     if (payload.note) { cx.fillStyle = dark ? '#A8A59E' : '#57534E'; cx.font = '500 28px "Plus Jakarta Sans", sans-serif'; cx.fillText(payload.note.slice(0, 52), 620, 1468); }
     if (!whitelabel) { cx.fillStyle = '#8a8680'; cx.font = '600 26px "JetBrains Mono", monospace'; cx.fillText('MENU DIGITAL BY KAZEPLAY', 620, 1620); }
@@ -389,7 +592,7 @@
   function qmPreview() {
     const frame = $('qmLiveFrame');
     const cv = $('qmPosterPreview');
-    const payload = menuPayload(false);
+    const payload = menuPayload(false, false);
     const d = b64u(payload);
     const prevUrl = `${location.origin}/m?d=${d}&p=1`;
     if (frame) {
@@ -400,8 +603,10 @@
       cv.style.display = QM_PREV_MODE === 'poster' ? 'inline-block' : 'none';
       if (QM_PREV_MODE === 'poster') {
         const isUnl = unlocked('SVC_QR_MENU');
+        const qrSafeD = b64u(menuPayload(false, true));
+        const qrPrevUrl = `${location.origin}/m?d=${qrSafeD}&p=1`;
         const [off, ox] = mk(1240, 1748);
-        _drawQrPoster(ox, isUnl ? prevUrl.slice(0, 320) : 'KAZEPLAY-PREVIEW-LOCKED', payload, false);
+        _drawQrPoster(ox, isUnl ? qrPrevUrl.slice(0, 420) : 'KAZEPLAY-PREVIEW-LOCKED', payload, false);
         cv.width = 440; cv.height = 620;
         const pctx = cv.getContext('2d');
         pctx.drawImage(off, 0, 0, 440, 620);
@@ -412,15 +617,25 @@
 
   async function qmGenerate() {
     const a = await gate('SVC_QR_MENU'); if (!a) return;
-    const payload = menuPayload(a.wl);
+    const payload = menuPayload(a.wl, false);
     const d = b64u(payload);
     const r = await fetch('/api/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sign-menu', d, tokens: window.getLicenseTokens() }) });
     const res = await r.json().catch(() => ({}));
     if (!r.ok || !res.sig) { $('qmOut').textContent = res.error || 'Gagal menandatangani.'; return; }
     const url = `${location.origin}/m?d=${d}&sig=${encodeURIComponent(res.sig)}`;
-    $('qmOut').innerHTML = `<strong>Link Live Terverifikasi:</strong> <a href="${url}" target="_blank" rel="noopener" style="color:var(--bronze);">${url}</a> <button type="button" class="btn btn-ghost" style="padding:4px 9px;font-size:10.5px;margin-left:6px;" onclick="navigator.clipboard.writeText(${JSON.stringify(url)});this.textContent='Tersalin ✓'">Salin Link</button>`;
+
+    // Keep printed A5 QR ultra-scannable (if full link has inline base64 photos > 850 chars, sign compact QR link too!)
+    let qrUrl = url;
+    if (url.length > 850) {
+      const compactD = b64u(menuPayload(a.wl, true));
+      const cr = await fetch('/api/license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sign-menu', d: compactD, tokens: window.getLicenseTokens() }) });
+      const cres = await cr.json().catch(() => ({}));
+      if (cr.ok && cres.sig) qrUrl = `${location.origin}/m?d=${compactD}&sig=${encodeURIComponent(cres.sig)}`;
+    }
+
+    $('qmOut').innerHTML = `<strong>Link Galeri Live Terverifikasi:</strong> <a href="${url}" target="_blank" rel="noopener" style="color:var(--bronze);">Buka Menu Galeri ↗</a> <button type="button" class="btn btn-ghost" style="padding:4px 9px;font-size:10.5px;margin-left:6px;" onclick="navigator.clipboard.writeText(${JSON.stringify(url)});this.textContent='Tersalin ✓'">Salin Link</button>${qrUrl !== url ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Tips: Poster QR memakai versi compact super-mudah scan; link di atas memuat seluruh foto upload.</div>' : ''}`;
     const [cv, cx] = mk(1240, 1748);
-    _drawQrPoster(cx, url, payload, Boolean(res.whitelabel));
+    _drawQrPoster(cx, qrUrl, payload, Boolean(res.whitelabel));
     const jpg = await canvasJpeg(cv);
     dl(buildPdf([{ w: 419.5, h: 595.3, jpeg: jpg, iw: 1240, ih: 1748 }], { title: 'Poster QR Menu', subject: a.seal }), 'KazePlay_Poster_QR_Menu.pdf');
     window.open(url, '_blank', 'noopener');
@@ -444,34 +659,57 @@
 
   function _drawEventPassCard(cx, x, y, cw, ch, p, idx, cfg) {
     const th = EP_THEMES[cfg.theme] || EP_THEMES.navy;
+    const sc = cw / 560; // Cleanly scales across preview (560x400) AND 300-DPI A4 print (1120x800)!
+    cx.save();
     cx.fillStyle = th.bg; cx.fillRect(x, y, cw, ch);
-    cx.fillStyle = th.bar; cx.fillRect(x, y, 16, ch);
+    cx.fillStyle = th.bar; cx.fillRect(x, y, Math.round(16 * sc), ch);
     if (cfg.mode === 'ticket') {
-      cx.setLineDash([6, 6]); cx.strokeStyle = th.acc; cx.lineWidth = 2;
-      cx.beginPath(); cx.moveTo(x + cw - 235, y + 18); cx.lineTo(x + cw - 235, y + ch - 18); cx.stroke();
+      cx.setLineDash([6 * sc, 6 * sc]); cx.strokeStyle = th.acc; cx.lineWidth = Math.max(1.5, 2 * sc);
+      cx.beginPath(); cx.moveTo(x + cw - 238 * sc, y + 18 * sc); cx.lineTo(x + cw - 238 * sc, y + ch - 18 * sc); cx.stroke();
       cx.setLineDash([]);
     }
     if (window.__epLogo) {
-      const lh = 46; const lw = Math.min(110, Math.round(lh * (window.__epLogo.width / Math.max(1, window.__epLogo.height))));
-      cx.drawImage(window.__epLogo, x + 36, y + 22, lw, lh);
+      const lh = Math.round(46 * sc); const lw = Math.min(Math.round(110 * sc), Math.round(lh * (window.__epLogo.width / Math.max(1, window.__epLogo.height))));
+      cx.drawImage(window.__epLogo, x + 36 * sc, y + 22 * sc, lw, lh);
     }
     cx.textAlign = 'left';
-    cx.fillStyle = th.sub; cx.font = '700 16px "JetBrains Mono", monospace';
-    cx.fillText((cfg.mode === 'ticket' ? 'TIKET RESMI · ' : '') + cfg.ev.toUpperCase().slice(0, 26), x + 36, y + (window.__epLogo ? 92 : 48));
-    cx.fillStyle = th.ink; cx.font = '400 44px "Instrument Serif", Georgia, serif';
-    wrap(cx, p.n, 290).slice(0, 2).forEach((ln, j) => cx.fillText(ln, x + 36, y + (window.__epLogo ? 150 : 126) + j * 50));
+    cx.textBaseline = 'alphabetic';
+    cx.fillStyle = th.sub; cx.font = `700 ${Math.round(15.5 * sc)}px "JetBrains Mono", monospace`;
+    cx.fillText((cfg.mode === 'ticket' ? 'TIKET RESMI · ' : '') + cfg.ev.toUpperCase().slice(0, 26), x + 36 * sc, y + (window.__epLogo ? 92 : 48) * sc);
+    cx.fillStyle = th.ink; cx.font = `400 ${Math.round(42 * sc)}px "Instrument Serif", Georgia, serif`;
+    wrap(cx, p.n, 278 * sc).slice(0, 2).forEach((ln, j) => cx.fillText(ln, x + 36 * sc, y + (window.__epLogo ? 148 : 124) * sc + j * 48 * sc));
     if (cfg.dateLoc) {
-      cx.fillStyle = th.sub; cx.font = '500 16px "Plus Jakarta Sans", sans-serif';
-      cx.fillText(cfg.dateLoc.slice(0, 34), x + 36, y + ch - 84);
+      cx.fillStyle = th.sub; cx.font = `500 ${Math.round(15 * sc)}px "Plus Jakarta Sans", sans-serif`;
+      cx.fillText(cfg.dateLoc.slice(0, 34), x + 36 * sc, y + ch - 118 * sc);
     }
-    cx.fillStyle = th.acc; cx.font = '700 20px "JetBrains Mono", monospace';
-    cx.fillText(p.d.toUpperCase().slice(0, 22), x + 36, y + ch - 42);
+    cx.fillStyle = th.acc; cx.font = `700 ${Math.round(19 * sc)}px "JetBrains Mono", monospace`;
+    cx.fillText(p.d.toUpperCase().slice(0, 22), x + 36 * sc, y + ch - 82 * sc);
+
+    const seqStr = String(idx + 1).padStart(3, '0');
     const code = cfg.previewLocked ? 'KAZEPLAY-LOCKED' : `KPEVT-${hashHex(cfg.ev + p.n + idx)}`;
-    try { drawQr(cx, code, x + cw - 216, y + 66, 186, '#0E0E10'); } catch (_) {}
-    cx.fillStyle = th.sub; cx.font = '700 13px "JetBrains Mono", monospace'; cx.textAlign = 'center';
-    cx.fillText(code, x + cw - 123, y + 278);
-    cx.fillStyle = th.acc; cx.font = '700 12px "JetBrains Mono", monospace';
-    cx.fillText(`#${String(idx + 1).padStart(3, '0')}`, x + cw - 123, y + 302);
+    const origin = (typeof location !== 'undefined' && location.origin && location.origin.startsWith('http')) ? location.origin : 'https://kazeplay.vercel.app';
+    const qrPayload = cfg.previewLocked
+      ? `${origin}/pass?c=PREVIEW-LOCKED&n=Aktifkan+Lisensi&e=KAZEPLAY`
+      : `${origin}/pass?c=${encodeURIComponent(code)}&n=${encodeURIComponent(p.n.slice(0, 32))}&d=${encodeURIComponent(p.d.slice(0, 22))}&e=${encodeURIComponent(cfg.ev.slice(0, 28))}&l=${encodeURIComponent((cfg.dateLoc || '').slice(0, 30))}&i=${seqStr}`;
+
+    // Crisp ISO 4-module quiet-zone QR Code (Verifiable Check-In URL!)
+    const qBox = Math.round(194 * sc);
+    const qx = x + cw - Math.round(220 * sc);
+    const qy = y + Math.round(36 * sc);
+    try { drawQr(cx, qrPayload, qx, qy, qBox, '#000000'); } catch (_) {}
+
+    // Real Scannable ISO Code-128B 1D Barcode directly under the card left/right!
+    const bcX = x + Math.round(36 * sc);
+    const bcY = y + ch - Math.round(62 * sc);
+    const bcW = Math.round(268 * sc);
+    const bcH = Math.round(44 * sc);
+    try { drawCode128(cx, code, bcX, bcY, bcW, bcH); } catch (_) {}
+
+    cx.fillStyle = th.sub; cx.font = `700 ${Math.round(12.5 * sc)}px "JetBrains Mono", monospace`; cx.textAlign = 'center';
+    cx.fillText(code, qx + qBox / 2, qy + qBox + Math.round(24 * sc));
+    cx.fillStyle = th.acc; cx.font = `700 ${Math.round(12 * sc)}px "JetBrains Mono", monospace`;
+    cx.fillText(`SCAN CHECK-IN · #${seqStr}`, qx + qBox / 2, qy + qBox + Math.round(46 * sc));
+    cx.restore();
   }
 
   function epPreview() {
@@ -513,16 +751,25 @@
     const a = await gate('SVC_EVENT_PASS_KIT'); if (!a) return;
     const cfg = { ev: val('epEvent', 'Acara 2027'), dateLoc: val('epDateLoc', ''), theme: val('epTheme', 'navy'), mode: val('epMode', 'idcard') };
     const people = _epPeople();
-    const pages = [], W = 1240, H = 1754, cw = 560, ch = 400, gx = (W - cw * 2) / 3, gy = (H - ch * 4) / 5;
+    // TRUE 300-DPI Print A4 (2480x3508) so every QR module & Code-128 bar is razor-crisp for instant phone scanning!
+    const pages = [], W = 2480, H = 3508, cw = 1120, ch = 800, gx = (W - cw * 2) / 3, gy = (H - ch * 4) / 5;
     for (let i = 0; i < people.length; i += 8) {
-      const [cv, cx] = mk(W, H); cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
+      const [cv, cx] = mk(W, H); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, W, H);
       people.slice(i, i + 8).forEach((p, k) => {
-        const x = gx + (k % 2) * (cw + gx), y = gy + Math.floor(k / 2) * (ch + gy);
+        const x = Math.round(gx + (k % 2) * (cw + gx)), y = Math.round(gy + Math.floor(k / 2) * (ch + gy));
         _drawEventPassCard(cx, x, y, cw, ch, p, i + k, cfg);
-        cx.strokeStyle = '#999'; cx.lineWidth = 1.5;
-        [[x, y], [x + cw, y], [x, y + ch], [x + cw, y + ch]].forEach(([mx, my]) => { cx.beginPath(); cx.moveTo(mx - 22, my); cx.lineTo(mx - 6, my); cx.moveTo(mx + 6, my); cx.lineTo(mx + 22, my); cx.moveTo(mx, my - 22); cx.lineTo(mx, my - 6); cx.moveTo(mx, my + 6); cx.lineTo(mx, my + 22); cx.stroke(); });
+        cx.strokeStyle = '#999999'; cx.lineWidth = 2.5;
+        [[x, y], [x + cw, y], [x, y + ch], [x + cw, y + ch]].forEach(([mx, my]) => {
+          cx.beginPath();
+          cx.moveTo(mx - 42, my); cx.lineTo(mx - 12, my);
+          cx.moveTo(mx + 12, my); cx.lineTo(mx + 42, my);
+          cx.moveTo(mx, my - 42); cx.lineTo(mx, my - 12);
+          cx.moveTo(mx, my + 12); cx.lineTo(mx, my + 42);
+          cx.stroke();
+        });
       });
-      pages.push({ w: 595.28, h: 841.89, jpeg: await canvasJpeg(cv), iw: W, ih: H });
+      const jpg = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.97))).arrayBuffer());
+      pages.push({ w: 595.28, h: 841.89, jpeg: jpg, iw: W, ih: H });
     }
     dl(buildPdf(pages, { title: 'Event Pass ' + cfg.ev, subject: a.seal }), 'KazePlay_EventPass_' + people.length + '.pdf');
   }
@@ -615,35 +862,160 @@
     }
   }
 
-  function textBlock(state, text, font, size, opts) {
-    const o = opts || {}; const f = font === 'b' ? '/F2' : font === 't' ? '/F3' : '/F1'; const cw = (font === 'b' ? 0.56 : font === 't' ? 0.47 : 0.52) * size;
-    const maxChars = Math.floor((state.W - state.m * 2 - (o.indent || 0)) / cw);
-    const lines = []; winAnsi(text).split('\n').forEach((para) => { let line = ''; para.split(/\s+/).filter(Boolean).forEach((w) => { const t = line ? line + ' ' + w : w; if (t.length > maxChars && line) { lines.push(line); line = w; } else line = t; }); lines.push(line); });
-    lines.forEach((ln) => { if (state.y < state.m + size) return; state.ops += `BT ${f} ${size} Tf ${state.m + (o.indent || 0)} ${state.y} Td (${esc(ln)}) Tj ET\n`; state.y -= size * (o.lead || 1.35); });
-    state.y -= o.after || 0;
+  // Accurate Helvetica / Helvetica-Bold proportional width estimator (in 1000-em units)
+  function _charWidthEm(ch, bold) {
+    const narrow = 'ijlI1!|.,:;\'"` ';
+    const medNarrow = 'frt()-/[]\\';
+    const wide = 'mwMW@%&#';
+    const upper = 'ABCDEFGHJKLMNOPQRSTUVWXYZ';
+    let w = 556;
+    if (narrow.includes(ch)) w = ch === ' ' ? 278 : 260;
+    else if (medNarrow.includes(ch)) w = 340;
+    else if (wide.includes(ch)) w = 840;
+    else if (upper.includes(ch)) w = 685;
+    else if (ch >= '0' && ch <= '9') w = 556;
+    return bold ? Math.round(w * 1.07) : w;
   }
+  function _measurePdfText(str, size, bold) {
+    let sum = 0;
+    for (const ch of String(str || '')) sum += _charWidthEm(ch, bold);
+    return (sum / 1000) * size;
+  }
+  function _wrapPdfParagraph(para, maxW, size, bold) {
+    const words = String(para || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [''];
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? `${cur} ${w}` : w;
+      if (_measurePdfText(test, size, bold) > maxW && cur) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function _createPdfPageStream(W, Hh, m) {
+    return { W, Hh, m, y: Hh - 54, ops: '0.07 0.07 0.09 rg\n0.14 0.14 0.18 RG\n0.6 w\n', pages: [] };
+  }
+  function _flushPdfPage(st) {
+    st.pages.push({ w: st.W, h: st.Hh, ops: st.ops });
+    st.y = st.Hh - 54;
+    st.ops = '0.07 0.07 0.09 rg\n0.14 0.14 0.18 RG\n0.6 w\n';
+  }
+  function _ensureSpace(st, neededPt) {
+    if (st.y - neededPt < st.m) _flushPdfPage(st);
+  }
+  function _drawPdfLine(st, x, y, text, fontKey, size, rgbStr) {
+    st.ops += `${rgbStr || '0.07 0.07 0.09'} rg\nBT ${fontKey} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${pdfEscBytes(text)}) Tj ET\n`;
+  }
+
+  function _writeTextBlock(st, text, font, size, opts) {
+    const o = opts || {};
+    const bold = font === 'b';
+    const fKey = bold ? '/F2' : (font === 'i' ? '/F3' : '/F1');
+    const lead = size * (o.lead || 1.38);
+    const indent = o.indent || 0;
+    const maxW = st.W - st.m * 2 - indent;
+    const rgb = o.rgb || '0.10 0.10 0.12';
+
+    const paras = String(text || '').replace(/\r/g, '').split('\n');
+    paras.forEach((rawPara, pi) => {
+      const trimmed = rawPara.trim();
+      if (!trimmed) {
+        st.y -= size * 0.55;
+        return;
+      }
+      // Smart bullet formatting (hanging indent + crisp WinAnsi bullet!)
+      const isBullet = /^[-•*]\s+/.test(trimmed);
+      if (isBullet && o.smartBullets) {
+        const bodyTxt = trimmed.replace(/^[-•*]\s+/, '');
+        const bIndent = indent + 14;
+        const bLines = _wrapPdfParagraph(bodyTxt, st.W - st.m * 2 - bIndent, size, false);
+        bLines.forEach((ln, li) => {
+          _ensureSpace(st, lead);
+          if (li === 0) _drawPdfLine(st, st.m + indent + 3, st.y, '•', '/F2', size, '0.45 0.35 0.18');
+          _drawPdfLine(st, st.m + bIndent, st.y, ln, '/F1', size, rgb);
+          st.y -= lead;
+        });
+        st.y -= 2;
+        return;
+      }
+      // Smart bold role/institution line in Experience & Education (lines containing " - " or " | " or "(20")
+      const isRoleHeader = o.smartRoles && pi < paras.length && !isBullet && (/(\s[-–—|]\s|\(20\d\d|\(19\d\d)/.test(trimmed));
+      const useBold = bold || isRoleHeader;
+      const useKey = useBold ? '/F2' : fKey;
+      const useRgb = isRoleHeader ? '0.06 0.06 0.08' : rgb;
+      if (isRoleHeader && pi > 0) st.y -= 4;
+      const lines = _wrapPdfParagraph(trimmed, maxW, size, useBold);
+      lines.forEach((ln) => {
+        _ensureSpace(st, lead);
+        _drawPdfLine(st, st.m + indent, st.y, ln, useKey, size, useRgb);
+        st.y -= lead;
+      });
+    });
+    st.y -= (o.after || 0);
+  }
+
   function cvBuild(kind) {
     const d = _cvData();
-    const pages = []; const W = 595.28, Hh = 841.89;
-    const st = { W, m: 54, y: Hh - 62, ops: '' };
-    textBlock(st, d.name, 'b', 22, { after: 4 });
-    textBlock(st, [d.email, d.phone, d.city, d.linkedin].filter(Boolean).join('  |  '), 'h', 10, { after: 10 });
-    const sec = (title, body) => { if (!body) return; st.ops += `${54} ${st.y + 2} m ${W - 54} ${st.y + 2} l S\n`; textBlock(st, title.toUpperCase(), 'b', 11.5, { after: 3 }); textBlock(st, body, 'h', 10.5, { after: 9 }); };
-    sec('Ringkasan Profil', d.summary);
-    sec('Pengalaman Kerja', d.exp);
-    sec('Pendidikan', d.edu);
-    sec('Keahlian', d.skills);
-    sec('Sertifikasi & Bahasa', d.certs);
-    pages.push({ w: W, h: Hh, ops: '0.5 w\n' + st.ops });
-    const cl = { W, m: 64, y: Hh - 90, ops: '' };
+    const W = 595.28, Hh = 841.89, M = 50;
+    const st = _createPdfPageStream(W, Hh, M);
+
+    // Executive ATS Header (Zero rule-over-text overlap!)
+    _drawPdfLine(st, M, st.y, d.name, '/F2', 20, '0.05 0.05 0.07');
+    st.y -= 18;
+    const contactStr = [d.email, d.phone, d.city, d.linkedin].filter(Boolean).join('  |  ');
+    if (contactStr) {
+      _writeTextBlock(st, contactStr, 'h', 9.5, { rgb: '0.32 0.32 0.36', lead: 1.35, after: 4 });
+    }
+    // Crisp dark divider rule cleanly BELOW contact baseline
+    const hdrRuleY = st.y + 4;
+    st.ops += `0.08 0.08 0.10 RG\n1.2 w\n${M} ${hdrRuleY.toFixed(2)} m ${(W - M).toFixed(2)} ${hdrRuleY.toFixed(2)} l S\n0.55 w\n`;
+    st.y -= 14;
+
+    const addSection = (title, body, opts) => {
+      if (!String(body || '').trim()) return;
+      _ensureSpace(st, 58);
+      _drawPdfLine(st, M, st.y, title.toUpperCase(), '/F2', 10.8, '0.06 0.06 0.08');
+      const ruleY = st.y - 4.5; // Always strictly BELOW baseline — NEVER strikes through text!
+      st.ops += `0.60 0.56 0.48 RG\n0.65 w\n${M} ${ruleY.toFixed(2)} m ${(W - M).toFixed(2)} ${ruleY.toFixed(2)} l S\n`;
+      st.y -= 18;
+      _writeTextBlock(st, body, 'h', 10, { lead: 1.42, after: 10, rgb: '0.13 0.13 0.16', ...(opts || {}) });
+    };
+
     const en = kind === 'en';
+    addSection(en ? 'Professional Summary' : 'Ringkasan Profil', d.summary);
+    addSection(en ? 'Work Experience' : 'Pengalaman Kerja & Organisasi', d.exp, { smartBullets: true, smartRoles: true });
+    addSection(en ? 'Education' : 'Pendidikan', d.edu, { smartBullets: true, smartRoles: true });
+    addSection(en ? 'Core Competencies & Skills' : 'Keahlian Utama', d.skills);
+    addSection(en ? 'Certifications & Languages' : 'Sertifikasi & Bahasa', d.certs);
+
+    _flushPdfPage(st);
+
+    // Page 2+: Matching Executive Cover Letter (ID / EN)
+    const cl = _createPdfPageStream(W, Hh, 58);
+    cl.y = Hh - 62;
+    _drawPdfLine(cl, 58, cl.y, d.name, '/F2', 16, '0.05 0.05 0.07');
+    cl.y -= 16;
+    if (contactStr) _writeTextBlock(cl, contactStr, 'h', 9.2, { rgb: '0.35 0.35 0.39', after: 6 });
+    const clRuleY = cl.y + 4;
+    cl.ops += `0.60 0.56 0.48 RG\n0.8 w\n58 ${clRuleY.toFixed(2)} m ${(W - 58).toFixed(2)} ${clRuleY.toFixed(2)} l S\n`;
+    cl.y -= 24;
+
+    const dateStr = new Date().toLocaleDateString(en ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    _writeTextBlock(cl, dateStr, 'h', 10.5, { rgb: '0.35 0.35 0.39', after: 14 });
     const body = en
-      ? `Dear ${d.company},\n\nI am writing to apply for ${d.target}. ${d.summary || 'I am a motivated professional eager to contribute.'}\n\nMy background includes: ${d.skills || 'relevant skills'}. I would welcome the opportunity to discuss how I can support your team.\n\nSincerely,\n${d.name}`
-      : `Yth. ${d.company},\n\nDengan hormat, saya bermaksud melamar posisi ${d.target}. ${d.summary || 'Saya adalah pribadi yang berdedikasi dan siap berkontribusi.'}\n\nKeahlian saya meliputi: ${d.skills || 'keahlian yang relevan'}. Saya berharap dapat berdiskusi lebih lanjut mengenai kontribusi yang dapat saya berikan.\n\nHormat saya,\n${d.name}`;
-    textBlock(cl, new Date().toLocaleDateString(en ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 'h', 11, { after: 18 });
-    textBlock(cl, body, 'h', 11.5, { lead: 1.6 });
-    pages.push({ w: W, h: Hh, ops: cl.ops });
-    return pages;
+      ? `Dear ${d.company},\n\nI am writing to express my strong interest in the ${d.target} position. ${d.summary || 'I am a results-oriented professional eager to create measurable impact.'}\n\nMy core competencies include ${d.skills || 'relevant professional skills'}. I would welcome the opportunity to discuss how my background and work ethic can contribute to your organization's goals.\n\nThank you for your time and consideration.\n\nSincerely,\n${d.name}`
+      : `Yth. ${d.company},\n\nDengan hormat,\n\nSaya bermaksud mengajukan lamaran untuk posisi ${d.target}. ${d.summary || 'Saya adalah pribadi yang berdedikasi, adaptif, dan siap memberikan kontribusi nyata.'}\n\nKeahlian utama yang saya miliki meliputi ${d.skills || 'keahlian yang relevan dengan posisi ini'}. Besar harapan saya untuk dapat berdiskusi lebih lanjut mengenai bagaimana pengalaman saya dapat mendukung target tim Anda.\n\nAtas perhatian dan kesempatan yang diberikan, saya ucapkan terima kasih.\n\nHormat saya,\n${d.name}`;
+    _writeTextBlock(cl, body, 'h', 10.8, { lead: 1.55, rgb: '0.11 0.11 0.14' });
+    _flushPdfPage(cl);
+
+    return [...st.pages, ...cl.pages];
   }
   async function cvGenerate(kind) {
     const a = await gate('SVC_CV_ATS_BUILDER'); if (!a) return;
@@ -737,11 +1109,11 @@
 
   const api = Object.freeze({
     umkmPreview, umkmSetTab, umkmQrisPicked, umkmLogoPicked, umkmGenerate,
-    qmPreview, qmSetPrevMode, qmGenerate,
+    qmPreview, qmSetPrevMode, qmGenerate, qmHeroPicked, qmClearHero, qmItemPhotoPicked, qmClearItemPhotos,
     epPreview, epStep, epLogoPicked, epCsvPicked, epGenerate,
     cvPreview, cvSetPreviewPage, cvGenerate,
     crPreview, crSetSlide, crStep, crLogoPicked, crGenerate,
-    _qr: QR, _drawQr: drawQr, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild,
+    _qr: QR, _drawQr: drawQr, _drawCode128: drawCode128, _buildPdf: buildPdf, _zip: zip, _cvBuild: cvBuild,
   });
   if (typeof window !== 'undefined') window.KazePro2 = api;
   if (typeof module !== 'undefined') module.exports = api;

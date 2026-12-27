@@ -40,6 +40,14 @@
     return out.length ? out : [''];
   }
 
+  function trimCleanWords(str, maxLen) {
+    const s = String(str || '').trim();
+    if (s.length <= maxLen) return s;
+    const cut = s.slice(0, maxLen + 1);
+    const sp = cut.lastIndexOf(' ');
+    return (sp > Math.floor(maxLen * 0.55) ? cut.slice(0, sp) : s.slice(0, maxLen)).replace(/[,;:\-–—]+$/, '').trim();
+  }
+
   function parseHighlights(body, title) {
     const raw = String(body || '').replace(/\r/g, '\n');
     let parts = raw.split(/[•\n.|;!?]+/).map((s) => s.trim()).filter((s) => s.length >= 6);
@@ -53,7 +61,7 @@
     }
     const defaults = ['Kualitas pilihan & pelayanan responsif', 'Penawaran terbatas selama periode promo', 'Pesan langsung mudah tanpa antre'];
     while (parts.length < 3) parts.push(defaults[parts.length]);
-    return parts.slice(0, 3).map((s) => s.slice(0, 62));
+    return parts.slice(0, 3).map((s) => trimCleanWords(s, 72));
   }
 
   function extractCallout(title, body) {

@@ -161,8 +161,8 @@ module.exports = async (req, res) => {
   // 3. Sign live /u invitation URL with server HMAC-SHA256
   if (op === 'sign-invite') {
     const dataB64 = String(body.d || '').trim();
-    if (!dataB64 || dataB64.length > 6000) {
-      return res.status(400).json({ ok: false, error: 'Payload undangan tidak valid.' });
+    if (!dataB64 || dataB64.length > 32000) {
+      return res.status(400).json({ ok: false, error: 'Payload undangan terlalu besar (maksimal 32KB termasuk foto terkompresi).' });
     }
     const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.token ? [body.token] : []);
     let authorized = false;
@@ -192,8 +192,8 @@ module.exports = async (req, res) => {
   // 4. Sign live /m QR Menu URL with server HMAC-SHA256
   if (op === 'sign-menu') {
     const dataB64 = String(body.d || '').trim();
-    if (!dataB64 || dataB64.length > 8000) {
-      return res.status(400).json({ ok: false, error: 'Payload QR Menu tidak valid.' });
+    if (!dataB64 || dataB64.length > 32000) {
+      return res.status(400).json({ ok: false, error: 'Payload QR Menu terlalu besar (maksimal 32KB termasuk foto terkompresi).' });
     }
     const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 50) : (body.token ? [body.token] : []);
     let authorized = false;

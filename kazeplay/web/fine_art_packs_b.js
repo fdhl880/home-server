@@ -182,59 +182,78 @@
   });
 
   // =========================================================================
-  // 18. PACK_MERDEKA_82 — Pentagram Constructivist Red Spine & Stacked 82 Monolith
-  // Symbolism: Unyielding scarlet spine + soaring red-white horizon bands framing
-  // monumental 82 numerals = courage, sovereignty & Indonesian modernism.
+  // 18. PACK_MERDEKA_82 — El Lissitzky × Muller-Brockmann Constructivist Garuda 82
+  // Symbolism: Crimson vertical sovereignty spine + sculpted stepped Garuda-wing
+  // rays anchored inside an obsidian monolith cradling monumental "82" numerals.
   // =========================================================================
   FA.register('PACK_MERDEKA_82', {
-    bgBase: '#F5F2EB',
-    meaning: 'Pilar merah konstruktivis & monolit angka 82 yang menembus garis cakrawala — simbol keberanian dan kemerdekaan RI.',
+    bgBase: '#F5F1E8',
+    meaning: 'Pilar merah konstruktivis El Lissitzky, sayap bertingkat Garuda & monolit obsidian 82 — simbol kedaulatan dan keberanian RI.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
-      if (!artOnly) { ctx.fillStyle = '#F5F2EB'; ctx.fillRect(0, 0, W, H); }
+      if (!artOnly) { ctx.fillStyle = '#F5F1E8'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(14,14,16,0.04)', 1);
       // Iconic Constructivist Crimson Vertical Spine
-      ctx.fillStyle = '#C81E1E'; ctx.fillRect(0, 0, 142, 1080);
-      // Rising Sang Saka Kinetic Horizon Bars (Right upper stage)
-      for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = '#C81E1E'; ctx.fillRect(0, 0, 134, 1080);
+
+      // Right Sculptural Constructivist Composition (Cleanly isolated x:565..1018 — ZERO text collision!)
+      // Obsidian Sovereign Anchor Block
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(584, 412, 434, 512);
+      // Rising Crimson Stepped Garuda Wing Prism (5 Ascending Feathers)
+      for (let i = 0; i < 5; i++) {
         ctx.fillStyle = i % 2 === 0 ? '#C81E1E' : '#0E0E10';
-        ctx.fillRect(620 + i * 24, 152 + i * 44, 392 - i * 24, i === 0 ? 22 : 10);
+        ctx.beginPath();
+        ctx.moveTo(584 + i * 28, 386 - i * 54);
+        ctx.lineTo(1018, 326 - i * 54);
+        ctx.lineTo(1018, 356 - i * 54);
+        ctx.lineTo(584 + i * 28, 416 - i * 54);
+        ctx.closePath(); ctx.fill();
       }
-      // Monumental Stacked Constructivist 8 / 2 Architectural Numerals
+      // Golden Sovereignty Sun Disc behind Wing Crest
+      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(686, 206, 56, 0, Math.PI * 2); ctx.fill();
+      // Monumental Overlapping Constructivist "82" Monolith inside Obsidian Stage
       ctx.save();
-      ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.font = `800 340px ${SYNE}`; ctx.fillStyle = '#0E0E10'; ctx.fillText('8', 990, 290);
-      ctx.font = `800 340px ${SYNE}`; ctx.fillStyle = '#C81E1E'; ctx.fillText('2', 1012, 540);
-      // Sharp Diagonal Freedom Axis
-      ctx.strokeStyle = '#0E0E10'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(142, 740); ctx.lineTo(1012, 740); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `800 286px ${SYNE}`; ctx.fillStyle = '#FAF8F3'; ctx.fillText('8', 735, 595);
+      ctx.font = `800 286px ${SYNE}`; ctx.fillStyle = '#C81E1E'; ctx.fillText('2', 886, 745);
+      // Crisp Horizontal Sang Saka Divider across Left Editorial Space
+      ctx.fillStyle = '#C81E1E'; ctx.fillRect(184, 712, 352, 6);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(184, 722, 352, 2);
       ctx.restore();
       if (artOnly) return;
 
       // Vertical Spine Text "R I · 8 2"
-      ctx.save(); ctx.translate(71, 540); ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = '#FAF8F3'; ctx.font = `800 42px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.save(); ctx.translate(67, 540); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#FAF8F3'; ctx.font = `800 40px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       FA.drawTracked(ctx, 'REPUBLIK INDONESIA  ·  82', 0, 0, 8, 'center');
       ctx.restore();
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillStyle = '#C81E1E'; ctx.font = `700 13.5px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.badge || '17 AGUSTUS 2027 · DIRGAHAYU RI').toUpperCase().slice(0, 36), 192, 76, 2.2, 'left');
+      ctx.fillStyle = '#C81E1E'; ctx.font = `700 13px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.badge || '17 AGUSTUS 2027 · DIRGAHAYU RI').toUpperCase().slice(0, 32), 184, 82, 2.0, 'left');
       const title = String(cfg.title || 'GEBYAR\nKEMERDEKAAN').trim();
-      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 410, 2);
+      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 365, 2);
       lines.forEach((ln, idx) => {
-        FA.fitFont(ctx, ln, 410, 62, 34, SYNE, 800, 'normal');
+        FA.fitFont(ctx, ln, 365, 58, 32, SYNE, 800, 'normal');
         ctx.fillStyle = idx === 1 ? '#C81E1E' : '#0E0E10';
-        ctx.fillText(ln, 192, 148 + idx * 70);
+        ctx.fillText(ln, 184, 152 + idx * 68);
       });
       ctx.fillStyle = '#3F3D39'; ctx.font = `500 18px ${SANS}`;
-      FA.wrapLines(ctx, String(cfg.sub || 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik'), 420, 4)
-        .forEach((ln, i) => ctx.fillText(ln, 192, 342 + i * 30));
+      FA.wrapLines(ctx, String(cfg.sub || 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik'), 360, 4)
+        .forEach((ln, i) => ctx.fillText(ln, 184, 344 + i * 30));
 
-      ctx.fillStyle = '#0E0E10'; ctx.font = `700 14px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.cta || 'POSTER LOMBA A4 · MERDEKA SALE · LPJ').toUpperCase().slice(0, 38), 192, 782, 1.8, 'left');
+      ['01 / POSTER LOMBA A4', '02 / PROMO MERDEKA', '03 / PROPOSAL & LPJ'].forEach((item, idx) => {
+        const yy = 526 + idx * 46;
+        ctx.fillStyle = idx === 0 ? '#C81E1E' : '#0E0E10'; ctx.fillRect(184, yy + 4, 14, 14);
+        ctx.fillStyle = '#0E0E10'; ctx.font = `700 13px ${MONO}`;
+        FA.drawTracked(ctx, item, 212, yy + 4, 1.4, 'left');
+      });
+
+      ctx.fillStyle = '#0E0E10'; ctx.font = `700 13.5px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.cta || 'POSTER LOMBA A4 · MERDEKA SALE').toUpperCase().slice(0, 32), 184, 766, 1.6, 'left');
       ctx.fillStyle = '#C81E1E';
-      FA.drawTracked(ctx, String(cfg.brand || 'KAZEPLAY · CONSTRUCTIVIST EDITION').toUpperCase().slice(0, 38), 192, 956, 2.0, 'left');
-      FA.drawOptionalLogo(ctx, logoImg, 580, 64, 58);
+      FA.drawTracked(ctx, String(cfg.brand || 'KAZEPLAY · CONSTRUCTIVIST').toUpperCase().slice(0, 32), 184, 956, 1.8, 'left');
+      FA.drawOptionalLogo(ctx, logoImg, 536, 72, 56);
     },
     textLayers: (cfg) => stdTexts(cfg, {
       inkCol: '0E0E10', accCol: 'C81E1E', mutCol: '3F3D39',
@@ -247,43 +266,68 @@
   });
 
   // =========================================================================
-  // 19. PACK_PENSI_PEMUDA — Bauhaus Acoustic Soundwave & Diagonal Chromatic Prism
-  // Symbolism: Oscillating acoustic frequency bars sliced by an electric prism
-  // lightning bolt = youth music resonance, festival pulse & collective energy.
+  // 19. PACK_PENSI_PEMUDA — Josef Muller-Brockmann "Musica Viva" × Kandinsky Acoustic
+  // Symbolism: Rotating concentric Swiss acoustic arcs radiating from a glowing
+  // stage-vinyl core + chromatic Bauhaus pulse discs = live festival resonance.
   // =========================================================================
   FA.register('PACK_PENSI_PEMUDA', {
-    bgBase: '#0A090F',
-    meaning: 'Gelombang frekuensi akustik Bauhaus yang dibelah prisma kilat — resonansi musik, energi pemuda, dan panggung festival.',
+    bgBase: '#0A0912',
+    meaning: 'Busur resonansi akustik Musica Viva Josef Müller-Brockmann × Kandinsky — denyut panggung musik dan kolaborasi pemuda.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
-      if (!artOnly) { ctx.fillStyle = '#0A090F'; ctx.fillRect(0, 0, W, H); }
-      FA.drawSwissGrid(ctx, W, H, 8, 8, 'rgba(255,255,255,0.05)', 1);
-      // Acoustic Harmonic Equalizer Wave Bars across mid-upper canvas
-      for (let i = 0; i < 28; i++) {
-        const bx = 76 + i * 33;
-        const amp = 45 + Math.abs(Math.sin(i * 0.42)) * 220 + (i % 3 === 0 ? 48 : 0);
-        ctx.fillStyle = i % 5 === 0 ? '#E63946' : (i % 3 === 0 ? '#8B5CF6' : 'rgba(250,249,246,0.22)');
-        ctx.fillRect(bx, 390 - amp / 2, 16, amp);
+      if (!artOnly) {
+        const g = ctx.createRadialGradient(540, 365, 30, 540, 380, 720);
+        g.addColorStop(0, '#1C1433'); g.addColorStop(0.62, '#0A0912'); g.addColorStop(1, '#050409');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       }
-      // Sculptural Diagonal Lightning Prism Band cutting across Acoustic Field
-      ctx.fillStyle = '#8B5CF6';
-      ctx.beginPath(); ctx.moveTo(640, 96); ctx.lineTo(790, 96); ctx.lineTo(520, 620); ctx.lineTo(370, 620); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#FAF9F6';
-      ctx.beginPath(); ctx.moveTo(790, 96); ctx.lineTo(824, 96); ctx.lineTo(554, 620); ctx.lineTo(520, 620); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.arc(695, 290, 56, 0, Math.PI * 2); ctx.fill();
+      FA.drawSwissGrid(ctx, W, H, 8, 8, 'rgba(255,255,255,0.05)', 1);
+      const cx = 540, cy = 370;
+      ctx.save();
+      // Musica Viva Concentric Stepped Acoustic Arcs (Bold Swiss Rhythm!)
+      const arcs = [
+        [278, 22, -Math.PI * 0.92, -Math.PI * 0.14, '#7C3AED'],
+        [236, 18, Math.PI * 0.08, Math.PI * 0.92, '#E63946'],
+        [196, 16, -Math.PI * 0.72, Math.PI * 0.32, '#FAF9F6'],
+        [156, 14, Math.PI * 0.36, Math.PI * 1.48, '#D4B886'],
+        [118, 12, -Math.PI * 0.45, Math.PI * 0.65, '#8B5CF6'],
+      ];
+      arcs.forEach(([r, lw, a1, a2, col]) => {
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.arc(cx, cy, r, a1, a2); ctx.stroke();
+      });
+      // Precision Frequency Tick Halo
+      for (let i = 0; i < 48; i++) {
+        const a = (i * Math.PI * 2) / 48;
+        ctx.strokeStyle = i % 6 === 0 ? '#D4B886' : 'rgba(250,249,246,0.22)';
+        ctx.lineWidth = i % 6 === 0 ? 2 : 1;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 296, cy + Math.sin(a) * 296);
+        ctx.lineTo(cx + Math.cos(a) * (i % 6 === 0 ? 316 : 306), cy + Math.sin(a) * (i % 6 === 0 ? 316 : 306)); ctx.stroke();
+      }
+      // Diagonal Acoustic Sound-Beam Axis + Kandinsky Orbit Nodes
+      ctx.strokeStyle = 'rgba(250,249,246,0.45)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(140, 560); ctx.lineTo(940, 180); ctx.stroke();
+      // Center Stage-Vinyl Acoustic Core
+      ctx.fillStyle = '#0A0912'; ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FAF9F6'; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.arc(cx, cy, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FAF9F6'; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      // Floating Satellite Harmonics
+      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(245, 232, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8B5CF6'; ctx.beginPath(); ctx.arc(845, 488, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
       if (artOnly) return;
 
-      drawMeta(ctx, String(cfg.badge || 'YOUTH MUSIC FEST · SUMPAH PEMUDA').toUpperCase().slice(0, 38), 'LIVE SOUND SYSTEM',
+      drawMeta(ctx, String(cfg.badge || 'MUSICA VIVA · YOUTH FESTIVAL 2027').toUpperCase().slice(0, 38), 'LIVE SOUND SYSTEM',
         String(cfg.brand || 'KAZEPLAY · FESTIVAL EDITION').toUpperCase(), String(cfg.cta || 'PRESALE 35K · OPEN GATE 15.00').toUpperCase().slice(0, 34),
         '#FAF9F6', '#A78BFA', '#2A2838', 68, 1004);
 
       const title = String(cfg.title || 'PENSI AKBAR 2027').replace(/\n/g, ' ').trim().toUpperCase();
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       FA.fitFont(ctx, title, 940, 92, 50, SYNE, 800, 'normal');
-      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 68, 692);
-      ctx.fillStyle = '#E63946'; ctx.fillRect(68, 804, 210, 5);
+      ctx.fillStyle = '#FAF9F6'; ctx.fillText(title, 68, 704);
+      ctx.fillStyle = '#E63946'; ctx.fillRect(68, 816, 210, 5);
       ctx.fillStyle = '#D4D0E0'; ctx.font = `600 15px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.sub || 'GUEST STAR · LINEUP · TICKET PASS · SPONSOR PPTX').toUpperCase().slice(0, 56), 68, 836, 2.0, 'left');
+      FA.drawTracked(ctx, String(cfg.sub || 'GUEST STAR · LINEUP · TICKET PASS · SPONSOR PPTX').toUpperCase().slice(0, 56), 68, 846, 2.0, 'left');
       FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
     },
     textLayers: (cfg) => stdTexts(cfg, {
@@ -434,54 +478,78 @@
   });
 
   // =========================================================================
-  // 22. PACK_YOUTUBE_THUMBNAIL — Constructivist 6-Blade Cinema Aperture & Play Beam
-  // Symbolism: Geometric camera iris projecting a high-CTR chartreuse beam
-  // = visual storytelling, focus & instant click magnetism.
+  // 22. PACK_YOUTUBE_THUMBNAIL — Saul Bass × Leica 9-Blade Sculpted Cinema Aperture
+  // Symbolism: Overlapping sculptural 9-blade optical iris diaphragm, calibrated
+  // f/1.4 focal ticks & anamorphic chartreuse beam = iconic storytelling magnetism.
   // =========================================================================
   FA.register('PACK_YOUTUBE_THUMBNAIL', {
-    bgBase: '#0B0C0E',
-    meaning: 'Diafragma lensa kamera konstruktivis & sinar sorot Play — daya tarik optik instan untuk kreator jutaan views.',
+    bgBase: '#0A0B0E',
+    meaning: 'Diafragma lensa sinema 9 bilah bergaya Saul Bass × Leica & sorot anamorfik — magnet visual berkelas untuk kreator.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
-      if (!artOnly) { ctx.fillStyle = '#0B0C0E'; ctx.fillRect(0, 0, W, H); }
-      // Chartreuse Optical Play Light Beam cutting diagonally across Studio Black
+      if (!artOnly) { ctx.fillStyle = '#0A0B0E'; ctx.fillRect(0, 0, W, H); }
+      FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(255,255,255,0.04)', 1);
+      // Anamorphic Chartreuse Projection Cone & Horizontal Cinema Flare
       ctx.fillStyle = '#C4F02E';
-      ctx.beginPath(); ctx.moveTo(575, 360); ctx.lineTo(1080, 110); ctx.lineTo(1080, 620); ctx.closePath(); ctx.fill();
-      // 6-Blade Constructivist Cinema Camera Iris centered at (360, 360)
-      const cx = 360, cy = 360;
-      ctx.strokeStyle = '#FAF9F6'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(196,240,46,0.45)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(cx, cy, 256, 0, Math.PI * 2); ctx.stroke();
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI * 2) / 6;
+      ctx.beginPath(); ctx.moveTo(520, 372); ctx.lineTo(1080, 128); ctx.lineTo(1080, 616); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(196,240,46,0.22)'; ctx.fillRect(0, 366, 1080, 12);
+
+      // Sculpted 9-Blade Leica Optical Iris Diaphragm centered at (372, 372)
+      const cx = 372, cy = 372;
+      ctx.save();
+      ctx.fillStyle = '#14161D'; ctx.beginPath(); ctx.arc(cx, cy, 242, 0, Math.PI * 2); ctx.fill();
+      // Calibrated Outer Lens Barrel Distance Ticks
+      for (let t = 0; t < 36; t++) {
+        const a = (t * Math.PI * 2) / 36;
+        ctx.strokeStyle = t % 3 === 0 ? '#FAF9F6' : 'rgba(250,249,246,0.28)';
+        ctx.lineWidth = t % 3 === 0 ? 2.2 : 1;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 218, cy + Math.sin(a) * 218);
+        ctx.lineTo(cx + Math.cos(a) * 238, cy + Math.sin(a) * 238); ctx.stroke();
+      }
+      // Clip & Draw 9 Overlapping Sculptural Graphite/Obsidian Aperture Blades
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, 206, 0, Math.PI * 2); ctx.clip();
+      for (let i = 0; i < 9; i++) {
+        const a = (i * Math.PI * 2) / 9;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
-        ctx.strokeStyle = '#C4F02E'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(64, -206); ctx.lineTo(64, 206); ctx.stroke();
+        ctx.fillStyle = i % 2 === 0 ? '#1C2029' : '#12141B';
+        ctx.beginPath(); ctx.moveTo(76, -220); ctx.lineTo(220, -220); ctx.lineTo(220, 120); ctx.lineTo(76, 48); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = i % 3 === 0 ? '#C4F02E' : 'rgba(250,249,246,0.34)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(76, -220); ctx.lineTo(76, 220); ctx.stroke();
         ctx.restore();
       }
-      // Sculptural Central Play Prism inside Iris
-      ctx.fillStyle = '#0B0C0E'; ctx.beginPath(); ctx.arc(cx, cy, 108, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#FAF9F6'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(cx, cy, 242, 0, Math.PI * 2); ctx.stroke();
+      // Negative-Space Optical Core + Sculpted Play Prism
+      ctx.fillStyle = '#0A0B0E'; ctx.beginPath(); ctx.arc(cx, cy, 94, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#C4F02E'; ctx.lineWidth = 2.4; ctx.stroke();
       ctx.fillStyle = '#C4F02E';
-      ctx.beginPath(); ctx.moveTo(cx - 28, cy - 52); ctx.lineTo(cx + 58, cy); ctx.lineTo(cx - 28, cy + 52); ctx.closePath(); ctx.fill();
-      // REC Timecode Corner Marks
-      ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.arc(82, 134, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx - 24, cy - 44); ctx.lineTo(cx + 50, cy); ctx.lineTo(cx - 24, cy + 44); ctx.closePath(); ctx.fill();
+      // Swiss Cinema Viewfinder L-Brackets
+      ctx.strokeStyle = 'rgba(250,249,246,0.55)'; ctx.lineWidth = 2;
+      [[68, 128, 1, 1], [676, 128, -1, 1], [68, 616, 1, -1], [676, 616, -1, -1]].forEach(([bx, by, sx, sy]) => {
+        ctx.beginPath(); ctx.moveTo(bx, by + sy * 24); ctx.lineTo(bx, by); ctx.lineTo(bx + sx * 24, by); ctx.stroke();
+      });
+      ctx.fillStyle = '#E63946'; ctx.beginPath(); ctx.arc(94, 152, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
       if (artOnly) return;
 
-      drawMeta(ctx, 'VIRAL CREATOR SYSTEM · 16:9 & 9:16', 'HIGH-CTR ARCHITECTURE',
+      drawMeta(ctx, 'SAUL BASS × LEICA · CREATOR SYSTEM', 'ANAMORPHIC f/1.4 · 4K',
         String(cfg.brand || 'KAZEPLAY CREATOR STUDIO').toUpperCase(), 'THUMBNAIL · REELS · BANNER',
         '#FAF9F6', '#C4F02E', '#26282E', 68, 1004);
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#FAF9F6'; ctx.font = `700 13px ${MONO}`;
-      ctx.fillText('REC  00:14:27  ·  4K 60FPS', 102, 134);
+      ctx.fillStyle = '#FAF9F6'; ctx.font = `700 12.5px ${MONO}`;
+      ctx.fillText('REC  00:14:27  ·  24FPS', 112, 152);
 
-      // Bold Dark Text inside Chartreuse Light Beam
-      ctx.fillStyle = '#0B0C0E'; ctx.font = `800 58px ${SYNE}`; ctx.textAlign = 'right';
-      ctx.fillText('HIGH', 1012, 315);
-      ctx.fillText('CTR.', 1012, 382);
+      // Bold High-Contrast Display Inside Chartreuse Cone
+      ctx.fillStyle = '#0A0B0E'; ctx.font = `800 58px ${SYNE}`; ctx.textAlign = 'right';
+      ctx.fillText('HIGH', 1012, 326);
+      ctx.fillText('CTR.', 1012, 392);
+      ctx.font = `700 12.5px ${MONO}`;
+      FA.drawTracked(ctx, '16:9 + 9:16 PACK', 1012, 444, 1.8, 'right');
 
-      // Monumental Bottom Title (never drop words!)
       const title = String(cfg.title || 'RAHASIA VIRAL\n1 JUTA VIEWS').replace(/\n/g, ' ').trim().toUpperCase();
       ctx.font = `800 58px ${SYNE}`;
       const lines = FA.wrapLines(ctx, title, 920, 2);
@@ -585,19 +653,34 @@
       const artOnly = Boolean(opts && opts.artOnly);
       if (!artOnly) { ctx.fillStyle = '#0A101D'; ctx.fillRect(0, 0, W, H); }
       FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(212,184,134,0.06)', 1);
-      // 6 Ascending Architectural Capital Pillars
-      const hs = [120, 185, 240, 310, 395, 485];
+      // Pentagram Twin Architectural Vault Arches behind Capital Pillars
+      ctx.strokeStyle = 'rgba(212,184,134,0.22)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(360, 626, 260, Math.PI, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(720, 626, 260, Math.PI, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(68, 626); ctx.lineTo(1012, 626); ctx.stroke();
+      // 6 Ascending Architectural Capital Pillars with Isometric Gold Cap & Internal Hatching
+      const hs = [132, 198, 256, 326, 408, 492];
       hs.forEach((h, i) => {
-        const bx = 132 + i * 144, by = 626 - h;
-        ctx.fillStyle = i === 5 ? '#D4B886' : (i >= 3 ? '#1D2D4C' : '#131E33');
-        ctx.fillRect(bx, by, 96, h);
-        ctx.strokeStyle = i === 5 ? '#FAF9F6' : 'rgba(212,184,134,0.34)'; ctx.lineWidth = 1.4;
-        ctx.strokeRect(bx, by, 96, h);
+        const bx = 128 + i * 144, by = 626 - h;
+        ctx.fillStyle = i === 5 ? '#D4B886' : (i >= 3 ? '#1B2D4E' : '#121E34');
+        ctx.fillRect(bx, by, 98, h);
+        ctx.fillStyle = i === 5 ? '#FAF4E4' : '#D4B886';
+        ctx.fillRect(bx, by, 98, i === 5 ? 8 : 5);
+        ctx.strokeStyle = i === 5 ? '#FAF9F6' : 'rgba(212,184,134,0.38)'; ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx, by, 98, h);
+        if (i < 5) {
+          ctx.strokeStyle = 'rgba(212,184,134,0.12)'; ctx.lineWidth = 1;
+          for (let yy = by + 32; yy < 616; yy += 32) {
+            ctx.beginPath(); ctx.moveTo(bx + 12, yy); ctx.lineTo(bx + 86, yy); ctx.stroke();
+          }
+        }
       });
-      // Luminous Sweeping Golden Parabolic Growth Arc + Coordinate Nodes
-      ctx.strokeStyle = '#FAF4E4'; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.moveTo(180, 506); ctx.quadraticCurveTo(540, 420, 900, 141); ctx.stroke();
-      [[180, 506], [468, 386], [756, 231], [900, 141]].forEach(([nx, ny], idx) => {
+      // Luminous Sweeping Golden Parabolic Growth Arc + Coordinate Nodes + Apex Halo
+      ctx.strokeStyle = '#FAF4E4'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(177, 494); ctx.quadraticCurveTo(540, 412, 897, 134); ctx.stroke();
+      ctx.strokeStyle = 'rgba(212,184,134,0.45)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(897, 134, 34, 0, Math.PI * 2); ctx.stroke();
+      [[177, 494], [465, 370], [753, 218], [897, 134]].forEach(([nx, ny], idx) => {
         ctx.fillStyle = idx === 3 ? '#D4B886' : '#0A101D';
         ctx.strokeStyle = '#FAF4E4'; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.arc(nx, ny, idx === 3 ? 16 : 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -641,24 +724,32 @@
       const artOnly = Boolean(opts && opts.artOnly);
       if (!artOnly) { ctx.fillStyle = '#0E1118'; ctx.fillRect(0, 0, W, H); }
       const cx = 540, cy = 560;
-      // 7 Concentric Classical Amphitheater Knowledge Tiers
+      // 7 Concentric Classical Amphitheater Knowledge Tiers + Astrolabe Compass Prism
       for (let i = 7; i >= 1; i--) {
-        const r = 64 + i * 54;
-        ctx.fillStyle = i % 2 === 0 ? '#171C28' : '#111520';
-        ctx.strokeStyle = i === 7 || i === 3 ? '#D4B886' : 'rgba(212,184,134,0.28)';
-        ctx.lineWidth = i === 7 || i === 3 ? 2.2 : 1.1;
+        const r = 68 + i * 52;
+        ctx.fillStyle = i % 2 === 0 ? '#181E2D' : '#111622';
+        ctx.strokeStyle = i === 7 || i === 4 ? '#D4B886' : 'rgba(212,184,134,0.32)';
+        ctx.lineWidth = i === 7 || i === 4 ? 2.4 : 1.1;
         ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
-      // Radial Enlightenment Rays from Lectern Focus
+      // Radial Enlightenment Rays + Golden Astrolabe Degree Nodes
       for (let i = 1; i < 12; i++) {
         const a = Math.PI + (i * Math.PI) / 12;
-        ctx.strokeStyle = 'rgba(212,184,134,0.22)'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 442, cy + Math.sin(a) * 442); ctx.stroke();
+        ctx.strokeStyle = i === 6 ? '#D4B886' : 'rgba(212,184,134,0.24)';
+        ctx.lineWidth = i === 6 ? 2.2 : 1.2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 432, cy + Math.sin(a) * 432); ctx.stroke();
+        if (i % 2 === 0) {
+          ctx.fillStyle = '#D4B886';
+          ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 276, cy + Math.sin(a) * 276, 6, 0, Math.PI * 2); ctx.fill();
+        }
       }
-      // Glowing Golden Focal Lectern Node
-      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(cx, cy, 48, Math.PI, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(cx, cy - 6, 16, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#D4B886'; ctx.fillRect(96, cy, 888, 2.5);
+      // Bauhaus Geometric Knowledge Prism Keystone Rising at Center Lectern
+      ctx.fillStyle = '#D4B886';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 168); ctx.lineTo(cx + 88, cy); ctx.lineTo(cx - 88, cy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0E1118';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 112); ctx.lineTo(cx + 46, cy - 12); ctx.lineTo(cx - 46, cy - 12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(cx, cy - 52, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#D4B886'; ctx.fillRect(96, cy, 888, 2.8);
       if (artOnly) return;
 
       drawMeta(ctx, 'SEMINAR · WEBINAR · BIMBEL UTBK', 'E-SERTIFIKAT + POSTER',

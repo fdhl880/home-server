@@ -521,15 +521,77 @@ canvas#studioCanvas { max-width: 100%; max-height: 530px; width: auto; height: a
 @keyframes kpModalIn { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
-/* ===== Vault + roadmap ===== */
-.vault-band { border: 1px solid var(--line); background: var(--surface); padding: 28px 26px; margin: 8px 0 32px; }
-.roadmap-strip { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); margin-top: 14px; }
-@media (max-width: 860px) { .roadmap-strip { grid-template-columns: 1fr 1fr; } }
-.rm-cell { padding: 16px 14px; border-right: 1px solid var(--line); }
+/* ===== Vault + roadmap (Awwwards Museum Collectors' Vault) ===== */
+.vault-band { position: relative; border: 1px solid #24242b; background: linear-gradient(180deg, #0c0c0f 0%, #121217 100%); color: #faf9f6; padding: 34px 30px; margin: 12px 0 36px; overflow: hidden; }
+.vault-band::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 86% 14%, rgba(212,184,134,0.12), transparent 44%); }
+.vault-band .faq-k { color: #d4b886; }
+.vault-band .faq-t { color: #faf9f6; }
+.vault-band .faq-p { color: #b5b2aa; }
+.vault-head-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.vault-badge-1of1 { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(212,184,134,0.55); background: rgba(212,184,134,0.10); color: #e8ce98; padding: 6px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+.roadmap-strip { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid #262630; margin-top: 18px; background: #141419; }
+@media (max-width: 900px) { .roadmap-strip { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .roadmap-strip { grid-template-columns: 1fr; } }
+.rm-cell { position: relative; padding: 18px 16px; border-right: 1px solid #262630; border-bottom: 1px solid #262630; cursor: pointer; transition: background .25s ease, transform .25s cubic-bezier(.22,1,.36,1); }
 .rm-cell:last-child { border-right: none; }
-.rm-y { font-size: 11px; color: var(--bronze); font-weight: 700; letter-spacing: .14em; }
-.rm-d { font-size: 20px; line-height: 1.1; margin: 6px 0; }
-.rm-p { font-size: 9.5px; color: var(--muted); }
+.rm-cell:hover, .rm-cell.active-year { background: #1c1b18; }
+.rm-cell.active-year::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2.5px; background: #d4b886; }
+.rm-y { font-size: 11px; color: #d4b886; font-weight: 700; letter-spacing: .14em; display: flex; justify-content: space-between; align-items: center; }
+.rm-d { font-size: 21px; line-height: 1.12; margin: 8px 0 10px; color: #faf9f6; }
+.rm-p { font-size: 9.5px; color: #9c9992; }
+.rm-swatches { display: flex; gap: 5px; margin-bottom: 8px; }
+.rm-sw { width: 16px; height: 16px; border: 1px solid rgba(255,255,255,0.28); display: inline-block; }
+.vault-band .m-pill { background: #1a1a21; color: #e8ce98; border-color: #343440; }
+
+/* ===== Awwwards Scroll-Choreographed Reveal & Museum Exhibition Mode ===== */
+.kp-reveal { opacity: 0; transform: translateY(22px); transition: opacity .68s cubic-bezier(0.22,1,0.36,1), transform .68s cubic-bezier(0.22,1,0.36,1); will-change: opacity, transform; }
+.kp-reveal.is-visible { opacity: 1; transform: translateY(0); }
+.p-card { transition: border-color .25s ease, transform .32s cubic-bezier(0.22,1,0.36,1), box-shadow .32s cubic-bezier(0.22,1,0.36,1); }
+.p-card:hover { transform: translateY(-4px); box-shadow: 0 22px 44px -18px rgba(14,14,16,0.20); border-color: var(--ink); }
+.gallery-mode-bar { display: inline-flex; border: 1px solid var(--line-strong); background: var(--surface); }
+.gallery-mode-bar button { border: 0; background: transparent; color: var(--muted); padding: 7px 11px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.gallery-mode-bar button.active { background: var(--ink); color: #faf9f6; }
+.product-grid.exhibition-mode { grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 30px; }
+@media (max-width: 600px) { .product-grid.exhibition-mode { grid-template-columns: 1fr; gap: 20px; } }
+.product-grid.exhibition-mode .p-card { background: #0e0e10; color: #faf9f6; border-color: #292932; }
+.product-grid.exhibition-mode .p-body h3, .product-grid.exhibition-mode .p-price { color: #faf9f6; }
+.product-grid.exhibition-mode .p-desc { color: #b5b2aa; }
+.product-grid.exhibition-mode .p-meaning { color: #d4b886; border-left-color: #d4b886; font-size: 16px; }
+.product-grid.exhibition-mode .p-footer { border-top-color: #222229; }
+.product-grid.exhibition-mode .btn-ghost { color: #faf9f6; border-color: #3a3a45; }
+.product-grid.exhibition-mode .btn-primary { background: #d4b886; color: #0e0e10; border-color: #d4b886; }
+
+/* ===== Mobile Sticky Quick-Access Glass Dock (Zero Features Missed on Phone!) ===== */
+.mobile-dock { display: none; }
+@media (max-width: 860px) {
+  body { padding-bottom: 74px; }
+  .mobile-dock {
+    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 80;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+    background: rgba(14, 14, 16, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(212, 184, 134, 0.42); padding: 6px 4px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  }
+  .md-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: transparent; border: 0; color: #c7c4bd; text-decoration: none;
+    padding: 6px 2px; cursor: pointer; font-family: 'JetBrains Mono', monospace;
+    font-size: 8.8px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    transition: color .15s, background .15s;
+  }
+  .md-item .md-ic { font-size: 14px; line-height: 1.1; }
+  .md-item.active, .md-item:hover { color: #d4b886; background: rgba(212, 184, 134, 0.10); }
+}
+
+/* ===== Per-Page Theme Accents (Iklan Broadcast & Tools Swiss Grid) ===== */
+body.theme-broadcast { background-image: radial-gradient(circle at 90% 4%, rgba(154,118,64,0.08), transparent 36%); }
+body.theme-broadcast .navbar-wrap { background: rgba(14, 14, 16, 0.95); border-bottom-color: #26262e; }
+body.theme-broadcast .brand-logo, body.theme-broadcast .nav-tab { color: #c7c4bd; }
+body.theme-broadcast .nav-tab:hover, body.theme-broadcast .nav-tab.active { color: #faf9f6; background: rgba(255,255,255,0.06); box-shadow: inset 0 -2px 0 #d4b886; }
+body.theme-broadcast .nav-cta { background: #d4b886; color: #0e0e10; border-color: #d4b886; }
+body.theme-tools { background-image: linear-gradient(to right, rgba(14,14,16,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(14,14,16,0.03) 1px, transparent 1px); background-size: 28px 28px; }
+body.theme-tools .tool-card { transition: transform .25s cubic-bezier(.22,1,.36,1), border-color .2s, box-shadow .25s; }
+body.theme-tools .tool-card:hover { transform: translateY(-3px); border-color: var(--ink); box-shadow: var(--shadow-md); }
 
 /* ===== 3D printed receipt ===== */
 .receipt-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(8,8,10,.82); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; }

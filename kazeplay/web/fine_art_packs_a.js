@@ -553,60 +553,108 @@
   });
 
   // =========================================================================
-  // 08. PACK_UNDANGAN_NIKAH — Vesica Piscis Dual-Orbit Eternal Union
-  // Symbolism: Two sacred golden rings intersecting to form a glowing Vesica
-  // Piscis almond — two lives uniting into one sacred eternity.
+  // 08. PACK_UNDANGAN_NIKAH — Picasso Single-Line Lovers × Vesica Piscis Letterpress
+  // Symbolism: Two golden rings forming a luminous Vesica Piscis union enclosing
+  // Pablo Picasso single-line facing profiles, olive laurels & antique wax seal.
   // =========================================================================
   FA.register('PACK_UNDANGAN_NIKAH', {
-    bgBase: '#F7F3EA',
-    meaning: 'Geometri suci Vesica Piscis — dua cincin kehidupan yang saling beririsan membentuk ruang sakral penyatuan abadi.',
+    bgBase: '#F7F2E8',
+    meaning: 'Geometri suci Vesica Piscis, siluet garis tunggal Pablo Picasso dua jiwa berhadapan & segel lilin emas — simbol penyatuan abadi.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
-      if (!artOnly) { ctx.fillStyle = '#F7F3EA'; ctx.fillRect(0, 0, W, H); }
-      ctx.strokeStyle = '#B5945B'; ctx.lineWidth = 1.6; ctx.strokeRect(48, 48, 984, 984);
-      ctx.strokeStyle = 'rgba(181,148,91,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(60, 60, 960, 960);
-      // Monumental Intersecting Dual Golden Rings (Vesica Piscis Center 540, 385)
-      const cx = 540, cy = 385, R = 178, sep = 96;
-      // Soft champagne fill inside the Vesica Piscis intersection
+      if (!artOnly) { ctx.fillStyle = '#F7F2E8'; ctx.fillRect(0, 0, W, H); }
+      // Double Letterpress Architectural Frame + Corner Botanical Rosettes
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 1.8; ctx.strokeRect(44, 44, 992, 992);
+      ctx.strokeStyle = 'rgba(154,118,64,0.38)'; ctx.lineWidth = 1; ctx.strokeRect(58, 58, 964, 964);
+      [[58, 58], [1022, 58], [58, 1022], [1022, 1022]].forEach(([rx, ry]) => {
+        ctx.fillStyle = '#9A7640';
+        ctx.beginPath(); ctx.moveTo(rx, ry - 9); ctx.lineTo(rx + 9, ry); ctx.lineTo(rx, ry + 9); ctx.lineTo(rx - 9, ry); ctx.closePath(); ctx.fill();
+      });
+
+      const cx = 540, cy = 368, R = 172, sep = 92;
+      // Editorial Architectural Arch Backdrop Panel
+      ctx.fillStyle = '#EFE8D8';
+      ctx.beginPath(); ctx.moveTo(270, 560); ctx.lineTo(270, 355); ctx.arc(cx, 355, 270, Math.PI, 0); ctx.lineTo(810, 560); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(154,118,64,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // Luminous Burnished Gold Vesica Piscis Intersection
       ctx.save();
       ctx.beginPath(); ctx.arc(cx - sep, cy, R, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = 'rgba(181,148,91,0.18)';
+      ctx.fillStyle = 'rgba(181,148,91,0.28)';
       ctx.beginPath(); ctx.arc(cx + sep, cy, R, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
-      // Crisp Dual Rings
-      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.6;
+
+      // Interlocking Dual Gold Rings + Fine Orbital Echo
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.8;
       ctx.beginPath(); ctx.arc(cx - sep, cy, R, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(cx + sep, cy, R, 0, Math.PI * 2); ctx.stroke();
-      // Fine Orbit Echoes
-      ctx.strokeStyle = 'rgba(154,118,64,0.32)'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(cx - sep, cy, R + 16, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx + sep, cy, R + 16, 0, Math.PI * 2); ctx.stroke();
-      // Delicate Picasso Single-Line Vertical Olive Stem through the Intersection
-      ctx.strokeStyle = '#141416'; ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.moveTo(cx, cy - 170); ctx.bezierCurveTo(cx + 18, cy - 60, cx - 18, cy + 60, cx, cy + 170); ctx.stroke();
-      ctx.fillStyle = '#9A7640'; ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(154,118,64,0.32)'; ctx.lineWidth = 1.1; ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.arc(cx - sep, cy, R + 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + sep, cy, R + 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pablo Picasso Continuous Single-Line Facing Couple Profiles (Left & Right kissing the Sacred Center!)
+      ctx.save();
+      ctx.strokeStyle = '#141416'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // Left profile facing right
+      ctx.beginPath();
+      ctx.moveTo(cx - 108, cy - 92);
+      ctx.bezierCurveTo(cx - 56, cy - 108, cx - 26, cy - 68, cx - 28, cy - 28);
+      ctx.bezierCurveTo(cx - 28, cy - 8, cx - 12, cy + 4, cx - 26, cy + 16);
+      ctx.bezierCurveTo(cx - 18, cy + 28, cx - 32, cy + 42, cx - 24, cy + 56);
+      ctx.bezierCurveTo(cx - 48, cy + 88, cx - 92, cy + 92, cx - 118, cy + 72);
+      ctx.stroke();
+      // Right profile facing left (mirror harmonic line)
+      ctx.beginPath();
+      ctx.moveTo(cx + 108, cy - 92);
+      ctx.bezierCurveTo(cx + 56, cy - 108, cx + 26, cy - 68, cx + 28, cy - 28);
+      ctx.bezierCurveTo(cx + 28, cy - 8, cx + 12, cy + 4, cx + 26, cy + 16);
+      ctx.bezierCurveTo(cx + 18, cy + 28, cx + 32, cy + 42, cx + 24, cy + 56);
+      ctx.bezierCurveTo(cx + 48, cy + 88, cx + 92, cy + 92, cx + 118, cy + 72);
+      ctx.stroke();
+      // Delicate serene closed lashes on both profiles
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(cx - 72, cy - 32); ctx.quadraticCurveTo(cx - 56, cy - 20, cx - 42, cy - 32); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 72, cy - 32); ctx.quadraticCurveTo(cx + 56, cy - 20, cx + 42, cy - 32); ctx.stroke();
+      ctx.restore();
+
+      // Embossed Antique-Gold Wax Seal Crest at Arch Base
+      ctx.fillStyle = '#9A7640'; ctx.beginPath(); ctx.arc(cx, 558, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#F7F2E8'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, 558, 31, 0, Math.PI * 2); ctx.stroke();
+
+      // Engraved Symmetrical Botanical Laurel Sprigs flanking the Seal
+      for (const side of [-1, 1]) {
+        ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(cx + side * 46, 558); ctx.quadraticCurveTo(cx + side * 145, 556, cx + side * 235, 558); ctx.stroke();
+        for (let k = 1; k <= 4; k++) {
+          ctx.save(); ctx.translate(cx + side * (56 + k * 38), 558 - (k % 2 === 0 ? 7 : -7));
+          ctx.rotate(side * (k % 2 === 0 ? -0.45 : 0.45));
+          ctx.fillStyle = '#9A7640'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
       if (artOnly) return;
 
-      const mono = String(cfg.monogram || 'D & R').trim();
+      const mono = String(cfg.monogram || 'D · R').trim();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#9A7640'; ctx.font = `700 13.5px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.badge || 'THE WEDDING OF').toUpperCase(), 540, 114, 3.6, 'center');
-      ctx.fillStyle = '#141416'; ctx.font = `italic 400 44px ${SERIF}`;
-      ctx.fillText(mono, 540, 385);
+      FA.drawTracked(ctx, String(cfg.badge || 'THE WEDDING INVITATION · EDITION MMXXVII').toUpperCase(), 540, 106, 3.0, 'center');
+      ctx.fillStyle = '#FAF7F0'; ctx.font = `italic 400 24px ${SERIF}`;
+      ctx.fillText(mono.slice(0, 6), cx, 559);
 
       const title = String(cfg.title || 'Dinda & Raka').replace(/\n/g, ' ').trim();
       ctx.textAlign = 'center';
-      FA.fitFont(ctx, title, 860, 108, 56, SERIF, 400, 'normal');
+      FA.fitFont(ctx, title, 860, 112, 56, SERIF, 400, 'italic');
       ctx.fillStyle = '#141416'; ctx.textBaseline = 'top';
-      ctx.fillText(title, 540, 622);
-      ctx.strokeStyle = '#B5945B'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(390, 756); ctx.lineTo(690, 756); ctx.stroke();
+      ctx.fillText(title, 540, 624);
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(360, 762); ctx.lineTo(720, 762); ctx.stroke();
       ctx.fillStyle = '#4A4842'; ctx.font = `600 15px ${MONO}`;
       FA.wrapLines(ctx, String(cfg.sub || 'MINGGU · 25 MEI 2027 · 09.00 WIB · BALLROOM NUSANTARA'), 780, 2)
-        .forEach((ln, i) => FA.drawTracked(ctx, ln.toUpperCase(), 540, 782 + i * 28, 1.8, 'center'));
-      ctx.fillStyle = '#9A7640'; ctx.font = `700 13px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.cta || 'LETTERPRESS EDITION · STORY + RSVP WHATSAPP').toUpperCase().slice(0, 50), 540, 944, 2.2, 'center');
-      FA.drawOptionalLogo(ctx, logoImg, 975, 86, 56);
+        .forEach((ln, i) => FA.drawTracked(ctx, ln.toUpperCase(), 540, 788 + i * 28, 1.8, 'center'));
+      ctx.fillStyle = '#9A7640'; ctx.font = `700 12.5px ${MONO}`;
+      FA.drawTracked(ctx, String(cfg.cta || 'LETTERPRESS FINE-ART · STORY + RSVP WHATSAPP').toUpperCase().slice(0, 50), 540, 944, 2.2, 'center');
+      FA.drawOptionalLogo(ctx, logoImg, 970, 86, 54);
     },
     textLayers: (cfg) => stdTexts(cfg, {
       inkCol: '141416', accCol: '9A7640', mutCol: '4A4842',
@@ -618,46 +666,77 @@
   });
 
   // =========================================================================
-  // 09. PACK_ULANG_TAHUN_PARTY — Wassily Kandinsky x Joan Miro Celebration Symphony
-  // Symbolism: Joyful musical geometry — cobalt, vermilion & champagne orbs
-  // orbiting a minimalist candle-flame monolith (milestone elevated to modern art).
+  // 09. PACK_ULANG_TAHUN_PARTY — Alexander Calder × Joan Miro Kinetic Brass Mobile
+  // Symbolism: Balanced suspended brass kinetic sculpture with primary modernist
+  // celestial spheres, Bauhaus crescents & golden starbursts celebrating a milestone.
   // =========================================================================
   FA.register('PACK_ULANG_TAHUN_PARTY', {
-    bgBase: '#0E121D',
-    meaning: 'Simfoni geometri Wassily Kandinsky & Joan Miró — bola orbit warna murni & nyala lilin monolitik merayakan usia baru.',
+    bgBase: '#0C101B',
+    meaning: 'Patung gantung kinetik Alexander Calder × Joan Miró — keseimbangan bola warna murni & bintang emas merayakan babak usia baru.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
-      if (!artOnly) { ctx.fillStyle = '#0E121D'; ctx.fillRect(0, 0, W, H); }
-      // Kandinsky Sweeping Orbital Arcs & Diagonal Composition Axis
-      ctx.strokeStyle = 'rgba(229,198,133,0.42)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(540, 400, 265, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(150, 560); ctx.lineTo(930, 230); ctx.stroke();
-      ctx.strokeStyle = 'rgba(250,244,228,0.22)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(220, 220); ctx.lineTo(860, 590); ctx.stroke();
-      // Sculptural Primary Modernist Orbs (Cobalt, Vermilion, Champagne Gold, Ivory)
-      ctx.fillStyle = '#2554C7'; ctx.beginPath(); ctx.arc(325, 345, 92, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#E0432D'; ctx.beginPath(); ctx.arc(765, 305, 68, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#E5C685'; ctx.beginPath(); ctx.arc(718, 495, 44, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(375, 515, 28, 0, Math.PI * 2); ctx.fill();
-      // Minimalist Architectural Candle Monolith & Glowing Teardrop Flame (Center 540)
-      ctx.fillStyle = '#FAF4E4'; ctx.fillRect(512, 340, 56, 260);
-      ctx.fillStyle = '#E5C685'; ctx.fillRect(512, 410, 56, 18);
-      ctx.fillStyle = '#E0432D'; ctx.fillRect(512, 470, 56, 18);
-      // Flame sculpture
+      if (!artOnly) {
+        const g = ctx.createRadialGradient(540, 360, 40, 540, 420, 720);
+        g.addColorStop(0, '#18213A'); g.addColorStop(0.65, '#0C101B'); g.addColorStop(1, '#070910');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      ctx.strokeStyle = 'rgba(229,198,133,0.34)'; ctx.lineWidth = 1.4; ctx.strokeRect(42, 42, 996, 996);
+
+      // Subtle Celestial Orbit Rings
+      ctx.strokeStyle = 'rgba(229,198,133,0.22)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(540, 365, 255, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([4, 8]);
+      ctx.beginPath(); ctx.arc(540, 365, 305, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Alexander Calder Suspended Brass Wire Mobile (Origin Top Center x:540, y:102)
+      ctx.save();
+      ctx.strokeStyle = '#E5C685'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      // Primary suspension spine & upper sweeping balance arm
+      ctx.beginPath(); ctx.moveTo(540, 102); ctx.lineTo(540, 212); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(235, 255); ctx.quadraticCurveTo(540, 162, 835, 224); ctx.stroke();
+      // Left secondary suspension & lower curved balance arm
+      ctx.beginPath(); ctx.moveTo(315, 232); ctx.lineTo(315, 385); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(195, 425); ctx.quadraticCurveTo(315, 355, 455, 398); ctx.stroke();
+      // Right secondary suspension & crescent mobile arm
+      ctx.beginPath(); ctx.moveTo(758, 216); ctx.lineTo(758, 345); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(625, 372); ctx.quadraticCurveTo(758, 312, 882, 358); ctx.stroke();
+      // Center vertical plumb line down to sculptural fluted champagne pedestal
+      ctx.beginPath(); ctx.moveTo(540, 212); ctx.lineTo(540, 445); ctx.stroke();
+
+      // Calder/Miro Modernist Suspended Weights (Cobalt, Vermilion, Champagne Gold, Ivory, Emerald)
+      // Centerpiece Golden Solar Disc & Crescent Eclipse
+      ctx.fillStyle = '#E5C685'; ctx.beginPath(); ctx.arc(540, 468, 76, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0C101B'; ctx.beginPath(); ctx.arc(572, 444, 48, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(540, 212, 14, 0, Math.PI * 2); ctx.fill();
+
+      // Left Counterweights: Cobalt Sphere + Vermilion Fin + Ivory Crescent
+      ctx.fillStyle = '#2554C7'; ctx.beginPath(); ctx.arc(235, 290, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#E0432D';
+      ctx.beginPath(); ctx.moveTo(195, 425); ctx.bezierCurveTo(150, 485, 205, 540, 245, 500); ctx.bezierCurveTo(222, 476, 215, 448, 195, 425); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(455, 412, 26, 0, Math.PI * 2); ctx.fill();
+
+      // Right Counterweights: Vermilion Orb + Emerald Semi-Disc + Champagne Drop
+      ctx.fillStyle = '#E0432D'; ctx.beginPath(); ctx.arc(835, 256, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1D7455'; ctx.beginPath(); ctx.arc(625, 396, 42, 0, Math.PI); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#E5C685';
-      ctx.beginPath(); ctx.moveTo(540, 212); ctx.bezierCurveTo(582, 265, 578, 322, 540, 326);
-      ctx.bezierCurveTo(502, 322, 498, 265, 540, 212); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#FAF4E4';
-      ctx.beginPath(); ctx.moveTo(540, 254); ctx.bezierCurveTo(560, 282, 558, 314, 540, 316);
-      ctx.bezierCurveTo(522, 314, 520, 282, 540, 254); ctx.closePath(); ctx.fill();
-      // Miro Sparkle Stars
-      [[240, 230], [840, 440], [645, 220]].forEach(([sx, sy]) => {
+      ctx.beginPath(); ctx.moveTo(882, 358); ctx.lineTo(914, 428); ctx.lineTo(882, 468); ctx.lineTo(850, 428); ctx.closePath(); ctx.fill();
+
+      // Joan Miro 8-Point Celestial Starbursts
+      [[420, 275, 22], [662, 252, 18], [348, 535, 16], [765, 518, 22]].forEach(([sx, sy, sr]) => {
         ctx.strokeStyle = '#E5C685'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(sx - 14, sy); ctx.lineTo(sx + 14, sy); ctx.moveTo(sx, sy - 14); ctx.lineTo(sx, sy + 14); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sx - sr, sy); ctx.lineTo(sx + sr, sy);
+        ctx.moveTo(sx, sy - sr); ctx.lineTo(sx, sy + sr);
+        ctx.moveTo(sx - sr * 0.62, sy - sr * 0.62); ctx.lineTo(sx + sr * 0.62, sy + sr * 0.62);
+        ctx.moveTo(sx + sr * 0.62, sy - sr * 0.62); ctx.lineTo(sx - sr * 0.62, sy + sr * 0.62);
+        ctx.stroke();
+        ctx.fillStyle = '#FAF4E4'; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
       });
+      ctx.restore();
       if (artOnly) return;
 
-      drawEditorialMeta(ctx, String(cfg.badge || "INVITATION D'ANNIVERSAIRE · SOIRÉE N° 17").toUpperCase().slice(0, 42), 'KANDINSKY SYMPHONY',
+      drawEditorialMeta(ctx, String(cfg.badge || "INVITATION D'ANNIVERSAIRE · SOIRÉE N° 17").toUpperCase().slice(0, 42), 'CALDER × MIRÓ MOBILE',
         String(cfg.brand || 'KAZEPLAY · SOIRÉE').toUpperCase(), String(cfg.cta || 'PRIVATE DINNER · RSVP WHATSAPP').toUpperCase().slice(0, 34),
         '#FAF4E4', '#E5C685', 'rgba(229,198,133,0.34)', 72, 1004);
 
@@ -667,10 +746,10 @@
       lines.forEach((ln, idx) => {
         FA.fitFont(ctx, ln, 860, 92, 50, SERIF, 400, idx === 1 ? 'italic' : 'normal');
         ctx.fillStyle = idx === 1 ? '#E5C685' : '#FAF4E4';
-        ctx.fillText(ln, 540, 660 + idx * 86);
+        ctx.fillText(ln, 540, 646 + idx * 86);
       });
       ctx.fillStyle = '#C8C5BC'; ctx.font = `600 14px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.sub || 'SABTU, 18 APRIL 2027 · 16.00 WIB · ROOFTOP SENJA').toUpperCase().slice(0, 58), 540, 882, 1.8, 'center');
+      FA.drawTracked(ctx, String(cfg.sub || 'SABTU, 18 APRIL 2027 · 16.00 WIB · ROOFTOP SENJA').toUpperCase().slice(0, 58), 540, 876, 1.8, 'center');
       FA.drawOptionalLogo(ctx, logoImg, 990, 114, 58);
     },
     textLayers: (cfg) => stdTexts(cfg, {
@@ -762,28 +841,35 @@
         g.addColorStop(0, '#1D1B17'); g.addColorStop(0.55, '#0B0D14'); g.addColorStop(1, '#06070B');
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       }
-      ctx.strokeStyle = 'rgba(212,175,55,0.40)'; ctx.lineWidth = 1.4; ctx.strokeRect(42, 42, 996, 996);
-      const cx = 540, cy = 400;
-      // Art Deco Celestial Sunburst Horizon Fan (Upper Hemisphere)
+      ctx.strokeStyle = 'rgba(212,175,55,0.42)'; ctx.lineWidth = 1.4; ctx.strokeRect(42, 42, 996, 996);
+      const cx = 540, cy = 352;
+      // Art Deco Celestial Astrolabe Sunburst Fan (Upper Hemisphere cleanly above 2027 band!)
       ctx.save();
-      for (let i = 0; i <= 24; i++) {
-        const a = Math.PI + (i * Math.PI) / 24;
-        ctx.strokeStyle = i % 4 === 0 ? 'rgba(212,175,55,0.72)' : 'rgba(212,175,55,0.22)';
-        ctx.lineWidth = i % 4 === 0 ? 2 : 1;
-        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 124, cy + Math.sin(a) * 124);
-        ctx.lineTo(cx + Math.cos(a) * 320, cy + Math.sin(a) * 320); ctx.stroke();
+      for (let i = 0; i <= 36; i++) {
+        const a = Math.PI + (i * Math.PI) / 36;
+        ctx.strokeStyle = i % 6 === 0 ? 'rgba(229,198,117,0.78)' : 'rgba(212,175,55,0.22)';
+        ctx.lineWidth = i % 6 === 0 ? 2 : 1;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116);
+        ctx.lineTo(cx + Math.cos(a) * 296, cy + Math.sin(a) * 296); ctx.stroke();
       }
-      // Astronomical Meridian Ellipses
+      // Astronomical Meridian Rings
       ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(cx, cy, 240, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 212, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = 'rgba(250,244,228,0.34)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.ellipse(cx, cy, 310, 118, -0.22, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(cx, cy, 310, 118, 0.22, 0, Math.PI * 2); ctx.stroke();
-      // Eclipsed Obsidian Moon revealing Blazing Gold Sun Corona
-      ctx.fillStyle = '#E5C675'; ctx.beginPath(); ctx.arc(cx, cy, 128, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#080A0F'; ctx.beginPath(); ctx.arc(cx - 28, cy - 18, 116, 0, Math.PI * 2); ctx.fill();
-      // Horizon Meridian Bar
-      ctx.fillStyle = '#D4AF37'; ctx.fillRect(108, cy, 864, 2);
+      ctx.beginPath(); ctx.ellipse(cx, cy, 326, 96, -0.18, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx, cy, 326, 96, 0.18, 0, Math.PI * 2); ctx.stroke();
+      // Eclipsed Obsidian Moon revealing Blazing 24K Gold Corona
+      ctx.fillStyle = '#E5C675'; ctx.beginPath(); ctx.arc(cx, cy, 114, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#080A0F'; ctx.beginPath(); ctx.arc(cx - 26, cy - 16, 102, 0, Math.PI * 2); ctx.fill();
+      // Sovereign Obsidian Numeral Band (Zero overlap with crescent!)
+      ctx.fillStyle = '#080A0F'; ctx.fillRect(108, 492, 864, 154);
+      ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(108, 492); ctx.lineTo(972, 492); ctx.moveTo(108, 646); ctx.lineTo(972, 646); ctx.stroke();
+      // Left & Right Brass Meridian Diamonds
+      [148, 932].forEach((dx) => {
+        ctx.fillStyle = '#E5C675';
+        ctx.beginPath(); ctx.moveTo(dx, 557); ctx.lineTo(dx + 12, 569); ctx.lineTo(dx, 581); ctx.lineTo(dx - 12, 569); ctx.closePath(); ctx.fill();
+      });
       ctx.restore();
       if (artOnly) return;
 
@@ -791,18 +877,18 @@
         String(cfg.brand || 'KAZEPLAY').toUpperCase(), String(cfg.cta || 'IG FEED · STORY · POSTER A4 · PPTX').toUpperCase().slice(0, 36),
         '#FAF4E4', '#E5C675', 'rgba(212,175,55,0.36)', 76, 1002);
 
-      // Monumental Sculptural "2027" superimposed cleanly across horizon
+      // Monumental Sculptural "2027" floating cleanly inside Sovereign Band
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `800 132px ${SYNE}`; ctx.fillStyle = '#FAF4E4';
-      ctx.fillText('2027', cx, cy + 4);
+      ctx.font = `800 128px ${SYNE}`; ctx.fillStyle = '#FAF4E4';
+      ctx.fillText('2027', cx, 572);
 
       const title = String(cfg.title || 'Selamat Tahun Baru 2027').replace(/\n/g, ' ').trim();
       ctx.textBaseline = 'top';
       FA.fitFont(ctx, title, 880, 82, 48, SERIF, 400, 'italic');
-      ctx.fillStyle = '#E5C675'; ctx.fillText(title, 540, 728);
+      ctx.fillStyle = '#E5C675'; ctx.fillText(title, 540, 706);
       ctx.fillStyle = '#C8C2B4'; ctx.font = `400 18px ${SANS}`;
       FA.wrapLines(ctx, String(cfg.sub || 'Kampanye midnight champagne & geometri celestial untuk restoran, hotel & brand korporat.'), 760, 2)
-        .forEach((ln, i) => ctx.fillText(ln, 540, 838 + i * 28));
+        .forEach((ln, i) => ctx.fillText(ln, 540, 822 + i * 28));
       FA.drawOptionalLogo(ctx, logoImg, 990, 114, 58);
     },
     textLayers: (cfg) => stdTexts(cfg, {
@@ -1284,53 +1370,73 @@
   });
 
   // =========================================================================
-  // 15E. PACK_PASKAH_EASTER — Dawn Horizon Negative-Space Cross & Picasso Lily
-  // Symbolism: Golden morning sun rising behind a serene architectural cross
-  // with a Picasso single-line Easter lily stem = hope, renewal & grace.
+  // 15E. PACK_PASKAH_EASTER — Tadao Ando "Church of the Light" × Picasso Peace Dove
+  // Symbolism: Architectural sanctuary monolith pierced by a golden cross of
+  // morning light & Pablo Picasso continuous-line Peace Dove with olive twig.
   // =========================================================================
   FA.register('PACK_PASKAH_EASTER', {
-    bgBase: '#F6F2E9',
-    meaning: 'Fajar keemasan, salib ruang negatif arsitektural & bunga bakung satu garis Picasso — simbol pembaruan dan pengharapan Paskah.',
+    bgBase: '#F6F1E7',
+    meaning: 'Salib cahaya ruang negatif Tadao Ando & Merpati Damai satu garis Pablo Picasso — simbol kebangkitan, kasih, dan damai Paskah.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
-      if (!artOnly) { ctx.fillStyle = '#F6F2E9'; ctx.fillRect(0, 0, W, H); }
+      if (!artOnly) { ctx.fillStyle = '#F6F1E7'; ctx.fillRect(0, 0, W, H); }
       ctx.strokeStyle = '#143326'; ctx.lineWidth = 1.6; ctx.strokeRect(46, 46, 988, 988);
-      const cx = 540, cy = 410;
-      // Rising Dawn Sun Disc in Antique Champagne Gold
-      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(cx, cy, 204, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(20,51,38,0.34)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(cx, cy, 246, 0, Math.PI * 2); ctx.stroke();
-      // Deep Forest Architectural Negative-Space Cross Monolith
-      ctx.fillStyle = '#143326';
-      ctx.fillRect(cx - 22, cy - 230, 44, 430);
-      ctx.fillRect(cx - 148, cy - 92, 296, 44);
-      // Inner Luminous Ivory Hairline Cross
-      ctx.fillStyle = '#F6F2E9';
-      ctx.fillRect(cx - 3, cy - 208, 6, 386);
-      ctx.fillRect(cx - 126, cy - 73, 252, 6);
-      // Picasso Single-Continuous-Line Botanical Easter Lily Curving Gracefully Right
-      ctx.strokeStyle = '#143326'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      const cx = 540;
+      // Tadao Ando Architectural Sanctuary Wall Monolith (Deep Cypress Slate)
+      ctx.fillStyle = '#122820'; ctx.fillRect(220, 128, 640, 488);
+      // Warm Dawn Halo Glow Behind the Sanctuary Cross Aperture
+      const rad = ctx.createRadialGradient(cx, 338, 12, cx, 338, 250);
+      rad.addColorStop(0, 'rgba(242,216,154,0.34)'); rad.addColorStop(1, 'rgba(18,40,32,0)');
+      ctx.fillStyle = rad; ctx.fillRect(220, 128, 640, 488);
+      // Subtle Architectural Concrete Form-Tie Grid Lines (Ando Signature!)
+      ctx.strokeStyle = 'rgba(246,241,231,0.10)'; ctx.lineWidth = 1;
+      [340, 460, 580].forEach((gx) => { ctx.beginPath(); ctx.moveTo(gx + 140, 128); ctx.lineTo(gx + 140, 616); ctx.stroke(); });
+      [250, 372, 494].forEach((gy) => { ctx.beginPath(); ctx.moveTo(220, gy); ctx.lineTo(860, gy); ctx.stroke(); });
+      // Luminous Golden Negative-Space Cross Piercing the Wall!
+      ctx.fillStyle = '#F4E5BF';
+      ctx.fillRect(cx - 18, 152, 36, 440);
+      ctx.fillRect(cx - 178, 290, 356, 36);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(cx - 7, 152, 14, 440);
+      ctx.fillRect(cx - 178, 301, 356, 14);
+      // Warm Architectural Light Spill Beam on the Sanctuary Floor
+      ctx.fillStyle = 'rgba(212,184,134,0.28)';
+      ctx.beginPath(); ctx.moveTo(cx - 18, 616); ctx.lineTo(cx + 18, 616); ctx.lineTo(cx + 88, 650); ctx.lineTo(cx - 88, 650); ctx.closePath(); ctx.fill();
+
+      // Pablo Picasso Continuous Single-Line Dove of Peace Soaring Across Right Wing!
+      ctx.save();
+      ctx.strokeStyle = '#E5C675'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(cx + 88, 610); ctx.bezierCurveTo(cx + 96, 480, cx + 195, 420, cx + 178, 305);
-      ctx.moveTo(cx + 178, 305); ctx.bezierCurveTo(cx + 140, 265, cx + 150, 215, cx + 192, 224);
-      ctx.bezierCurveTo(cx + 236, 232, cx + 225, 292, cx + 178, 305);
+      ctx.moveTo(640, 488);
+      ctx.bezierCurveTo(685, 456, 735, 430, 772, 376); // upper soaring wing
+      ctx.bezierCurveTo(732, 396, 694, 420, 668, 444);
+      ctx.bezierCurveTo(676, 412, 706, 372, 748, 352); // second wing crest
+      ctx.bezierCurveTo(695, 360, 652, 398, 628, 434);
+      ctx.bezierCurveTo(604, 424, 586, 432, 578, 448); // dove head & beak
+      ctx.bezierCurveTo(604, 462, 628, 488, 678, 514); // breast to tail
+      ctx.bezierCurveTo(718, 534, 758, 536, 788, 518);
       ctx.stroke();
+      // Olive Twig in Beak
+      ctx.strokeStyle = '#FAF4E4'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(576, 448); ctx.quadraticCurveTo(552, 464, 534, 486); ctx.stroke();
+      ctx.fillStyle = '#E5C675'; ctx.beginPath(); ctx.ellipse(546, 466, 9, 4, -0.7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
       if (artOnly) return;
 
-      drawEditorialMeta(ctx, 'HAPPY EASTER · SELAMAT HARI PASKAH', 'DAWN RENEWAL SERIES',
+      drawEditorialMeta(ctx, 'HAPPY EASTER · SELAMAT HARI PASKAH', 'ANDO LIGHT × PICASSO DOVE',
         String(cfg.brand || 'KAZEPLAY · FINE ART').toUpperCase(), String(cfg.cta || 'IBADAH PASKAH · UCAPAN · HAMPERS').toUpperCase().slice(0, 34),
-        '#143326', '#9A7640', 'rgba(20,51,38,0.34)', 78, 998);
+        '#122820', '#9A7640', 'rgba(18,40,32,0.34)', 78, 998);
 
       const title = String(cfg.title || 'Hari Raya\nPaskah & Damai.').trim();
       const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 860, 2);
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       lines.forEach((ln, idx) => {
         ctx.font = `${idx === 1 ? 'italic ' : ''}400 92px ${SERIF}`;
-        ctx.fillStyle = idx === 1 ? '#9A7640' : '#143326';
-        ctx.fillText(ln, 540, 656 + idx * 86);
+        ctx.fillStyle = idx === 1 ? '#9A7640' : '#122820';
+        ctx.fillText(ln, 540, 668 + idx * 86);
       });
       ctx.fillStyle = '#4A4944'; ctx.font = `600 13.5px ${MONO}`;
-      FA.drawTracked(ctx, 'CAHAYA PENGHARAPAN · KASIH & PEMBARUAN BAGI SEMUA', 540, 876, 1.8, 'center');
+      FA.drawTracked(ctx, 'CAHAYA PENGHARAPAN · KASIH & PEMBARUAN BAGI SEMUA', 540, 886, 1.8, 'center');
       FA.drawOptionalLogo(ctx, logoImg, 985, 114, 58);
     },
     textLayers: (cfg) => stdTexts(cfg, {

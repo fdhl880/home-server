@@ -123,15 +123,290 @@ window.KazeProServices = (function () {
     tplName: '',
     logoImg: null,
     signImg: null,
+    signMode: 'draw',
+    signInk: '#0e0e10',
+    signWidth: 3.4,
+    padBound: false,
+    padDrawing: false,
+    padHasInk: false,
     previewIdx: 0,
     dragTarget: null,
     pos: {
       name: { x: 0.50, y: 0.44 },
       role: { x: 0.50, y: 0.56 },
       num: { x: 0.50, y: 0.30 },
+      sign: { x: 0.74, y: 0.77 },
     },
     dragBound: false,
   };
+
+  function compressImageToDataUrl(file, maxW, quality, cb) {
+    if (!file) { cb(''); return; }
+    const r = new FileReader();
+    r.onload = (e) => {
+      const im = new Image();
+      im.onload = () => {
+        const sc = Math.min(1, maxW / Math.max(im.width, im.height));
+        const w = Math.max(40, Math.round(im.width * sc));
+        const h = Math.max(40, Math.round(im.height * sc));
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const cx = cv.getContext('2d');
+        cx.drawImage(im, 0, 0, w, h);
+        let out = '';
+        try { out = cv.toDataURL('image/webp', quality); } catch (_) {}
+        if (!out || !out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', quality);
+        cb(out);
+      };
+      im.onerror = () => cb('');
+      im.src = e.target.result;
+    };
+    r.readAsDataURL(file);
+  }
+
+  // Smart Background Removal + Auto-Trim for ANY Signature Upload (PNG/JPG/WEBP/SVG/Paper Photo)
+  function processSignatureImage(im, removeWhiteBg, cb) {
+    const maxDim = 900;
+    const sc = Math.min(1, maxDim / Math.max(1, im.width, im.height));
+    const w = Math.max(16, Math.round(im.width * sc));
+    const h = Math.max(16, Math.round(im.height * sc));
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d');
+    cx.drawImage(im, 0, 0, w, h);
+    const id = cx.getImageData(0, 0, w, h);
+    const d = id.data;
+    let minX = w, minY = h, maxX = 0, maxY = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        let a = d[i + 3];
+        if (removeWhiteBg && a > 0) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          if (lum > 228 && sat < 30) {
+            a = 0;
+          } else if (lum > 175 && sat < 35) {
+            // Smooth feathered anti-aliased edge
+            a = Math.round(a * Math.max(0, (228 - lum) / 53));
+          }
+          d[i + 3] = a;
+        }
+        if (a > 18) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    cx.putImageData(id, 0, 0);
+    if (maxX <= minX || maxY <= minY) { cb(im); return; }
+    const pad = 10;
+    const tx = Math.max(0, minX - pad), ty = Math.max(0, minY - pad);
+    const tw = Math.min(w - tx, maxX - minX + pad * 2), th = Math.min(h - ty, maxY - minY + pad * 2);
+    const out = document.createElement('canvas');
+    out.width = tw; out.height = th;
+    out.getContext('2d').drawImage(cv, tx, ty, tw, th, 0, 0, tw, th);
+    const fin = new Image();
+    fin.onload = () => cb(fin);
+    fin.src = out.toDataURL('image/png');
+  }
+
+  function _initCertSignPad() {
+    const pad = document.getElementById('certSignPad');
+    if (!pad || CERT_STATE.padBound) return;
+    CERT_STATE.padBound = true;
+    const ctx = pad.getContext('2d');
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let lastPt = null;
+    const getPt = (e) => {
+      const r = pad.getBoundingClientRect();
+      const cl = e.touches ? e.touches[0] : e;
+      return {
+        x: ((cl.clientX - r.left) / Math.max(1, r.width)) * pad.width,
+        y: ((cl.clientY - r.top) / Math.max(1, r.height)) * pad.height,
+      };
+    };
+    const start = (e) => {
+      CERT_STATE.padDrawing = true;
+      CERT_STATE.padHasInk = true;
+      lastPt = getPt(e);
+      ctx.strokeStyle = CERT_STATE.signInk;
+      ctx.lineWidth = CERT_STATE.signWidth;
+      ctx.beginPath();
+      ctx.moveTo(lastPt.x, lastPt.y);
+      ctx.lineTo(lastPt.x + 0.5, lastPt.y + 0.5);
+      ctx.stroke();
+      if (e.cancelable) e.preventDefault();
+    };
+    const move = (e) => {
+      if (!CERT_STATE.padDrawing || !lastPt) return;
+      const pt = getPt(e);
+      ctx.strokeStyle = CERT_STATE.signInk;
+      ctx.lineWidth = CERT_STATE.signWidth;
+      ctx.beginPath();
+      ctx.moveTo(lastPt.x, lastPt.y);
+      const mx = (lastPt.x + pt.x) / 2, my = (lastPt.y + pt.y) / 2;
+      ctx.quadraticCurveTo(lastPt.x, lastPt.y, mx, my);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+      lastPt = pt;
+      if (e.cancelable) e.preventDefault();
+    };
+    const end = () => {
+      if (!CERT_STATE.padDrawing) return;
+      CERT_STATE.padDrawing = false;
+      lastPt = null;
+      applyCertSignPad();
+    };
+    pad.addEventListener('mousedown', start);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    pad.addEventListener('touchstart', start, { passive: false });
+    pad.addEventListener('touchmove', move, { passive: false });
+    pad.addEventListener('touchend', end);
+  }
+
+  function setCertSignInk(hex, btn) {
+    CERT_STATE.signInk = hex || '#0e0e10';
+    document.querySelectorAll('#certInkSwatches button').forEach((b) => { b.style.outline = b === btn ? '2px solid #d4b886' : 'none'; });
+  }
+
+  function clearCertSignPad() {
+    const pad = document.getElementById('certSignPad');
+    if (pad) pad.getContext('2d').clearRect(0, 0, pad.width, pad.height);
+    CERT_STATE.padHasInk = false;
+    CERT_STATE.signImg = null;
+    const st = document.getElementById('certSignStatus');
+    if (st) st.textContent = 'Pad dibersihkan. Gambar TTD di atas, klik Auto-Generate, atau upload gambar TTD.';
+    previewCert();
+  }
+
+  function applyCertSignPad() {
+    const pad = document.getElementById('certSignPad');
+    if (!pad || !CERT_STATE.padHasInk) return;
+    const im = new Image();
+    im.onload = () => {
+      processSignatureImage(im, false, (trimmed) => {
+        CERT_STATE.signImg = trimmed;
+        const st = document.getElementById('certSignStatus');
+        if (st) st.textContent = '✓ Tanda tangan web aktif & otomatis menempel di semua sertifikat!';
+        previewCert();
+      });
+    };
+    im.src = pad.toDataURL('image/png');
+  }
+
+  // Instant Auto-Generate Executive Signature from Signer Name (4 Curated Styles!)
+  function autoGenerateCertSignature(styleOverride) {
+    const style = styleOverride || document.getElementById('certAutoSignStyle')?.value || 'calligraphic';
+    const rawName = (document.getElementById('certSigner')?.value || 'Raka Mahendra').replace(/,.*$/, '').trim() || 'Raka Mahendra';
+    const ink = CERT_STATE.signInk || '#0e0e10';
+    const cv = document.createElement('canvas');
+    cv.width = 640; cv.height = 240;
+    const cx = cv.getContext('2d');
+    cx.clearRect(0, 0, cv.width, cv.height);
+    cx.strokeStyle = ink;
+    cx.fillStyle = ink;
+    cx.lineCap = 'round';
+    cx.lineJoin = 'round';
+
+    const parts = rawName.split(/\s+/).filter(Boolean);
+    const first = parts[0] || 'Raka';
+    const initials = parts.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+    if (style === 'monogram') {
+      // Modern Architect Monogram Seal + Expressive Slash
+      cx.save();
+      cx.translate(320, 118);
+      cx.rotate(-0.08);
+      cx.font = 'italic 700 104px "Instrument Serif", Georgia, serif';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(initials, 0, -6);
+      cx.lineWidth = 4;
+      cx.beginPath();
+      cx.moveTo(-140, 42); cx.bezierCurveTo(-40, 16, 60, 56, 158, 22);
+      cx.stroke();
+      cx.lineWidth = 2.2;
+      cx.beginPath();
+      cx.moveTo(-90, 56); cx.quadraticCurveTo(10, 44, 110, 52);
+      cx.stroke();
+      cx.restore();
+    } else if (style === 'executive') {
+      // Dynamic Executive Pen Flourish (Initial Loop + Tapered Tail)
+      cx.save();
+      cx.translate(320, 115);
+      cx.rotate(-0.09);
+      cx.lineWidth = 4.5;
+      cx.beginPath();
+      cx.moveTo(-210, 26); cx.bezierCurveTo(-235, -52, -130, -68, -125, -4);
+      cx.bezierCurveTo(-120, 38, -172, 48, -196, 14);
+      cx.stroke();
+      cx.font = 'italic 400 94px "Instrument Serif", Georgia, serif';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(first + (parts[1] ? ' ' + parts[1][0] + '.' : ''), 24, -4);
+      cx.lineWidth = 3.2;
+      cx.beginPath();
+      cx.moveTo(-150, 46); cx.bezierCurveTo(-20, 24, 110, 52, 225, 16);
+      cx.stroke();
+      cx.restore();
+    } else if (style === 'brush') {
+      // Expressive Picasso Single-Stroke Ink Signature
+      cx.save();
+      cx.translate(320, 115);
+      cx.rotate(-0.06);
+      cx.font = 'italic 700 90px Georgia, "Times New Roman", serif';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(rawName.slice(0, 18), 0, -8);
+      cx.lineWidth = 5;
+      cx.beginPath();
+      cx.moveTo(-220, 46); cx.quadraticCurveTo(-40, 26, 220, 34);
+      cx.stroke();
+      cx.lineWidth = 2.5;
+      cx.beginPath();
+      cx.moveTo(-120, 62); cx.quadraticCurveTo(20, 52, 160, 58);
+      cx.stroke();
+      cx.restore();
+    } else {
+      // Calligraphic Classic (Graceful Italic + Double Underline Flourish)
+      cx.save();
+      cx.translate(320, 112);
+      cx.rotate(-0.07);
+      cx.font = 'italic 400 102px "Instrument Serif", Georgia, serif';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(rawName.slice(0, 20), 0, -10);
+      cx.lineWidth = 3.4;
+      cx.beginPath();
+      cx.moveTo(-210, 44); cx.bezierCurveTo(-80, 30, 80, 54, 215, 26);
+      cx.stroke();
+      cx.beginPath();
+      cx.arc(224, 22, 3.2, 0, Math.PI * 2); cx.fill();
+      cx.restore();
+    }
+
+    // Mirror onto signature pad canvas so user can see & even add manual touches!
+    const pad = document.getElementById('certSignPad');
+    if (pad) {
+      const pctx = pad.getContext('2d');
+      pctx.clearRect(0, 0, pad.width, pad.height);
+      pctx.drawImage(cv, 0, 0, pad.width, pad.height);
+      CERT_STATE.padHasInk = true;
+    }
+
+    const im = new Image();
+    im.onload = () => {
+      processSignatureImage(im, false, (trimmed) => {
+        CERT_STATE.signImg = trimmed;
+        const st = document.getElementById('certSignStatus');
+        if (st) st.textContent = `✓ TTD Auto-Generate (${style}) aktif untuk "${rawName}"!`;
+        previewCert();
+      });
+    };
+    im.src = cv.toDataURL('image/png');
+  }
 
   function parseCertParticipants(raw, defaultRole, prefix) {
     const lines = String(raw || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -253,7 +528,9 @@ window.KazeProServices = (function () {
       if (CERT_STATE.signImg) {
         const sh = Math.round(H * 0.12);
         const sw = Math.round(sh * (CERT_STATE.signImg.width / Math.max(1, CERT_STATE.signImg.height)));
-        ctx.drawImage(CERT_STATE.signImg, Math.round(W * 0.72 - sw / 2), Math.round(H * 0.76 - sh / 2), sw, sh);
+        const sx0 = (CERT_STATE.pos.sign ? CERT_STATE.pos.sign.x : 0.74) * W;
+        const sy0 = (CERT_STATE.pos.sign ? CERT_STATE.pos.sign.y : 0.77) * H;
+        ctx.drawImage(CERT_STATE.signImg, Math.round(sx0 - sw / 2), Math.round(sy0 - sh / 2), sw, sh);
       }
 
       // Interactive drag handles in preview mode only!
@@ -277,6 +554,7 @@ window.KazeProServices = (function () {
         drawHandle(CERT_STATE.pos.name, 'NAMA', cfg.activeLayer === 'name');
         if (cfg.showRoleCustom) drawHandle(CERT_STATE.pos.role, 'PERAN', cfg.activeLayer === 'role');
         if (cfg.showNumCustom) drawHandle(CERT_STATE.pos.num, 'NOMOR', cfg.activeLayer === 'num');
+        if (CERT_STATE.signImg && CERT_STATE.pos.sign) drawHandle(CERT_STATE.pos.sign, 'TTD', cfg.activeLayer === 'sign');
       }
     } else {
       // === BUILT-IN LUXURY EDITORIAL THEMES (6 Tema) ===
@@ -440,6 +718,7 @@ window.KazeProServices = (function () {
       const candidates = ['name'];
       if (cfg.showRoleCustom) candidates.push('role');
       if (cfg.showNumCustom) candidates.push('num');
+      if (CERT_STATE.signImg && CERT_STATE.pos.sign) candidates.push('sign');
       let best = 'name', bestD = 99;
       candidates.forEach((k) => {
         const pt = CERT_STATE.pos[k];
@@ -504,7 +783,24 @@ window.KazeProServices = (function () {
   }
 
   function handleCertSignUpload(input) {
-    loadImgFile(input, (im) => { CERT_STATE.signImg = im; previewCert(); });
+    loadImgFile(input, (im, fname) => {
+      if (!im) { CERT_STATE.signImg = null; previewCert(); return; }
+      const rmBg = document.getElementById('certSignRemoveBg')?.checked !== false;
+      processSignatureImage(im, rmBg, (processed) => {
+        CERT_STATE.signImg = processed;
+        const pad = document.getElementById('certSignPad');
+        if (pad) {
+          const pctx = pad.getContext('2d');
+          pctx.clearRect(0, 0, pad.width, pad.height);
+          const sc = Math.min((pad.width - 24) / processed.width, (pad.height - 24) / processed.height);
+          const dw = processed.width * sc, dh = processed.height * sc;
+          pctx.drawImage(processed, (pad.width - dw) / 2, (pad.height - dh) / 2, dw, dh);
+        }
+        const st = document.getElementById('certSignStatus');
+        if (st) st.textContent = `✓ TTD diunggah (${fname})${rmBg ? ' · Background putih dihapus otomatis!' : ''}`;
+        previewCert();
+      });
+    });
   }
 
   function handleCertCsvUpload(input) {
@@ -537,6 +833,7 @@ window.KazeProServices = (function () {
   function previewCert() {
     const c = document.getElementById('certPreviewCanvas');
     if (!c) return;
+    _initCertSignPad();
     _bindCertCanvasDrag(c);
     const cfg = getCertCfg();
     if (CERT_STATE.previewIdx >= cfg.participants.length) CERT_STATE.previewIdx = 0;
@@ -584,10 +881,44 @@ window.KazeProServices = (function () {
     if (btn) { btn.disabled = false; btn.textContent = `Download ${cfg.participants.length} Sertifikat (${wantPdf && wantPng ? 'PDF + PNG' : wantPdf ? 'PDF' : 'PNG'} .ZIP)`; }
   }
 
-  // ==================== PRO #2: UNDANGAN WEB CUSTOM LINK (/u) + GENERATOR TAMU ====================
+  // ==================== PRO #2: UNDANGAN WEB CUSTOM LINK (/u) + FOTO PENGANTIN + GENERATOR TAMU ====================
   let LAST_LIVE_INVITE_URL = '';
+  const INV_STATE = { photoData: '', photo2Data: '' };
+
+  function handleInvPhotoUpload(input, slot) {
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    // Compress smartly to ~320px WebP/JPEG (~5-8KB) so HMAC-signed invite URL stays crisp & fast!
+    compressImageToDataUrl(f, slot === 2 ? 360 : 320, 0.72, (dataUrl) => {
+      if (slot === 2) {
+        INV_STATE.photo2Data = dataUrl;
+        const st = document.getElementById('invPhoto2Status');
+        if (st) st.textContent = dataUrl ? `✓ Foto Galeri #2 terpasang (${Math.round(dataUrl.length / 1024)}KB)` : '';
+      } else {
+        INV_STATE.photoData = dataUrl;
+        const st = document.getElementById('invPhotoStatus');
+        if (st) st.textContent = dataUrl ? `✓ Foto Pengantin terpasang (${Math.round(dataUrl.length / 1024)}KB)` : '';
+      }
+      previewWebInvite();
+    });
+  }
+
+  function clearInvPhoto(slot) {
+    if (slot === 2) {
+      INV_STATE.photo2Data = '';
+      const u = document.getElementById('invPhoto2Url'); if (u) u.value = '';
+      const st = document.getElementById('invPhoto2Status'); if (st) st.textContent = '';
+    } else {
+      INV_STATE.photoData = '';
+      const u = document.getElementById('invPhotoUrl'); if (u) u.value = '';
+      const st = document.getElementById('invPhotoStatus'); if (st) st.textContent = '';
+    }
+    previewWebInvite();
+  }
 
   function buildInvitePayload() {
+    const url1 = (document.getElementById('invPhotoUrl')?.value || '').trim();
+    const url2 = (document.getElementById('invPhoto2Url')?.value || '').trim();
     return {
       type: document.getElementById('invType')?.value || 'THE WEDDING INVITATION',
       names: document.getElementById('invNames')?.value || 'Dinda & Raka',
@@ -602,6 +933,9 @@ window.KazeProServices = (function () {
       wa: document.getElementById('invWa')?.value || '6281234567890',
       theme: document.getElementById('invTheme')?.value || 'ivory',
       quote: document.getElementById('invQuote')?.value || '',
+      story: document.getElementById('invStory')?.value || '',
+      photo: INV_STATE.photoData || (/^https?:\/\//i.test(url1) ? url1 : ''),
+      photo2: INV_STATE.photo2Data || (/^https?:\/\//i.test(url2) ? url2 : ''),
       w: window.__kpWl ? 1 : 0,
     };
   }
@@ -1003,10 +1337,16 @@ window.KazeProServices = (function () {
     clearCertTemplate,
     handleCertLogoUpload,
     handleCertSignUpload,
+    setCertSignInk,
+    clearCertSignPad,
+    applyCertSignPad,
+    autoGenerateCertSignature,
     handleCertCsvUpload,
     updateCertLayerPos,
     switchCertLayer,
     stepCertPreview,
+    handleInvPhotoUpload,
+    clearInvPhoto,
     previewWebInvite,
     renderInviteGuestLinks,
     actionWebInvite,

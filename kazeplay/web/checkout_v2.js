@@ -150,17 +150,43 @@
     alert('Vault OK. Edisi tersedia: ' + (d.vault_editions || []).map((e) => e.edition_code).join(', '));
   };
 
-  // ---------- Vault + 5-year roadmap ----------
+  // ---------- Vault + 5-year interactive collector roadmap ----------
+  let VAULT_ROADMAP_DATA = [];
+  window.selectVaultYear = function (yr) {
+    const item = VAULT_ROADMAP_DATA.find((x) => Number(x.year) === Number(yr)) || VAULT_ROADMAP_DATA[0];
+    document.querySelectorAll('#roadmapStrip .rm-cell').forEach((el) => el.classList.toggle('active-year', Number(el.dataset.year) === Number(item && item.year)));
+    const det = $('vaultYearDetail');
+    if (det && item) {
+      const kd = item.key_dates || {};
+      const dates = Object.entries(kd).slice(0, 5).map(([k, v]) => `${k.toUpperCase()}: ${v}`).join(' · ');
+      det.innerHTML = `✦ SERI ${h(item.year)} (${h(item.hijri || '')} · HUT RI ke-${h(item.hut_ri || '')}) — <strong>${h(item.art_direction)}</strong>${dates ? ` <span style="color:#a8a59e;display:block;margin-top:4px;">${h(dates)}</span>` : ''}`;
+    }
+  };
+
   async function loadVault() {
     try {
       const r = await fetch('/api/vault'); if (!r.ok) return;
       const d = await r.json();
+      VAULT_ROADMAP_DATA = d.five_year_roadmap || [];
       const rm = $('roadmapStrip');
-      if (rm) rm.innerHTML = (d.five_year_roadmap || []).map((y) => `<div class="rm-cell"><div class="mono rm-y">${y.year}</div><div class="rm-d serif">${h(y.art_direction)}</div><div class="mono rm-p">${h(y.palette)}</div></div>`).join('');
+      if (rm) {
+        rm.innerHTML = VAULT_ROADMAP_DATA.map((y, idx) => {
+          const cols = String(y.palette || '').split('/').map((c) => c.trim()).filter((c) => /^#[0-9a-fA-F]{3,6}$/.test(c));
+          const swHtml = cols.map((c) => `<span class="rm-sw" style="background:${c};" title="${c}"></span>`).join('');
+          return `<div class="rm-cell ${idx === 0 ? 'active-year' : ''}" data-year="${y.year}" onclick="selectVaultYear(${y.year})">
+            <div class="mono rm-y"><span>${y.year}</span><span style="font-size:9px;opacity:.7;">ED-${String(y.year).slice(-2)}${String.fromCharCode(65 + idx)}</span></div>
+            <div class="rm-d serif">${h(y.art_direction)}</div>
+            <div class="rm-swatches">${swHtml}</div>
+            <div class="mono rm-p">${h(y.palette)}</div>
+          </div>`;
+        }).join('');
+        if (VAULT_ROADMAP_DATA.length) window.selectVaultYear(VAULT_ROADMAP_DATA[0].year);
+      }
       const sold = $('soldArchive');
       if (sold) sold.innerHTML = (d.sold_archive || []).length
-        ? d.sold_archive.map((s) => `<span class="m-pill">SOLD OUT · ${h(s.sku || s.edition_code)}</span>`).join('')
-        : '<span class="mono" style="font-size:11px;color:var(--muted);">Belum ada desain 1-of-1 yang terjual. Beli satu, dan ia masuk arsip ini selamanya.</span>';
+        ? d.sold_archive.map((s) => `<span class="m-pill">🔒 SOLD OUT 1-OF-1 · ${h(s.sku || s.edition_code)}</span>`).join('')
+        : (d.vault_editions || []).map((ed) => `<span class="m-pill">✦ ${h(ed.edition_code)} · ${h(ed.style_label)} (TERSEDIA 1-OF-1)</span>`).join('')
+          || '<span class="mono" style="font-size:11px;color:#b5b2aa;">Belum ada karya 1-of-1 yang terjual. Beli satu, dan ia masuk arsip permanen ini selamanya.</span>';
     } catch (_) {}
   }
 

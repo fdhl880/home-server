@@ -44,6 +44,16 @@ def _brand_initials(brand: str) -> str:
     return (clean[:2] or "BR").upper()
 
 
+def _trim_clean_words(s: str, max_len: int) -> str:
+    txt = str(s or "").strip()
+    if len(txt) <= max_len:
+        return txt
+    cut = txt[: max_len + 1]
+    sp = cut.rfind(" ")
+    res = cut[:sp] if sp > int(max_len * 0.55) else txt[:max_len]
+    return res.rstrip(",;:-–— ").strip()
+
+
 def _parse_highlights(body: str, title: str) -> List[str]:
     raw = str(body or "").replace("\r", "\n")
     parts = [s.strip() for s in re.split(r"[•\n.|;!?]+", raw) if len(s.strip()) >= 6]
@@ -58,7 +68,7 @@ def _parse_highlights(body: str, title: str) -> List[str]:
     ]
     while len(parts) < 3:
         parts.append(defaults[len(parts)])
-    return [s[:62] for s in parts[:3]]
+    return [_trim_clean_words(s, 72) for s in parts[:3]]
 
 
 def _extract_callout(title: str, body: str) -> str:

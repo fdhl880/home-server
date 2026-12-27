@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verifikasi Event Pass — KAZEPLAY</title>
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #09090b; color: #faf9f6; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { width: min(440px, 100%); background: #111115; border: 1px solid #2b2b34; overflow: hidden; box-shadow: 0 28px 64px rgba(0,0,0,0.65); }
+    .top-bar { background: linear-gradient(90deg, #14532d 0%, #166534 100%); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #dcfce7; }
+    .top-bar.checked { background: linear-gradient(90deg, #78350f 0%, #92400e 100%); color: #fef3c7; }
+    .body { padding: 28px 24px; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+    .event-lbl { font-size: 10.5px; color: #d4b886; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+    h1 { font-size: 40px; line-height: 1.02; margin-bottom: 8px; color: #faf9f6; }
+    .role-pill { display: inline-block; border: 1px solid #d4b886; color: #d4b886; padding: 4px 11px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 20px; }
+    .meta { border-top: 1px solid #24242d; border-bottom: 1px solid #24242d; padding: 14px 0; display: grid; gap: 10px; margin-bottom: 20px; }
+    .row { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+    .row span { color: #9c9992; }
+    .row b { color: #faf9f6; text-align: right; }
+    .btn { width: 100%; border: none; padding: 13px 18px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; background: #d4b886; color: #09090b; }
+    .btn.done { background: #1f2937; color: #9ca3af; }
+    .foot { margin-top: 16px; text-align: center; font-size: 10px; color: #71717a; letter-spacing: .1em; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="statusBar" class="top-bar"><span>✓ PASS TERVERIFIKASI</span><span id="seqBadge">#001</span></div>
+    <div class="body">
+      <div id="evName" class="event-lbl mono">ACARA RESMI</div>
+      <h1 id="pName" class="serif">Nama Peserta</h1>
+      <div id="pRole" class="role-pill mono">PESERTA</div>
+      <div class="meta">
+        <div class="row"><span>Kode Pass Unik</span><b id="pCode" class="mono">KPEVT-00000000</b></div>
+        <div class="row"><span>Jadwal / Lokasi</span><b id="evLoc">-</b></div>
+        <div class="row"><span>Waktu Scan</span><b id="scanTs" class="mono">-</b></div>
+        <div class="row"><span>Status Check-In</span><b id="chkStatus" style="color:#86efac;">SIAP MASUK</b></div>
+      </div>
+      <button id="chkBtn" type="button" class="btn" onclick="toggleCheckIn()">✓ Tandai Sudah Check-In</button>
+      <div class="foot mono">VERIFIKASI DIGITAL · KAZEPLAY EVENT PASS SYSTEM</div>
+    </div>
+  </main>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const code = (qs.get('c') || 'KPEVT-VALID').toUpperCase().slice(0, 28);
+    const name = (qs.get('n') || 'Pemegang Pass Resmi').slice(0, 80);
+    const role = (qs.get('d') || 'PESERTA').toUpperCase().slice(0, 40);
+    const ev = (qs.get('e') || 'KAZEPLAY EVENT 2027').slice(0, 80);
+    const loc = (qs.get('l') || 'Lokasi Resmi Acara').slice(0, 80);
+    const seq = (qs.get('i') || '001').slice(0, 8);
+    document.title = `${name} — ${ev}`;
+    document.getElementById('pName').textContent = name;
+    document.getElementById('pRole').textContent = role;
+    document.getElementById('evName').textContent = ev;
+    document.getElementById('evLoc').textContent = loc;
+    document.getElementById('pCode').textContent = code;
+    document.getElementById('seqBadge').textContent = '#' + seq;
+    document.getElementById('scanTs').textContent = new Date().toLocaleString('id-ID');
+
+    const storeKey = 'kp_pass_checkin_' + code;
+    function syncUi() {
+      const ts = localStorage.getItem(storeKey);
+      const bar = document.getElementById('statusBar');
+      const st = document.getElementById('chkStatus');
+      const btn = document.getElementById('chkBtn');
+      if (ts) {
+        bar.classList.add('checked');
+        bar.firstElementChild.textContent = '★ SUDAH CHECK-IN';
+        st.textContent = 'CHECKED-IN · ' + ts;
+        st.style.color = '#fbbf24';
+        btn.classList.add('done');
+        btn.textContent = '↺ Batalkan Status Check-In';
+      } else {
+        bar.classList.remove('checked');
+        bar.firstElementChild.textContent = '✓ PASS TERVERIFIKASI';
+        st.textContent = 'SIAP MASUK';
+        st.style.color = '#86efac';
+        btn.classList.remove('done');
+        btn.textContent = '✓ Tandai Sudah Check-In';
+      }
+    }
+    function toggleCheckIn() {
+      if (localStorage.getItem(storeKey)) localStorage.removeItem(storeKey);
+      else localStorage.setItem(storeKey, new Date().toLocaleTimeString('id-ID'));
+      syncUi();
+    }
+    syncUi();
+  </script>
+</body>
+</html>

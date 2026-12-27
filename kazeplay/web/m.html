@@ -3,75 +3,213 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Menu Digital — KAZEPLAY</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <title>Menu Galeri Digital — KAZEPLAY</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root { --bg:#f6f3ec; --card:#ffffff; --ink:#0e0e10; --mut:#6e6c68; --acc:#9a7640; --line:#ddd7ca; }
+    :root { --bg:#f6f3ec; --card:#ffffff; --ink:#0e0e10; --mut:#6e6c68; --acc:#9a7640; --line:#ddd7ca; --soft:rgba(154,118,64,0.08); }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 112px; user-select: none; -webkit-user-select: none; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 118px; user-select: none; -webkit-user-select: none; overflow-x: hidden; }
     .preview-wm { position: fixed; inset: 0; pointer-events: none; z-index: 55; background-repeat: repeat; background-size: 168px 116px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='116'%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(14,14,16,0.34)' stroke-width='2.2'/%3E%3Cpath d='M0 0L168 116M168 0L0 116' stroke='rgba(212,184,134,0.52)' stroke-width='1.1'/%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(14,14,16,0.45)' stroke='rgba(14,14,16,0.35)' stroke-width='1.2' letter-spacing='1.2'%3EKAZEPLAY · PREVIEW%3C/text%3E%3Ctext x='84' y='60' text-anchor='middle' transform='rotate(-28 84 58)' font-family='monospace' font-weight='700' font-size='10.5' fill='rgba(232,206,152,0.78)' letter-spacing='1.2'%3EKAZEPLAY · PREVIEW%3C/text%3E%3C/svg%3E"); }
     body.verified-live .preview-wm { display: none !important; }
     @media print { body * { display: none !important; } }
-    .wrap { max-width: 560px; margin: 0 auto; padding: 26px 18px; }
+
+    .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    h1 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1; }
-    .kick { font-size: 10.5px; letter-spacing: .16em; color: var(--acc); font-weight: 700; margin-bottom: 8px; }
-    .note { font-size: 12.5px; color: var(--mut); margin-top: 8px; }
-    .cat-hdr { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--acc); font-weight: 700; padding: 18px 0 6px; border-bottom: 2px solid var(--acc); margin-top: 8px; }
+    .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+
+    /* Culinary Exhibition Hero */
+    .hero-banner { position: relative; border: 1px solid var(--line); background: var(--card); overflow: hidden; margin-bottom: 18px; }
+    .hero-photo { width: 100%; height: 220px; object-fit: cover; display: none; border-bottom: 1px solid var(--line); }
+    .hero-photo.show { display: block; }
+    .hero-body { padding: 24px 22px 20px; }
+    .kick { font-size: 10px; letter-spacing: .18em; color: var(--acc); font-weight: 700; margin-bottom: 6px; text-transform: uppercase; }
+    h1 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(38px, 9vw, 52px); line-height: .96; }
+    .note { font-size: 13px; color: var(--mut); margin-top: 8px; }
+
+    /* Interactive Gallery Controls */
+    .ctrl-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .cat-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: all .2s; }
+    .pill.active, .pill:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .view-toggle { display: inline-flex; border: 1px solid var(--line); background: var(--card); }
+    .view-toggle button { border: 0; background: transparent; color: var(--mut); padding: 7px 11px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .08em; cursor: pointer; text-transform: uppercase; }
+    .view-toggle button.active { background: var(--ink); color: var(--bg); }
+
+    .cat-hdr { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--acc); font-weight: 700; padding: 20px 0 8px; border-bottom: 1.5px solid var(--acc); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Art Gallery Grid View (Awwwards Exhibition Cards) */
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 10px; }
+    @media (max-width: 480px) { .gallery-grid { gap: 10px; } }
+    .g-card { background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; transition: transform .3s cubic-bezier(.22,1,.36,1), border-color .25s; }
+    .g-card:hover { transform: translateY(-3px); border-color: var(--acc); }
+    .g-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--bg); border-bottom: 1px solid var(--line); }
+    .g-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .55s cubic-bezier(.22,1,.36,1); }
+    .g-card:hover .g-media img { transform: scale(1.06); }
+    .g-art-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; text-align: center; background: radial-gradient(circle at 50% 35%, var(--soft), transparent 72%); }
+    .g-idx { position: absolute; top: 8px; left: 8px; background: rgba(14,14,16,0.78); color: #d4b886; padding: 3px 7px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .1em; }
+    .g-body { padding: 12px; display: flex; flex-direction: column; flex: 1; justify-content: space-between; gap: 10px; }
+    .g-body b { font-size: 14.5px; line-height: 1.25; display: block; }
+    .g-body .p { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--acc); font-weight: 700; margin-top: 3px; }
+
+    /* Editorial List View */
     .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-    .item b { font-size: 15px; display: block; } .item .p { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--acc); margin-top: 2px; }
-    .qty { display: flex; align-items: center; gap: 10px; }
-    .qty button { width: 32px; height: 32px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; transition: transform .15s; }
-    .qty button:active { transform: scale(.92); }
-    .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #0e0e10; color: #faf9f6; border-top: 1px solid #2e2d34; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .bar button { background: #d4b886; color: #0e0e10; border: 0; padding: 13px 20px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 12px; letter-spacing:.08em; cursor: pointer; }
-    .warn { background: #0e0e10; color: #d4b886; border-bottom: 1px solid #d4b886; padding: 10px 14px; text-align: center; font-size: 10.5px; letter-spacing: .1em; display: none; }
-    .foot { margin-top: 28px; text-align: center; font-size: 10.5px; color: var(--mut); letter-spacing: .1em; }
+    .item-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .item-thumb { width: 58px; height: 58px; object-fit: cover; border: 1px solid var(--line); flex-shrink: 0; display: block; }
+    .item b { font-size: 15px; display: block; }
+    .item .p { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--acc); margin-top: 2px; font-weight: 700; }
+
+    .qty { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .qty button { width: 30px; height: 30px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-size: 17px; cursor: pointer; transition: transform .15s, background .15s, color .15s; display: inline-flex; align-items: center; justify-content: center; }
+    .qty button:hover { background: var(--ink); color: var(--bg); }
+    .qty button:active { transform: scale(.9); }
+    .qty .q-val { min-width: 20px; text-align: center; font-weight: 700; font-size: 13px; }
+
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: #0e0e10; color: #faf9f6; border-top: 1px solid #2e2d34; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; box-shadow: 0 -10px 30px rgba(0,0,0,0.22); }
+    .bar button { background: #d4b886; color: #0e0e10; border: 0; padding: 13px 20px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 11.5px; letter-spacing: .09em; cursor: pointer; transition: opacity .15s; }
+    .bar button:hover { opacity: .9; }
+    .warn { background: #0e0e10; color: #d4b886; border-bottom: 1px solid #d4b886; padding: 10px 14px; text-align: center; font-size: 10px; letter-spacing: .1em; display: none; position: sticky; top: 0; z-index: 60; }
+    .foot { margin-top: 30px; text-align: center; font-size: 10px; color: var(--mut); letter-spacing: .12em; }
   </style>
 </head>
 <body>
   <div id="warn" class="warn mono"></div>
   <div id="prevWm" class="preview-wm" aria-hidden="true"></div>
   <main class="wrap">
-    <div class="kick mono">MENU DIGITAL <span id="tbl"></span></div>
-    <h1 id="store">Memuat...</h1>
-    <div id="note" class="note"></div>
-    <div id="list" style="margin-top:16px;"></div>
-    <div class="foot mono" id="foot">MENU DIGITAL BY KAZEPLAY</div>
+    <header class="hero-banner">
+      <img id="heroImg" class="hero-photo" alt="Foto Utama Kedai" />
+      <div class="hero-body">
+        <div class="kick mono">CULINARY ART GALLERY <span id="tbl"></span></div>
+        <h1 id="store">Memuat...</h1>
+        <div id="note" class="note"></div>
+      </div>
+    </header>
+
+    <div class="ctrl-bar">
+      <div id="catPills" class="cat-pills"></div>
+      <div class="view-toggle" aria-label="Mode Tampilan Menu">
+        <button type="button" id="vGrid" class="active" onclick="setView('gallery')">Galeri Foto</button>
+        <button type="button" id="vList" onclick="setView('list')">Editorial List</button>
+      </div>
+    </div>
+
+    <div id="list"></div>
+    <div class="foot mono" id="foot">MENU DIGITAL BY KAZEPLAY STUDIO</div>
   </main>
-  <div class="bar"><div><div class="mono" style="font-size:10px;color:#a8a59e;">TOTAL</div><b id="total" style="font-size:20px;">Rp 0</b></div><button id="order" type="button">PESAN VIA WHATSAPP ↗</button></div>
+
+  <div class="bar">
+    <div>
+      <div class="mono" style="font-size:10px;color:#a8a59e;" id="cartCnt">0 ITEM DIPILIH</div>
+      <b id="total" style="font-size:20px;">Rp 0</b>
+    </div>
+    <button id="order" type="button">PESAN VIA WHATSAPP ↗</button>
+  </div>
+
   <script>
     const THEMES = {
-      ivory: { bg:'#f6f3ec', card:'#ffffff', ink:'#0e0e10', mut:'#6e6c68', acc:'#9a7640', line:'#ddd7ca' },
-      obsidian: { bg:'#0e0e10', card:'#18181c', ink:'#faf9f6', mut:'#a8a59e', acc:'#d4b886', line:'#2c2c34' },
-      matcha: { bg:'#f2f6f2', card:'#ffffff', ink:'#132a1e', mut:'#4c6356', acc:'#2b6b4b', line:'#d4e0d8' },
+      ivory:      { bg:'#f6f3ec', card:'#ffffff', ink:'#0e0e10', mut:'#6e6c68', acc:'#9a7640', line:'#ddd7ca', soft:'rgba(154,118,64,0.10)' },
+      obsidian:   { bg:'#0e0e10', card:'#17171c', ink:'#faf9f6', mut:'#a8a59e', acc:'#d4b886', line:'#2c2c34', soft:'rgba(212,184,134,0.10)' },
+      matcha:     { bg:'#f2f6f2', card:'#ffffff', ink:'#132a1e', mut:'#4c6356', acc:'#2b6b4b', line:'#d4e0d8', soft:'rgba(43,107,75,0.10)' },
+      terracotta: { bg:'#faf4ee', card:'#ffffff', ink:'#2a1812', mut:'#6e554b', acc:'#b85d38', line:'#e6d8cc', soft:'rgba(184,93,56,0.10)' },
     };
+    const isSafeImg = (s) => /^https?:\/\//i.test(s || '') || /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(s || '');
     const qs = new URLSearchParams(location.search);
     const rawD = qs.get('d') || '', sig = qs.get('sig') || '', isPrev = qs.get('p') === '1';
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
-    let DATA = { s: 'Menu', wa: '', t: '', th: 'ivory', note: '', m: [] }, cart = {}, authentic = false;
+
+    let DATA = { s: 'Menu', wa: '', t: '', th: 'ivory', note: '', hero: '', mode: 'gallery', m: [] };
+    let cart = {}, authentic = false, activeCat = 'ALL', viewMode = 'gallery';
     try { DATA = { ...DATA, ...JSON.parse(decodeURIComponent(escape(atob(rawD.replace(/-/g, '+').replace(/_/g, '/'))))) }; } catch (_) {}
+    viewMode = DATA.mode === 'list' ? 'list' : 'gallery';
+
     const thObj = THEMES[DATA.th] || THEMES.ivory;
     Object.entries(thObj).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, v));
-    document.title = DATA.s + ' — Menu Digital';
+    document.title = DATA.s + ' — Menu Galeri Digital';
     document.getElementById('store').textContent = DATA.s;
     if (DATA.t) document.getElementById('tbl').textContent = '· MEJA ' + DATA.t;
     if (DATA.note) document.getElementById('note').textContent = DATA.note;
-    function render() {
-      const grouped = [];
-      let lastCat = null;
-      DATA.m.forEach((it, i) => {
-        const cat = (it.c || '').trim();
-        if (cat && cat !== lastCat) { grouped.push(`<div class="cat-hdr">${esc(cat)}</div>`); lastCat = cat; }
-        grouped.push(`<div class="item"><div><b>${esc(it.n)}</b><div class="p">${rp(it.p)}</div></div><div class="qty"><button type="button" data-i="${i}" data-d="-1">−</button><span class="mono">${cart[i] || 0}</span><button type="button" data-i="${i}" data-d="1">+</button></div></div>`);
-      });
-      document.getElementById('list').innerHTML = grouped.join('') || '<p class="mono" style="color:var(--mut);">Menu kosong.</p>';
-      const total = DATA.m.reduce((a, it, i) => a + (cart[i] || 0) * it.p, 0);
-      document.getElementById('total').textContent = rp(total);
+    if (isSafeImg(DATA.hero)) {
+      const hi = document.getElementById('heroImg');
+      hi.src = DATA.hero;
+      hi.classList.add('show');
     }
+
+    function setView(mode) {
+      viewMode = mode === 'list' ? 'list' : 'gallery';
+      document.getElementById('vGrid').classList.toggle('active', viewMode === 'gallery');
+      document.getElementById('vList').classList.toggle('active', viewMode === 'list');
+      render();
+    }
+    function setCat(c) { activeCat = c; render(); }
+
+    function renderArtPlaceholder(item, idx) {
+      const mono = String(item.n || 'M').trim().slice(0, 2).toUpperCase();
+      return `<div class="g-art-placeholder">
+        <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-opacity="0.28" stroke-width="1"/>
+          <circle cx="32" cy="32" r="21" stroke="var(--acc)" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <text x="32" y="38" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-style="italic" font-size="22" fill="var(--acc)">${esc(mono)}</text>
+        </svg>
+        <span class="mono" style="font-size:9px;letter-spacing:.14em;color:var(--mut);margin-top:6px;">${esc((item.c || 'SIGNATURE').slice(0, 18))}</span>
+      </div>`;
+    }
+
+    function render() {
+      const cats = [...new Set(DATA.m.map((x) => (x.c || 'MENU UTAMA').trim()))];
+      const pillsEl = document.getElementById('catPills');
+      pillsEl.innerHTML = cats.length > 1
+        ? [`<button type="button" class="pill ${activeCat === 'ALL' ? 'active' : ''}" onclick="setCat('ALL')">Semua (${DATA.m.length})</button>`]
+          .concat(cats.map((c) => `<button type="button" class="pill ${activeCat === c ? 'active' : ''}" onclick="setCat(${JSON.stringify(c)})">${esc(c)}</button>`)).join('')
+        : '';
+
+      const byCat = new Map();
+      DATA.m.forEach((it, idx) => {
+        const c = (it.c || 'MENU UTAMA').trim();
+        if (activeCat !== 'ALL' && c !== activeCat) return;
+        if (!byCat.has(c)) byCat.set(c, []);
+        byCat.get(c).push({ it, idx });
+      });
+
+      const sections = [];
+      byCat.forEach((rows, catName) => {
+        sections.push(`<div class="cat-hdr"><span>${esc(catName)}</span><span style="opacity:.65;">${rows.length} KARYA</span></div>`);
+        if (viewMode === 'gallery') {
+          sections.push('<div class="gallery-grid">' + rows.map(({ it, idx }) => {
+            const media = isSafeImg(it.img) ? `<img src="${esc(it.img)}" alt="${esc(it.n)}" loading="lazy" />` : renderArtPlaceholder(it, idx);
+            return `<article class="g-card">
+              <div class="g-media">${media}<span class="g-idx">${String(idx + 1).padStart(2, '0')}</span></div>
+              <div class="g-body">
+                <div><b>${esc(it.n)}</b><div class="p">${rp(it.p)}</div></div>
+                <div class="qty">
+                  <button type="button" data-i="${idx}" data-d="-1">−</button>
+                  <span class="mono q-val">${cart[idx] || 0}</span>
+                  <button type="button" data-i="${idx}" data-d="1">+</button>
+                </div>
+              </div>
+            </article>`;
+          }).join('') + '</div>');
+        } else {
+          sections.push(rows.map(({ it, idx }) => {
+            const thumb = isSafeImg(it.img) ? `<img class="item-thumb" src="${esc(it.img)}" alt="${esc(it.n)}" loading="lazy" />` : '';
+            return `<div class="item">
+              <div class="item-left">${thumb}<div><b>${esc(it.n)}</b><div class="p">${rp(it.p)}</div></div></div>
+              <div class="qty"><button type="button" data-i="${idx}" data-d="-1">−</button><span class="mono q-val">${cart[idx] || 0}</span><button type="button" data-i="${idx}" data-d="1">+</button></div>
+            </div>`;
+          }).join(''));
+        }
+      });
+
+      document.getElementById('list').innerHTML = sections.join('') || '<p class="mono" style="color:var(--mut);padding:24px 0;">Menu kosong.</p>';
+      const total = DATA.m.reduce((a, it, i) => a + (cart[i] || 0) * it.p, 0);
+      const count = DATA.m.reduce((a, it, i) => a + (cart[i] || 0), 0);
+      document.getElementById('total').textContent = rp(total);
+      document.getElementById('cartCnt').textContent = `${count} ITEM DIPILIH`;
+    }
+
     document.getElementById('list').addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
+      const b = e.target.closest('button'); if (!b || b.dataset.i === undefined) return;
       const i = +b.dataset.i; cart[i] = Math.max(0, (cart[i] || 0) + +b.dataset.d); render();
     });
     document.getElementById('order').addEventListener('click', () => {
@@ -82,6 +220,7 @@
       const txt = `Halo ${DATA.s}, saya mau pesan${DATA.t ? ' (Meja ' + DATA.t + ')' : ''}:\n${lines.join('\n')}\nTotal: ${rp(total)}`;
       window.open(`https://wa.me/${String(DATA.wa).replace(/\D/g, '')}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
     });
+
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('copy', (e) => e.preventDefault());
     document.addEventListener('keydown', (e) => {
@@ -89,6 +228,7 @@
       const ctrl = e.ctrlKey || e.metaKey;
       if (k === 'f12' || (ctrl && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k)) || (ctrl && ['u', 's', 'p'].includes(k))) e.preventDefault();
     });
+
     (function guardWm() {
       if (typeof MutationObserver === 'undefined') return;
       const enforce = () => {
@@ -101,10 +241,11 @@
       };
       new MutationObserver(enforce).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     })();
+
     if (isPrev) {
       const w = document.getElementById('warn');
       w.style.display = 'block';
-      w.textContent = 'MODE PREVIEW TERKUNCI HMAC-SHA256 · KLIK + / − UNTUK COBA KERANJANG';
+      w.textContent = 'MODE PREVIEW TERKUNCI HMAC-SHA256 · COBA FILTER KATEGORI, GALERI FOTO & KERANJANG';
       document.getElementById('order').disabled = true;
       document.getElementById('order').style.opacity = .5;
     } else {
@@ -117,7 +258,7 @@
         if (!authentic) { const w = document.getElementById('warn'); w.style.display = 'block'; w.textContent = 'MENU TIDAK TERVERIFIKASI — pemesanan dinonaktifkan'; document.getElementById('order').disabled = true; document.getElementById('order').style.opacity = .4; }
       }).catch(() => {});
     }
-    render();
+    setView(viewMode);
   </script>
 </body>
 </html>

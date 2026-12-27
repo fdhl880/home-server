@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261226g';
+const ASSET_VER = '20261227a';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -223,8 +223,67 @@ function copyText(text, btn) {
 
 function switchTab(tab) {
   document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.mobile-dock .md-item[data-mdtab]').forEach((b) => b.classList.toggle('active', b.dataset.mdtab === tab));
   document.querySelectorAll('.section').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + tab));
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setGalleryViewMode(mode) {
+  const grid = document.getElementById('productGrid');
+  if (!grid) return;
+  const isExh = mode === 'exhibition';
+  grid.classList.toggle('exhibition-mode', isExh);
+  document.getElementById('galModeGrid')?.classList.toggle('active', !isExh);
+  document.getElementById('galModeExh')?.classList.toggle('active', isExh);
+}
+
+function resetToVisitorMode() {
+  LICENSE_TOKENS = [];
+  VERIFIED_SKUS = new Set(['PACK_FREE_STARTER']);
+  VERIFIED_PRO_PASS_EXP_MS = 0;
+  localStorage.removeItem('kp_license_tokens');
+  localStorage.removeItem('kp_sultan_order_id');
+  localStorage.removeItem('kp_pro_pass_expires_at');
+  updateSultanNavUI();
+  renderProducts();
+  refreshAllProPreviews();
+  closeSultanPassModal();
+  showShieldNotice('MODE PENGUNJUNG AKTIF · SEMUA JARING WATERMARK TERLIHAT');
+}
+
+function initScrollChoreography() {
+  const els = document.querySelectorAll('.kp-reveal, .pricing-ledger, .trends-section, .manifesto-band, .faq-ledger');
+  if (!('IntersectionObserver' in window)) {
+    els.forEach((e) => e.classList.add('is-visible'));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) { en.target.classList.add('is-visible'); io.unobserve(en.target); }
+    });
+  }, { threshold: 0.08 });
+  els.forEach((el) => {
+    el.classList.add('kp-reveal');
+    io.observe(el);
+  });
+}
+
+// Anti-Tamper DOM Observer for Catalog & Trend Watermarks (re-enforces shields if stripped in DevTools!)
+function initCatalogWatermarkObserver() {
+  if (typeof MutationObserver === 'undefined') return;
+  const enforce = () => {
+    if (hasActiveProPass()) return;
+    document.querySelectorAll('.p-art-wrap').forEach((wrap) => {
+      const sh = wrap.querySelector('.p-art-shield');
+      if (!sh) {
+        const d = document.createElement('div'); d.className = 'p-art-shield'; d.setAttribute('aria-hidden', 'true');
+        wrap.appendChild(d);
+      } else if (sh.style.display === 'none' || sh.style.opacity === '0' || sh.style.visibility === 'hidden') {
+        sh.removeAttribute('style');
+      }
+    });
+  };
+  new MutationObserver(enforce).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
 }
 function scrollToCatalog() {
   switchTab('katalog');
@@ -377,41 +436,46 @@ function renderProducts() {
   };
 
   const DESIGN_MEANINGS = {
-    PACK_SULTAN_ALL_ACCESS: 'Prisma zamrud & angka 30 — satu kunci arsitektural menuju seluruh ruang cipta.',
-    PACK_FREE_STARTER: 'Kompas presisi & ruang terbuka — titik mula karya berkelas tanpa sekat biaya.',
-    PACK_NEWYEAR_2027: 'Cahaya gelas malam & garis tipis emas — merayakan pergantian waktu dengan tenang.',
-    PACK_RAMADHAN_2027: 'Lengkungan alabaster & cahaya fajar — ruang hening, syukur, dan pembaruan diri.',
-    PACK_LEBARAN_2027: 'Lingkaran cahaya & kehangatan hidangan — simbol keutuhan silaturahmi keluarga.',
-    PACK_IMLEK_2027: 'Merah imperial & ranting plum — keteguhan, kehormatan, dan keberuntungan abadi.',
-    PACK_VALENTINE_2027: 'Chiaroscuro mawar beludru — kasih yang dewasa, puitis, dan jauh dari kesan klise.',
-    PACK_MERDEKA_82: 'Pilar merah vertikal & angka 82 bertumpuk — keteguhan bangsa yang terus melangkah.',
-    PACK_IDUL_ADHA_SANTRI: 'Geometri suci Rub el Hizb & terracotta — delapan arah keikhlasan dan berbagi.',
-    PACK_KARTINI_GURU_IBU: 'Tenunan batik indigo-emas — penghormatan bagi cahaya ilmu & ketangguhan perempuan.',
-    PACK_WISUDA_GRAD: 'Monograf biru akademik & pita buku — penutup satu bab, awal perjalanan panjang.',
-    PACK_PENSI_PEMUDA: 'Krom cair di atas batu basalt — energi kreatif generasi muda yang menembus batas.',
-    PACK_HARBOLNAS_SALE: 'Tipografi kinetik scanline & label arsip — ritme belanja modern yang tetap berkelas.',
-    PACK_NATAL_YEAREND: 'Bintang Polaris & cahaya musim dingin — kehangatan harapan di penghujung tahun.',
+    PACK_SULTAN_ALL_ACCESS: 'Dial brankas emas konsentris & prisma zamrud — satu kunci master membuka seluruh 42+ karya KazePlay.',
+    PACK_AGENCY_WHITELABEL: 'Monolit arsitektur isometrik 3 lapis Teenage Engineering × Linear — infrastruktur B2B agensi tanpa watermark.',
+    PACK_FREE_STARTER: 'Tiga bentuk primordial Bauhaus di atas grid rasio emas — titik mula kebebasan berkarya.',
+    PACK_NEWYEAR_2027: 'Meridian langit Art Deco & gerhana fajar emas — cakrawala 2027 terbit presisi dalam ruang berdaulat.',
+    PACK_RAMADHAN_2027: 'Lengkungan Mihrab dua cahaya & bintang gantung — peralihan dari sunyi malam menuju fajar berkah.',
+    PACK_LEBARAN_2027: 'Anyaman diagonal ketupat Nusantara merangkai lingkaran emas — simbol fitri dan silaturahmi.',
+    PACK_IMLEK_2027: 'Gerbang Bulan (Yuedongmen) & simpul Shuangxi emas — kemakmuran abadi dan harmoni keluarga.',
+    PACK_DEEPAVALI_DIWALI: 'Mandala Rangoli 16 kelopak & pelita Diya 24K — kemenangan cahaya dan kebijaksanaan Deepavali.',
+    PACK_NYEPI_GALUNGAN: 'Cakra Surya Majapahit & anyaman Poleng Bali (Rwa Bhineda) — keheningan Nyepi & Tri Hita Karana.',
+    PACK_WAISAK_VESAK: 'Stupa Borobudur, teratai Padma 8 kelopak & lampion langit — pencerahan dan kedamaian Waisak.',
+    PACK_PASKAH_EASTER: 'Salib cahaya ruang negatif Tadao Ando & Merpati Damai satu garis Pablo Picasso — simbol kasih & pembaruan.',
+    PACK_VALENTINE_2027: 'Dualitas kubisme Pablo Picasso — dua profil wajah menyatu dalam satu garis emas tak terputus.',
+    PACK_MERDEKA_82: 'Pilar merah konstruktivis El Lissitzky, sayap bertingkat Garuda & monolit obsidian 82 — kedaulatan RI.',
+    PACK_IDUL_ADHA_SANTRI: 'Bintang Rub el Hizb bersudut delapan & 6 ubin geometri suci Ikko Tanaka — simbol keikhlasan.',
+    PACK_KARTINI_GURU_IBU: 'Tenun Batik Kawung bertemu garis tunggal Pablo Picasso & matahari terbit — Habis Gelap Terbitlah Terang.',
+    PACK_WISUDA_GRAD: 'Lima anak tangga arsitektural menuju mahkota laurel emas — dedikasi ilmu dan kelulusan terhormat.',
+    PACK_PENSI_PEMUDA: 'Busur resonansi akustik Musica Viva Müller-Brockmann × Kandinsky — denyut panggung festival pemuda.',
+    PACK_HARBOLNAS_SALE: 'Tipografi kinetik Studio Dumbar & tiket arsip Swiss — urgensi promo mahal tanpa stiker pasaran.',
+    PACK_NATAL_YEAREND: '72 pancaran rasio emas Swiss Op-Art & Bintang Polaris — cahaya penuntun akhir tahun.',
     PACK_UMKM_CAFE: 'Cahaya pagi & daftar harga tipis Kyoto — kejujuran rasa yang menghormati seduhan.',
-    PACK_ESPORTS_TOURNEY: 'Pilar vermilion & garis laser — ketegangan satu detik menuju garis kemenangan.',
-    PACK_STUDENT_PPT_CV: 'Komposisi geometris Bauhaus — tesis, antitesis, dan sintesis dalam karya ilmiah.',
+    PACK_ESPORTS_TOURNEY: 'Sayap chevron taktis & reticle arena oktagonal — presisi dan rivalitas kejuaraan nasional.',
+    PACK_STUDENT_PPT_CV: 'Grid modular asimetris Swiss Müller-Brockmann — kejernihan berpikir dan presentasi skripsi kelas dunia.',
     PACK_WEB_UMKM_CAFE: 'Etalase bersih beruang lega — membiarkan produk kuliner berbicara sendiri.',
     PACK_WEB_PORTFOLIO_EVENT: 'Galeri kurasi dua kolom — menampilkan rekam jejak karya setara studio profesional.',
-    PACK_UNDANGAN_NIKAH: 'Segel lilin di atas kertas kapas — kesakralan janji yang disimpan sepanjang masa.',
-    PACK_AQIQAH_KHITANAN: 'Hilal sabit & tunas zaitun — doa awal kehidupan yang bersih dan tumbuh kokoh.',
-    PACK_ULANG_TAHUN_PARTY: 'Biru ultramarine & kertas blush — keberanian melangkah memasuki bab kedewasaan.',
+    PACK_UNDANGAN_NIKAH: 'Vesica Piscis emas, siluet garis tunggal Pablo Picasso dua jiwa berhadapan & segel lilin — penyatuan abadi.',
+    PACK_AQIQAH_KHITANAN: 'Lengkungan fajar & tunas zaitun garis tunggal — awal kehidupan yang bersih dan penuh doa keluarga.',
+    PACK_ULANG_TAHUN_PARTY: 'Patung gantung kinetik Alexander Calder × Joan Miró — keseimbangan warna murni merayakan usia baru.',
     PACK_BEAUTY_SKINCARE: 'Kaca patung & batu travertine — ritual kecantikan yang murni, tenang, dan terukur.',
-    PACK_BARBER_DISTRO: 'Garis bedah presisi di atas obsidian — disiplin ketajaman dalam tradisi grooming.',
+    PACK_BARBER_DISTRO: '14 busur konsentris dibelah bilah tajam Bureau Borsche — presisi seni cukur & distro.',
     PACK_PROPERTI_KOS: 'Arsitektur beton tropis senja — menghadirkan ketenangan ruang tinggal berkarakter.',
-    PACK_OTOMOTIF_BENGKEL: 'Titanium beralur & presisi mekanik — ketangguhan mesin dan keahlian bengkel.',
-    PACK_BRAND_KIT_UMKM: 'Buku monograf linen & palet terkunci — fondasi identitas agar merek mudah diingat.',
+    PACK_OTOMOTIF_BENGKEL: 'Dial takometer RPM 240° industrial Swiss — simbol tenaga mesin, kalibrasi, dan bengkel modern.',
+    PACK_BRAND_KIT_UMKM: 'Grid konstruksi Rasio Emas Fibonacci (φ 1.618) — fondasi identitas visual setara agensi dunia.',
     PACK_SHOPEE_TIKTOK_FRAME: 'Bingkai butik arsitektural — mengangkat produk harian ke kelas flagship store.',
-    PACK_YOUTUBE_THUMBNAIL: 'Bingkai sinema 35mm & fokus tunggal — menarik klik lewat cerita, bukan teriakan.',
+    PACK_YOUTUBE_THUMBNAIL: 'Diafragma lensa sinema 9 bilah Saul Bass × Leica — daya tarik optik kelas kreator dunia.',
     PACK_MEDIA_KIT_INFLUENCER: 'Dossier data & potret panggung — memposisikan kreator setara mitra brand besar.',
-    PACK_CV_ATS_PRO: 'Hierarki tipografi editorial Swiss — kejelasan kompetensi yang langsung dibaca HRD.',
-    PACK_PROPOSAL_SPONSOR: 'Pitch dossier gelap & struktur angka — meyakinkan mitra lewat ketajaman visi.',
-    PACK_WORKSHEET_ANAK: 'Kolase warna primer lembut — menumbuhkan rasa ingin tahu anak lewat visual bersih.',
+    PACK_CV_ATS_PRO: 'Poros garis waktu karier vertikal & proporsi Swiss — keterbacaan ATS 100% berstandar eksekutif.',
+    PACK_PROPOSAL_SPONSOR: 'Lengkungan kembar Pentagram & kurva parabola emas — kemitraan kokoh yang mudah disetujui sponsor.',
+    PACK_WORKSHEET_ANAK: 'Kolase warna primer lembut Paul Klee — menumbuhkan rasa ingin tahu anak lewat visual bersih.',
     PACK_BUDGET_PLANNER: 'Buku kas Kakeibo kertas beras — kesadaran finansial yang tenang dan teratur.',
-    PACK_BIMBEL_WEBINAR: 'Poster kuliah arsitektural & cahaya meja — simbol jendela pencerahan ilmu.',
+    PACK_BIMBEL_WEBINAR: 'Amfiteater Bauhaus, astrolabe emas & prisma fokus ilmu — ruang belajar yang mencerahkan.',
     PACK_WEB_ESPORTS_HUB: 'Portal turnamen gelap bergrid tajam — panggung digital profesional bagi komunitas.',
     PACK_WEB_LINK_BIO: 'Kartu identitas obsidian minimalis — menyatukan seluruh tautan bisnis dalam satu pintu.',
   };
@@ -1598,6 +1662,8 @@ function openTrendDropInStudio(trendId) {
 }
 
 initAntiCopyShield();
+initCatalogWatermarkObserver();
+initScrollChoreography();
 updateSultanNavUI();
 verifyStoredLicensesOnBoot();
 loadBootstrap();

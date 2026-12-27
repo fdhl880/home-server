@@ -67,9 +67,9 @@ function updateMotionLockUI() {
   const pv = document.getElementById('adMultiPreviewMount');
   const wrap = document.getElementById('motionStageWrap');
   if (badge) {
-    badge.textContent = clean
-      ? '✓ LISENSI KRIPTOGRAFI TERVERIFIKASI · PRATINJAU & UNDUH FULL HD BEBAS WATERMARK'
-      : '🔒 PRATINJAU DILINDUNGI JARING WM & KRIPTOGRAFI HMAC-SHA256 · BERSIH OTOMATIS SAAT TAYANG / BERLISENSI';
+    badge.innerHTML = clean
+      ? '✓ LISENSI KRIPTOGRAFI TERVERIFIKASI · PRATINJAU &amp; UNDUH FULL HD BEBAS WATERMARK <button type="button" onclick="resetIklanVisitorMode()" style="margin-left:8px;background:transparent;border:1px solid #d4b886;color:#d4b886;font:inherit;font-size:9.5px;padding:2px 7px;cursor:pointer;">Uji Mode Pengunjung (WM)</button>'
+      : '🔒 PRATINJAU DILINDUNGI JARING WM &amp; KRIPTOGRAFI HMAC-SHA256 · BERSIH OTOMATIS SAAT TAYANG / BERLISENSI';
     badge.style.color = clean ? '#86efac' : '#d4b886';
   }
   if (recBtn) recBtn.textContent = clean ? 'Unduh Video 1080p HD (Bersih)' : '🔒 Unduh HD Tanpa WM (Berlisensi)';
@@ -1726,11 +1726,29 @@ async function recordMotion() {
   setTimeout(() => rec.stop(), durMs);
 }
 
+function resetIklanVisitorMode() {
+  _VERIFIED_MOTION_LICENSE = false;
+  _APPROVED_AD_ORDER_ID = '';
+  localStorage.removeItem('kp_license_tokens');
+  localStorage.removeItem('kp_sultan_order_id');
+  updateMotionLockUI();
+}
+
+function initIklanScrollReveal() {
+  const els = document.querySelectorAll('.ad-kpi-band, .sec-block, .safety-seal, .faq-ledger');
+  if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('is-visible')); return; }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-visible'); io.unobserve(en.target); } });
+  }, { threshold: 0.06 });
+  els.forEach((el) => { el.classList.add('kp-reveal'); io.observe(el); });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initAdsPage();
   renderMotionPresetButtons();
   updateMotionLockUI();
   installMotionAntiTamperObserver();
   verifyMotionLicenseOnBoot();
+  initIklanScrollReveal();
   if (document.getElementById('motionCanvas')) MOTION.raf = requestAnimationFrame(motionLoop);
 });
