@@ -1364,11 +1364,11 @@ class KazePlayTelegramBot:
                 sent.append({"preset": preset, "aspect": asp, "ok": ok_plats, "failed": fail_plats})
                 if idx < len(films) - 1:
                     from core.video_factory import _is_low_ram_termux, release_video_memory
-                    if _is_low_ram_termux():
+                    if _is_low_ram_termux() and not vres.get("cached"):
                         release_video_memory()
-                        time.sleep(8.0)  # Cooling breath so 3GB Android SoC (e.g. J5 Pro) never overheats/freezes
+                        time.sleep(8.0)  # Cooling breath only after live CPU render
                     else:
-                        time.sleep(2.5)
+                        time.sleep(2.0)
             elif not vres.get("ok") and self.settings.telegram_admin_chat_id:
                 self.send_message(
                     self.settings.telegram_admin_chat_id,

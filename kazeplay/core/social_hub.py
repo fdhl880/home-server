@@ -725,8 +725,8 @@ class SocialHub:
                     subtitle=self._plain_text(text)[:110],
                     brand="KAZEPLAY",
                     cta="KAZEPLAY.VERCEL.APP",
-                    style_preset="kazeplay_kinetic",
-                    duration_sec=14.0,
+                    style_preset="newyear_before_after",
+                    duration_sec=15.0,
                     aspect="9:16",
                 )
                 if vres.get("ok") and vres.get("video_path"):
