@@ -666,13 +666,13 @@ function showInvoiceStep(inv) {
 // AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
 // =====================================================================================
 const KAZEPLAY_SHOWCASE_PRESETS = [
-  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16:9 HD)', short: 'Keynote Showcase (16:9)', dur: 16, aspect: '16:9', mp4: '/assets/motion/keynote_commerce_16x9.mp4?v=20261227g' },
-  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (16:9 HD)', short: 'Editorial Ribbon (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/kazeplay_kinetic_16x9.mp4?v=20261227g' },
-  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (16:9 HD)', short: 'Picasso Museum (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/picasso_gallery_16x9.mp4?v=20261227g' },
-  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (16:9 HD)', short: 'Nusantara 21-Event (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/bhinneka_heritage_16x9.mp4?v=20261227g' },
-  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (16:9 HD)', short: 'Luxury Monolith (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/agency_monolith_16x9.mp4?v=20261227g' },
-  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Reels (9:16 HD)', short: 'Tahun Baru 2027 (9:16)', dur: 15, aspect: '9:16', mp4: '/assets/motion/newyear_before_after_9x16.mp4?v=20261227g' },
-  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Reels (9:16 HD)', short: 'Agency White-Label (9:16)', dur: 15, aspect: '9:16', mp4: '/assets/motion/agency_cuan_b2b_9x16.mp4?v=20261227g' },
+  { id: 'keynote_commerce', label: '01 · Keynote Showcase (16:9 HD)', short: 'Keynote Showcase (16:9)', dur: 16, aspect: '16:9', mp4: '/assets/motion/keynote_commerce_16x9.mp4?v=20261227h' },
+  { id: 'kazeplay_kinetic', label: '02 · Editorial Ribbon & DOF (16:9 HD)', short: 'Editorial Ribbon (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/kazeplay_kinetic_16x9.mp4?v=20261227h' },
+  { id: 'picasso_gallery', label: '03 · Picasso × Swiss Museum (16:9 HD)', short: 'Picasso Museum (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/picasso_gallery_16x9.mp4?v=20261227h' },
+  { id: 'bhinneka_heritage', label: '04 · Nusantara 21-Event Heritage (16:9 HD)', short: 'Nusantara 21-Event (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/bhinneka_heritage_16x9.mp4?v=20261227h' },
+  { id: 'agency_monolith', label: '05 · Corporate Luxury Monolith (16:9 HD)', short: 'Luxury Monolith (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/agency_monolith_16x9.mp4?v=20261227h' },
+  { id: 'newyear_before_after', label: '06 · Tahun Baru 2027 Reels (9:16 HD)', short: 'Tahun Baru 2027 (9:16)', dur: 15, aspect: '9:16', mp4: '/assets/motion/newyear_before_after_9x16.mp4?v=20261227h' },
+  { id: 'agency_cuan_b2b', label: '07 · Agency White-Label Reels (9:16 HD)', short: 'Agency White-Label (9:16)', dur: 15, aspect: '9:16', mp4: '/assets/motion/agency_cuan_b2b_9x16.mp4?v=20261227h' },
 ];
 
 const HERO_CINEMA = {
