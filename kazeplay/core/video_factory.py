@@ -11,6 +11,7 @@ ambient beat) tailored for TikTok, Instagram Reels, YouTube Shorts, and Telegram
 """
 from __future__ import annotations
 
+import gc
 import logging
 import math
 import os
@@ -18,6 +19,8 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import threading
+import time
 import wave
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -28,6 +31,81 @@ from core.pack_catalog_pro import get_pro_theme
 logger = logging.getLogger("kazeplay.video")
 TEMPLATES_ART_DIR = os.path.join(BASE_DIR, "web", "assets", "templates")
 TRENDS_ART_DIR = os.path.join(BASE_DIR, "web", "assets", "trends")
+_VIDEO_RENDER_LOCK = threading.Lock()
+
+
+def _meminfo_mb() -> Tuple[int, int]:
+    """Return (total_mb, available_mb) on Linux/Android Termux, or (0, 0) on non-Linux."""
+    try:
+        total_kb, avail_kb = 0, 0
+        with open("/proc/meminfo", "r", encoding="utf-8") as fh:
+            for ln in fh:
+                if ln.startswith("MemTotal:"):
+                    total_kb = int(ln.split()[1])
+                elif ln.startswith("MemAvailable:"):
+                    avail_kb = int(ln.split()[1])
+        return total_kb // 1024, avail_kb // 1024
+    except Exception:
+        return 0, 0
+
+
+def _is_low_ram_termux() -> bool:
+    """Detect Android Termux or low-RAM (<=4.2 GB) devices like Samsung J5 Pro to prevent OOM freeze."""
+    env_flag = os.environ.get("LOW_RAM_MODE", "").strip().lower()
+    if env_flag in ("1", "true", "yes"):
+        return True
+    if env_flag in ("0", "false", "no"):
+        return False
+    if os.environ.get("TERMUX_VERSION") or "com.termux" in os.environ.get("PREFIX", ""):
+        return True
+    total_mb, _ = _meminfo_mb()
+    return 0 < total_mb <= 4300
+
+
+def _low_prio_preexec():
+    """Lower child ffmpeg CPU priority on POSIX so Android SystemUI & touchscreen NEVER freeze."""
+    try:
+        os.nice(15)
+    except Exception:
+        pass
+
+
+def release_video_memory() -> None:
+    """Free cached Pillow bitmaps across video renderers so 3GB Android phones never accumulate RAM."""
+    try:
+        for im in list(_RADIAL_AURA_CACHE.values()):
+            try:
+                im.close()
+            except Exception:
+                pass
+        _RADIAL_AURA_CACHE.clear()
+        for im in list(_SPECIMEN_ART_CACHE.values()):
+            try:
+                im.close()
+            except Exception:
+                pass
+        _SPECIMEN_ART_CACHE.clear()
+    except Exception:
+        pass
+    for mod_name, attrs in (
+        ("core.video_reels_extra", ("_MUSEUM_POSTER_CACHE", "_TACKY_BEFORE_CACHE")),
+        ("core.video_client_ad", ("_POSTER_SRC_CACHE",)),
+        ("core.editorial_renderer", ("_GRAIN_TILE_CACHE",)),
+    ):
+        try:
+            mod = __import__(mod_name, fromlist=attrs)
+            for attr in attrs:
+                cache = getattr(mod, attr, None)
+                if isinstance(cache, dict):
+                    for im in list(cache.values()):
+                        try:
+                            im.close()
+                        except Exception:
+                            pass
+                    cache.clear()
+        except Exception:
+            pass
+    gc.collect()
 
 
 def _find_ffmpeg() -> Optional[str]:
@@ -354,21 +432,48 @@ def generate_vertical_promo_video(
             art_path=art_path,
             out_dir=tmp_dir,
         )
-        wav_path = _synth_promo_beat_wav(os.path.join(tmp_dir, "beat.wav"), duration_sec=10.6)
+        low_ram = _is_low_ram_termux()
+        if low_ram:
+            gc.collect()
+            _, avail_mb = _meminfo_mb()
+            if 0 < avail_mb < 170:
+                return {"ok": False, "error": f"RAM bebas HP terlalu rendah ({avail_mb} MB) — lewati render video agar HP tidak freeze."}
+
+        wav_path = _synth_promo_beat_wav(
+            os.path.join(tmp_dir, "beat.wav"),
+            duration_sec=10.6,
+            sample_rate=22050 if low_ram else 44100,
+        )
 
         # Smooth 4-beat Ken Burns motion + crisp editorial slide/fade cuts + warm lounge audio!
-        filter_complex = (
-            "[0:v]scale=1200:2134,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v0];"
-            "[1:v]scale=1200:2134,zoompan=z='1.07-on*0.0007':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v1];"
-            "[2:v]scale=1200:2134,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v2];"
-            "[3:v]scale=1200:2134,zoompan=z='1.06-on*0.0006':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=96:s=1080x1920:fps=30,format=yuv420p[v3];"
-            "[v0][v1]xfade=transition=fade:duration=0.35:offset=2.65[v01];"
-            "[v01][v2]xfade=transition=slideleft:duration=0.35:offset=5.30[v012];"
-            "[v012][v3]xfade=transition=fade:duration=0.40:offset=7.95[vout]"
-        )
+        # On low-RAM Android Termux (e.g. Samsung J5 Pro 3GB), render 720x1280 @ 20fps with 2 threads -> 3.5x less RAM!
+        if low_ram:
+            filter_complex = (
+                "[0:v]scale=760:1352,zoompan=z='min(zoom+0.0014,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=60:s=720x1280:fps=20,format=yuv420p[v0];"
+                "[1:v]scale=760:1352,zoompan=z='1.06-on*0.0009':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=60:s=720x1280:fps=20,format=yuv420p[v1];"
+                "[2:v]scale=760:1352,zoompan=z='min(zoom+0.0014,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=60:s=720x1280:fps=20,format=yuv420p[v2];"
+                "[3:v]scale=760:1352,zoompan=z='1.05-on*0.0008':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=64:s=720x1280:fps=20,format=yuv420p[v3];"
+                "[v0][v1]xfade=transition=fade:duration=0.35:offset=2.65[v01];"
+                "[v01][v2]xfade=transition=slideleft:duration=0.35:offset=5.30[v012];"
+                "[v012][v3]xfade=transition=fade:duration=0.40:offset=7.95[vout]"
+            )
+            out_res = "720x1280"
+        else:
+            filter_complex = (
+                "[0:v]scale=1200:2134,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v0];"
+                "[1:v]scale=1200:2134,zoompan=z='1.07-on*0.0007':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v1];"
+                "[2:v]scale=1200:2134,zoompan=z='min(zoom+0.0011,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1080x1920:fps=30,format=yuv420p[v2];"
+                "[3:v]scale=1200:2134,zoompan=z='1.06-on*0.0006':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=96:s=1080x1920:fps=30,format=yuv420p[v3];"
+                "[v0][v1]xfade=transition=fade:duration=0.35:offset=2.65[v01];"
+                "[v01][v2]xfade=transition=slideleft:duration=0.35:offset=5.30[v012];"
+                "[v012][v3]xfade=transition=fade:duration=0.40:offset=7.95[vout]"
+            )
+            out_res = "1080x1920"
+
         cmd = [
             ffmpeg_bin,
             "-y",
+            "-threads", "2" if low_ram else "4",
             "-loop", "1", "-t", "3.0", "-i", plates[0],
             "-loop", "1", "-t", "3.0", "-i", plates[1],
             "-loop", "1", "-t", "3.0", "-i", plates[2],
@@ -378,22 +483,29 @@ def generate_vertical_promo_video(
             "-map", "[vout]",
             "-map", "4:a",
             "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "22",
+            "-preset", "ultrafast" if low_ram else "veryfast",
+            "-crf", "23" if low_ram else "22",
             "-pix_fmt", "yuv420p",
             "-c:a", "aac",
-            "-b:a", "128k",
+            "-b:a", "96k" if low_ram else "128k",
             "-shortest",
             "-movflags", "+faststart",
             target_mp4,
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        if low_ram:
+            cmd.extend(["-x264-params", "rc-lookahead=10:ref=1:bframes=0"])
+        with _VIDEO_RENDER_LOCK:
+            run_kw: Dict[str, Any] = {"capture_output": True, "text": True, "timeout": 180}
+            if os.name == "posix":
+                run_kw["preexec_fn"] = _low_prio_preexec
+            proc = subprocess.run(cmd, **run_kw)
+        gc.collect()
         if proc.returncode != 0 or not os.path.exists(target_mp4):
             return {"ok": False, "error": f"ffmpeg gagal: {(proc.stderr or '')[-300:]}"}
 
         caption = (
             f"Berhenti pakai template pasaran yang kelihatan dibuat asal-asalan.\n\n"
-            f"KAZEPLAY menghadirkan 37+ sistem visual fotografi 35mm (Menu Kedai Tokyo, Hampers Kinfolk, Poster Matchday, Undangan Digital, CV ATS & 4 Website Live) plus Riset Tren Film Indonesia harian — langsung edit di HP tanpa Canva Pro.\n\n"
+            f"KAZEPLAY menghadirkan 42+ karya seni museum & sistem visual editorial (Menu Kedai, Hampers, Poster Event, Undangan Digital, CV ATS & 4 Website Live) plus Riset Tren Indonesia harian — langsung edit di HP tanpa Canva Pro.\n\n"
             f"KazePlay Pro Pass 30 Hari cuma Rp 49.000 (atau coba Starter gratis) di https://kazeplay.vercel.app\n\n"
             f"#KazePlay #desaineditorial #brandlokal #umkmindonesia #fyp"
         )
@@ -403,11 +515,13 @@ def generate_vertical_promo_video(
             "filename": os.path.basename(target_mp4),
             "size_bytes": os.path.getsize(target_mp4),
             "duration_sec": 10.6,
-            "resolution": "1080x1920",
+            "resolution": out_res,
             "caption": caption,
         }
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+        if _is_low_ram_termux():
+            release_video_memory()
 
 
 # ---------------------------------------------------------------------------
@@ -1283,12 +1397,20 @@ def generate_motion_graphic_ad_video(
     from core.editorial_renderer import draw_centered_tracked, draw_kaze_mark, draw_tracked_text, load_font, wrap_lines
 
     os.makedirs(MEDIA_DIR, exist_ok=True)
+    low_ram = _is_low_ram_termux()
+    if low_ram:
+        gc.collect()
+        _, avail_mb = _meminfo_mb()
+        if 0 < avail_mb < 170:
+            return {"ok": False, "error": f"RAM bebas HP terlalu rendah ({avail_mb} MB) — tunda render agar HP tidak nge-freeze."}
+
     preset = MOTION_PRESETS.get(style_preset, MOTION_PRESETS["keynote_commerce"])
     accent = _hex_to_rgb_tuple(accent_hex, preset["accent"])
-    if aspect == "9:16":
-        W, H, FPS = 1080, 1920, 24
+    if low_ram:
+        # Anti-Freeze Termux / J5 Pro Mode: Crisp 720p HD @ 20fps (3.4x lighter RAM & 4x less CPU!)
+        W, H, FPS = (720, 1280, 20) if aspect == "9:16" else (1280, 720, 20)
     else:
-        W, H, FPS = 1920, 1080, 24
+        W, H, FPS = (1080, 1920, 24) if aspect == "9:16" else (1920, 1080, 24)
     total_frames = int(duration_sec * FPS)
     target_mp4 = out_path or os.path.join(MEDIA_DIR, f"motion_ad_{style_preset}_{aspect.replace(':', 'x')}_HD.mp4")
 
@@ -1328,20 +1450,33 @@ def generate_motion_graphic_ad_video(
             render_agency_cuan_b2b_frame,
             render_newyear_before_after_frame,
         )
-        wav_path = _synth_kinetic_sfx_wav(os.path.join(tmp_dir, "mg_beat.wav"), duration_sec=duration_sec, preset=style_preset)
+        wav_path = _synth_kinetic_sfx_wav(
+            os.path.join(tmp_dir, "mg_beat.wav"),
+            duration_sec=duration_sec,
+            preset=style_preset,
+            sample_rate=22050 if low_ram else 44100,
+        )
         err_path = os.path.join(tmp_dir, "ffmpeg.err")
         cmd = [
             ffmpeg_bin, "-y", "-loglevel", "error",
+            "-threads", "2" if low_ram else "4",
             "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
             "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
             "-i", wav_path,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+            "-c:v", "libx264",
+            "-preset", "ultrafast" if low_ram else "veryfast",
+            "-crf", "21" if low_ram else "18",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k" if low_ram else "192k",
             "-shortest", "-movflags", "+faststart",
-            target_mp4,
         ]
-        with open(err_path, "wb") as err_f:
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f)
+        if low_ram:
+            cmd.extend(["-x264-params", "rc-lookahead=10:ref=1:bframes=0"])
+        cmd.append(target_mp4)
+        with _VIDEO_RENDER_LOCK, open(err_path, "wb") as err_f:
+            popen_kw: Dict[str, Any] = {"stdin": subprocess.PIPE, "stdout": subprocess.DEVNULL, "stderr": err_f}
+            if os.name == "posix":
+                popen_kw["preexec_fn"] = _low_prio_preexec
+            proc = subprocess.Popen(cmd, **popen_kw)
             assert proc.stdin is not None
 
             for fi in range(total_frames):
@@ -1356,51 +1491,37 @@ def generate_motion_graphic_ad_video(
                         accent_hex=accent_hex,
                         poster_path=poster_path,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "keynote_commerce":
+                elif style_preset == "keynote_commerce":
                     im = render_keynote_commerce_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "picasso_gallery":
+                elif style_preset == "picasso_gallery":
                     im = render_picasso_gallery_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "bhinneka_heritage":
+                elif style_preset == "bhinneka_heritage":
                     im = render_bhinneka_heritage_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "agency_monolith":
+                elif style_preset == "agency_monolith":
                     im = render_agency_monolith_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "newyear_before_after":
+                elif style_preset == "newyear_before_after":
                     im = render_newyear_before_after_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "agency_cuan_b2b":
+                elif style_preset == "agency_cuan_b2b":
                     im = render_agency_cuan_b2b_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title, clean_cta=clean_cta,
                     )
-                    proc.stdin.write(im.tobytes())
-                    continue
-                if style_preset == "kazeplay_kinetic":
+                elif style_preset == "kazeplay_kinetic":
                     im = _render_kazeplay_kinetic_frame(
                         fi, total_frames, W, H,
                         clean_brand=clean_brand, clean_title=clean_title,
@@ -1411,98 +1532,107 @@ def generate_motion_graphic_ad_video(
                     if 1.5 <= t_kin < 12.1:
                         from core.video_films_hd import _draw_corner_brand_pil
                         _draw_corner_brand_pil(ImageDraw.Draw(im), W, H, clean_brand, clean_cta, dark=(t_kin < 4.5))
-                    proc.stdin.write(im.tobytes())
-                    continue
-                t = fi / float(FPS)
-                if t < 2.0:
-                    beat_idx = min(len(words) - 1, int((t / 2.0) * len(words)))
-                    sub_t = (t * len(words) / 2.0) % 1.0
-                    e = _ease_out_expo(sub_t * 2.2)
-                    invert = (beat_idx % 2 == 1)
-                    bg = preset["bg_b"] if invert else preset["bg_a"]
-                    fg = preset["fg_b"] if invert else preset["fg_a"]
-                    im = Image.new("RGB", (W, H), bg)
-                    dr = ImageDraw.Draw(im)
-                    bar_w = int(W * e)
-                    dr.rectangle([(0, 170), (bar_w, 174)], fill=accent)
-                    dr.rectangle([(W - bar_w, H - 174), (W, H - 170)], fill=accent)
-                    draw_tracked_text(dr, (48, 126), f"{clean_brand} · MOTION", accent if not invert else fg, f_mono_sm, tracking=3.0)
-                    y_off = int((1.0 - e) * 65)
-                    draw_centered_tracked(dr, W // 2, H // 2 - 42 + y_off, words[beat_idx], fg, f_disp, tracking=-1.5)
-                    draw_centered_tracked(dr, W // 2, H - 135, f"0{beat_idx + 1} / 0{len(words)}", fg, f_mono_sm, tracking=4.0)
-                elif t < 4.4:
-                    p = (t - 2.0) / 2.4
-                    e = _ease_out_expo(min(1.0, p * 2.0))
-                    im = Image.new("RGB", (W, H), preset["bg_a"])
-                    dr = ImageDraw.Draw(im)
-                    spine_h = int(H * e)
-                    dr.rectangle([(0, 0), (26, spine_h)], fill=accent)
-                    for gx in (220, 460, 700, 960):
-                        dr.line([(56, gx), (56 + int((W - 112) * e), gx)], fill=(44, 44, 52), width=1)
-                    draw_kaze_mark(dr, 64, 150, 30, preset["fg_a"])
-                    draw_tracked_text(dr, (106, 157), clean_brand, preset["fg_a"], f_mono_sm, tracking=3.5)
-                    slide_x = int((1.0 - e) * 110)
-                    lines = wrap_lines(dr, clean_title, f_serif_lg, W - 128, 3)
-                    yy = 340
-                    for li, ln in enumerate(lines):
-                        fnt = f_serif_it if li == len(lines) - 1 else f_serif_lg
-                        col = accent if li == len(lines) - 1 else preset["fg_a"]
-                        dr.text((64 + slide_x, yy), ln, fill=col, font=fnt)
-                        yy += 88
-                    dr.rectangle([(64, yy + 24), (64 + int((W - 128) * min(1.0, p * 1.6)), yy + 28)], fill=accent)
-                    e2 = _ease_out_expo(max(0.0, (p - 0.25) * 2.2))
-                    if e2 > 0.05:
-                        sy = yy + 64 + int((1.0 - e2) * 40)
-                        for sln in wrap_lines(dr, clean_sub, f_body, W - 128, 3):
-                            dr.text((64, sy), sln, fill=(205, 202, 196), font=f_body)
-                            sy += 34
-                elif t < 6.4:
-                    p = (t - 4.4) / 2.0
-                    e = _ease_out_expo(min(1.0, p * 2.2))
-                    im = Image.new("RGB", (W, H), preset["bg_b"])
-                    dr = ImageDraw.Draw(im)
-                    fg = preset["fg_b"]
-                    draw_tracked_text(dr, (56, 160), "KENAPA BRAND MEMILIH INI", accent if preset["bg_b"] != accent else fg, f_mono_sm, tracking=3.0)
-                    cards_m = [
-                        ("01", "VISUAL EDITORIAL 35MM", "Standar studio korporat, bukan pasaran."),
-                        ("02", "CANVA EDITABLE .PPTX", "Semua teks & layer langsung bisa diedit."),
-                        ("03", "EKSKLUSIF & OTOMATIS", "Verifikasi cepat + distribusi 7 kanal."),
-                    ]
-                    cy = 270
-                    for ci, (num, htxt, stxt) in enumerate(cards_m):
-                        ce = _ease_out_expo(max(0.0, (p - ci * 0.14) * 2.4))
-                        ox = int((1.0 - ce) * 90)
-                        dr.line([(56 + ox, cy), (W - 56, cy)], fill=fg, width=1)
-                        draw_tracked_text(dr, (56 + ox, cy + 22), num, accent if preset["bg_b"] != accent else fg, f_mono_md, tracking=2.0)
-                        dr.text((120 + ox, cy + 18), htxt, fill=fg, font=f_card_h)
-                        dr.text((120 + ox, cy + 56), stxt, fill=fg, font=f_card_s)
-                        cy += 170
-                    dr.rectangle([(56, H - 190), (56 + int((W - 112) * e), H - 184)], fill=fg)
                 else:
-                    p = (t - 6.4) / max(0.1, duration_sec - 6.4)
-                    e = _ease_out_expo(min(1.0, p * 2.5))
-                    im = Image.new("RGB", (W, H), (11, 11, 13))
-                    dr = ImageDraw.Draw(im)
-                    pad_f = 34
-                    fw = int((W - pad_f * 2) * e)
-                    dr.line([(pad_f, pad_f), (pad_f + fw, pad_f)], fill=accent, width=2)
-                    dr.line([(W - pad_f - fw, H - pad_f), (W - pad_f, H - pad_f)], fill=accent, width=2)
-                    draw_kaze_mark(dr, W // 2 - 22, 340, 44, (250, 249, 246))
-                    y_slam = int((1.0 - e) * 54)
-                    draw_centered_tracked(dr, W // 2, 430 + y_slam, clean_brand, (250, 249, 246), f_serif_lg, tracking=1.0)
-                    draw_centered_tracked(dr, W // 2, 535 + y_slam, "MOTION CAMPAIGN · 2027", accent, f_mono_sm, tracking=4.0)
-                    bw = int(580 * e)
-                    if bw > 20:
-                        bx0 = (W - bw) // 2
-                        dr.rectangle([(bx0, 680), (bx0 + bw, 756)], fill=(250, 249, 246))
-                        if e > 0.65:
-                            draw_centered_tracked(dr, W // 2, 706, clean_cta, (11, 11, 13), f_mono_md, tracking=2.5)
-                    draw_centered_tracked(dr, W // 2, 815, "KAZEPLAYID@GMAIL.COM", (168, 165, 158), f_mono_sm, tracking=3.0)
+                    t = fi / float(FPS)
+                    if t < 2.0:
+                        beat_idx = min(len(words) - 1, int((t / 2.0) * len(words)))
+                        sub_t = (t * len(words) / 2.0) % 1.0
+                        e = _ease_out_expo(sub_t * 2.2)
+                        invert = (beat_idx % 2 == 1)
+                        bg = preset["bg_b"] if invert else preset["bg_a"]
+                        fg = preset["fg_b"] if invert else preset["fg_a"]
+                        im = Image.new("RGB", (W, H), bg)
+                        dr = ImageDraw.Draw(im)
+                        bar_w = int(W * e)
+                        dr.rectangle([(0, 170), (bar_w, 174)], fill=accent)
+                        dr.rectangle([(W - bar_w, H - 174), (W, H - 170)], fill=accent)
+                        draw_tracked_text(dr, (48, 126), f"{clean_brand} · MOTION", accent if not invert else fg, f_mono_sm, tracking=3.0)
+                        y_off = int((1.0 - e) * 65)
+                        draw_centered_tracked(dr, W // 2, H // 2 - 42 + y_off, words[beat_idx], fg, f_disp, tracking=-1.5)
+                        draw_centered_tracked(dr, W // 2, H - 135, f"0{beat_idx + 1} / 0{len(words)}", fg, f_mono_sm, tracking=4.0)
+                    elif t < 4.4:
+                        p = (t - 2.0) / 2.4
+                        e = _ease_out_expo(min(1.0, p * 2.0))
+                        im = Image.new("RGB", (W, H), preset["bg_a"])
+                        dr = ImageDraw.Draw(im)
+                        spine_h = int(H * e)
+                        dr.rectangle([(0, 0), (26, spine_h)], fill=accent)
+                        for gx in (220, 460, 700, 960):
+                            dr.line([(56, gx), (56 + int((W - 112) * e), gx)], fill=(44, 44, 52), width=1)
+                        draw_kaze_mark(dr, 64, 150, 30, preset["fg_a"])
+                        draw_tracked_text(dr, (106, 157), clean_brand, preset["fg_a"], f_mono_sm, tracking=3.5)
+                        slide_x = int((1.0 - e) * 110)
+                        lines = wrap_lines(dr, clean_title, f_serif_lg, W - 128, 3)
+                        yy = 340
+                        for li, ln in enumerate(lines):
+                            fnt = f_serif_it if li == len(lines) - 1 else f_serif_lg
+                            col = accent if li == len(lines) - 1 else preset["fg_a"]
+                            dr.text((64 + slide_x, yy), ln, fill=col, font=fnt)
+                            yy += 88
+                        dr.rectangle([(64, yy + 24), (64 + int((W - 128) * min(1.0, p * 1.6)), yy + 28)], fill=accent)
+                        e2 = _ease_out_expo(max(0.0, (p - 0.25) * 2.2))
+                        if e2 > 0.05:
+                            sy = yy + 64 + int((1.0 - e2) * 40)
+                            for sln in wrap_lines(dr, clean_sub, f_body, W - 128, 3):
+                                dr.text((64, sy), sln, fill=(205, 202, 196), font=f_body)
+                                sy += 34
+                    elif t < 6.4:
+                        p = (t - 4.4) / 2.0
+                        e = _ease_out_expo(min(1.0, p * 2.2))
+                        im = Image.new("RGB", (W, H), preset["bg_b"])
+                        dr = ImageDraw.Draw(im)
+                        fg = preset["fg_b"]
+                        draw_tracked_text(dr, (56, 160), "KENAPA BRAND MEMILIH INI", accent if preset["bg_b"] != accent else fg, f_mono_sm, tracking=3.0)
+                        cards_m = [
+                            ("01", "VISUAL EDITORIAL 35MM", "Standar studio korporat, bukan pasaran."),
+                            ("02", "CANVA EDITABLE .PPTX", "Semua teks & layer langsung bisa diedit."),
+                            ("03", "EKSKLUSIF & OTOMATIS", "Verifikasi cepat + distribusi 7 kanal."),
+                        ]
+                        cy = 270
+                        for ci, (num, htxt, stxt) in enumerate(cards_m):
+                            ce = _ease_out_expo(max(0.0, (p - ci * 0.14) * 2.4))
+                            ox = int((1.0 - ce) * 90)
+                            dr.line([(56 + ox, cy), (W - 56, cy)], fill=fg, width=1)
+                            draw_tracked_text(dr, (56 + ox, cy + 22), num, accent if preset["bg_b"] != accent else fg, f_mono_md, tracking=2.0)
+                            dr.text((120 + ox, cy + 18), htxt, fill=fg, font=f_card_h)
+                            dr.text((120 + ox, cy + 56), stxt, fill=fg, font=f_card_s)
+                            cy += 170
+                        dr.rectangle([(56, H - 190), (56 + int((W - 112) * e), H - 184)], fill=fg)
+                    else:
+                        p = (t - 6.4) / max(0.1, duration_sec - 6.4)
+                        e = _ease_out_expo(min(1.0, p * 2.5))
+                        im = Image.new("RGB", (W, H), (11, 11, 13))
+                        dr = ImageDraw.Draw(im)
+                        pad_f = 34
+                        fw = int((W - pad_f * 2) * e)
+                        dr.line([(pad_f, pad_f), (pad_f + fw, pad_f)], fill=accent, width=2)
+                        dr.line([(W - pad_f - fw, H - pad_f), (W - pad_f, H - pad_f)], fill=accent, width=2)
+                        draw_kaze_mark(dr, W // 2 - 22, 340, 44, (250, 249, 246))
+                        y_slam = int((1.0 - e) * 54)
+                        draw_centered_tracked(dr, W // 2, 430 + y_slam, clean_brand, (250, 249, 246), f_serif_lg, tracking=1.0)
+                        draw_centered_tracked(dr, W // 2, 535 + y_slam, "MOTION CAMPAIGN · 2027", accent, f_mono_sm, tracking=4.0)
+                        bw = int(580 * e)
+                        if bw > 20:
+                            bx0 = (W - bw) // 2
+                            dr.rectangle([(bx0, 680), (bx0 + bw, 756)], fill=(250, 249, 246))
+                            if e > 0.65:
+                                draw_centered_tracked(dr, W // 2, 706, clean_cta, (11, 11, 13), f_mono_md, tracking=2.5)
+                        draw_centered_tracked(dr, W // 2, 815, "KAZEPLAYID@GMAIL.COM", (168, 165, 158), f_mono_sm, tracking=3.0)
 
                 proc.stdin.write(im.tobytes())
+                im.close()
+                del im
+                if low_ram:
+                    if fi % 20 == 19:
+                        gc.collect()
+                    if fi % 4 == 3:
+                        time.sleep(0.01)
 
             proc.stdin.close()
-            proc.wait(timeout=120)
+            proc.wait(timeout=240)
+        gc.collect()
+        if low_ram:
+            time.sleep(2.5)
         stderr_out = ""
         if os.path.exists(err_path):
             with open(err_path, "rb") as rf:
@@ -1521,3 +1651,5 @@ def generate_motion_graphic_ad_video(
         }
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+        if _is_low_ram_termux():
+            release_video_memory()

@@ -1363,7 +1363,17 @@ class KazePlayTelegramBot:
                     )
                 sent.append({"preset": preset, "aspect": asp, "ok": ok_plats, "failed": fail_plats})
                 if idx < len(films) - 1:
-                    time.sleep(2.5)
+                    from core.video_factory import _is_low_ram_termux, release_video_memory
+                    if _is_low_ram_termux():
+                        release_video_memory()
+                        time.sleep(8.0)  # Cooling breath so 3GB Android SoC (e.g. J5 Pro) never overheats/freezes
+                    else:
+                        time.sleep(2.5)
+            elif not vres.get("ok") and self.settings.telegram_admin_chat_id:
+                self.send_message(
+                    self.settings.telegram_admin_chat_id,
+                    f"⚠️ <b>[{html.escape(lbl)}] dilewati:</b> {html.escape(str(vres.get('error') or 'render gagal'))}",
+                )
         return {"ok": True, "films_sent": len(sent), "details": sent}
 
     def broadcast_all_5_films(self) -> Dict[str, Any]:

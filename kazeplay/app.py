@@ -110,8 +110,13 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
         db.set_runtime_kv("cleanup_natal_test_v1", "done")
 
     if start_background:
-        # Build/upgrade 51 museum ZIP packs in background so port 8090 opens in <1s (zero 502 Bad Gateway on Termux!)
-        threading.Thread(target=ensure_product_packs, args=(db,), name="kazeplay-pack-builder", daemon=True).start()
+        # Delay 12s + gc.collect on boot so Termux / low-RAM Android (J5 Pro 3GB) boots cool & never freezes!
+        def _bg_build_packs():
+            import gc as _gc
+            time.sleep(12)
+            ensure_product_packs(db)
+            _gc.collect()
+        threading.Thread(target=_bg_build_packs, name="kazeplay-pack-builder", daemon=True).start()
     else:
         ensure_product_packs(db)
     payments = PaymentManager(cfg, db)
@@ -975,8 +980,10 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                 time.sleep(cfg.reconcile_interval_minutes * 60)
 
         def _radar_and_promo_loop():
+            import gc as _gc
+            from core.video_factory import _is_low_ram_termux
             last_backup_ts = 0.0
-            time.sleep(10)
+            time.sleep(45 if _is_low_ram_termux() else 10)
             while True:
                 now = time.time()
                 try:
@@ -1003,13 +1010,15 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Fal
                         last_backup_ts = now
                 except Exception as exc:
                     logger.debug("Backup cycle skipped: %s", exc)
+                _gc.collect()
                 time.sleep(cfg.radar_interval_minutes * 60)
 
         def _prime_time_motion_promo_loop():
             """Broadcast KazePlay 7-Beat Motion Graphics MP4 across all 7 channels at exact WIB prime hours (default 09:00, 13:00, 19:00 WIB)."""
             from datetime import datetime, timedelta, timezone as _tz
+            from core.video_factory import _is_low_ram_termux
             wib_tz = _tz(timedelta(hours=7))
-            time.sleep(20)
+            time.sleep(75 if _is_low_ram_termux() else 20)
             while True:
                 try:
                     if cfg.auto_post_enabled and cfg.promo_hours_wib:

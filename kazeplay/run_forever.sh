@@ -75,6 +75,15 @@ echo "  Log: $LOG_FILE"
 echo "  Tekan Ctrl+B lalu D jika memakai tmux agar tetap jalan!"
 echo "============================================================"
 
+# Anti-Freeze Low-RAM Guards for Android Termux (e.g. Samsung Galaxy J5 Pro 3GB RAM)
+export MALLOC_ARENA_MAX=2
+export OMP_NUM_THREADS=2
+export OPENBLAS_NUM_THREADS=2
+export PYTHONOPTIMIZE=1
+if [ -n "${TERMUX_VERSION:-}" ] || [ -d "/data/data/com.termux" ]; then
+  export LOW_RAM_MODE="${LOW_RAM_MODE:-1}"
+fi
+
 # 5. Loop Watchdog Abadi — crash apa pun otomatis nyala lagi dalam 3 detik!
 while true; do
   if command -v termux-wake-lock >/dev/null 2>&1; then
@@ -83,8 +92,12 @@ while true; do
   if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 5242880 ]; then
     mv "$LOG_FILE" "${LOG_FILE}.prev" 2>/dev/null || true
   fi
-  echo "[KazePlay] Menjalankan app.py pada $(date '+%Y-%m-%d %H:%M:%S')..." | tee -a "$LOG_FILE"
-  python3 "$APP_DIR/app.py" 2>&1 | tee -a "$LOG_FILE"
+  echo "[KazePlay] Menjalankan app.py (LOW_RAM_MODE=${LOW_RAM_MODE:-0}, nice +10) pada $(date '+%Y-%m-%d %H:%M:%S')..." | tee -a "$LOG_FILE"
+  if command -v nice >/dev/null 2>&1; then
+    nice -n 10 python3 "$APP_DIR/app.py" 2>&1 | tee -a "$LOG_FILE"
+  else
+    python3 "$APP_DIR/app.py" 2>&1 | tee -a "$LOG_FILE"
+  fi
   CODE=${PIPESTATUS[0]}
   echo "[KazePlay] app.py berhenti (exit=$CODE) -> auto-restart dalam 3 detik..." | tee -a "$LOG_FILE"
   sleep 3
