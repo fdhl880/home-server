@@ -230,6 +230,9 @@
     }
     .exp-item.active { border-color: var(--sienna); box-shadow: 5px 5px 0 var(--sienna); }
     .exp-thumb-wrap, .dossier-img-wrap { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    .exp-thumb-wrap canvas.p-thumb-motion { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: block; transition: opacity .3s ease; }
+    .p-live-tag { position: absolute; top: 6px; left: 6px; z-index: 5; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; background: rgba(14,14,16,0.84); color: #f4efe6; border: 1px solid rgba(212,184,134,0.48); font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 700; letter-spacing: 0.1em; pointer-events: none; }
+    .p-live-tag i { width: 4px; height: 4px; border-radius: 50%; background: #e3a82b; display: inline-block; }
     .exp-thumb { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: #141413; pointer-events: none; }
     .dossier-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border: 2px solid var(--ink); display: block; pointer-events: none; }
     .wm-guard-mesh {
@@ -509,7 +512,13 @@
           <button type="button" class="exp-tab" data-cat="CREATOR">Kreator &amp; Media</button>
           <button type="button" class="exp-tab" data-cat="WEB">Website (4)</button>
         </div>
-        <input id="expSearch" type="search" class="exp-search" placeholder="Cari karya, warna, atau maestro..." />
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:inline-flex;border:1.5px solid var(--ink);">
+            <button type="button" id="filoMotOn" class="exp-tab active" style="border:0;" onclick="KazeAll42Motion && KazeAll42Motion.setThumbsEnabled(true)">● Motion</button>
+            <button type="button" id="filoMotOff" class="exp-tab" style="border:0;border-left:1.5px solid var(--ink);" onclick="KazeAll42Motion && KazeAll42Motion.setThumbsEnabled(false)">Statis</button>
+          </div>
+          <input id="expSearch" type="search" class="exp-search" placeholder="Cari karya, warna, atau maestro..." />
+        </div>
       </div>
 
       <div class="exp-layout">
@@ -552,10 +561,10 @@
     <a href="/iklan"><span>▶</span><span>Iklan</span></a>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261229f"></script>
-  <script src="/fine_art_legends_art.js?v=20261229f"></script>
-  <script src="/fine_art_corporate.js?v=20261229f"></script>
-  <script src="/studio_motion_all42.js?v=20261229f"></script>
-  <script src="/filosofi.js?v=20261229f"></script>
+  <script src="/fine_art_core.js?v=20261229g"></script>
+  <script src="/fine_art_legends_art.js?v=20261229g"></script>
+  <script src="/fine_art_corporate.js?v=20261229g"></script>
+  <script src="/studio_motion_all42.js?v=20261229g"></script>
+  <script src="/filosofi.js?v=20261229g"></script>
 </body>
 </html>

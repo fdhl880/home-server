@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261229f';
+const ASSET_VER = '20261229g';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -508,7 +508,7 @@ function renderProducts() {
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
           <div class="p-plinth-stage">
-            <div class="p-art-wrap" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
+            <div class="p-art-wrap" data-motion-sku="${esc(p.sku)}" data-motion-title="${esc(p.name)}" data-motion-unlocked="${isUnlocked || isFree ? '1' : '0'}" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
               <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
               <div class="p-art-shield${isUnlocked || isFree ? ' unlocked-clean' : ''}" aria-hidden="true"></div>
             </div>
@@ -534,6 +534,9 @@ function renderProducts() {
       </article>
     `;
   }).join('');
+  if (window.KazeAll42Motion && window.KazeAll42Motion.mountThumbnailGrid) {
+    window.KazeAll42Motion.mountThumbnailGrid(grid);
+  }
 }
 
 // === OPSI C: AVANT-GARDE SWISS SPLIT-STAGE HERO CONTROLLER ===
@@ -568,10 +571,22 @@ function selectSplitWork(idx) {
         img.src = nextSrc;
         img.alt = item.title;
         if (frame) frame.classList.remove('switching');
+        if (window.KazeAll42Motion && window.KazeAll42Motion.mountHeroStage) {
+          window.KazeAll42Motion.mountHeroStage('splitStageFrame', item.sku, item.title);
+        }
       }, 120);
+    } else if (window.KazeAll42Motion && window.KazeAll42Motion.mountHeroStage) {
+      window.KazeAll42Motion.mountHeroStage('splitStageFrame', item.sku, item.title);
     }
   }
 }
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (window.KazeAll42Motion && window.KazeAll42Motion.mountHeroStage) {
+    const w0 = SPLIT_HERO_WORKS[0];
+    window.KazeAll42Motion.mountHeroStage('splitStageFrame', w0.sku, w0.title);
+  }
+});
 
 function openActiveSplitStudio() {
   const item = SPLIT_HERO_WORKS[ACTIVE_SPLIT_IDX] || SPLIT_HERO_WORKS[0];
@@ -592,7 +607,10 @@ function openStudioMotion(sku) {
 }
 
 function openStudioEditor(sku) {
-  if (window.KazeAll42Motion) window.KazeAll42Motion.exitMotionMode();
+  if (window.KazeAll42Motion) {
+    window.KazeAll42Motion.exitMotionMode();
+    window.KazeAll42Motion.pauseThumbs(true);
+  }
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === sku);
   if (!prod) return;
   CURRENT_STUDIO_SKU = sku;
@@ -1196,7 +1214,10 @@ function switchProSub(id, btn) {
 }
 
 function closeStudioEditor() {
-  if (window.KazeAll42Motion) window.KazeAll42Motion.exitMotionMode();
+  if (window.KazeAll42Motion) {
+    window.KazeAll42Motion.exitMotionMode();
+    window.KazeAll42Motion.pauseThumbs(false);
+  }
   document.getElementById('studioModal').classList.remove('open');
 }
 

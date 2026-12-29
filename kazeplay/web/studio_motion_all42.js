@@ -766,10 +766,429 @@
     cancelAnimationFrame(miniRaf);
   }
 
+  // ==================== LIGHTWEIGHT VIEWPORT-AWARE LIVE MOTION THUMBNAILS (ALL 42 CARDS + HERO!) ====================
+  const SCHOOL_SHORT = {
+    paul_rand: 'PAUL RAND',
+    saul_bass: 'SAUL BASS',
+    vignelli: 'VIGNELLI',
+    paula_scher: 'PAULA SCHER',
+    dieter_rams: 'DIETER RAMS',
+    nusantara: 'NUSANTARA',
+  };
+
+  function drawSubtleThumbWM(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.translate(x + w / 2, y + h / 2);
+    const span = Math.hypot(w, h) * 0.65;
+    const gap = Math.max(46, Math.round(Math.min(w, h) * 0.24));
+    for (const ang of [-0.52, 0.52]) {
+      ctx.save(); ctx.rotate(ang); ctx.beginPath();
+      for (let p = -span; p <= span; p += gap) { ctx.moveTo(-span, p); ctx.lineTo(span, p); }
+      ctx.lineWidth = 0.85; ctx.strokeStyle = 'rgba(0,0,0,0.14)'; ctx.stroke();
+      ctx.lineWidth = 0.55; ctx.strokeStyle = 'rgba(212,184,134,0.19)'; ctx.stroke();
+      ctx.restore();
+    }
+    ctx.rotate(-0.46);
+    const fs = Math.max(9, Math.round(Math.min(w, h) * 0.032));
+    ctx.font = `700 ${fs}px ${MONO}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let yy = -span; yy <= span; yy += Math.max(76, Math.round(h * 0.30))) {
+      for (let xx = -span; xx <= span; xx += Math.max(150, Math.round(w * 0.62))) {
+        ctx.fillStyle = 'rgba(245,240,230,0.22)';
+        ctx.fillText('KAZEPLAY · MOTION', xx, yy);
+      }
+    }
+    ctx.restore();
+  }
+
+  function renderThumbFrame(ctx, W, H, tRaw, opts) {
+    const dur = 7.2;
+    const t = ((tRaw % dur) + dur) % dur;
+    const S = Math.min(W, H) / 360;
+    const sku = String((opts && opts.sku) || 'PACK_BRAND_KIT_UMKM').toUpperCase();
+    const spec = (root.KazeCorporateSpecs && root.KazeCorporateSpecs.get(sku)) || null;
+    const pal = (spec && spec.palette && spec.palette.length)
+      ? spec.palette.map((c) => c.hex)
+      : ['#F4EFE6', '#141413', '#B84224', '#E3A82B'];
+    const bgHex = pal[0] || '#F4EFE6';
+    const dark = isHexDark(bgHex);
+    const fgHex = dark ? '#F4EFE6' : '#141413';
+    const accHex = pal[2] || pal[1] || '#B84224';
+    const acc2Hex = pal[3] || '#E3A82B';
+    const school = schoolForSku(sku);
+    const shortName = String((opts && opts.title) || sku.replace(/^PACK_/, '').replace(/_/g, ' '))
+      .split('—')[0].split('(')[0].trim();
+    const unlocked = Boolean(opts && opts.unlocked);
+    const artSource = opts && opts.artSource;
+
+    // 1. Living School Ground
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, W, H);
+
+    if (school === 'vignelli') {
+      ctx.strokeStyle = dark ? 'rgba(244,239,230,0.09)' : 'rgba(20,20,19,0.08)';
+      ctx.lineWidth = Math.max(1, S);
+      for (let i = 1; i < 6; i++) {
+        ctx.beginPath(); ctx.moveTo((W / 6) * i, 0); ctx.lineTo((W / 6) * i, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, (H / 6) * i); ctx.lineTo(W, (H / 6) * i); ctx.stroke();
+      }
+      ctx.fillStyle = accHex;
+      ctx.fillRect(0, 0, Math.round(7 * S), H);
+    } else if (school === 'paula_scher') {
+      ctx.fillStyle = accHex;
+      ctx.globalAlpha = 0.22;
+      const sh = Math.sin(t * 1.4) * 18 * S;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.28 + sh); ctx.lineTo(W, H * 0.12 - sh);
+      ctx.lineTo(W, H * 0.64 - sh); ctx.lineTo(0, H * 0.82 + sh);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (school === 'nusantara') {
+      ctx.save(); ctx.translate(W / 2, H * 0.45); ctx.rotate(t * 0.26);
+      ctx.globalAlpha = dark ? 0.14 : 0.11;
+      for (let i = 0; i < 16; i++) {
+        ctx.rotate((Math.PI * 2) / 16);
+        ctx.fillStyle = i % 2 === 0 ? accHex : acc2Hex;
+        ctx.beginPath(); ctx.moveTo(0, -40 * S); ctx.lineTo(7 * S, -210 * S); ctx.lineTo(-7 * S, -210 * S); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    } else if (school === 'paul_rand') {
+      // Subtle geometric corner accents breathing gently
+      const bp = (Math.sin(t * 1.8) + 1) * 0.5;
+      ctx.fillStyle = accHex; ctx.fillRect(W - 34 * S, 10 * S, 22 * S, 22 * S);
+      ctx.fillStyle = acc2Hex; ctx.beginPath(); ctx.arc(22 * S, 22 * S, (9 + bp * 3) * S, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 2. ACT B (6.15 .. 7.20s): Signature 1-Second Swiss Kinetic Brand Punch!
+    if (t >= 6.15) {
+      const ot = t - 6.15;
+      const p = easeOutExpo(seg(ot, 0, 0.38));
+      const out = easeInOutCubic(seg(ot, 0.82, 1.05));
+      ctx.fillStyle = dark ? '#111215' : '#F4EFE6';
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.globalAlpha = 1 - out;
+      const cFg = dark ? '#F4EFE6' : '#141413';
+      const cAcc = (dark && isHexDark(accHex)) ? '#E3A82B' : accHex;
+      drawPrismMark(ctx, W / 2, H * 0.34, 52 * S * clamp(easeOutBack(seg(ot, 0, 0.42)), 0, 1.08), cFg, cAcc);
+      ctx.fillStyle = cAcc; ctx.fillRect(W * 0.14, H * 0.50, W * 0.72 * p, Math.max(2, 3 * S));
+      drawMaskedText(ctx, shortName.toUpperCase(), W / 2, H * 0.55, W * 0.82, 28 * S, `800 ${Math.round(21 * S)}px ${HELV}`, cFg, seg(ot, 0.12, 0.52), 'center');
+      drawMaskedText(ctx, `${SCHOOL_SHORT[school] || '12-LEGENDS'} · LIVE MOTION`, W / 2, H * 0.67, W * 0.82, 18 * S, `700 ${Math.round(10.5 * S)}px ${MONO}`, cAcc, seg(ot, 0.22, 0.62), 'center');
+      // Sequential Pantone dots
+      pal.slice(0, 5).forEach((hx, i) => {
+        const sp = clamp(easeOutBack(seg(ot, 0.18 + i * 0.06, 0.48 + i * 0.06)), 0, 1.06);
+        const sz = Math.round(15 * S);
+        const sx = W / 2 - (Math.min(5, pal.length) * 22 * S) / 2 + i * 22 * S + sz / 2;
+        ctx.save(); ctx.translate(sx, H * 0.80); ctx.scale(sp, sp);
+        ctx.fillStyle = hx; ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.strokeStyle = cFg; ctx.lineWidth = 1; ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      });
+      ctx.restore();
+      return;
+    }
+
+    // 3. ACT A (0.0 .. 6.15s): Hero Framed Living Artwork Showcase (LARGE 82% Stage + Crisp School Reveal!)
+    const enterP = easeOutExpo(seg(t, 0, 0.72));
+    const exitP = easeInOutCubic(seg(t, 5.82, 6.15));
+    const aw = Math.round(W * 0.82);
+    const ah = aw;
+    const ax = Math.round((W - aw) / 2);
+    const ay = Math.round(H * 0.045);
+
+    const floatY = Math.sin(t * 1.55) * 3.5 * S;
+    const zoom = lerp(0.95, 1.0, enterP) + Math.sin(t * 1.05) * 0.016;
+
+    ctx.save();
+    ctx.globalAlpha = 1 - exitP;
+    ctx.translate(ax + aw / 2, ay + ah / 2 + floatY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-(ax + aw / 2), -(ay + ah / 2));
+
+    // School Shutter Clip Reveal
+    ctx.save();
+    ctx.beginPath();
+    if (school === 'nusantara') {
+      const hw = (aw / 2) * enterP;
+      ctx.rect(ax + aw / 2 - hw - 10, ay - 10, hw * 2 + 20, ah + 20);
+    } else if (school === 'vignelli' || school === 'dieter_rams') {
+      ctx.rect(ax - 10, ay - 10, aw * enterP + 20, ah + 20);
+    } else {
+      ctx.rect(ax - 10, ay + ah * (1 - enterP) - 10, aw + 20, ah * enterP + 20);
+    }
+    ctx.clip();
+
+    // Solid museum offset shadow
+    ctx.fillStyle = dark ? 'rgba(0,0,0,0.45)' : 'rgba(20,20,19,0.20)';
+    ctx.fillRect(ax + 6 * S, ay + 6 * S, aw, ah);
+
+    if (artSource && (artSource.naturalWidth || artSource.width)) {
+      ctx.drawImage(artSource, ax, ay, aw, ah);
+    } else {
+      ctx.fillStyle = '#18181b'; ctx.fillRect(ax, ay, aw, ah);
+    }
+    if (!unlocked) drawSubtleThumbWM(ctx, ax, ay, aw, ah);
+
+    ctx.strokeStyle = fgHex; ctx.lineWidth = Math.max(1.2, 1.8 * S);
+    ctx.strokeRect(ax, ay, aw, ah);
+    ctx.restore();
+
+    // Optical rail leading edge for Vignelli / Dieter Rams during shutter wipe
+    if ((school === 'vignelli' || school === 'dieter_rams') && enterP > 0.02 && enterP < 0.99) {
+      ctx.fillStyle = accHex;
+      ctx.fillRect(ax + aw * enterP - 2 * S, ay, 4 * S, ah);
+    }
+    ctx.restore();
+
+    // Saul Bass 4-band Swiss ribbon flash parting during 0..0.68s!
+    if (school === 'saul_bass' && t < 0.72) {
+      const rp = easeOutExpo(seg(t, 0.06, 0.72));
+      const cols = [accHex, acc2Hex, fgHex, pal[1] || '#1B4965'];
+      const bh = H / 4 + 2;
+      cols.forEach((c, i) => {
+        const dirY = i < 2 ? -1 : 1;
+        ctx.fillStyle = c;
+        ctx.fillRect(0, i * (H / 4) + dirY * lerp(0, H * 0.56, rp), W, bh);
+      });
+    }
+
+    // 4. Crisp Bottom Architectural Kinetic Strip (Live Progress + School Motion Accent!)
+    const barY = ay + ah + Math.round(10 * S);
+    ctx.save();
+    ctx.globalAlpha = 1 - exitP;
+    ctx.fillStyle = dark ? 'rgba(244,239,230,0.16)' : 'rgba(20,20,19,0.14)';
+    ctx.fillRect(ax, barY, aw, Math.max(1.5, 2 * S));
+    ctx.fillStyle = accHex;
+    ctx.fillRect(ax, barY, aw * clamp(t / 6.15, 0, 1), Math.max(1.5, 2 * S));
+
+    // Left: School Kicker + Crisp Title
+    ctx.fillStyle = fgHex;
+    ctx.font = `800 ${Math.round(10.5 * S)}px ${MONO}`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    let lbl = `${SCHOOL_SHORT[school] || 'MOTION'} · ${shortName.toUpperCase()}`;
+    const maxLblW = aw - 78 * S;
+    while (lbl.length > 8 && ctx.measureText(lbl).width > maxLblW) lbl = lbl.slice(0, -1);
+    ctx.fillText(lbl, ax, barY + Math.round(7 * S));
+
+    // Right: Living School Micro-Animation!
+    if (school === 'saul_bass') {
+      for (let i = 0; i < 5; i++) {
+        const bh = (5 + Math.abs(Math.sin(t * 7.5 + i * 0.9)) * 12) * S;
+        ctx.fillStyle = i % 2 === 0 ? accHex : fgHex;
+        ctx.fillRect(ax + aw - (5 - i) * 9 * S, barY + 19 * S - bh, 5 * S, bh);
+      }
+    } else if (school === 'dieter_rams') {
+      const dotX = ax + aw - 56 * S + ((Math.sin(t * 2.4) + 1) * 0.5) * 44 * S;
+      ctx.fillStyle = dark ? 'rgba(244,239,230,0.28)' : 'rgba(20,20,19,0.25)';
+      ctx.fillRect(ax + aw - 58 * S, barY + 11 * S, 54 * S, 3 * S);
+      ctx.fillStyle = accHex;
+      ctx.beginPath(); ctx.arc(dotX, barY + 12.5 * S, 4 * S, 0, Math.PI * 2); ctx.fill();
+    } else {
+      pal.slice(0, 4).forEach((hx, i) => {
+        const sp = clamp(easeOutBack(seg(t, 0.35 + i * 0.1, 0.72 + i * 0.1)), 0, 1.06);
+        const sz = Math.round(11 * S);
+        ctx.save();
+        ctx.translate(ax + aw - (4 - i) * (sz + 3.5 * S) + sz / 2, barY + 13 * S);
+        ctx.scale(sp, sp);
+        ctx.fillStyle = hx; ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.strokeStyle = fgHex; ctx.lineWidth = 0.8; ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      });
+    }
+    ctx.restore();
+  }
+
+  // Shared Viewport-Aware Multi-Card Thumbnail Engine (24fps cinema cadence, 0 lag on mobile!)
+  const thumbEntries = new Map();
+  let thumbObserver = null;
+  let thumbRaf = 0;
+  let thumbLastTick = 0;
+  let thumbsEnabled = true;
+  let thumbsPausedByModal = false;
+
+  function ensureThumbObserver() {
+    if (thumbObserver || typeof IntersectionObserver === 'undefined') return;
+    thumbObserver = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        const item = thumbEntries.get(e.target);
+        if (item) item.visible = e.isIntersecting;
+      });
+    }, { rootMargin: '100px 0px', threshold: 0.01 });
+  }
+
+  function thumbLoop(now) {
+    thumbRaf = requestAnimationFrame(thumbLoop);
+    if (!thumbsEnabled || thumbsPausedByModal || document.hidden) return;
+    if (now - thumbLastTick < 41) return; // Smooth 24fps cinema cadence!
+    thumbLastTick = now;
+
+    const sec = now / 1000;
+    for (const [el, item] of thumbEntries) {
+      if (!el.isConnected) {
+        if (thumbObserver) thumbObserver.unobserve(el);
+        thumbEntries.delete(el);
+        continue;
+      }
+      if (!item.visible) continue;
+      const img = item.img;
+      if (!img || !img.complete || !img.naturalWidth) continue;
+      if (!item.canvas.dataset.ready) {
+        item.canvas.dataset.ready = '1';
+        item.canvas.style.opacity = '1';
+      }
+      const ctx = item.ctx;
+      renderThumbFrame(ctx, item.canvas.width, item.canvas.height, sec + item.phase, {
+        sku: item.sku,
+        title: item.title,
+        unlocked: item.unlocked,
+        artSource: img,
+      });
+    }
+  }
+
+  function ensureThumbLoop() {
+    if (!thumbRaf) thumbRaf = requestAnimationFrame(thumbLoop);
+  }
+
+  function mountThumbnailGrid(containerSelectorOrEl) {
+    const rootEl = typeof containerSelectorOrEl === 'string'
+      ? document.querySelector(containerSelectorOrEl)
+      : containerSelectorOrEl;
+    if (!rootEl) return;
+    ensureThumbObserver();
+
+    // Clean detached items first
+    for (const [el] of thumbEntries) {
+      if (!el.isConnected) {
+        if (thumbObserver) thumbObserver.unobserve(el);
+        thumbEntries.delete(el);
+      }
+    }
+
+    const wraps = rootEl.querySelectorAll('[data-motion-sku]');
+    wraps.forEach((wrap, idx) => {
+      if (thumbEntries.has(wrap)) return;
+      const sku = wrap.getAttribute('data-motion-sku');
+      const title = wrap.getAttribute('data-motion-title') || '';
+      const unlocked = wrap.getAttribute('data-motion-unlocked') === '1';
+      const img = wrap.querySelector('img');
+      if (!sku || !img) return;
+
+      let cvs = wrap.querySelector('canvas.p-thumb-motion');
+      if (!cvs) {
+        cvs = document.createElement('canvas');
+        cvs.className = 'p-thumb-motion';
+        cvs.width = 360;
+        cvs.height = 360;
+        cvs.setAttribute('aria-hidden', 'true');
+        cvs.style.opacity = '0';
+        cvs.style.display = thumbsEnabled ? 'block' : 'none';
+        wrap.appendChild(cvs);
+      }
+
+      // Add minimal crisp Swiss LIVE MOTION badge once
+      if (!wrap.querySelector('.p-live-tag')) {
+        const tag = document.createElement('span');
+        tag.className = 'p-live-tag';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.innerHTML = '<i></i>MOTION';
+        tag.style.display = thumbsEnabled ? 'inline-flex' : 'none';
+        wrap.appendChild(tag);
+      }
+
+      // Stagger initial phase cleanly inside Act A (1.1s .. 5.2s) so ALL initial cards display living artwork immediately!
+      const phase = 1.1 + ((idx * 1.17) % 4.1);
+      const entry = {
+        sku,
+        title,
+        unlocked,
+        img,
+        canvas: cvs,
+        ctx: cvs.getContext('2d'),
+        phase,
+        visible: true,
+      };
+      thumbEntries.set(wrap, entry);
+      if (thumbObserver) thumbObserver.observe(wrap);
+    });
+
+    ensureThumbLoop();
+  }
+
+  function mountHeroStage(frameId, sku, title) {
+    const wrap = document.getElementById(frameId);
+    if (!wrap) return;
+    ensureThumbObserver();
+    const img = wrap.querySelector('img');
+    if (!img) return;
+    let cvs = wrap.querySelector('canvas.p-thumb-motion');
+    if (!cvs) {
+      cvs = document.createElement('canvas');
+      cvs.className = 'p-thumb-motion hero-stage-motion';
+      cvs.width = 640;
+      cvs.height = 640;
+      cvs.setAttribute('aria-hidden', 'true');
+      cvs.style.opacity = '0';
+      cvs.style.display = thumbsEnabled ? 'block' : 'none';
+      wrap.appendChild(cvs);
+    }
+    if (!wrap.querySelector('.p-live-tag')) {
+      const tag = document.createElement('span');
+      tag.className = 'p-live-tag';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.innerHTML = '<i></i>LIVE MOTION';
+      tag.style.display = thumbsEnabled ? 'inline-flex' : 'none';
+      wrap.appendChild(tag);
+    }
+    const existing = thumbEntries.get(wrap);
+    if (existing) {
+      existing.sku = sku;
+      existing.title = title || sku;
+      existing.phase = 0.05 - (performance.now() / 1000); // Trigger crisp shutter reveal on hero switch!
+    } else {
+      thumbEntries.set(wrap, {
+        sku,
+        title: title || sku,
+        unlocked: false,
+        img,
+        canvas: cvs,
+        ctx: cvs.getContext('2d'),
+        phase: 1.2,
+        visible: true,
+      });
+      if (thumbObserver) thumbObserver.observe(wrap);
+    }
+    ensureThumbLoop();
+  }
+
+  function setThumbsEnabled(on) {
+    thumbsEnabled = Boolean(on);
+    document.querySelectorAll('canvas.p-thumb-motion').forEach((c) => {
+      c.style.display = thumbsEnabled ? 'block' : 'none';
+    });
+    document.querySelectorAll('.p-live-tag').forEach((t) => {
+      t.style.display = thumbsEnabled ? 'inline-flex' : 'none';
+    });
+    const bOn = document.getElementById('thumbMotOn');
+    const bOff = document.getElementById('thumbMotOff');
+    if (bOn) bOn.classList.toggle('active', thumbsEnabled);
+    if (bOff) bOff.classList.toggle('active', !thumbsEnabled);
+    const fOn = document.getElementById('filoMotOn');
+    const fOff = document.getElementById('filoMotOff');
+    if (fOn) fOn.classList.toggle('active', thumbsEnabled);
+    if (fOff) fOff.classList.toggle('active', !thumbsEnabled);
+  }
+
+  function pauseThumbs(paused) {
+    thumbsPausedByModal = Boolean(paused);
+  }
+
   root.KazeAll42Motion = {
     schoolForSku,
     SCHOOL_LABELS,
     renderFrame,
+    renderThumbFrame,
     enterMotionMode,
     exitMotionMode,
     setSchool,
@@ -778,6 +1197,12 @@
     exportVideo,
     startMiniPlayer,
     stopMiniPlayer,
+    mountThumbnailGrid,
+    mountHeroStage,
+    setThumbsEnabled,
+    pauseThumbs,
     isPlaying: () => playing,
+    isThumbsEnabled: () => thumbsEnabled,
+    getActiveThumbCount: () => thumbEntries.size,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

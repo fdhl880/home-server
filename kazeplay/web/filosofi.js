@@ -431,7 +431,7 @@
       const sw = (it.palette || []).slice(0, 5).map((c) => `<i style="background:${esc(c.hex)}"></i>`).join('');
       return `
         <button type="button" class="exp-item ${it.sku === SELECTED_SKU ? 'active' : ''}" data-sku="${esc(it.sku)}" onclick="window.KazeFilosofi.selectArtwork('${esc(it.sku)}')">
-          <div class="exp-thumb-wrap" oncontextmenu="return false;">
+          <div class="exp-thumb-wrap" data-motion-sku="${esc(it.sku)}" data-motion-title="${esc(it.name)}" data-motion-unlocked="0" oncontextmenu="return false;">
             <img class="exp-thumb" src="${esc(it.artwork)}" onerror="this.onerror=null;this.src='${esc(it.fallbackArtwork)}';" alt="${esc(it.name)}" loading="lazy" draggable="false" />
             <div class="wm-guard-mesh" aria-hidden="true"></div>
           </div>
@@ -442,6 +442,9 @@
           </div>
         </button>`;
     }).join('');
+    if (window.KazeAll42Motion && window.KazeAll42Motion.mountThumbnailGrid) {
+      window.KazeAll42Motion.mountThumbnailGrid(mount);
+    }
   }
 
   let DOSSIER_MOTION_ON = false;
