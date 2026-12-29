@@ -621,7 +621,7 @@
       palette: ['#0B0C0E', '#F97316', '#E4E4E7'], paperRec: 'Satin Metallic Coated 260gsm',
     },
     PACK_SULTAN_ALL_ACCESS: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_emerald_prism.webp', bg: '#090D0B', acc: '#D4B886',
+      movement: 'chiaroscuro_bleed', bentoKey: 'bento_pro_pass', art: '/assets/templates/art_emerald_prism.webp', bg: '#090D0B', acc: '#10B981',
       edition: 'PRO PASS · 30H', defBadge: 'KAZEPLAY · ALL-ACCESS PASS',
       defTitle: 'Satu akses.\nTiga puluh hari.', defSub: 'Buka seluruh 42+ karya seni museum, 4 website live, dan 9 Otomatisasi Pro lintas HP & Laptop.',
       defCta: 'RP 49.000 / 30 HARI · TANPA AUTO-DEBIT',
@@ -704,7 +704,7 @@
       palette: ['#F3EEE2', '#0F3124', '#B54A28'], paperRec: 'Art Paper 170gsm Matte',
     },
     PACK_WORKSHEET_ANAK: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_montessori_blocks.webp', paper: '#FAF7F0', ink: '#1F2937', muted: '#57534E', acc: '#C25934', photoSide: 'right',
+      movement: 'kinfolk_split', bentoKey: 'bento_worksheet_kids', art: '/assets/templates/art_montessori_blocks.webp', paper: '#FAF7F0', ink: '#1F2937', muted: '#57534E', acc: '#C25934', photoSide: 'right',
       defBadge: 'MONTESSORI PLAY & LEARN · A4', defTitle: 'Belajar Huruf\n& Berhitung.', defSub: 'Lembar edukasi siap cetak A4 untuk orang tua, guru PAUD/TK, dan bimbel anak usia dini.',
       defCta: 'TRACING A-Z · BERHITUNG · FLASHCARD',
       highlights: [['ISI CETAK A4', '4 Modul Siap Print + Flashcard'], ['ESTETIKA', 'Warm Scandinavian Montessori']],
@@ -753,7 +753,7 @@
 
     // --- MOVEMENT 4: CORPORATE PHYSICAL DOSSIER & COLLATERAL ---
     PACK_BRAND_KIT_UMKM: {
-      movement: 'physical_dossier', art: '/assets/templates/art_brand_stationery.webp', dark: false, acc: '#9A7640',
+      movement: 'physical_dossier', bentoKey: 'bento_brand_kit', art: '/assets/templates/art_brand_stationery.webp', dark: false, acc: '#9A7640',
       swatches: ['#141416', '#9A7640', '#D8CFC0', '#FAF8F3'],
       defBadge: 'CORPORATE IDENTITY SUITE · UMKM', defTitle: 'Brand Dossier.',
       defSub: 'Logo starter, kartu nama emboss, amplop, stiker kemasan & nota resmi — setara agensi dalam 10 menit.',
@@ -763,7 +763,7 @@
       palette: ['#141416', '#9A7640', '#FAF8F3'], paperRec: 'Black/Ivory Cotton 350gsm Letterpress',
     },
     PACK_AGENCY_WHITELABEL: {
-      movement: 'physical_dossier', art: '/assets/templates/art_agency_dossier.webp', dark: true, acc: '#D4B886',
+      movement: 'physical_dossier', bentoKey: 'bento_agency_wl', art: '/assets/templates/art_agency_dossier.webp', dark: true, acc: '#D4B886',
       swatches: ['#0B0B0D', '#26262E', '#D4B886', '#FAF8F3'],
       defBadge: 'B2B AGENCY · 0% WATERMARK & BRANDING', defTitle: 'Studio Kamu. Tanpa Branding.',
       defSub: 'Lisensi White-Label 30 hari penuh untuk agensi, WO & percetakan — jual ke klien unlimited atas nama studionya sendiri.',
@@ -773,7 +773,7 @@
       palette: ['#0B0B0D', '#D4B886', '#FAF8F3'], paperRec: 'Cloth-Bound Linen Hardcover + Blind Deboss',
     },
     PACK_PROPOSAL_SPONSOR: {
-      movement: 'physical_dossier', art: '/assets/templates/art_proposal_monolith.webp', dark: true, acc: '#D4B886',
+      movement: 'physical_dossier', bentoKey: 'bento_pitch_deck', art: '/assets/templates/art_proposal_monolith.webp', dark: true, acc: '#6366F1',
       swatches: ['#0D1017', '#1E293B', '#D4B886', '#FAF8F3'],
       defBadge: 'EXECUTIVE DECK · SPONSORSHIP & PITCH', defTitle: 'Proposal Sponsor & Pitch Deck.',
       defSub: 'Presentasi 16:9 widescreen untuk sponsor event, investor, dan penawaran B2B — langsung edit di PowerPoint & Canva.',
@@ -783,7 +783,7 @@
       palette: ['#0D1017', '#D4B886', '#FAF8F3'], paperRec: '16:9 Widescreen PDF & Hardcover Print',
     },
     PACK_BUDGET_PLANNER: {
-      movement: 'physical_dossier', art: '/assets/templates/art_budget_ledger.webp', dark: false, acc: '#1E4035',
+      movement: 'physical_dossier', bentoKey: 'bento_budget_planner', art: '/assets/templates/art_budget_ledger.webp', dark: false, acc: '#10B981',
       swatches: ['#1E4035', '#9A7640', '#E5DFD3', '#FAF8F3'],
       defBadge: 'FINANCIAL LEDGER · 50 / 30 / 20', defTitle: 'Rencana Keuangan.',
       defSub: 'Tracker arus kas bulanan, target tabungan, dan jadwal habit rapi — printable A4 + template Spreadsheet.',
@@ -793,7 +793,7 @@
       palette: ['#FAF8F3', '#1E4035', '#9A7640'], paperRec: 'Bookpaper Cream 90gsm / HVS 100gsm A4',
     },
     PACK_CV_ATS_PRO: {
-      movement: 'physical_dossier', art: '/assets/templates/art_cv_editorial.webp', dark: false, acc: '#111113',
+      movement: 'physical_dossier', bentoKey: 'bento_cv_ats', art: '/assets/templates/art_cv_editorial.webp', dark: false, acc: '#2563EB',
       swatches: ['#111113', '#52525B', '#D4CFC5', '#FFFFFF'],
       defBadge: '100% PARSABLE · TRUE-TEXT ATS', defTitle: 'Executive CV ATS & Surat Lamaran.',
       defSub: 'Struktur tipografi Swiss berstandar HRD multinasional & BUMN — 100% terbaca mesin ATS, lengkap ID & EN.',
@@ -803,7 +803,7 @@
       palette: ['#FFFFFF', '#111113', '#52525B'], paperRec: 'Concord / HVS 100gsm Ultra-White A4',
     },
     PACK_BIMBEL_WEBINAR: {
-      movement: 'physical_dossier', art: '/assets/templates/art_webinar_atelier.webp', dark: true, acc: '#D4B886',
+      movement: 'physical_dossier', bentoKey: 'bento_webinar_kit', art: '/assets/templates/art_webinar_atelier.webp', dark: true, acc: '#D4B886',
       swatches: ['#121318', '#D4B886', '#5C4430', '#FAF8F3'],
       defBadge: 'ACADEMIC SEMINAR · UTBK & WEBINAR', defTitle: 'Masterclass & Webinar 2027.',
       defSub: 'Poster pengumuman pembicara, virtual background Zoom, dan e-sertifikat peserta berstandar institusi.',
@@ -813,7 +813,7 @@
       palette: ['#121318', '#D4B886', '#FAF8F3'], paperRec: 'Art Paper 150gsm Gloss/Matte A3/A4',
     },
     PACK_STUDENT_PPT_CV: {
-      movement: 'physical_dossier', art: '/assets/templates/tpl_wisuda_grad.webp', dark: false, acc: '#1D4ED8',
+      movement: 'physical_dossier', bentoKey: 'bento_student_ppt', art: '/assets/templates/tpl_wisuda_grad.webp', dark: false, acc: '#1D4ED8',
       swatches: ['#1D4ED8', '#141416', '#E8E3D9', '#FAF8F3'],
       defBadge: 'CAMPUS MINIMALIST · PPTX + CV + PPDB', defTitle: 'Analisis Strategi Digital 2027.',
       defSub: 'Slide sidang skripsi, tugas kuliah, lomba OSIS, dan poster PPDB bergaya Skandinavia super rapi.',
@@ -823,7 +823,7 @@
       palette: ['#FAF8F3', '#1D4ED8', '#141416'], paperRec: '16:9 Projector Ready · High Legibility',
     },
     PACK_FREE_STARTER: {
-      movement: 'physical_dossier', art: '/assets/templates/art_linen_book.webp', dark: false, acc: '#123C2D',
+      movement: 'physical_dossier', bentoKey: 'bento_free_starter', art: '/assets/templates/art_linen_book.webp', dark: false, acc: '#123C2D',
       swatches: ['#123C2D', '#9E472A', '#E6E1D6', '#FAF8F3'],
       defBadge: '00 / STARTER EDITION · GRATIS RP 0', defTitle: 'Starter Specimen.',
       defSub: 'Uji langsung kualitas studio KAZEPLAY tanpa login dan tanpa watermark — export PNG HD & Canva .PPTX gratis.',
@@ -853,7 +853,7 @@
       palette: ['#070709', '#E11D48', '#FAF9F6'], paperRec: 'Digital 1080p Broadcast & Banner Flexi',
     },
     PACK_YOUTUBE_THUMBNAIL: {
-      movement: 'kinetic_impact', art: '/assets/templates/art_youtube_cinema.webp', acc: '#B9F92E', badgeInk: '#070709',
+      movement: 'kinetic_impact', bentoKey: 'bento_youtube_ctr', art: '/assets/templates/art_youtube_cinema.webp', acc: '#B9F92E', badgeInk: '#070709',
       defBadge: 'HIGH-CTR SYSTEM · 16:9 & REELS', defTitle: 'RAHASIA VIRAL\n1 JUTA VIEWS.',
       defSub: 'Sistem thumbnail YouTube & sampul Reels berdaya klik tinggi dengan kontras lensa anamorphic Leica.',
       defCta: 'THUMBNAIL 16:9 · COVER REELS · PSD/PPTX',
@@ -864,7 +864,7 @@
 
     // --- MOVEMENT 6: LUXURY ARCHITECTURAL E-COMMERCE PODIUM ---
     PACK_SHOPEE_TIKTOK_FRAME: {
-      movement: 'commerce_podium', art: '/assets/templates/art_shopee_podium.webp', acc: '#DC2626',
+      movement: 'commerce_podium', bentoKey: 'bento_shopee_frame', art: '/assets/templates/art_sculptural_fragrance.webp', acc: '#EA580C',
       defBadge: 'OFFICIAL MALL · ETALASE STUDIO', defTitle: 'Etalase Official Mall',
       defSub: 'Podium travertine arsitektural siap pasang foto produk untuk Shopee, Tokopedia & TikTok Shop.',
       defCta: 'FRAME 1:1 · VOUCHER · BADGE COD',
@@ -893,6 +893,19 @@
       photoSlot: { x: 0, y: 0, w: 1, h: 1 },
       corporateMeta: meta,
       render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+        const BENTO = root.KazeFineArtBento;
+        const isCatalog = Boolean(opts && opts.catalogPreview);
+        const isArtOnly = Boolean(opts && opts.artOnly);
+        if (!isArtOnly && BENTO) {
+          if (isCatalog && meta.bentoKey && BENTO.renderers[meta.bentoKey]) {
+            BENTO.renderers[meta.bentoKey](ctx, W, H, cfg, bgImg, logoImg, meta);
+            return;
+          }
+          if (isCatalog && !meta.bentoKey && BENTO.renderMultiFormatBundle) {
+            BENTO.renderMultiFormatBundle(ctx, W, H, cfg, bgImg, logoImg, meta, fn);
+            return;
+          }
+        }
         fn(ctx, W, H, cfg, bgImg, logoImg, opts, meta);
       },
       textLayers: (cfg) => buildCanvaLayers(cfg, meta),
