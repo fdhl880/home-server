@@ -403,7 +403,7 @@
       return {
         ...sp,
         name: catProd.name || sp.sku.replace(/^PACK_/, '').replace(/_/g, ' '),
-        artwork: `/assets/catalog/${sp.sku}.webp?v=20261229e`,
+        artwork: `/assets/catalog/${sp.sku}.webp?v=20261229f`,
         fallbackArtwork: catProd.artwork || `/assets/catalog/${sp.sku}.webp`,
         catGroup: mapCat(sp.sku),
       };
@@ -444,7 +444,32 @@
     }).join('');
   }
 
+  let DOSSIER_MOTION_ON = false;
+
+  function toggleDossierMotion() {
+    const item = ALL_ITEMS.find((x) => x.sku === SELECTED_SKU);
+    const wrapImg = document.getElementById('dossierStaticWrap');
+    const wrapMot = document.getElementById('dossierMotionWrap');
+    const motCvs = document.getElementById('dossierMotionCanvas');
+    const btn = document.getElementById('dossierMotionBtn');
+    if (!item || !wrapImg || !wrapMot || !motCvs || !window.KazeAll42Motion) return;
+    DOSSIER_MOTION_ON = !DOSSIER_MOTION_ON;
+    if (DOSSIER_MOTION_ON) {
+      wrapImg.style.display = 'none';
+      wrapMot.style.display = 'block';
+      window.KazeAll42Motion.startMiniPlayer(motCvs, item.sku, item.name, item.artwork);
+      if (btn) btn.textContent = '■ Kembali ke Poster Statis';
+    } else {
+      window.KazeAll42Motion.stopMiniPlayer();
+      wrapMot.style.display = 'none';
+      wrapImg.style.display = 'block';
+      if (btn) btn.textContent = '▶ Putar Motion Graphic Karya Ini';
+    }
+  }
+
   function selectArtwork(sku) {
+    if (window.KazeAll42Motion) window.KazeAll42Motion.stopMiniPlayer();
+    DOSSIER_MOTION_ON = false;
     const item = ALL_ITEMS.find((x) => x.sku === sku) || ALL_ITEMS[0];
     if (!item) return;
     SELECTED_SKU = item.sku;
@@ -475,9 +500,15 @@
       </div>
       <div class="dossier-body">
         <div class="dossier-top">
-          <div class="dossier-img-wrap" oncontextmenu="return false;">
-            <img class="dossier-img" src="${esc(item.artwork)}" onerror="this.onerror=null;this.src='${esc(item.fallbackArtwork)}';" alt="${esc(item.name)}" draggable="false" />
-            <div class="wm-guard-mesh" aria-hidden="true"></div>
+          <div>
+            <div id="dossierStaticWrap" class="dossier-img-wrap" oncontextmenu="return false;">
+              <img class="dossier-img" src="${esc(item.artwork)}" onerror="this.onerror=null;this.src='${esc(item.fallbackArtwork)}';" alt="${esc(item.name)}" draggable="false" />
+              <div class="wm-guard-mesh" aria-hidden="true"></div>
+            </div>
+            <div id="dossierMotionWrap" style="display:none;">
+              <canvas id="dossierMotionCanvas" width="420" height="420" style="width:100%;aspect-ratio:1/1;border:2px solid var(--ink);display:block;background:#141413;"></canvas>
+            </div>
+            <button type="button" id="dossierMotionBtn" class="phi-btn" style="width:100%;margin-top:8px;justify-content:center;font-size:10px;padding:8px 10px;" onclick="window.KazeFilosofi.toggleDossierMotion()">▶ Putar Motion Graphic Karya Ini</button>
           </div>
           <div>
             <h3 style="font-size:22px;font-weight:800;line-height:1.15;margin-bottom:8px;">${esc(item.name)}</h3>
@@ -554,6 +585,7 @@
       if (lbl) lbl.textContent = ramsSavings + '%';
     },
     toggleNusantara() { nusantaraMode = (nusantaraMode + 1) % 2; },
+    toggleDossierMotion,
     selectArtwork,
     copyHex(hex, cardEl) {
       if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});

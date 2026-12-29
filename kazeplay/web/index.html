@@ -1183,9 +1183,13 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
 
           <!-- RIGHT CANVA PRO INTERACTIVE WORKSPACE STAGE -->
           <div class="cp-stage-wrap">
-            <!-- Top Canva Pro Controls: Undo/Redo, Zoom, Grid, Snap, Ratios -->
+            <!-- Top Canva Pro Controls: Static vs Motion Toggle + Undo/Redo, Zoom, Grid, Snap, Ratios -->
             <div class="cp-topbar">
               <div class="cp-tb-group">
+                <button type="button" id="stModeStaticBtn" class="cp-tb-btn active" onclick="KazeAll42Motion.exitMotionMode()">✦ Statis</button>
+                <button type="button" id="stModeMotionBtn" class="cp-tb-btn st-motion-tab" onclick="KazeAll42Motion.enterMotionMode()">▶ Motion</button>
+                <style>.st-motion-tab:not(.active){border-color:#d4b886;color:#d4b886;}.st-motion-tab.active{background:#d4b886;color:#111111;border-color:#d4b886;font-weight:800;}</style>
+                <span class="cp-tb-sep"></span>
                 <button type="button" id="cpUndoBtn" class="cp-tb-btn" title="Undo (Ctrl+Z)" onclick="KazeCanvaPro.undo()" disabled>↶</button>
                 <button type="button" id="cpRedoBtn" class="cp-tb-btn" title="Redo (Ctrl+Y)" onclick="KazeCanvaPro.redo()" disabled>↷</button>
                 <span class="cp-tb-sep"></span>
@@ -1209,11 +1213,30 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
               <span class="cp-prop-hint">✦ Klik elemen/teks/logo di kanvas untuk <strong>geser</strong>, <strong>tarik sudut</strong>, atau <strong>putar ↻</strong> · Double-klik teks untuk edit cepat</span>
             </div>
 
-            <!-- Interactive Dual-Canvas Viewport -->
+            <!-- Interactive Dual-Canvas Viewport + Live All-42 Motion Graphic Stage -->
             <div class="cp-viewport">
               <div id="cpCanvasStageBox" class="canvas-stage-box">
                 <canvas id="studioCanvas"></canvas>
                 <canvas id="studioOverlayCanvas" class="cp-overlay-canvas"></canvas>
+              </div>
+              <div id="stMotionWrap" style="display:none;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:640px;margin:0 auto;">
+                <canvas id="studioMotionCanvas" width="900" height="900" style="width:auto;max-width:100%;max-height:420px;object-fit:contain;border:2px solid #d4b886;background:#0e0e10;"></canvas>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;width:100%;">
+                  <select id="stMotionSchool" class="input" style="width:auto;padding:6px 10px;font-size:11px;background:#18181f;color:#faf9f6;border-color:#343440;" onchange="KazeAll42Motion.setSchool(this.value)">
+                    <option value="auto">✦ Gaya Otomatis (12 Legenda)</option>
+                    <option value="paul_rand">Paul Rand · Modular Prism</option>
+                    <option value="saul_bass">Saul Bass · Cut-Paper Ribbon</option>
+                    <option value="vignelli">Massimo Vignelli · Swiss Unigrid</option>
+                    <option value="paula_scher">Paula Scher · Diagonal Kinetic</option>
+                    <option value="dieter_rams">Dieter Rams · Linear Detent</option>
+                    <option value="nusantara">Herry Dim × Monez · Nusantara Gate</option>
+                  </select>
+                  <button type="button" class="st-mini-btn" onclick="KazeAll42Motion.replay()">↺ Ulang</button>
+                  <button type="button" id="stMotionAudioBtn" class="st-mini-btn" onclick="KazeAll42Motion.toggleAudio()">🔇 Audio Off</button>
+                  <button type="button" id="stMotionExportBtn" class="st-mini-btn accent" onclick="KazeAll42Motion.exportVideo()">⬇ Export Video Motion HD</button>
+                </div>
+                <div id="stMotionSchoolInfo" class="mono" style="font-size:10px;color:#d4b886;letter-spacing:.08em;"></div>
+                <div id="stMotionStatus" style="font-size:11px;color:#b5b2aa;text-align:center;">Pratinjau Motion 10 dtk (1:1 / 9:16 / 16:9) mengikuti teks, logo &amp; foto produk yang kamu edit live!</div>
               </div>
             </div>
 
@@ -1415,20 +1438,21 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
     <a href="/iklan" class="md-item"><span class="md-ic">▶</span><span>Iklan</span></a>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261229e"></script>
-  <script src="/fine_art_packs_a.js?v=20261229e"></script>
-  <script src="/fine_art_packs_b.js?v=20261229e"></script>
-  <script src="/fine_art_legends_art.js?v=20261229e"></script>
-  <script src="/fine_art_corporate.js?v=20261229e"></script>
-  <script src="/canva_exporter.js?v=20261229e"></script>
-  <script src="/canva_pro_workspace.js?v=20261229e"></script>
-  <script src="/studio_editor.js?v=20261229e"></script>
-  <script src="/pro_services.js?v=20261229e"></script>
-  <script src="/pro_services_v2.js?v=20261229e"></script>
-  <script src="/app.js?v=20261229e"></script>
-  <script src="/checkout_v2.js?v=20261229e"></script>
-  <script src="/account_guide.js?v=20261229e"></script>
-  <script src="/server_status.js?v=20261229e"></script>
-  <script src="/awwwards_fx.js?v=20261229e"></script>
+  <script src="/fine_art_core.js?v=20261229f"></script>
+  <script src="/fine_art_packs_a.js?v=20261229f"></script>
+  <script src="/fine_art_packs_b.js?v=20261229f"></script>
+  <script src="/fine_art_legends_art.js?v=20261229f"></script>
+  <script src="/fine_art_corporate.js?v=20261229f"></script>
+  <script src="/canva_exporter.js?v=20261229f"></script>
+  <script src="/canva_pro_workspace.js?v=20261229f"></script>
+  <script src="/studio_editor.js?v=20261229f"></script>
+  <script src="/studio_motion_all42.js?v=20261229f"></script>
+  <script src="/pro_services.js?v=20261229f"></script>
+  <script src="/pro_services_v2.js?v=20261229f"></script>
+  <script src="/app.js?v=20261229f"></script>
+  <script src="/checkout_v2.js?v=20261229f"></script>
+  <script src="/account_guide.js?v=20261229f"></script>
+  <script src="/server_status.js?v=20261229f"></script>
+  <script src="/awwwards_fx.js?v=20261229f"></script>
 </body>
 </html>

@@ -1148,15 +1148,15 @@ class KazePlayTelegramBot:
             pub_jpg = "promo_launch.jpg"
         public_img_url = f"{self.settings.public_base_url.rstrip('/')}/assets/social/{pub_jpg}"
 
-        # Rotate seamlessly across ALL 7 Full HD Motion Graphics commercial films (1->2->3->4->5->6->7->1)!
+        # Rotate seamlessly across ALL 7 Full HD Watermarked 12-Legends Motion Graphics films (1->2->3->4->5->6->7->1)!
         broadcast_films = [
-            ("keynote_commerce", 16.0, "16:9", "Film 01/07 · Keynote Commerce Showcase"),
-            ("kazeplay_kinetic", 14.0, "16:9", "Film 02/07 · Editorial Ribbon & Rack-Focus DOF"),
-            ("picasso_gallery", 14.0, "16:9", "Film 03/07 · Picasso × Ikko Tanaka × Swiss Museum"),
-            ("bhinneka_heritage", 14.0, "16:9", "Film 04/07 · Nusantara 21-Event Heritage Cinema"),
-            ("agency_monolith", 14.0, "16:9", "Film 05/07 · Corporate Luxury & Live Studio"),
-            ("newyear_before_after", 15.0, "9:16", "Film 06/07 · Tahun Baru 2027 Before-After & Studio 9:16"),
-            ("agency_cuan_b2b", 15.0, "9:16", "Film 07/07 · Agency White-Label B2B Profit & Bento 9:16"),
+            ("keynote_commerce", 16.0, "16:9", "Film 01/07 · Paul Rand × Saul Bass House Reel"),
+            ("kazeplay_kinetic", 14.0, "16:9", "Film 02/07 · Paula Scher × Sciencewerk Kinetic Type"),
+            ("picasso_gallery", 14.0, "16:9", "Film 03/07 · Filosofi, Anatomi Bentuk & CMYK 42 Karya"),
+            ("bhinneka_heritage", 14.0, "16:9", "Film 04/07 · Nusantara Printmaking 17 Event Indonesia"),
+            ("agency_monolith", 14.0, "16:9", "Film 05/07 · Dieter Rams × TableSix B2B White-Label"),
+            ("newyear_before_after", 14.0, "9:16", "Film 06/07 · Cut-Paper Before/After 12-Legends Reels 9:16"),
+            ("agency_cuan_b2b", 14.0, "9:16", "Film 07/07 · Swiss Ledger Agency White-Label Reels 9:16"),
         ]
         vid_path = None
         vid_caption = ""
@@ -1234,92 +1234,92 @@ class KazePlayTelegramBot:
                 "keynote_commerce",
                 16.0,
                 "16:9",
-                "Film 01/07 — Keynote Commerce Showcase",
-                "Produk Bintang 5, Poster Masih Pasaran?",
+                "Film 01/07 — Paul Rand × Saul Bass × Vignelli House Reel",
+                "42+ Sistem Desain Orisinal + Live Motion Graphic di Browser",
                 "promo_sultan.jpg",
                 (
-                    f"Kopi & produk lokal kamu sudah enak, tapi poster promonya masih kelihatan kayak template Rp 5 ribuan?\n\n"
-                    f"Saatnya upgrade ke KAZEPLAY: 42+ karya seni editorial kelas dunia yang langsung bisa diedit di browser HP (upload logo, harga, lokasi & QR WhatsApp) tanpa langganan Canva Pro Rp 95rb/bulan.\n\n"
-                    f"• Starter Gratis: Rp 0 (langsung coba sekarang!)\n"
-                    f"• Kit {ev['name']}: mulai Rp 19.000 (kode {ev['promo_code']} diskon {ev['discount_pct']}%)\n"
-                    f"• KazePlay Pro Pass: Rp 49.000 / 30 Hari (buka SEMUA 42 koleksi + 4 website + 9 pro tools)"
+                    f"Kopi & produk lokal kamu sudah bintang 5, tapi desain promonya masih kelihatan kayak template pasaran?\n\n"
+                    f"Kenalkan KAZEPLAY: 42+ sistem desain orisinal terinspirasi prinsip 12 maestro dunia & Indonesia (Paul Rand, Saul Bass, Vignelli, Paula Scher, Dieter Rams, Herry Dim, Thinking*Room, Sciencewerk, Monez) — SEMUANYA kini punya Live Motion Graphic + 1-klik edit teks, logo & foto produk di browser HP!\n\n"
+                    f"• Starter Gratis & 6 Tools Gratis (/tools): Rp 0\n"
+                    f"• Kit {ev['name']}: mulai Rp 19.000 (kode {ev['promo_code']} -{ev['discount_pct']}%)\n"
+                    f"• KazePlay Pro Pass: Rp 49.000 / 30 Hari (buka SEMUA 42 karya + 42 motion + 9 Pro Tools)"
                 ),
             ),
             (
                 "kazeplay_kinetic",
                 14.0,
                 "16:9",
-                "Film 02/07 — Editorial Ribbon & Rack-Focus DOF",
-                "Edit Poster Kelas Butik di HP — Tanpa Canva Pro",
+                "Film 02/07 — Paula Scher × Sciencewerk Kinetic Type",
+                "Bukan Template Pasaran. Ini Seni Grafis + Motion.",
                 "promo_launch.jpg",
                 (
-                    f"Capek tiap mau download desain selalu mentok mahkota Pro mahal?\n\n"
-                    f"Studio Browser KAZEPLAY memberi kamu editor interaktif ala Canva Pro langsung dari HP atau laptop: drag & drop stiker, ganti tipografi, pasang logo usaha, lalu 1-klik export PNG HD, PDF cetak, Vector SVG, dan Canva Editable (.PPTX)!\n\n"
-                    f"Coba edisi Starter GRATIS Rp 0 dulu tanpa daftar akun — kalau cocok, aktifkan Pro Pass cuma Rp 49.000 / 30 Hari."
+                    f"Di etalase Shopee, TikTok, dan YouTube yang padat, tipografi adalah arsitektur penarik klik dalam 0,2 detik.\n\n"
+                    f"Studio Browser KAZEPLAY memberi kamu editor grafis + generator Motion Graphic langsung di HP & Laptop: upload foto produk masuk bingkai, edit teks, lalu export PNG HD, PDF cetak, Canva Editable (.PPTX), hingga Video Motion HD!\n\n"
+                    f"Uji Starter GRATIS Rp 0 & 6 Tools Gratis (/tools) tanpa login sekarang."
                 ),
             ),
             (
                 "picasso_gallery",
                 14.0,
                 "16:9",
-                "Film 03/07 — Picasso × Ikko Tanaka × Swiss Museum",
-                "Kenapa Brand Mahal Gak Pakai Desain Norak?",
+                "Film 03/07 — Filosofi, Anatomi Bentuk & Palet CMYK 42 Karya",
+                "Setiap Garis Punya Alasan. Setiap Warna Punya Makna.",
                 "promo_newyear.jpg",
                 (
-                    f"Pernah perhatikan kenapa poster hotel bintang 5 dan brand mewah selalu tenang, tegas, dan berwibawa?\n\n"
-                    f"Ruang kosong + komposisi seni grafis (Art Deco Gold, Swiss Editorial Grid, Picasso & Ikko Tanaka) menciptakan persepsi mahal dalam 1 detik.\n\n"
-                    f"Setiap koleksi KAZEPLAY dilengkapi Edisi Vault 1-of-1 & diskon {ev['discount_pct']}% khusus {ev['name']} ({ev['countdown_label']}) pakai kode {ev['promo_code']}!"
+                    f"Pernah bertanya kenapa desain korporat & brand mahal terasa tenang, tegas, dan langsung dipercaya?\n\n"
+                    f"Di KAZEPLAY (/filosofi), seluruh 42 sistem desain dijelaskan transparan sampai ke makna tiap bentuk (shape) & psikologi warnanya lengkap dengan kode HEX, RGB, dan CMYK siap cetak!\n\n"
+                    f"Buka pameran interaktif 12 maestro di https://kazeplay.vercel.app/filosofi & pakai kode {ev['promo_code']} (-{ev['discount_pct']}%)!"
                 ),
             ),
             (
                 "bhinneka_heritage",
                 14.0,
                 "16:9",
-                "Film 04/07 — Nusantara 21-Event Heritage Cinema",
-                f"1 Studio · 21 Event Indonesia ({ev['name']} {ev['countdown_label']})",
+                "Film 04/07 — Nusantara Printmaking 17 Event Indonesia",
+                f"17 Event Nusantara · Cetak Sablon Budaya Kelas Dunia",
                 "promo_ramadhan.jpg",
                 (
-                    f"Dari Tahun Baru 2027, Imlek 2578, Ramadhan 1448H, Lebaran, Nyepi, Paskah, Waisak, Deepavali, hingga HUT RI ke-82 & Natal — semua 21 event besar Indonesia tersedia dalam 1 studio berstandar museum!\n\n"
-                    f"Cocok untuk kafe, brand UMKM, panitia acara, sekolah/kampus, hingga instansi.\n"
-                    f"Pakai kode {ev['promo_code']} (-{ev['discount_pct']}%) hari ini, atau langsung buka seluruh 42 koleksi dengan Pro Pass Rp 49.000 / 30 Hari."
+                    f"Dari Nyepi 1949 Saka (Surya Majapahit & Candi Bentar), Ramadhan 1448H, Idul Fitri Ketupat, Imlek 2578, Waisak Borobudur, Deepavali, Paskah, Batik Kawung, hingga HUT RI ke-82 & Natal — seluruh 17 event besar Indonesia hadir dalam 1 studio orisinal!\n\n"
+                    f"Lengkap Feed 1:1, Story 9:16, Poster A4, Canva .PPTX & Motion Graphic siap posting.\n"
+                    f"Pakai kode {ev['promo_code']} (-{ev['discount_pct']}%) atau buka semua lewat Pro Pass Rp 49.000 / 30 Hari."
                 ),
             ),
             (
                 "agency_monolith",
                 14.0,
                 "16:9",
-                "Film 05/07 — Corporate Luxury & Agency White-Label",
-                "Dirancang Layaknya Agensi 50 Juta.",
+                "Film 05/07 — Dieter Rams × TableSix B2B White-Label",
+                "Studio Kamu. Tanpa Branding. (Agency White-Label)",
                 "promo_umkm.jpg",
                 (
-                    f"Arsitektur Golden Ratio + Live Browser Studio + Export .PPTX / .SVG / .PDF — dirancang dengan disiplin agensi korporat global namun tetap ramah kantong UMKM Indonesia.\n\n"
-                    f"• Pro Pass: Rp 49.000 / 30 Hari (50% lebih hemat dari Canva Pro)\n"
-                    f"• Agency White-Label: Rp 149.000 / 30 Hari (0% branding KazePlay di semua file & website klien)"
+                    f"Infrastruktur kreatif belakang layar untuk agensi, WO, percetakan & freelancer: 42+ karya + live motion, 4 website, & 9 Otomatisasi Pro (E-Sertifikat, Undangan Web /u, QR Menu /m, CV ATS) 100% atas nama studio kamu sendiri.\n\n"
+                    f"• Pro Pass: Rp 49.000 / 30 Hari (tanpa auto-debit)\n"
+                    f"• Agency White-Label: Rp 149.000 / 30 Hari (0% branding KazePlay · 0% bagi hasil · unlimited klien)"
                 ),
             ),
             (
                 "newyear_before_after",
-                15.0,
+                14.0,
                 "9:16",
-                "Film 06/07 — Tahun Baru 2027 Before-After Laser Wipe (9:16 Reels)",
-                "Kopi Rp 28rb, Poster Masih Rp 5rb? — Edisi 2027",
+                "Film 06/07 — Cut-Paper Before/After 12-Legends Reels (9:16)",
+                "Stop Pakai Desain Pasaran — Lihat Bedanya dalam 3 Detik!",
                 "promo_newyear.jpg",
                 (
-                    f"Lihat bedanya dalam 3 detik: poster template pasaran Rp 5rb vs seni grafis Vogue Nocturne 2027 & Kedai Kopi Senju di KAZEPLAY!\n\n"
-                    f"Edit logo kedai, stiker Halal, alamat & QR WhatsApp langsung dari HP tanpa Canva Pro.\n"
-                    f"• Starter Gratis Rp 0 · Kit Tahun Baru 2027 cuma Rp 16.150 pakai kode {ev['promo_code']} (-{ev['discount_pct']}%) · Pro Pass Rp 49.000/30 hari!"
+                    f"Lihat bedanya template biasa vs sistem desain 12 Legenda di KAZEPLAY: Brand Kit UMKM, CV ATS Vignelli, Bingkai Shopee/TikTok, hingga Nusantara Print — semua bisa diedit langsung dari HP & dijadikan Motion Graphic!\n\n"
+                    f"• Starter Gratis Rp 0 & 6 Tools Gratis (/tools)\n"
+                    f"• Pro Pass Rp 49.000 / 30 Hari (kode {ev['promo_code']} -{ev['discount_pct']}% untuk satuan)!"
                 ),
             ),
             (
                 "agency_cuan_b2b",
-                15.0,
+                14.0,
                 "9:16",
-                "Film 07/07 — Agency White-Label B2B Cuan 2027 (9:16 Reels)",
-                "Modal Rp 149rb → Jual 1 Klien Rp 500rb (White-Label)",
+                "Film 07/07 — Swiss Ledger Agency White-Label Reels (9:16)",
+                "Modal Rp 149rb → Jual Jasa Desain & Web Rp 3–15 Jt/Bln",
                 "promo_sultan.jpg",
                 (
                     f"Khusus freelancer desain, admin medsos, jasa undangan digital & percetakan lokal:\n\n"
-                    f"Dengan KazePlay Agency White-Label Pass (Rp 149.000 / 30 Hari), kamu dapat 42+ karya seni museum, 4 Website UMKM (/m & /u), dan 9 otomatisasi pro (300 E-Sertifikat dalam 10 detik) — 100% BEBAS logo KazePlay!\n\n"
+                    f"Dengan KazePlay Agency White-Label Pass (Rp 149.000 / 30 Hari), kamu dapat 42+ karya seni grafis + motion, Undangan Web /u, QR Menu Kafe /m, dan 9 Otomatisasi Pro — 100% BEBAS logo KazePlay!\n\n"
                     f"1 klien Rp 500rb langsung balik modal 3× lipat. Sisa 29 hari = 100% profit bersih!"
                 ),
             ),

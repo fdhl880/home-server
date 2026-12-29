@@ -268,9 +268,9 @@
       bg: '#F7F3EA', lineage: 'Sintesis Orisinal — Prinsip Milton Glaser × Thinking*Room',
       philosophy: 'Paskah adalah fajar pembaruan dan pengharapan baru. Setengah matahari terbit yang ditembus tangkai bunga bakung putih tunggal menghadirkan puisi visual yang tenang dan menyentuh.',
       shapes: [
-        ['Setengah Lingkaran Matahari Fajar', 'Simbol kebangkitan, hari baru, dan cahaya pengharapan yang terbit pasti.'],
-        ['Bunga Bakung Putih Tunggal', 'Kemurnian, pembaruan jiwa, dan ketulusan kasih dalam garis botani anggun.'],
-        ['Blok Horizon Hijau Zaitun', 'Bumi yang damai dan menopang tumbuhnya kehidupan baru.'],
+        ['Lengkung Kubah Fajar Stained-Glass 11 Sinar', 'Arsitektur jendela fajar dengan 11 berkas sinar emas oker — simbol kebangkitan, hari baru, dan cahaya pengharapan yang terbit pasti.'],
+        ['Bunga Bakung Putih Berlapis & Tangkai Zaitun', 'Kemurnian, pembaruan jiwa, dan ketulusan kasih dalam siluet botani bergaya cetak sablon Milton Glaser.'],
+        ['Pita Horizon Hijau Zaitun', 'Bumi yang damai dan menopang tumbuhnya kehidupan baru.'],
       ],
       colors: [
         ['#F7F3EA', 'Dawn Chalk', 'Kecerahan pagi hari yang bersih dan penuh damai.'],
@@ -285,8 +285,8 @@
       bg: '#F2ECE0', lineage: 'Sintesis Orisinal — Prinsip Nusae × Massimo Vignelli',
       philosophy: 'Bintang delapan Rub el Hizb — dua bujur sangkar yang saling berputar 45 derajat — menyimbolkan delapan penjuru keikhlasan, pembagian berkah qurban yang adil, dan keteguhan ilmu santri.',
       shapes: [
-        ['Dua Persegi Berputar (Rub el Hizb)', 'Keseimbangan antara ibadah vertikal dan kepedulian sosial horizontal di 8 penjuru.'],
-        ['Ruang Pusat Kertas Bersih + Sabit Kuningan', 'Keikhlasan hati yang menjadi pusat seluruh amal qurban dan kajian.'],
+        ['Panel Galeri Hijau Cypress & 4 Ubin Sudut', 'Ruang suci berbingkai arsitektural yang menaungi seluruh informasi panitia dengan wibawa dan ketenangan.'],
+        ['Oktagram Rub el Hizb 3 Lapis + Sabit Kuningan', 'Keseimbangan antara ibadah vertikal dan kepedulian sosial horizontal di 8 penjuru, berpusat pada sabit dan bintang 8-sinar keikhlasan.'],
       ],
       colors: [
         ['#F2ECE0', 'Archival Parchment', 'Kejernihan lembar kitab dan transparansi informasi panitia.'],
@@ -317,8 +317,8 @@
       bg: '#F6EFE6', lineage: 'Sintesis Orisinal — Prinsip Milton Glaser × Paul Rand',
       philosophy: 'Menolak warna pink neon klise dengan pahatan ruang positif-negatif berbentuk hati-mawar dalam merah burgundy pekat — langsung mengangkat harga jual florist dan patisserie.',
       shapes: [
-        ['Dua Lingkaran & Baji Hati Bertumpuk', 'Pertemuan dua karakter berbeda (burgundy & coral) yang menyatu menjadi satu kelopak hati utuh.'],
-        ['Ruang Negatif Lingkaran Pusat', 'Keintiman ruang pribadi dan ketulusan rasa yang tak perlu berteriak keras.'],
+        ['Kelopak Hati-Mawar Silk-Screen Berlapis dalam Mat Gelap', 'Pertemuan kelopak coral dan burgundy pekat yang membentuk spiral mawar bergaya editorial Paris — elegan dan bebas kesan klise.'],
+        ['Tangkai Emas & Sepasang Daun Botani', 'Keteguhan komitmen dan pertumbuhan kasih yang matang dan berkelas.'],
       ],
       colors: [
         ['#F6EFE6', 'Silk Alabaster', 'Kelembutan kertas surat cinta dan kemewahan butik bunga.'],
@@ -349,9 +349,8 @@
       bg: '#F4EFE4', lineage: 'Sintesis Orisinal — Prinsip Monez × Thinking*Room',
       philosophy: 'Kelahiran dan khitanan adalah doa bagi tumbuhnya generasi bersih. Tunas zaitun simetris yang bangkit dari buaian sabit emas memancarkan keteduhan doa keluarga.',
       shapes: [
-        ['Busur Sabit Buaian di Bawah', 'Pelukan perlindungan orang tua dan rahmat yang menaungi langkah pertama sang anak.'],
-        ['Tangkai & Empat Daun Zaitun Simetris', 'Pertumbuhan jiwa yang sehat, damai, dan membawa manfaat bagi banyak orang.'],
-        ['Titik Cahaya di Puncak Tangkai', 'Harapan masa depan cerah yang selalu mengarah ke atas.'],
+        ['Kubah Lengkung Arsitektural & Busur Sabit Emas', 'Ruang lindung doa keluarga dan buaian kasih sayang yang menaungi langkah pertama sang anak.'],
+        ['Enam Daun Zaitun Simetris & Bintang 8-Sinar', 'Pertumbuhan jiwa yang sehat, damai, dan penuh berkah (siap diganti foto bayi/anak langsung di Studio).'],
       ],
       colors: [
         ['#F4EFE4', 'Soft Linen', 'Kemurnian awal kehidupan dan kelembutan suasana syukuran.'],
@@ -363,10 +362,10 @@
     },
     PACK_ULANG_TAHUN_PARTY: {
       bg: '#13141A', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Paula Scher',
-      philosophy: 'Mengubah undangan ulang tahun dari balon kartun menjadi perayaan intimate soirée penuh kecerdasan geometris — kue bertingkat abstrak dan konfeti primer yang meriah sekaligus dewasa.',
+      philosophy: 'Mengubah undangan ulang tahun dari balon kartun menjadi perayaan intimate soirée bergaya Art-Deco Vogue — gelas sampanye coupe geometris, letupan starburst, dan konfeti primer yang meriah sekaligus dewasa.',
       shapes: [
-        ['Monolit Kue 3 Tingkat & Lilin Tunggal', 'Simbol bertambahnya kedewasaan yang disederhanakan menjadi patung geometris ikonik.'],
-        ['Konfeti Busur, Titik & Segitiga Mengambang', 'Kegembiraan spontan ala visual wit Paul Rand — meriah tanpa terlihat berantakan.'],
+        ['Gelas Champagne Coupe Art-Deco & Bintang Starburst', 'Simbol selebrasi kedewasaan dan malam pesta intim yang ikonik, bersih, dan langsung menaikkan prestise acara.'],
+        ['Konfeti Busur, Lingkaran & Segitiga Primer', 'Kegembiraan spontan ala visual wit Paul Rand — meriah tanpa terlihat berantakan.'],
       ],
       colors: [
         ['#13141A', 'Soirée Midnight', 'Atmosfer makan malam pesta malam yang intim dan bergaya.'],

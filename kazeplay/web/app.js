@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261229e';
+const ASSET_VER = '20261229f';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -526,8 +526,9 @@ function renderProducts() {
         </div>
         <div class="p-footer">
           <div class="p-actions">
-            <button type="button" class="p-link-btn" onclick="openStudioEditor('${esc(p.sku)}')">Buka Studio ↗</button>
-            <button type="button" class="p-link-btn accent" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Pakai Gratis →' : (isUnlocked ? 'Export HD →' : (isProPassSku ? 'Aktifkan 30 Hr →' : `Beli ${rp(p.price_idr)} →`))}</button>
+            <button type="button" class="p-link-btn" onclick="openStudioEditor('${esc(p.sku)}')">Studio ↗</button>
+            <button type="button" class="p-link-btn" style="color:var(--bronze);font-weight:700;" onclick="openStudioMotion('${esc(p.sku)}')" title="Putar &amp; Export Motion Graphic untuk karya ini">▶ Motion</button>
+            <button type="button" class="p-link-btn accent" onclick="${isFree ? `openStudioEditor('${esc(p.sku)}')` : `openProductCheckout('${esc(p.sku)}')`}">${isFree ? 'Gratis →' : (isUnlocked ? 'Export →' : (isProPassSku ? '30 Hr →' : `${rp(p.price_idr)} →`))}</button>
           </div>
         </div>
       </article>
@@ -578,7 +579,20 @@ function openActiveSplitStudio() {
 }
 
 // === CANVA-STYLE IN-WEBSITE STUDIO EDITOR ===
+function openStudioMotion(sku) {
+  openStudioEditor(sku);
+  const isWeb = String(sku || '').startsWith('PACK_WEB_');
+  if (isWeb) {
+    // Allow Website Templates to use the Motion Showcase right inside Studio!
+    const gw = document.getElementById('stGraphicWrap'), ww = document.getElementById('stWebWrap');
+    if (gw) gw.style.display = 'grid';
+    if (ww) ww.style.display = 'none';
+  }
+  setTimeout(() => { if (window.KazeAll42Motion) window.KazeAll42Motion.enterMotionMode(); }, 220);
+}
+
 function openStudioEditor(sku) {
+  if (window.KazeAll42Motion) window.KazeAll42Motion.exitMotionMode();
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === sku);
   if (!prod) return;
   CURRENT_STUDIO_SKU = sku;
@@ -823,7 +837,11 @@ function switchStudioTemplate(newSku) {
 function setStudioRatio(ratio) {
   CURRENT_STUDIO_RATIO = ratio;
   document.querySelectorAll('#edRatioPills .r-pill').forEach((b) => b.classList.toggle('active', b.dataset.ratio === ratio));
-  rerenderStudioCanvas();
+  if (window.KazeAll42Motion && window.KazeAll42Motion.isPlaying()) {
+    window.KazeAll42Motion.enterMotionMode();
+  } else {
+    rerenderStudioCanvas();
+  }
 }
 
 function pickStudioAccent(hex) {
@@ -1177,7 +1195,10 @@ function switchProSub(id, btn) {
   }
 }
 
-function closeStudioEditor() { document.getElementById('studioModal').classList.remove('open'); }
+function closeStudioEditor() {
+  if (window.KazeAll42Motion) window.KazeAll42Motion.exitMotionMode();
+  document.getElementById('studioModal').classList.remove('open');
+}
 
 // === ADVERTISING ALL-MEDIA STUDIO & LIVE MULTI-PLATFORM PREVIEW ===
 function renderAdPackages() {

@@ -702,59 +702,98 @@
       addPaperGrain(ctx, W, H, 15);
     },
 
-    // 12. PACK_NATAL_YEAREND — Original Paul Rand x Dieter Rams Nordic Cut-Paper Pine Monolith
+    // 12. PACK_NATAL_YEAREND — UPGRADED: Paul Rand x Nordic Woodblock Solstice Pine, Snow-Star Constellation & Brass Ribbon!
     PACK_NATAL_YEAREND(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#D9A74A');
       ctx.fillStyle = '#0D261E'; ctx.fillRect(0, 0, W, H);
-      [[540, 174, 176, 174, '#F5EFE4'], [540, 314, 266, 200, '#1B4D3E'], [540, 474, 356, 234, acc]].forEach(([cx, topY, hw, h, c]) => {
+      // Warm architectural frame & subtle solstice moon-halo behind pine
+      ctx.strokeStyle = 'rgba(217,167,74,0.45)'; ctx.lineWidth = 2; ctx.strokeRect(52, 52, W - 104, H - 104);
+      ctx.beginPath(); ctx.arc(540, 392, 268, 0, Math.PI * 2); ctx.fillStyle = '#13352A'; ctx.fill();
+      // Sculpted Brass Trunk + 4 Stepped Nordic Cut-Paper Pine Boughs with Crisp Negative-Space Shadow Notches!
+      ctx.fillStyle = acc; ctx.fillRect(518, 636, 44, 72);
+      const tiers = [
+        [540, 166, 132, 138, '#F5EFE4'],
+        [540, 276, 198, 146, '#1E5A47'],
+        [540, 390, 268, 154, '#F5EFE4'],
+        [540, 504, 336, 146, acc],
+      ];
+      tiers.forEach(([cx, topY, hw, h, c], idx) => {
         ctx.fillStyle = c;
         ctx.beginPath(); ctx.moveTo(cx, topY); ctx.lineTo(cx + hw, topY + h); ctx.lineTo(cx - hw, topY + h); ctx.closePath(); ctx.fill();
+        if (idx > 0) {
+          ctx.fillStyle = '#0D261E';
+          ctx.fillRect(cx - hw + 44, topY + h - 8, (hw - 44) * 2, 8);
+        }
       });
-      ctx.fillStyle = '#B82924';
-      [[540, 294, 18], [472, 464, 20], [612, 628, 22]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
+      // Geometric Nordic Ornaments (Holly Berry crimson + warm brass dots) & 8-Ray Bethlehem Star Crown
+      [[540, 264, 15, '#B82924'], [468, 384, 17, '#D9A74A'], [612, 384, 17, '#D9A74A'], [426, 514, 18, '#B82924'], [654, 514, 18, '#B82924'], [540, 594, 19, '#0D261E']].forEach(([x, y, r, c]) => {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+      });
       ctx.fillStyle = '#F5EFE4';
-      ctx.save(); ctx.translate(540, 134);
+      ctx.save(); ctx.translate(540, 126);
       for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-3, -34, 6, 68); }
       ctx.restore();
-
-      if (opts && opts.artOnly) return;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillStyle = acc; ctx.font = `700 16px ${MONO}`; ctx.fillText(pick(cfg.badge, '25 · 12 · 2027  —  SOLSTICE EDITION').toUpperCase().slice(0, 56), 72, 58);
-      const title = pick(cfg.title, 'Merry Christmas & Year-End.').replace(/\n/g, ' ');
-      fitLine(ctx, title, 936, 84, 42, SERIF, 400, 'italic');
-      ctx.fillStyle = '#F5EFE4'; ctx.textAlign = 'center'; ctx.fillText(title, W / 2, 744);
-      ctx.fillStyle = '#B9C7C0'; ctx.font = `400 21px ${HELV}`;
-      wrapClean(ctx, pick(cfg.sub, 'Ucapan resmi korporat, kartu hampers & kampanye akhir tahun.'), 920, 1).forEach((ln) => ctx.fillText(ln, W / 2, 852));
-      drawFooterLine(ctx, W, 932, 72, pick(cfg.brand, 'KAZEPLAY SOLSTICE SERIES'), pick(cfg.cta, 'HAMPERS · FEED · STORY · PPTX'), 'rgba(245,239,228,0.22)', '#F5EFE4', acc);
-      drawLogo(ctx, logoImg, W - 84, 56, 60);
-      addPaperGrain(ctx, W, H, 16);
-    },
-
-    // 13. PACK_DEEPAVALI_DIWALI — Original Monez x Milton Glaser Luminous Diya Vessel & Marigold Rings
-    PACK_DEEPAVALI_DIWALI(ctx, W, H, cfg, bgImg, logoImg, opts) {
-      const acc = accOf(cfg, '#F29F05');
-      ctx.fillStyle = '#1F0E24'; ctx.fillRect(0, 0, W, H);
-      const cx = 540, cy = 368;
-      [[270, '#3D1942'], [208, '#7A2540'], [148, '#D93D1A']].forEach(([r, c]) => {
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+      // Subtle geometric solstice snow-stars flanking upper sky
+      [[220, 224], [860, 224], [186, 368], [894, 368]].forEach(([sx, sy]) => {
+        ctx.fillStyle = acc; ctx.fillRect(sx - 10, sy - 1.5, 20, 3); ctx.fillRect(sx - 1.5, sy - 10, 3, 20);
       });
-      ctx.fillStyle = acc;
-      ctx.beginPath(); ctx.moveTo(cx, cy - 166); ctx.bezierCurveTo(cx + 96, cy - 42, cx + 82, cy + 72, cx, cy + 88); ctx.bezierCurveTo(cx - 82, cy + 72, cx - 96, cy - 42, cx, cy - 166); ctx.fill();
-      ctx.fillStyle = '#FAF1DF';
-      ctx.beginPath(); ctx.moveTo(cx, cy - 92); ctx.bezierCurveTo(cx + 46, cy - 18, cx + 40, cy + 54, cx, cy + 68); ctx.bezierCurveTo(cx - 40, cy + 54, cx - 46, cy - 18, cx, cy - 92); ctx.fill();
-      ctx.fillStyle = acc;
-      ctx.beginPath(); ctx.arc(cx, cy + 92, 232, 0, Math.PI, false); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#FAF1DF'; ctx.fillRect(cx - 246, cy + 82, 492, 16);
-      ctx.fillStyle = '#1F0E24'; ctx.fillRect(cx - 120, cy + 178, 240, 12);
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = acc; ctx.font = `700 17px ${GROT}`; ctx.fillText(pick(cfg.badge, 'SHUBH DEEPAVALI  ·  FESTIVAL OF LIGHTS').toUpperCase().slice(0, 56), W / 2, 52);
+      ctx.fillStyle = acc; ctx.font = `700 16px ${MONO}`; ctx.fillText(pick(cfg.badge, '25 · 12 · 2027  —  NORDIC SOLSTICE EDITION').toUpperCase().slice(0, 56), W / 2, 74);
+      const title = pick(cfg.title, 'Merry Christmas & Year-End.').replace(/\n/g, ' ');
+      fitLine(ctx, title, 880, 82, 42, SERIF, 400, 'italic');
+      ctx.fillStyle = '#F5EFE4'; ctx.fillText(title, W / 2, 744);
+      ctx.fillStyle = '#B9C7C0'; ctx.font = `400 21px ${HELV}`;
+      wrapClean(ctx, pick(cfg.sub, 'Ucapan resmi korporat, kartu hampers & kampanye akhir tahun.'), 880, 1).forEach((ln) => ctx.fillText(ln, W / 2, 850));
+      drawFooterLine(ctx, W, 932, 78, pick(cfg.brand, 'KAZEPLAY SOLSTICE SERIES'), pick(cfg.cta, 'HAMPERS · FEED · STORY · PPTX'), 'rgba(245,239,228,0.25)', '#F5EFE4', acc);
+      drawLogo(ctx, logoImg, W - 92, 86, 56);
+      addPaperGrain(ctx, W, H, 16);
+    },
+
+    // 13. PACK_DEEPAVALI_DIWALI — UPGRADED: Monez x Milton Glaser 16-Petal Marigold Rangoli Mandala & Sculptural Fluted Diya!
+    PACK_DEEPAVALI_DIWALI(ctx, W, H, cfg, bgImg, logoImg, opts) {
+      const acc = accOf(cfg, '#F29F05');
+      ctx.fillStyle = '#1B0B21'; ctx.fillRect(0, 0, W, H);
+      const cx = 540, cy = 360;
+      // 16-Petal Geometric Marigold Rangoli Mandala Radiance!
+      for (let i = 0; i < 16; i++) {
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate((i * Math.PI * 2) / 16);
+        ctx.fillStyle = i % 2 === 0 ? '#6E1E3C' : '#3A1542';
+        ctx.beginPath(); ctx.moveTo(0, -108); ctx.quadraticCurveTo(34, -206, 0, -296); ctx.quadraticCurveTo(-34, -206, 0, -108); ctx.fill();
+        ctx.fillStyle = i % 2 === 0 ? '#D93D1A' : acc;
+        ctx.beginPath(); ctx.arc(0, -238, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(cx, cy, 186, 0, Math.PI * 2); ctx.fillStyle = '#2B1133'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, 168, 0, Math.PI * 2); ctx.strokeStyle = acc; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Radiant Layered Teardrop Flame
+      ctx.fillStyle = '#D93D1A';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 168); ctx.bezierCurveTo(cx + 108, cy - 36, cx + 92, cy + 82, cx, cy + 96); ctx.bezierCurveTo(cx - 92, cy + 82, cx - 108, cy - 36, cx, cy - 168); ctx.fill();
+      ctx.fillStyle = acc;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 124); ctx.bezierCurveTo(cx + 74, cy - 22, cx + 64, cy + 70, cx, cy + 84); ctx.bezierCurveTo(cx - 64, cy + 70, cx - 74, cy - 22, cx, cy - 124); ctx.fill();
+      ctx.fillStyle = '#FAF1DF';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 68); ctx.bezierCurveTo(cx + 34, cy - 6, cx + 30, cy + 54, cx, cy + 66); ctx.bezierCurveTo(cx - 30, cy + 54, cx - 34, cy - 6, cx, cy - 68); ctx.fill();
+
+      // Sculptural Fluted Brass Diya Vessel with Geometric Diamond Inlays
+      ctx.fillStyle = acc;
+      ctx.beginPath(); ctx.moveTo(cx - 266, cy + 96); ctx.quadraticCurveTo(cx - 210, cy + 286, cx, cy + 286); ctx.quadraticCurveTo(cx + 210, cy + 286, cx + 266, cy + 96); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FAF1DF'; ctx.fillRect(cx - 278, cy + 86, 556, 16);
+      ctx.fillStyle = '#1B0B21';
+      [-120, -60, 0, 60, 120].forEach((dx) => {
+        ctx.beginPath(); ctx.moveTo(cx + dx, cy + 140); ctx.lineTo(cx + dx + 18, cy + 162); ctx.lineTo(cx + dx, cy + 184); ctx.lineTo(cx + dx - 18, cy + 162); ctx.closePath(); ctx.fill();
+      });
+      ctx.fillStyle = '#D93D1A'; ctx.fillRect(cx - 110, cy + 286, 220, 22);
+
+      if (opts && opts.artOnly) return;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = acc; ctx.font = `700 17px ${GROT}`; ctx.fillText(pick(cfg.badge, 'SHUBH DEEPAVALI  ·  FESTIVAL OF LIGHTS').toUpperCase().slice(0, 56), W / 2, 48);
       const title = pick(cfg.title, 'Happy Deepavali.').replace(/\n/g, ' ');
       fitLine(ctx, title, 920, 92, 44, SERIF, 400, 'italic');
-      ctx.fillStyle = '#FAF1DF'; ctx.fillText(title, W / 2, 744);
+      ctx.fillStyle = '#FAF1DF'; ctx.fillText(title, W / 2, 742);
       ctx.fillStyle = '#D7C4DB'; ctx.font = `400 21px ${HELV}`;
-      wrapClean(ctx, pick(cfg.sub, 'Kemenangan terang atas gelap — ucapan resmi & paket hampers.'), 920, 1).forEach((ln) => ctx.fillText(ln, W / 2, 852));
+      wrapClean(ctx, pick(cfg.sub, 'Kemenangan terang atas gelap — ucapan resmi & paket hampers.'), 920, 1).forEach((ln) => ctx.fillText(ln, W / 2, 850));
       drawFooterLine(ctx, W, 932, 72, pick(cfg.brand, 'FESTIVAL OF LIGHTS EDITION'), pick(cfg.cta, 'FEED · STORY · HAMPERS · PPTX'), 'rgba(250,241,223,0.22)', '#FAF1DF', acc);
       drawLogo(ctx, logoImg, W - 84, 52, 60);
       addPaperGrain(ctx, W, H, 17);
@@ -794,26 +833,38 @@
       addPaperGrain(ctx, W, H, 16);
     },
 
-    // 15. PACK_PASKAH_EASTER — Original Milton Glaser x Thinking*Room Rising Dawn & Botanical Lily
+    // 15. PACK_PASKAH_EASTER — UPGRADED: Milton Glaser x Thinking*Room Cut-Paper Stained-Glass Dawn Arch & Geometric Lily!
     PACK_PASKAH_EASTER(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#C96543');
       ctx.fillStyle = '#F7F3EA'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#E3B23C';
-      ctx.beginPath(); ctx.arc(540, 558, 308, Math.PI, 0, false); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2E4A3B'; ctx.fillRect(72, 558, W - 144, 152);
-      ctx.strokeStyle = '#2E4A3B'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(540, 710); ctx.quadraticCurveTo(518, 510, 546, 408); ctx.stroke();
-      ctx.fillStyle = '#F7F3EA';
-      ctx.beginPath(); ctx.moveTo(546, 408); ctx.bezierCurveTo(648, 346, 632, 232, 540, 228); ctx.bezierCurveTo(458, 234, 444, 344, 546, 408); ctx.fill();
-      ctx.strokeStyle = '#2E4A3B'; ctx.lineWidth = 4; ctx.stroke();
-      ctx.fillStyle = acc; ctx.fillRect(540, 284, 11, 96);
+      // Outer architectural dawn arch with generous museum clearance below top kicker (crown y=126 .. base y=706)
       ctx.fillStyle = '#2E4A3B';
-      ctx.beginPath(); ctx.moveTo(532, 558); ctx.quadraticCurveTo(412, 496, 376, 408); ctx.quadraticCurveTo(476, 434, 532, 558); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(536, 558); ctx.quadraticCurveTo(664, 504, 704, 422); ctx.quadraticCurveTo(604, 444, 536, 558); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(202, 706); ctx.lineTo(202, 464); ctx.arc(540, 464, 338, Math.PI, 0, false); ctx.lineTo(878, 706); ctx.closePath(); ctx.fill();
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(232, 578); ctx.lineTo(232, 464); ctx.arc(540, 464, 308, Math.PI, 0, false); ctx.lineTo(848, 578); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = '#E8BD4B'; ctx.fillRect(232, 154, 616, 424);
+      for (let i = 0; i < 11; i++) {
+        const a = Math.PI + (i / 10) * Math.PI;
+        if (i % 2 === 0) {
+          ctx.fillStyle = '#D99E30';
+          ctx.beginPath(); ctx.moveTo(540, 578); ctx.arc(540, 578, 460, a - 0.14, a + 0.14); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.restore();
+      ctx.fillStyle = '#1E3529'; ctx.fillRect(533, 430, 14, 148);
+      ctx.beginPath(); ctx.moveTo(533, 576); ctx.quadraticCurveTo(404, 532, 374, 442); ctx.quadraticCurveTo(482, 468, 533, 576); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(547, 576); ctx.quadraticCurveTo(676, 532, 706, 442); ctx.quadraticCurveTo(598, 468, 547, 576); ctx.fill();
+      ctx.fillStyle = '#FAF8F3';
+      ctx.beginPath(); ctx.moveTo(540, 450); ctx.bezierCurveTo(632, 404, 622, 276, 540, 242); ctx.bezierCurveTo(458, 276, 448, 404, 540, 450); ctx.fill();
+      ctx.fillStyle = '#EFE9DC';
+      ctx.beginPath(); ctx.moveTo(540, 450); ctx.bezierCurveTo(596, 392, 586, 308, 540, 282); ctx.bezierCurveTo(494, 308, 484, 392, 540, 450); ctx.fill();
+      ctx.fillStyle = acc; ctx.fillRect(534, 310, 12, 102);
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = acc; ctx.font = `800 17px ${HELV}`; ctx.fillText(pick(cfg.badge, 'HAPPY EASTER  ·  SELAMAT HARI PASKAH 2027').toUpperCase().slice(0, 56), W / 2, 52);
-      ctx.fillStyle = '#F7F3EA'; ctx.font = `italic 400 72px ${SERIF}`; ctx.fillText('Pembaruan & Pengharapan.', W / 2, 594);
+      ctx.fillStyle = acc; ctx.font = `800 16px ${MONO}`; ctx.fillText(pick(cfg.badge, 'HAPPY EASTER  ·  SELAMAT HARI PASKAH 2027').toUpperCase().slice(0, 56), W / 2, 52);
+      fitLine(ctx, 'Pembaruan & Pengharapan.', 612, 60, 36, SERIF, 400, 'italic');
+      ctx.fillStyle = '#F7F3EA'; ctx.fillText('Pembaruan & Pengharapan.', W / 2, 610);
       const title = pick(cfg.title, 'Hari Raya Paskah.').replace(/\n/g, ' ');
       fitLine(ctx, title, 920, 58, 34, HELV, 800);
       ctx.fillStyle = '#1E2420'; ctx.fillText(title, W / 2, 748);
@@ -824,28 +875,43 @@
       addPaperGrain(ctx, W, H, 14);
     },
 
-    // 16. PACK_IDUL_ADHA_SANTRI — Original Nusae x Vignelli Architectural Octagram Print
+    // 16. PACK_IDUL_ADHA_SANTRI — UPGRADED: Nusae x Thinking*Room Layered Rub el Hizb Lattice & Architectural Arch Frame!
     PACK_IDUL_ADHA_SANTRI(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#B84323');
       ctx.fillStyle = '#F2ECE0'; ctx.fillRect(0, 0, W, H);
-      ctx.save(); ctx.translate(540, 396);
-      ctx.fillStyle = '#0F3829'; ctx.fillRect(-196, -196, 392, 392);
+      // Architectural outer gallery frame + corner Kufic registration brackets
+      ctx.strokeStyle = '#0F3829'; ctx.lineWidth = 2.5; ctx.strokeRect(56, 108, W - 112, 578);
+      ctx.fillStyle = '#0F3829'; ctx.fillRect(72, 124, W - 144, 546);
+      // Subtle geometric corner stepped tiles inside deep cypress sanctuary
+      [[72, 124], [W - 156, 124], [72, 586], [W - 156, 586]].forEach(([x, y]) => {
+        ctx.fillStyle = '#184F3B'; ctx.fillRect(x, y, 84, 84);
+        ctx.fillStyle = '#C79A4B'; ctx.fillRect(x + 28, y + 28, 28, 28);
+      });
+      // Rich Layered Rub el Hizb Octagram (3 interlocking geometric tiers!)
+      ctx.save(); ctx.translate(540, 397);
+      ctx.fillStyle = '#C79A4B'; ctx.fillRect(-194, -194, 388, 388);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = acc; ctx.fillRect(-196, -196, 392, 392);
+      ctx.fillStyle = acc; ctx.fillRect(-194, -194, 388, 388);
+      ctx.fillStyle = '#F2ECE0'; ctx.fillRect(-142, -142, 284, 284);
       ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = '#F2ECE0'; ctx.fillRect(-124, -124, 248, 248);
-      ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI * 2); ctx.fillStyle = '#C79A4B'; ctx.fill();
-      ctx.beginPath(); ctx.arc(24, -10, 56, 0, Math.PI * 2); ctx.fillStyle = '#F2ECE0'; ctx.fill();
+      ctx.fillStyle = '#0F3829'; ctx.fillRect(-124, -124, 248, 248);
+      ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.fillStyle = '#C79A4B'; ctx.fill();
+      ctx.beginPath(); ctx.arc(26, -12, 62, 0, Math.PI * 2); ctx.fillStyle = '#0F3829'; ctx.fill();
+      // Small 8-point guiding star inside crescent
+      ctx.fillStyle = '#F2ECE0';
+      ctx.save(); ctx.translate(42, -16);
+      for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-2, -18, 4, 36); }
+      ctx.restore();
       ctx.restore();
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = '#0F3829'; ctx.font = `800 17px ${HELV}`; ctx.fillText(pick(cfg.badge, '10 DZULHIJJAH 1448H  ·  QURBAN & KAJIAN').toUpperCase().slice(0, 56), W / 2, 52);
+      ctx.fillStyle = '#0F3829'; ctx.font = `800 17px ${MONO}`; ctx.fillText(pick(cfg.badge, '10 DZULHIJJAH 1448H  ·  QURBAN & KAJIAN').toUpperCase().slice(0, 56), W / 2, 52);
       const title = pick(cfg.title, 'Idul Adha & Santri.').replace(/\n/g, ' ');
       fitLine(ctx, title, 920, 88, 44, SERIF, 400, 'italic');
-      ctx.fillStyle = '#0F3829'; ctx.fillText(title, W / 2, 728);
+      ctx.fillStyle = '#0F3829'; ctx.fillText(title, W / 2, 722);
       ctx.fillStyle = '#4E5752'; ctx.font = `500 21px ${HELV}`;
-      wrapClean(ctx, pick(cfg.sub, 'Poster panitia qurban A4, kupon daging & slide kajian masjid.'), 920, 1).forEach((ln) => ctx.fillText(ln, W / 2, 836));
+      wrapClean(ctx, pick(cfg.sub, 'Poster panitia qurban A4, kupon daging & slide kajian masjid.'), 920, 1).forEach((ln) => ctx.fillText(ln, W / 2, 832));
       drawFooterLine(ctx, W, 932, 72, pick(cfg.brand, 'PANITIA QURBAN & KAJIAN'), pick(cfg.cta, 'POSTER A4 · KUPON · PPTX'), '#0F3829', '#0F3829', acc);
       drawLogo(ctx, logoImg, W - 84, 52, 60);
       addPaperGrain(ctx, W, H, 15);
@@ -884,25 +950,37 @@
       addPaperGrain(ctx, W, H, 16);
     },
 
-    // 18. PACK_VALENTINE_2027 — Original Milton Glaser x Paul Rand Sculptural Positive/Negative Rose Bloom
+    // 18. PACK_VALENTINE_2027 — UPGRADED: Milton Glaser x Thinking*Room Sculptural Botanical Rose & Overlapping Twin Petals (ZERO eyeball look!)
     PACK_VALENTINE_2027(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#7A1424');
       ctx.fillStyle = '#F6EFE6'; ctx.fillRect(0, 0, W, H);
-      const cx = 540, cy = 378;
-      ctx.fillStyle = acc;
-      ctx.beginPath(); ctx.arc(cx - 102, cy - 34, 154, 0, Math.PI * 2); ctx.fill();
+      // Warm architectural rose-gallery mat frame
+      ctx.fillStyle = '#1B1416'; ctx.fillRect(156, 114, 768, 564);
+      const cx = 540, cy = 368;
+      // Layered Geometric Botanical Rose Bloom (Spiral Offset Silk-Screen Petals — pure Paris editorial!)
       ctx.fillStyle = '#D94E5A';
-      ctx.beginPath(); ctx.arc(cx + 102, cy - 34, 154, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx - 88, cy - 32, 138, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = acc;
-      ctx.beginPath(); ctx.moveTo(cx - 242, cy + 36); ctx.lineTo(cx, cy + 286); ctx.lineTo(cx + 242, cy + 36); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(cx, cy - 28, 76, 0, Math.PI * 2); ctx.fillStyle = '#F6EFE6'; ctx.fill();
-      ctx.beginPath(); ctx.arc(cx, cy - 28, 30, 0, Math.PI * 2); ctx.fillStyle = '#181314'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 88, cy - 32, 138, 0, Math.PI * 2); ctx.fill();
+      // Interlocking sculptural heart-petal base + layered silk inner spiral petals
+      ctx.fillStyle = acc;
+      ctx.beginPath(); ctx.moveTo(cx - 214, cy + 28); ctx.lineTo(cx, cy + 244); ctx.lineTo(cx + 214, cy + 28); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#F6EFE6';
+      ctx.beginPath(); ctx.arc(cx, cy - 20, 96, Math.PI * 0.15, Math.PI * 1.15); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#E89198';
+      ctx.beginPath(); ctx.arc(cx + 12, cy - 30, 74, -Math.PI * 0.85, Math.PI * 0.15); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#D4B886';
+      ctx.fillRect(cx - 4, cy + 244, 8, 66);
+      // Crisp geometric rose leaves flanking stem
+      ctx.fillStyle = '#2B4A3C';
+      ctx.beginPath(); ctx.moveTo(cx - 6, cy + 274); ctx.quadraticCurveTo(cx - 96, cy + 248, cx - 122, cy + 204); ctx.quadraticCurveTo(cx - 44, cy + 216, cx - 6, cy + 274); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx + 6, cy + 274); ctx.quadraticCurveTo(cx + 96, cy + 248, cx + 122, cy + 204); ctx.quadraticCurveTo(cx + 44, cy + 216, cx + 6, cy + 274); ctx.fill();
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = acc; ctx.font = `800 17px ${HELV}`; ctx.fillText(pick(cfg.badge, '14 · 02 · 2027  —  FLORIST & PATISSERIE EDITION').toUpperCase().slice(0, 56), W / 2, 54);
+      ctx.fillStyle = acc; ctx.font = `800 17px ${MONO}`; ctx.fillText(pick(cfg.badge, '14 · 02 · 2027  —  FLORIST & PATISSERIE EDITION').toUpperCase().slice(0, 56), W / 2, 54);
       const title = pick(cfg.title, "L'Amour Nocturne.").replace(/\n/g, ' ');
-      fitLine(ctx, title, 920, 104, 48, SERIF, 400, 'italic');
+      fitLine(ctx, title, 920, 102, 48, SERIF, 400, 'italic');
       ctx.fillStyle = '#181314'; ctx.fillText(title, W / 2, 718);
       ctx.fillStyle = '#57504A'; ctx.font = `500 21px ${HELV}`;
       wrapClean(ctx, pick(cfg.sub, 'Buket bunga, cokelat artisan & kampanye pasangan tanpa warna norak.'), 920, 1).forEach((ln) => ctx.fillText(ln, W / 2, 838));
@@ -950,13 +1028,20 @@
       addPaperGrain(ctx, W, H, 15);
     },
 
-    // 20. PACK_AQIQAH_KHITANAN — Original Monez x Thinking*Room Olive Sprout & Crescent Cradle + Baby Photo Medallion!
+    // 20. PACK_AQIQAH_KHITANAN — UPGRADED: Monez x Thinking*Room Botanical Sanctuary Arch, Golden Crescent & Baby Photo Medallion!
     PACK_AQIQAH_KHITANAN(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#2A5240');
       ctx.fillStyle = '#F4EFE4'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = '#C99742'; ctx.lineWidth = 2; ctx.strokeRect(56, 56, W - 112, H - 112);
-      const cx = 540, cy = 446;
-      ctx.beginPath(); ctx.arc(cx, cy, 168, 0.15 * Math.PI, 0.85 * Math.PI); ctx.strokeStyle = '#C99742'; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.stroke();
+      // Warm Botanical Arch Backdrop giving architectural depth & richness!
+      ctx.fillStyle = '#E6E1D3';
+      ctx.beginPath(); ctx.moveTo(270, 628); ctx.lineTo(270, 396); ctx.arc(540, 396, 270, Math.PI, 0, false); ctx.lineTo(810, 628); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#2A5240'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(286, 616); ctx.lineTo(286, 396); ctx.arc(540, 396, 254, Math.PI, 0, false); ctx.lineTo(794, 616); ctx.closePath(); ctx.stroke();
+
+      const cx = 540, cy = 448;
+      // Golden Crescent Cradle + Flanking Stars
+      ctx.beginPath(); ctx.arc(cx, cy, 168, 0.16 * Math.PI, 0.84 * Math.PI); ctx.strokeStyle = '#C99742'; ctx.lineWidth = 20; ctx.lineCap = 'round'; ctx.stroke();
 
       if (hasPhoto(bgImg, cfg)) {
         ctx.save(); ctx.beginPath(); ctx.arc(cx, cy - 60, 174, 0, Math.PI * 2); ctx.clip();
@@ -964,22 +1049,28 @@
         ctx.restore();
         ctx.beginPath(); ctx.arc(cx, cy - 60, 174, 0, Math.PI * 2); ctx.strokeStyle = acc; ctx.lineWidth = 5; ctx.stroke();
       } else {
-        ctx.strokeStyle = acc; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(cx, cy + 124); ctx.lineTo(cx, cy - 230); ctx.stroke();
-        [[0, -168, -0.7], [0, -168, 0.7], [0, -68, -0.85], [0, -68, 0.85]].forEach(([dx, dy, rot]) => {
-          ctx.save(); ctx.translate(cx + dx, cy + dy); ctx.rotate(rot);
-          ctx.fillStyle = acc;
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(42, -52, 0, -118); ctx.quadraticCurveTo(-42, -52, 0, 0); ctx.fill();
+        // Rich Symmetric Botanical Olive Branch (6 layered leaves + golden morning star!)
+        ctx.fillStyle = acc; ctx.fillRect(cx - 4, cy - 226, 8, 342);
+        [[0, -184, -0.62, 1.0], [0, -184, 0.62, 1.0], [0, -96, -0.78, 1.15], [0, -96, 0.78, 1.15], [0, -8, -0.92, 0.95], [0, -8, 0.92, 0.95]].forEach(([dx, dy, rot, sc]) => {
+          ctx.save(); ctx.translate(cx + dx, cy + dy); ctx.rotate(rot); ctx.scale(sc, sc);
+          ctx.fillStyle = Math.abs(dy) === 96 ? '#1F3F31' : acc;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(44, -52, 0, -118); ctx.quadraticCurveTo(-44, -52, 0, 0); ctx.fill();
           ctx.restore();
         });
-        ctx.beginPath(); ctx.arc(cx, cy - 252, 16, 0, Math.PI * 2); ctx.fillStyle = '#C99742'; ctx.fill();
+        // 8-ray golden blessing star at crown
+        ctx.fillStyle = '#C99742';
+        ctx.save(); ctx.translate(cx, cy - 252);
+        for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-3, -24, 6, 48); }
+        ctx.restore();
       }
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = acc; ctx.font = `700 16px ${MONO}`; ctx.fillText(pick(cfg.badge, 'TASYAKURAN AQIQAH & KHITANAN  ·  1448H').toUpperCase().slice(0, 52), W / 2, 92);
+      ctx.fillStyle = acc; ctx.font = `700 16px ${MONO}`; ctx.fillText(pick(cfg.badge, 'TASYAKURAN AQIQAH & KHITANAN  ·  1448H').toUpperCase().slice(0, 52), W / 2, 84);
       const child = pick(cfg.title, 'Muhammad Arkan').replace(/\n/g, ' ');
       fitLine(ctx, child, 840, 96, 48, SERIF, 400, 'italic');
-      ctx.fillStyle = '#162920'; ctx.fillText(child, W / 2, 672);
+      ctx.fillStyle = '#162920'; ctx.fillText(child, W / 2, 668);
+      ctx.fillStyle = '#C99742'; ctx.fillRect(W / 2 - 58, 774, 116, 2);
       ctx.fillStyle = '#525754'; ctx.font = `500 21px ${HELV}`;
       wrapClean(ctx, pick(cfg.sub, 'Tunas zaitun & sabit doa — kartu box nasi, undangan WA & story.'), 860, 2).forEach((ln, i) => ctx.fillText(ln, W / 2, 796 + i * 28));
       ctx.fillStyle = '#C99742'; ctx.font = `700 15px ${MONO}`; ctx.fillText(pick(cfg.cta, 'KARTU BOX NASI · UNDANGAN WA · CANVA EDITABLE').toUpperCase().slice(0, 52), W / 2, 956);
@@ -987,26 +1078,38 @@
       addPaperGrain(ctx, W, H, 14);
     },
 
-    // 21. PACK_ULANG_TAHUN_PARTY — Original Paul Rand x Paula Scher Playful Geometric Soirée + Birthday Portrait Frame!
+    // 21. PACK_ULANG_TAHUN_PARTY — UPGRADED: Paul Rand x Vogue Soiree Sculptural Champagne Coupe, Starburst & Playful Confetti!
     PACK_ULANG_TAHUN_PARTY(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#E03E2D');
       ctx.fillStyle = '#13141A'; ctx.fillRect(0, 0, W, H);
+      // Warm champagne spotlight circle behind soirée centerpiece
+      ctx.beginPath(); ctx.arc(540, 384, 248, 0, Math.PI * 2); ctx.fillStyle = '#1D1F29'; ctx.fill();
 
       if (hasPhoto(bgImg, cfg)) {
         ctx.fillStyle = '#E8C568'; ctx.fillRect(320, 128, 440, 514);
         drawSlotPhoto(ctx, bgImg, cfg, 332, 140, 416, 490);
       } else {
-        ctx.fillStyle = '#FAF7F0'; ctx.fillRect(320, 514, 440, 128);
-        ctx.fillStyle = '#E8C568'; ctx.fillRect(390, 392, 300, 114);
-        ctx.fillStyle = acc;       ctx.fillRect(466, 294, 148, 90);
-        ctx.fillStyle = '#FAF7F0'; ctx.fillRect(532, 198, 16, 96);
+        // Chic Sculptural Art-Deco Champagne Coupe + Floating Effervescent Bubbles & Starburst Crown!
         ctx.fillStyle = '#E8C568';
-        ctx.beginPath(); ctx.moveTo(540, 112); ctx.quadraticCurveTo(574, 158, 540, 194); ctx.quadraticCurveTo(506, 158, 540, 112); ctx.fill();
+        ctx.beginPath(); ctx.arc(540, 316, 152, 0, Math.PI, false); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = acc;
+        ctx.beginPath(); ctx.arc(540, 316, 130, 0.12 * Math.PI, 0.88 * Math.PI, false); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FAF7F0'; ctx.fillRect(531, 462, 18, 134);
+        ctx.fillStyle = '#E8C568'; ctx.fillRect(436, 594, 208, 18);
+        // Starburst sparkle floating above coupe
+        ctx.save(); ctx.translate(540, 212);
+        ctx.fillStyle = '#FAF7F0';
+        for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 6); ctx.fillRect(-3, -52, 6, 104); }
+        ctx.restore();
+        [[468, 250, 16, '#E8C568'], [620, 232, 12, '#3B82F6'], [590, 286, 10, '#FAF7F0'], [492, 182, 9, acc]].forEach(([bx, by, br, bc]) => {
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = bc; ctx.fill();
+        });
       }
-      ctx.fillStyle = '#3B82F6'; ctx.beginPath(); ctx.arc(212, 276, 42, 0, Math.PI); ctx.fill();
-      ctx.fillStyle = acc;       ctx.beginPath(); ctx.arc(872, 246, 30, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#E8C568'; ctx.fillRect(184, 464, 72, 20);
-      ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.moveTo(856, 486); ctx.lineTo(936, 434); ctx.lineTo(918, 526); ctx.closePath(); ctx.fill();
+      // Playful Paul Rand floating geometric confetti marks
+      ctx.fillStyle = '#3B82F6'; ctx.beginPath(); ctx.arc(186, 266, 42, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = acc;       ctx.beginPath(); ctx.arc(892, 238, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#E8C568'; ctx.fillRect(156, 474, 78, 18);
+      ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.moveTo(856, 496); ctx.lineTo(942, 438); ctx.lineTo(920, 536); ctx.closePath(); ctx.fill();
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -1141,30 +1244,52 @@
       addPaperGrain(ctx, W, H, 13);
     },
 
-    // 25. PACK_BIMBEL_WEBINAR — Original Dieter Rams x Sciencewerk Bauhaus Spotlight Cone + Speaker Photo Medallion!
+    // 25. PACK_BIMBEL_WEBINAR — UPGRADED: Bauhaus x Sciencewerk Lecture Stage, Schedule Ledger & Speaker Portrait Medallion!
     PACK_BIMBEL_WEBINAR(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#E3A72F');
       ctx.fillStyle = '#14161D'; ctx.fillRect(0, 0, W, H);
+      // Crisp Architectural Lecture Stage Grid (Left Chalk Info Monolith + Sweeping Ochre Spotlight + Right Cobalt Speaker Pillar!)
+      ctx.fillStyle = '#F4EFE6'; ctx.fillRect(72, 92, 566, 260);
       ctx.fillStyle = acc;
-      ctx.beginPath(); ctx.moveTo(220, 92); ctx.lineTo(340, 92); ctx.lineTo(740, 628); ctx.lineTo(72, 628); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(72, 352); ctx.lineTo(638, 352); ctx.lineTo(638, 628); ctx.lineTo(72, 628); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#14161D';
+      ctx.beginPath(); ctx.moveTo(392, 352); ctx.lineTo(638, 352); ctx.lineTo(638, 520); ctx.closePath(); ctx.fill();
+
       ctx.fillStyle = '#2563EB'; ctx.fillRect(664, 92, 344, 536);
 
       if (hasPhoto(bgImg, cfg)) {
-        // Speaker Portrait cleanly anchored inside the right blue architectural pillar!
-        ctx.save(); ctx.beginPath(); ctx.arc(836, 360, 146, 0, Math.PI * 2); ctx.clip();
-        if (FA && FA.drawCoverPhoto) FA.drawCoverPhoto(ctx, bgImg, 690, 214, 292, 292);
+        ctx.save(); ctx.beginPath(); ctx.arc(836, 336, 142, 0, Math.PI * 2); ctx.clip();
+        if (FA && FA.drawCoverPhoto) FA.drawCoverPhoto(ctx, bgImg, 694, 194, 284, 284);
         ctx.restore();
-        ctx.beginPath(); ctx.arc(836, 360, 146, 0, Math.PI * 2); ctx.strokeStyle = '#F4EFE6'; ctx.lineWidth = 6; ctx.stroke();
+        ctx.beginPath(); ctx.arc(836, 336, 142, 0, Math.PI * 2); ctx.strokeStyle = '#F4EFE6'; ctx.lineWidth = 6; ctx.stroke();
       } else {
-        ctx.beginPath(); ctx.arc(836, 360, 114, 0, Math.PI * 2); ctx.fillStyle = '#F4EFE6'; ctx.fill();
-        ctx.beginPath(); ctx.arc(836, 360, 56, 0, Math.PI * 2); ctx.fillStyle = '#14161D'; ctx.fill();
-        ctx.beginPath(); ctx.arc(836, 360, 18, 0, Math.PI * 2); ctx.fillStyle = acc; ctx.fill();
+        // Bauhaus Speaker Compass & Broadcast Lens Emblem inside Cobalt Pillar
+        ctx.beginPath(); ctx.arc(836, 326, 122, 0, Math.PI * 2); ctx.fillStyle = '#F4EFE6'; ctx.fill();
+        ctx.beginPath(); ctx.arc(836, 326, 78, -Math.PI / 2, Math.PI / 2); ctx.fillStyle = '#14161D'; ctx.fill();
+        ctx.beginPath(); ctx.arc(836, 326, 32, 0, Math.PI * 2); ctx.fillStyle = acc; ctx.fill();
+        ctx.fillStyle = '#F4EFE6'; ctx.fillRect(714, 514, 244, 3);
+        ctx.fillStyle = '#F4EFE6'; ctx.font = `700 14px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText('KEYNOTE SPEAKER', 836, 534);
+        ctx.fillStyle = acc; ctx.fillText('UPLOAD FOTO DI STUDIO', 836, 560);
       }
 
       if (opts && opts.artOnly) return;
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillStyle = '#14161D'; ctx.font = `800 26px ${HELV}`; ctx.fillText('LIVE', 120, 468); ctx.fillText('ZOOM', 120, 502); ctx.fillText('1080P', 120, 536);
-      ctx.fillStyle = '#F4EFE6'; ctx.font = `700 16px ${MONO}`; ctx.fillText(pick(cfg.badge, 'SEMINAR NASIONAL  ·  UTBK  ·  BOOTCAMP').toUpperCase().slice(0, 56), 72, 668);
+      // Structured Bauhaus Syllabus inside top-left chalk plate
+      ctx.fillStyle = '#2563EB'; ctx.font = `800 14px ${MONO}`; ctx.fillText('CURRICULUM · LIVE INTERACTIVE', 106, 124);
+      ctx.fillStyle = '#14161D'; ctx.font = `800 46px ${HELV}`; ctx.fillText('Masterclass', 106, 156); ctx.fillText('2027.', 106, 206);
+      ctx.fillStyle = '#14161D'; ctx.fillRect(106, 274, 496, 2.5);
+      ctx.font = `700 16px ${MONO}`; ctx.fillText('01 MODUL PDF   ·   02 STUDI KASUS   ·   03 SERTIFIKAT', 106, 294);
+
+      ctx.fillStyle = '#14161D'; ctx.font = `800 26px ${HELV}`;
+      ctx.fillText('LIVE ZOOM 1080P', 106, 404);
+      ctx.font = `600 20px ${HELV}`; ctx.fillText('200 Kuota · Rekaman Full HD', 106, 444);
+      ctx.fillStyle = '#14161D'; ctx.fillRect(106, 498, 220, 48);
+      ctx.fillStyle = '#F4EFE6'; ctx.font = `800 17px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('DAFTAR SEKARANG →', 216, 522);
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = acc; ctx.font = `700 16px ${MONO}`; ctx.fillText(pick(cfg.badge, 'SEMINAR NASIONAL  ·  UTBK  ·  BOOTCAMP').toUpperCase().slice(0, 56), 72, 668);
       const title = pick(cfg.title, 'Bimbel & Webinar.').replace(/\n/g, ' ');
       fitLine(ctx, title, 936, 78, 42, HELV, 800);
       ctx.fillStyle = '#F4EFE6'; ctx.fillText(title, 72, 704);
@@ -1355,23 +1480,42 @@
       addPaperGrain(ctx, W, H, 15);
     },
 
-    // 30. PACK_PROPERTI_KOS — Original Massimo Vignelli x Nusae Modernist Bauhaus Elevation + Property Photo Stage!
+    // 30. PACK_PROPERTI_KOS — UPGRADED: Massimo Vignelli x Nusae Modernist Architectural Blueprint, Sunlit Louvers & Pool Reflection!
     PACK_PROPERTI_KOS(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const acc = accOf(cfg, '#C89B54');
       ctx.fillStyle = '#122620'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#F3EFE6'; ctx.fillRect(72, 118, 936, 44);
+      // Subtle architectural blueprint crosshair grid inside upper elevation zone
+      ctx.strokeStyle = 'rgba(243,239,230,0.08)'; ctx.lineWidth = 1;
+      for (let gx = 72; gx <= 1008; gx += 78) { ctx.beginPath(); ctx.moveTo(gx, 96); ctx.lineTo(gx, 594); ctx.stroke(); }
+      for (let gy = 96; gy <= 594; gy += 62) { ctx.beginPath(); ctx.moveTo(72, gy); ctx.lineTo(1008, gy); ctx.stroke(); }
+
+      ctx.fillStyle = '#F3EFE6'; ctx.fillRect(72, 118, 936, 42);
 
       if (hasPhoto(bgImg, cfg)) {
-        drawSlotPhoto(ctx, bgImg, cfg, 72, 162, 936, 352);
+        drawSlotPhoto(ctx, bgImg, cfg, 72, 160, 936, 354);
         ctx.fillStyle = acc; ctx.fillRect(72, 514, 936, 14);
       } else {
-        ctx.fillStyle = '#204036'; ctx.fillRect(136, 162, 420, 326);
-        ctx.fillStyle = acc;       ctx.fillRect(584, 162, 360, 198);
-        ctx.fillStyle = '#F3EFE6'; ctx.fillRect(192, 224, 140, 264);
-        ctx.fillRect(368, 224, 140, 140);
-        ctx.fillStyle = '#0B1713'; ctx.fillRect(584, 382, 360, 106);
-        ctx.fillStyle = '#528273'; ctx.fillRect(72, 514, 936, 20);
-        ctx.fillStyle = 'rgba(243,239,230,0.35)'; ctx.fillRect(192, 554, 420, 8); ctx.fillRect(584, 578, 360, 8);
+        // Warm tropical sun disk behind villa cantilever
+        ctx.beginPath(); ctx.arc(876, 212, 68, 0, Math.PI * 2); ctx.fillStyle = '#254C40'; ctx.fill();
+        // Ground architectural mass + warm sunlit upper terrace with vertical wooden louvers!
+        ctx.fillStyle = '#1E3D33'; ctx.fillRect(118, 160, 444, 336);
+        ctx.fillStyle = acc;       ctx.fillRect(584, 160, 382, 212);
+        // Sunlit wooden architectural louver slats on upper suite
+        ctx.fillStyle = '#122620';
+        for (let i = 0; i < 8; i++) ctx.fillRect(606 + i * 24, 184, 8, 164);
+        ctx.fillStyle = '#F3EFE6'; ctx.fillRect(820, 184, 122, 164);
+        // Tall architectural glass portal + warm interior light
+        ctx.fillStyle = '#F3EFE6'; ctx.fillRect(172, 216, 152, 280);
+        ctx.fillStyle = '#C89B54'; ctx.fillRect(246, 216, 4, 280);
+        ctx.fillStyle = '#F3EFE6'; ctx.fillRect(360, 216, 152, 138);
+        ctx.fillStyle = '#0B1713'; ctx.fillRect(584, 392, 382, 104);
+        // Architectural spec callout inside shadowed terrace
+        ctx.fillStyle = acc; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('TYPE A · 42 m²  ·  FULL FURNISHED  ·  FIBER', 612, 444);
+        // Shimmering Infinity Pool Horizontal Reflection Bars
+        ctx.fillStyle = '#4B7D6E'; ctx.fillRect(72, 514, 936, 22);
+        ctx.fillStyle = 'rgba(243,239,230,0.42)'; ctx.fillRect(172, 554, 410, 8); ctx.fillRect(610, 554, 340, 8);
+        ctx.fillStyle = 'rgba(200,155,84,0.48)'; ctx.fillRect(264, 578, 280, 6); ctx.fillRect(692, 578, 210, 6);
       }
 
       if (opts && opts.artOnly) return;
