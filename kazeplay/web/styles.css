@@ -1394,6 +1394,27 @@ body { background: #f6f4ef; }
 .st-lbl-row label { margin: 0 !important; }
 .st-clr-x { background: transparent; border: 1px solid #343440; color: #9e9b95; font-family: 'JetBrains Mono', monospace; font-size: 9px; padding: 1px 6px; cursor: pointer; }
 .st-clr-x:hover { border-color: #d4b886; color: #d4b886; }
+
+/* MOBILE POLISH (390px–720px): Zero Sticky-Header Clipping + Compact Single-Row Studio Chrome */
+#tab-katalog, #tab-layanan, #filosofiBand, #vaultBand, #motion-player, #studio-kampanye, #paket-iklan, .sec-block {
+  scroll-margin-top: 112px;
+}
+@media (max-width: 720px) {
+  .navbar .nav-links { padding-right: 20px; }
+  .navbar .nav-tab { padding: 6px 10px; font-size: 11.5px; }
+  .studio-modal-head { padding: 10px 12px !important; gap: 8px !important; }
+  .studio-modal-head h3 { font-size: 14px !important; line-height: 1.2 !important; }
+  .cp-topbar { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; gap: 6px !important; padding: 6px 8px !important; }
+  .cp-topbar::-webkit-scrollbar { display: none; }
+  .cp-tb-group { flex-shrink: 0; }
+  .ratio-pills { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; padding-bottom: 2px; }
+  .ratio-pills::-webkit-scrollbar { display: none; }
+  .ratio-pills .r-pill { flex-shrink: 0; white-space: nowrap; }
+  .cp-quick-bar { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; }
+  .cp-quick-bar::-webkit-scrollbar { display: none; }
+  .cp-quick-bar > * { flex-shrink: 0; }
+  #studioMotionCanvas { max-height: 310px !important; }
+}
 .p-body { padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .p-meta-top { font-size: 10px; letter-spacing: 0.06em; color: #6e6c68; text-transform: none; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 500; }
 .p-body h3 { font-family: 'Instrument Serif', Georgia, serif; font-size: 24px; line-height: 1.12; font-weight: 400; letter-spacing: -0.01em; color: #0b0b0d; }
