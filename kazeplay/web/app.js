@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261229g';
+const ASSET_VER = '20261229h';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -504,14 +504,57 @@ function renderProducts() {
     const idxNum = String(idx + 1).padStart(2, '0');
 
     const metaBadge = isProPassSku ? 'Pro Pass · 30 Hari' : (isFree ? 'Starter Gratis' : esc(archTag));
+    const shapesInline = ((cSpec && cSpec.shapes) || []).slice(0, 3).map((sh, i) => `
+      <div class="p-phi-sh">
+        <span class="p-phi-sh-n">0${i + 1}</span>
+        <div><b>${esc(sh.form)}</b><span>${esc(sh.meaning)}</span></div>
+      </div>`).join('');
+    const paletteInline = ((cSpec && cSpec.palette) || []).slice(0, 5).map((sw) => `
+      <button type="button" class="p-pal-row" onclick="copyCardHex('${esc(sw.hex)}', this)" title="Klik salin ${esc(sw.hex)}">
+        <span class="p-pal-chip" style="background:${esc(sw.hex)};"></span>
+        <span class="p-pal-meta">
+          <b><span>${esc(sw.name)}</span><code>${esc(sw.hex)}</code></b>
+          <p>CMYK ${esc(sw.cmyk)} — ${esc(sw.psychology)}</p>
+        </span>
+      </button>`).join('');
     return `
       <article class="p-card ${p.is_event_hero ? 'hero-pick' : ''}">
         <div>
           <div class="p-plinth-stage">
-            <div class="p-art-wrap" data-motion-sku="${esc(p.sku)}" data-motion-title="${esc(p.name)}" data-motion-unlocked="${isUnlocked || isFree ? '1' : '0'}" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
-              <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
-              <div class="p-art-shield${isUnlocked || isFree ? ' unlocked-clean' : ''}" aria-hidden="true"></div>
+            <div class="p-card-deck" onscroll="syncCardDeckDots(this)">
+              <div class="p-deck-slide">
+                <div class="p-art-wrap" data-motion-sku="${esc(p.sku)}" data-motion-title="${esc(p.name)}" data-motion-unlocked="${isUnlocked || isFree ? '1' : '0'}" onclick="openStudioEditor('${esc(p.sku)}')" oncontextmenu="return false;">
+                  <img src="${esc(bespokeCatalogImg)}" onerror="this.onerror=null;this.src='${esc(p.artwork)}';" alt="${esc(p.name)}" loading="lazy" draggable="false" />
+                  <div class="p-art-shield${isUnlocked || isFree ? ' unlocked-clean' : ''}" aria-hidden="true"></div>
+                </div>
+              </div>
+              <div class="p-deck-slide p-phi-slide">
+                <div class="p-phi-kicker">
+                  <span>02 / FILOSOFI &amp; BENTUK</span>
+                  <span>${esc((cSpec && cSpec.agencyRef) ? cSpec.agencyRef.replace(/^Sintesis Orisinal — /, '') : '12 LEGENDA')}</span>
+                </div>
+                <div class="p-phi-quote">“${esc(meaningTxt)}”</div>
+                <div class="p-phi-shapes">${shapesInline}</div>
+                <div class="p-phi-spec"><strong>Tipografi &amp; Kertas:</strong> ${esc((cSpec && cSpec.typography) || 'Inter + Instrument Serif')} · ${esc((cSpec && cSpec.paperRec) || 'Fine Cotton 300gsm')}</div>
+              </div>
+              <div class="p-deck-slide p-pal-slide">
+                <div class="p-phi-kicker">
+                  <span>03 / PALET WARNA &amp; PSIKOLOGI</span>
+                  <span>KLIK SALIN HEX</span>
+                </div>
+                <div class="p-pal-list">${paletteInline}</div>
+                <button type="button" class="p-pal-dl" onclick="KazeCorporateSpecs && KazeCorporateSpecs.downloadPng('${esc(p.sku)}', ${JSON.stringify(p.name)})">⬇ Unduh Lembar Filosofi (.PNG)</button>
+              </div>
             </div>
+          </div>
+          <div class="p-slide-nav" aria-label="Geser Karya, Filosofi, dan Warna">
+            <button type="button" class="p-slide-arrow" onclick="stepCardDeck(this, -1)" title="Geser Kiri">‹</button>
+            <div class="p-slide-pills">
+              <button type="button" class="p-slide-pill active" onclick="slideCardDeck(this, 0)">Karya</button>
+              <button type="button" class="p-slide-pill" onclick="slideCardDeck(this, 1)">Filosofi</button>
+              <button type="button" class="p-slide-pill" onclick="slideCardDeck(this, 2)">Warna</button>
+            </div>
+            <button type="button" class="p-slide-arrow" onclick="stepCardDeck(this, 1)" title="Geser Kanan">›</button>
           </div>
           <div class="p-body">
             <div class="p-meta-top">
@@ -537,6 +580,66 @@ function renderProducts() {
   if (window.KazeAll42Motion && window.KazeAll42Motion.mountThumbnailGrid) {
     window.KazeAll42Motion.mountThumbnailGrid(grid);
   }
+}
+
+// === INLINE SWIPEABLE FILOSOFI & WARNA CAROUSEL CONTROLLERS (PER CARD + GLOBAL FLIP) ===
+function slideCardDeck(el, idx) {
+  const card = el.closest('.p-card');
+  const deck = card && card.querySelector('.p-card-deck');
+  if (!deck) return;
+  const target = Math.max(0, Math.min(2, idx));
+  deck.scrollTo({ left: target * deck.clientWidth, behavior: 'smooth' });
+  card.querySelectorAll('.p-slide-pill').forEach((b, i) => b.classList.toggle('active', i === target));
+}
+
+function stepCardDeck(btn, delta) {
+  const card = btn.closest('.p-card');
+  const deck = card && card.querySelector('.p-card-deck');
+  if (!deck || !deck.clientWidth) return;
+  const cur = Math.round(deck.scrollLeft / deck.clientWidth);
+  slideCardDeck(btn, (cur + delta + 3) % 3);
+}
+
+function syncCardDeckDots(deck) {
+  if (!deck || !deck.clientWidth) return;
+  const idx = Math.max(0, Math.min(2, Math.round(deck.scrollLeft / deck.clientWidth)));
+  const card = deck.closest('.p-card');
+  if (card) card.querySelectorAll('.p-slide-pill').forEach((b, i) => b.classList.toggle('active', i === idx));
+}
+
+function flipAllCardsToSlide(idx) {
+  const target = Math.max(0, Math.min(2, idx));
+  document.querySelectorAll('#productGrid .p-card').forEach((card) => {
+    const deck = card.querySelector('.p-card-deck');
+    if (deck && deck.clientWidth) deck.scrollTo({ left: target * deck.clientWidth, behavior: 'smooth' });
+    card.querySelectorAll('.p-slide-pill').forEach((b, i) => b.classList.toggle('active', i === target));
+  });
+  ['deckAllArt', 'deckAllPhi', 'deckAllPal'].forEach((id, i) => document.getElementById(id)?.classList.toggle('active', i === target));
+}
+
+function openInlineFilosofiView() {
+  switchTab('katalog');
+  setTimeout(() => {
+    document.getElementById('tab-katalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => flipAllCardsToSlide(1), 220);
+  }, 60);
+}
+
+function copyCardHex(hex, btn) {
+  if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+  const code = btn && btn.querySelector('code');
+  if (code) {
+    const prev = code.textContent;
+    code.textContent = 'TERSALIN ✓';
+    setTimeout(() => { code.textContent = prev; }, 1100);
+  }
+}
+
+function clearStudioField(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = '';
+  rerenderStudioCanvas();
 }
 
 // === OPSI C: AVANT-GARDE SWISS SPLIT-STAGE HERO CONTROLLER ===
@@ -886,6 +989,8 @@ function handleStudioLogo(input) {
     if (th) { th.src = CURRENT_STUDIO_LOGO; th.style.display = 'block'; }
     const st = document.getElementById('edLogoStatus');
     if (st) { st.textContent = f.name; st.style.color = '#d4b886'; }
+    const stQ = document.getElementById('edLogoStatusQuick');
+    if (stQ) { stQ.textContent = '✓ ' + f.name; stQ.style.color = '#d4b886'; }
     rerenderStudioCanvas();
   };
   r.readAsDataURL(f);
@@ -896,6 +1001,7 @@ function clearStudioLogo(silent) {
   const f = document.getElementById('edLogoFile'); if (f) f.value = '';
   const th = document.getElementById('edLogoThumb'); if (th) { th.src = ''; th.style.display = 'none'; }
   const st = document.getElementById('edLogoStatus'); if (st) { st.textContent = 'Belum ada logo'; st.style.color = '#9e9b95'; }
+  const stQ = document.getElementById('edLogoStatusQuick'); if (stQ) { stQ.textContent = 'Tambahkan logo PNG transparan brand Anda'; stQ.style.color = '#b2afa8'; }
   if (!silent) rerenderStudioCanvas();
 }
 

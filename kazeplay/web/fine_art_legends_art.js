@@ -20,16 +20,17 @@
   }
 
   function pick(v, fb) {
-    const s = String(v == null ? '' : v).trim();
-    return s || fb;
+    if (v === undefined || v === null) return fb;
+    return String(v).trim();
   }
 
   function splitTitle2(raw, fb1, fb2) {
-    const s = String(raw || '').trim();
-    if (!s) return [fb1, fb2];
+    if (raw === undefined || raw === null) return [fb1, fb2];
+    const s = String(raw).trim();
+    if (!s) return ['', ''];
     if (s.includes('\n')) {
       const parts = s.split(/\n+/).map((x) => x.trim()).filter(Boolean);
-      return [parts[0] || fb1, parts.slice(1).join(' ') || ''];
+      return [parts[0] || '', parts.slice(1).join(' ') || ''];
     }
     const words = s.split(/\s+/).filter(Boolean);
     if (words.length <= 1) return [s, ''];
@@ -38,20 +39,28 @@
   }
 
   function parseListItems(raw, fallbackList) {
-    const parts = String(raw || '').split(/\s*[•\n]\s*/).map((s) => s.trim()).filter(Boolean);
-    return parts.length >= 2 ? parts : fallbackList;
+    if (raw === undefined || raw === null) return fallbackList;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return [];
+    const parts = trimmed.split(/\s*[•\n]\s*/).map((s) => s.trim()).filter(Boolean);
+    return parts.length >= 1 ? parts : [];
   }
 
   function parsePriceRows(raw, fallbackRows) {
-    const parts = String(raw || '').split(/\s*[•\n]\s*/).map((s) => s.trim()).filter(Boolean);
+    if (raw === undefined || raw === null) return fallbackRows;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return [];
+    const parts = trimmed.split(/\s*[•\n]\s*/).map((s) => s.trim()).filter(Boolean);
     const out = [];
     for (const p of parts) {
       if (p.includes('|')) {
         const [k, v] = p.split('|').map((x) => x.trim());
         if (k) out.push([k.toUpperCase(), (v || '').toUpperCase()]);
+      } else if (p) {
+        out.push([p.toUpperCase(), '']);
       }
     }
-    return out.length >= 2 ? out : fallbackRows;
+    return out;
   }
 
   function hasPhoto(bgImg, cfg) {
@@ -151,13 +160,21 @@
   }
 
   function drawFooterLine(ctx, W, y, pad, leftTxt, rightTxt, ruleCol, inkL, inkR) {
+    const l = String(leftTxt || '').trim();
+    const r = String(rightTxt || '').trim();
+    if (!l && !r) return;
     ctx.fillStyle = ruleCol; ctx.fillRect(pad, y, W - pad * 2, 2);
-    ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    ctx.fillStyle = inkL; ctx.font = `700 15px ${HELV}`;
-    ctx.fillText(String(leftTxt).toUpperCase().slice(0, 44), pad, y + 20);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = inkR; ctx.font = `800 15px ${HELV}`;
-    ctx.fillText(String(rightTxt).toUpperCase().slice(0, 38), W - pad, y + 20);
+    ctx.textBaseline = 'top';
+    if (l) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = inkL; ctx.font = `700 15px ${HELV}`;
+      ctx.fillText(l.toUpperCase().slice(0, 44), pad, y + 20);
+    }
+    if (r) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = inkR; ctx.font = `800 15px ${HELV}`;
+      ctx.fillText(r.toUpperCase().slice(0, 38), W - pad, y + 20);
+    }
   }
 
   function drawLogo(ctx, logoImg, x, y, sz) {

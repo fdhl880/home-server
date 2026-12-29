@@ -1225,6 +1225,175 @@ body { background: #f6f4ef; }
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.75); }
 }
+/* INLINE 3-SLIDE SWIPEABLE FILOSOFI & WARNA DECK DIRECTLY INSIDE EACH CATALOG CARD */
+.p-card-deck {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  border: 6px solid #221f1c;
+  background: #faf9f6;
+  box-shadow: 0 22px 36px -14px rgba(14, 14, 16, 0.32), inset 0 0 0 1px rgba(14, 14, 16, 0.08);
+}
+.p-card-deck::-webkit-scrollbar { display: none; }
+.p-deck-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+}
+.p-card-deck .p-art-wrap {
+  border: 0;
+  box-shadow: none;
+  width: 100%;
+  height: 100%;
+}
+.p-phi-slide, .p-pal-slide {
+  background: #f4efe6;
+  color: #141413;
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+.p-phi-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b84224;
+  border-bottom: 1.5px solid #141413;
+  padding-bottom: 5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.p-phi-quote {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-style: italic;
+  font-size: 15.5px;
+  line-height: 1.3;
+  color: #141413;
+}
+.p-phi-shapes { display: flex; flex-direction: column; gap: 6px; }
+.p-phi-sh {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 6px;
+  font-size: 10.5px;
+  line-height: 1.38;
+  padding-top: 5px;
+  border-top: 1px solid rgba(20, 20, 19, 0.12);
+}
+.p-phi-sh-n {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: #f4efe6;
+  background: #141413;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+.p-phi-sh b { display: block; font-size: 10.5px; color: #141413; }
+.p-phi-sh span { color: #524e47; }
+.p-phi-spec {
+  margin-top: auto;
+  padding: 6px 8px;
+  background: #ebe5d9;
+  border-left: 2.5px solid #b84224;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: #2b2926;
+}
+.p-pal-list { display: flex; flex-direction: column; gap: 6px; }
+.p-pal-row {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 8px;
+  align-items: center;
+  background: #faf8f3;
+  border: 1px solid rgba(20, 20, 19, 0.16);
+  padding: 5px 7px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .15s;
+}
+.p-pal-row:hover { border-color: #b84224; }
+.p-pal-chip { width: 32px; height: 32px; border: 1px solid rgba(20, 20, 19, 0.22); }
+.p-pal-meta { min-width: 0; font-size: 10px; line-height: 1.3; }
+.p-pal-meta b { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; color: #141413; }
+.p-pal-meta b code { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #b84224; font-weight: 700; }
+.p-pal-meta p { margin: 2px 0 0; color: #57534e; font-size: 9.5px; }
+.p-pal-dl {
+  margin-top: auto;
+  width: 100%;
+  background: #141413;
+  color: #f4efe6;
+  border: 0;
+  padding: 7px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.p-pal-dl:hover { background: #b84224; }
+.p-slide-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 0 2px;
+}
+.p-slide-arrow {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(20, 20, 19, 0.2);
+  background: transparent;
+  color: #141413;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.p-slide-arrow:hover { background: #141413; color: #faf9f6; }
+.p-slide-pills { display: flex; gap: 4px; flex: 1; justify-content: center; }
+.p-slide-pill {
+  background: transparent;
+  border: 1px solid rgba(20, 20, 19, 0.16);
+  color: #6e6c68;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.p-slide-pill.active { background: #141413; color: #f4efe6; border-color: #141413; }
+.product-grid.exhibition-mode .p-card-deck { border-color: #2f2c26; background: #16161a; }
+.product-grid.exhibition-mode .p-slide-arrow { border-color: #343440; color: #faf9f6; }
+.product-grid.exhibition-mode .p-slide-pill { border-color: #343440; color: #a1a1aa; }
+.product-grid.exhibition-mode .p-slide-pill.active { background: #d4b886; color: #111111; border-color: #d4b886; }
+.st-lbl-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+.st-lbl-row label { margin: 0 !important; }
+.st-clr-x { background: transparent; border: 1px solid #343440; color: #9e9b95; font-family: 'JetBrains Mono', monospace; font-size: 9px; padding: 1px 6px; cursor: pointer; }
+.st-clr-x:hover { border-color: #d4b886; color: #d4b886; }
 .p-body { padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .p-meta-top { font-size: 10px; letter-spacing: 0.06em; color: #6e6c68; text-transform: none; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 500; }
 .p-body h3 { font-family: 'Instrument Serif', Georgia, serif; font-size: 24px; line-height: 1.12; font-weight: 400; letter-spacing: -0.01em; color: #0b0b0d; }

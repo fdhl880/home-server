@@ -65,8 +65,9 @@
       ctx.restore();
       if (artOnly) return;
 
-      drawMeta(ctx, '● DOUBLE DATE · KINETIC SYSTEM', '11.11 / 12.12 — EDITION 2027',
-        String(cfg.brand || 'KAZEPLAY COMMERCE').toUpperCase(), 'CANVA PPTX · SVG',
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      drawMeta(ctx, pickB(cfg.badge, '● DOUBLE DATE · KINETIC SYSTEM').toUpperCase().slice(0, 42), '11.11 / 12.12 — EDITION 2027',
+        pickB(cfg.brand, 'KAZEPLAY COMMERCE').toUpperCase(), pickB(cfg.cta, 'CANVA PPTX · SVG').toUpperCase().slice(0, 34),
         '#A1A1AA', '#E63222', '#2E2E34', 66, 1004);
 
       // Inside Right Archival Ticket
@@ -76,21 +77,26 @@
       ctx.fillStyle = '#0B0B0D'; ctx.font = `400 72px ${SERIF}`; ctx.fillText('11·11', 718, 368);
       ctx.font = `italic 400 72px ${SERIF}`; ctx.fillText('12·12', 718, 434);
       ctx.fillStyle = '#0B0B0D'; ctx.fillRect(718, 520, 262, 1.6);
-      ctx.fillStyle = '#2C2B29'; ctx.font = `500 14.5px ${SANS}`;
-      FA.wrapLines(ctx, 'Tipografi kinetik tanpa stiker norak. 100% vector editable di browser & Canva.', 256, 3)
-        .forEach((ln, i) => ctx.fillText(ln, 718, 536 + i * 22));
+      const subTxt = pickB(cfg.sub, 'Tipografi kinetik tanpa stiker norak. 100% vector editable di browser & Canva.');
+      if (subTxt) {
+        ctx.fillStyle = '#2C2B29'; ctx.font = `500 14.5px ${SANS}`;
+        FA.wrapLines(ctx, subTxt, 256, 3)
+          .forEach((ln, i) => ctx.fillText(ln, 718, 536 + i * 22));
+      }
 
       // Monumental Footer Headline
-      const title = String(cfg.title || 'Harbolnas Flash Drop.').replace(/\n/g, ' ').trim();
+      const title = pickB(cfg.title, 'Harbolnas Flash Drop.').replace(/\n/g, ' ').trim();
       const sp = title.indexOf(' ');
       ctx.textBaseline = 'bottom';
-      if (sp > 0) {
-        const w1 = title.slice(0, sp + 1), w2 = title.slice(sp + 1);
-        ctx.font = `400 84px ${SERIF}`; ctx.fillStyle = '#F4F0E6'; ctx.fillText(w1, 68, 944);
-        const ww = ctx.measureText(w1).width;
-        ctx.font = `italic 400 84px ${SERIF}`; ctx.fillStyle = '#E63222'; ctx.fillText(w2, 68 + ww, 944);
-      } else {
-        ctx.font = `400 84px ${SERIF}`; ctx.fillStyle = '#F4F0E6'; ctx.fillText(title, 68, 944);
+      if (title) {
+        if (sp > 0) {
+          const w1 = title.slice(0, sp + 1), w2 = title.slice(sp + 1);
+          ctx.font = `400 84px ${SERIF}`; ctx.fillStyle = '#F4F0E6'; ctx.fillText(w1, 68, 944);
+          const ww = ctx.measureText(w1).width;
+          ctx.font = `italic 400 84px ${SERIF}`; ctx.fillStyle = '#E63222'; ctx.fillText(w2, 68 + ww, 944);
+        } else {
+          ctx.font = `400 84px ${SERIF}`; ctx.fillStyle = '#F4F0E6'; ctx.fillText(title, 68, 944);
+        }
       }
       FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
     },
@@ -228,19 +234,27 @@
       FA.drawTracked(ctx, 'REPUBLIK INDONESIA  ·  82', 0, 0, 8, 'center');
       ctx.restore();
 
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillStyle = '#C81E1E'; ctx.font = `700 13px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.badge || '17 AGUSTUS 2027 · DIRGAHAYU RI').toUpperCase().slice(0, 32), 184, 82, 2.0, 'left');
-      const title = String(cfg.title || 'GEBYAR\nKEMERDEKAAN').trim();
-      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 365, 2);
-      lines.forEach((ln, idx) => {
-        FA.fitFont(ctx, ln, 365, 58, 32, SYNE, 800, 'normal');
-        ctx.fillStyle = idx === 1 ? '#C81E1E' : '#0E0E10';
-        ctx.fillText(ln, 184, 152 + idx * 68);
-      });
-      ctx.fillStyle = '#3F3D39'; ctx.font = `500 18px ${SANS}`;
-      FA.wrapLines(ctx, String(cfg.sub || 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik'), 360, 4)
-        .forEach((ln, i) => ctx.fillText(ln, 184, 344 + i * 30));
+      const bTxt = pickB(cfg.badge, '17 AGUSTUS 2027 · DIRGAHAYU RI');
+      if (bTxt) {
+        ctx.fillStyle = '#C81E1E'; ctx.font = `700 13px ${MONO}`;
+        FA.drawTracked(ctx, bTxt.toUpperCase().slice(0, 32), 184, 82, 2.0, 'left');
+      }
+      const title = pickB(cfg.title, 'GEBYAR\nKEMERDEKAAN');
+      if (title) {
+        const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 365, 2);
+        lines.forEach((ln, idx) => {
+          FA.fitFont(ctx, ln, 365, 58, 32, SYNE, 800, 'normal');
+          ctx.fillStyle = idx === 1 ? '#C81E1E' : '#0E0E10';
+          ctx.fillText(ln, 184, 152 + idx * 68);
+        });
+      }
+      const subTxt = pickB(cfg.sub, 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik');
+      if (subTxt) {
+        ctx.fillStyle = '#3F3D39'; ctx.font = `500 18px ${SANS}`;
+        FA.wrapLines(ctx, subTxt, 360, 4).forEach((ln, i) => ctx.fillText(ln, 184, 344 + i * 30));
+      }
 
       ['01 / POSTER LOMBA A4', '02 / PROMO MERDEKA', '03 / PROPOSAL & LPJ'].forEach((item, idx) => {
         const yy = 526 + idx * 46;
@@ -249,10 +263,16 @@
         FA.drawTracked(ctx, item, 212, yy + 4, 1.4, 'left');
       });
 
-      ctx.fillStyle = '#0E0E10'; ctx.font = `700 13.5px ${MONO}`;
-      FA.drawTracked(ctx, String(cfg.cta || 'POSTER LOMBA A4 · MERDEKA SALE').toUpperCase().slice(0, 32), 184, 766, 1.6, 'left');
-      ctx.fillStyle = '#C81E1E';
-      FA.drawTracked(ctx, String(cfg.brand || 'KAZEPLAY · CONSTRUCTIVIST').toUpperCase().slice(0, 32), 184, 956, 1.8, 'left');
+      const ctaTxt = pickB(cfg.cta, 'POSTER LOMBA A4 · MERDEKA SALE');
+      if (ctaTxt) {
+        ctx.fillStyle = '#0E0E10'; ctx.font = `700 13.5px ${MONO}`;
+        FA.drawTracked(ctx, ctaTxt.toUpperCase().slice(0, 32), 184, 766, 1.6, 'left');
+      }
+      const brandTxt = pickB(cfg.brand, 'KAZEPLAY · CONSTRUCTIVIST');
+      if (brandTxt) {
+        ctx.fillStyle = '#C81E1E';
+        FA.drawTracked(ctx, brandTxt.toUpperCase().slice(0, 32), 184, 956, 1.8, 'left');
+      }
       FA.drawOptionalLogo(ctx, logoImg, 536, 72, 56);
     },
     textLayers: (cfg) => stdTexts(cfg, {
@@ -1074,23 +1094,29 @@
       ctx.restore();
       if (artOnly) return;
 
-      drawMeta(ctx, 'ROASTERY MENU SYSTEM · N° 04', 'EST. 2027 · CANVA EDITABLE',
-        String(cfg.cta || 'ORDER VIA GOFOOD · WHATSAPP').toUpperCase().slice(0, 34), 'IG FEED · STORY · MENU A4 · PPTX',
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      drawMeta(ctx, pickB(cfg.badge, 'ROASTERY MENU SYSTEM · N° 04').toUpperCase().slice(0, 40), pickB(cfg.brand, 'EST. 2027 · CANVA EDITABLE').toUpperCase().slice(0, 30),
+        pickB(cfg.cta, 'ORDER VIA GOFOOD · WHATSAPP').toUpperCase().slice(0, 34), 'IG FEED · STORY · MENU A4 · PPTX',
         '#17120E', '#A87B3E', '#17120E', 66, 1004);
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      const words = String(cfg.title || 'KOPI Senja.').replace(/\n/g, ' ').trim().split(/\s+/);
-      const topW = (words[0] || 'KOPI').toUpperCase().slice(0, 9);
-      const botW = (words.slice(1).join(' ') || 'Senja.').slice(0, 16);
-      FA.fitFont(ctx, topW, 490, 96, 56, SYNE, 800, 'normal');
-      ctx.fillStyle = '#17120E'; ctx.fillText(topW, 64, 214);
-      FA.fitFont(ctx, botW, 490, 114, 62, SERIF, 400, 'italic');
-      ctx.fillStyle = '#A87B3E'; ctx.fillText(botW, 64, 318);
+      const titleRaw = pickB(cfg.title, 'KOPI Senja.').replace(/\n/g, ' ').trim();
+      if (titleRaw) {
+        const words = titleRaw.split(/\s+/);
+        const topW = (words[0] || '').toUpperCase().slice(0, 12);
+        const botW = words.slice(1).join(' ').slice(0, 18);
+        FA.fitFont(ctx, topW, 490, 96, 52, SYNE, 800, 'normal');
+        ctx.fillStyle = '#17120E'; ctx.fillText(topW, 64, 214);
+        if (botW) {
+          FA.fitFont(ctx, botW, 490, 114, 56, SERIF, 400, 'italic');
+          ctx.fillStyle = '#A87B3E'; ctx.fillText(botW, 64, 318);
+        }
+      }
 
       // Inside Obsidian Menu Ledger
       ctx.fillStyle = '#D4B886'; ctx.font = `700 11.5px ${MONO}`;
       FA.drawTracked(ctx, 'CURATED POUR · MENU LEDGER', 92, 534, 2.0, 'left');
-      const items = FA.parseMenuItems(cfg.sub, [['Es Kopi Susu Aren', '18K'], ['Ceremonial Matcha', '26K'], ['Single Origin V60', '28K'], ['Cultured Croissant', '24K']]).slice(0, 4);
+      const items = (cfg.sub === '') ? [] : FA.parseMenuItems(cfg.sub, [['Es Kopi Susu Aren', '18K'], ['Ceremonial Matcha', '26K'], ['Single Origin V60', '28K'], ['Cultured Croissant', '24K']]).slice(0, 4);
       items.forEach(([k, v], idx) => {
         const iy = 576 + idx * 62;
         ctx.fillStyle = '#F4EFE4'; ctx.font = `500 15.5px ${MONO}`; ctx.textAlign = 'left';
@@ -1142,21 +1168,24 @@
       ctx.restore();
       if (artOnly) return;
 
-      drawMeta(ctx, 'APOTHECARY N° 04 · CLINICAL BOTANICAL', 'SKINCARE · MUA · SALON',
-        String(cfg.brand || 'GLOW ATELIER ID').toUpperCase(), 'PRICELIST · FEED · STORY',
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      drawMeta(ctx, pickB(cfg.badge, 'APOTHECARY N° 04 · CLINICAL BOTANICAL').toUpperCase().slice(0, 42), 'SKINCARE · MUA · SALON',
+        pickB(cfg.brand, 'GLOW ATELIER ID').toUpperCase(), pickB(cfg.cta, 'PRICELIST · FEED · STORY').toUpperCase().slice(0, 34),
         '#141416', '#8F6B2E', '#C9BFB4', 66, 1004);
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      const rawTitle = String(cfg.title || 'Skin &\nRitual.').trim();
-      const lines = rawTitle.includes('\n')
-        ? rawTitle.split('\n').slice(0, 2)
-        : (rawTitle.includes('&') ? [rawTitle.split('&')[0].trim() + ' &', rawTitle.split('&').slice(1).join('&').trim()] : FA.wrapLines(ctx, rawTitle, 440, 2));
-      lines.forEach((ln, idx) => {
-        FA.fitFont(ctx, ln, 468, 102, 54, SERIF, 400, idx === 1 ? 'italic' : 'normal');
-        ctx.fillStyle = idx === 1 ? '#8F6B2E' : '#141416';
-        ctx.fillText(ln, 68, 192 + idx * 96);
-      });
-      const items = FA.parseMenuItems(cfg.sub, [['FACIAL LUMIERE', '95K'], ['LASH LIFT TINT', '120K'], ['BRIDAL MAKEUP', '250K']]).slice(0, 3);
+      const rawTitle = pickB(cfg.title, 'Skin &\nRitual.');
+      if (rawTitle) {
+        const lines = rawTitle.includes('\n')
+          ? rawTitle.split('\n').slice(0, 2)
+          : (rawTitle.includes('&') ? [rawTitle.split('&')[0].trim() + ' &', rawTitle.split('&').slice(1).join('&').trim()] : FA.wrapLines(ctx, rawTitle, 440, 2));
+        lines.forEach((ln, idx) => {
+          FA.fitFont(ctx, ln, 468, 102, 54, SERIF, 400, idx === 1 ? 'italic' : 'normal');
+          ctx.fillStyle = idx === 1 ? '#8F6B2E' : '#141416';
+          ctx.fillText(ln, 68, 192 + idx * 96);
+        });
+      }
+      const items = (cfg.sub === '') ? [] : FA.parseMenuItems(cfg.sub, [['FACIAL LUMIERE', '95K'], ['LASH LIFT TINT', '120K'], ['BRIDAL MAKEUP', '250K']]).slice(0, 3);
       items.forEach(([k, v], idx) => {
         const iy = 568 + idx * 78;
         ctx.strokeStyle = '#141416'; ctx.lineWidth = 1.2;
@@ -1330,20 +1359,26 @@
       ctx.restore();
       if (artOnly) return;
 
-      drawMeta(ctx, 'CREATOR MEDIA KIT & RATE CARD · 2027', 'VERIFIED INSIGHTS',
-        String(cfg.brand || 'KAZEPLAY CREATOR').toUpperCase(), 'PPTX 5 SLIDE · ENDORSE · AFFILIATE',
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      drawMeta(ctx, pickB(cfg.badge, 'CREATOR MEDIA KIT & RATE CARD · 2027').toUpperCase().slice(0, 42), 'VERIFIED INSIGHTS',
+        pickB(cfg.brand, 'KAZEPLAY CREATOR').toUpperCase(), pickB(cfg.cta, 'PPTX 5 SLIDE · ENDORSE · AFFILIATE').toUpperCase().slice(0, 38),
         '#FAF9F6', '#D4B886', '#282830', 68, 1004);
 
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      const title = String(cfg.title || 'Nadia\nAurelia.').trim();
-      const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 460, 2);
-      lines.forEach((ln, idx) => {
-        ctx.font = `${idx === 1 ? 'italic ' : ''}400 104px ${SERIF}`;
-        ctx.fillStyle = idx === 1 ? '#D4B886' : '#FAF9F6';
-        ctx.fillText(ln, 68, 168 + idx * 96);
-      });
-      ctx.fillStyle = '#B8B5AE'; ctx.font = `600 13px ${MONO}`;
-      FA.drawTracked(ctx, 'LIFESTYLE · BEAUTY · TECH AFFILIATE', 68, 396, 1.8, 'left');
+      const title = pickB(cfg.title, 'Nadia\nAurelia.');
+      if (title) {
+        const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : FA.wrapLines(ctx, title, 460, 2);
+        lines.forEach((ln, idx) => {
+          FA.fitFont(ctx, ln, 460, 104, 52, SERIF, 400, idx === 1 ? 'italic' : 'normal');
+          ctx.fillStyle = idx === 1 ? '#D4B886' : '#FAF9F6';
+          ctx.fillText(ln, 68, 168 + idx * 96);
+        });
+      }
+      const subLine = pickB(cfg.sub, 'LIFESTYLE · BEAUTY · TECH AFFILIATE');
+      if (subLine) {
+        ctx.fillStyle = '#B8B5AE'; ctx.font = `600 13px ${MONO}`;
+        FA.drawTracked(ctx, subLine.toUpperCase().slice(0, 46), 68, 396, 1.8, 'left');
+      }
 
       [['MONTHLY REACH', '185K+'], ['ENGAGEMENT RATE', '6.8%'], ['AVG REELS VIEWS', '92K']].forEach(([k, v], idx) => {
         const my = 524 + idx * 66;

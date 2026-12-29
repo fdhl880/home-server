@@ -4027,18 +4027,18 @@ window.KazeStudio = (function () {
     const isUnlocked = Boolean(opts && opts.unlocked);
     const seal = String((opts && opts.exportSeal) || '').replace(/[^A-Z0-9-]/g, '');
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const name = esc(wcfg.siteName || 'Kedai Kopi Nusantara');
-    const tag = esc(wcfg.tagline || 'Produk berkualitas tinggi — langsung pesan cepat via WhatsApp.');
+    const name = esc(wcfg.siteName === undefined ? 'Kedai Kopi Nusantara' : wcfg.siteName);
+    const tag = esc(wcfg.tagline === undefined ? 'Produk berkualitas tinggi — langsung pesan cepat via WhatsApp.' : wcfg.tagline);
     const loc = esc(wcfg.location || '');
     const hrs = esc(wcfg.hours || '');
     const logoSrc = (wcfg.logoDataUrl && String(wcfg.logoDataUrl).startsWith('data:image/')) ? wcfg.logoDataUrl : '';
     const wa = String(wcfg.whatsapp || '6281234567890').replace(/[^0-9]/g, '') || '6281234567890';
     const acc = esc(wcfg.accent || '#9A7640');
     const items = [
-      { n: esc(wcfg.item1 || 'Paket Best Seller A'), p: esc(wcfg.price1 || 'Rp 18.000'), b: '01 / SIGNATURE' },
-      { n: esc(wcfg.item2 || 'Paket Favorit B'), p: esc(wcfg.price2 || 'Rp 24.000'), b: '02 / CURATED' },
-      { n: esc(wcfg.item3 || 'Paket Komplit Hemat'), p: esc(wcfg.price3 || 'Rp 35.000'), b: '03 / ARCHIVE' },
-    ];
+      { n: esc(wcfg.item1 === undefined ? 'Paket Best Seller A' : wcfg.item1), p: esc(wcfg.price1 === undefined ? 'Rp 18.000' : wcfg.price1), b: '01 / SIGNATURE' },
+      { n: esc(wcfg.item2 === undefined ? 'Paket Favorit B' : wcfg.item2), p: esc(wcfg.price2 === undefined ? 'Rp 24.000' : wcfg.price2), b: '02 / CURATED' },
+      { n: esc(wcfg.item3 === undefined ? 'Paket Komplit Hemat' : wcfg.item3), p: esc(wcfg.price3 === undefined ? 'Rp 35.000' : wcfg.price3), b: '03 / ARCHIVE' },
+    ].filter((it) => it.n.trim() !== '');
     const previewGuardCss = isUnlocked
       ? ''
       : `body{user-select:none!important;-webkit-user-select:none!important}.ka-prev-bar{position:sticky;top:0;z-index:999;background:#0e0e10;color:#d4b886;border-bottom:1px solid #d4b886;padding:8px 12px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em}.ka-prev-wm{position:fixed;inset:0;pointer-events:none;z-index:998;display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;letter-spacing:.2em;transform:rotate(-28deg);color:rgba(154,118,64,.22)}`;
