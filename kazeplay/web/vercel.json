@@ -8,17 +8,17 @@
     {
       "source": "/",
       "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
-      "destination": "/api/md?page=home"
+      "destination": "/api/health?md=home"
     },
     {
       "source": "/:page(iklan|tools|filosofi|about|contact|privacy)",
       "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
-      "destination": "/api/md?page=:page"
+      "destination": "/api/health?md=:page"
     },
     {
       "source": "/:slug((?!api|assets|icons|u|m|pass|llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml|manifest\\.json|static_catalog\\.json|\\.well-known|google|kazeplay2026indexnow).*)",
       "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
-      "destination": "/api/md?page=404&path=:slug"
+      "destination": "/api/health?md=404&path=:slug"
     }
   ],
   "functions": {
