@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F4EFE6" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="canonical" href="https://kazeplay.vercel.app/filosofi" />
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>Filosofi, Anatomi Bentuk &amp; Warna 42 Karya — KAZEPLAY Design House</title>
+  <meta name="description" content="Pameran interaktif filosofi desain KAZEPLAY: sintesis orisinal prinsip 12 maestro dunia &amp; Indonesia (Paul Rand, Saul Bass, Massimo Vignelli, Paula Scher, Milton Glaser, Stefan Sagmeister, Dieter Rams, Herry Dim, Thinking*Room, Sciencewerk, Nusae, Monez) beserta makna setiap bentuk dan palet warna HEX/RGB/CMYK untuk seluruh 42 karya." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KAZEPLAY Design House" />
+  <meta property="og:url" content="https://kazeplay.vercel.app/filosofi" />
+  <meta property="og:title" content="Filosofi Desain, Anatomi Bentuk &amp; Warna — KAZEPLAY" />
+  <meta property="og:description" content="Eksplorasi animasi interaktif prinsip 12 maestro desain &amp; ensiklopedia makna bentuk + psikologi warna HEX/RGB/CMYK seluruh 42 karya KAZEPLAY." />
+  <meta property="og:image" content="https://kazeplay.vercel.app/assets/brand/og_home.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #F4EFE6;
+      --paper2: #EBE5D9;
+      --ink: #141413;
+      --muted: #524E47;
+      --rule: #141413;
+      --soft-rule: rgba(20, 20, 19, 0.18);
+      --sienna: #B84224;
+      --scarlet: #CC331E;
+      --blue: #1B4965;
+      --ochre: #E3A82B;
+      --cypress: #0D2B22;
+      --chalk: #FAF8F3;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .serif { font-family: 'Instrument Serif', Georgia, serif; }
+    .anton { font-family: 'Anton', sans-serif; }
+
+    /* Archival Print Top Bar (Pure Vignelli Rule Discipline — Zero SaaS Bloat!) */
+    .phi-topbar {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(244, 239, 230, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid var(--ink);
+    }
+    .phi-nav {
+      max-width: 1360px; margin: 0 auto; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .phi-brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      text-decoration: none; color: var(--ink);
+      font-weight: 800; font-size: 14px; letter-spacing: 0.14em;
+    }
+    .phi-brand-box {
+      width: 28px; height: 28px; background: var(--ink); color: var(--paper);
+      display: grid; place-items: center;
+    }
+    .phi-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .phi-link {
+      text-decoration: none; color: var(--ink);
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 7px 12px; border: 1px solid transparent; transition: 0.15s;
+    }
+    .phi-link:hover { border-color: var(--ink); background: var(--chalk); }
+    .phi-link.active { background: var(--ink); color: var(--paper); }
+    .phi-link.cta { background: var(--sienna); color: var(--chalk); border-color: var(--sienna); }
+    .phi-link.cta:hover { background: var(--ink); border-color: var(--ink); }
+
+    .phi-wrap { max-width: 1360px; margin: 0 auto; padding: 0 24px; }
+
+    /* HERO: Swiss Print Manifesto + Live Kinetic Split-Prism Stage */
+    .phi-hero {
+      padding: 52px 0 46px;
+      border-bottom: 6px solid var(--ink);
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 40px;
+      align-items: center;
+    }
+    @media (max-width: 960px) { .phi-hero { grid-template-columns: 1fr; padding: 32px 0 36px; gap: 28px; } }
+    .phi-kicker {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.16em; text-transform: uppercase; color: var(--sienna);
+      margin-bottom: 16px;
+    }
+    .phi-kicker-sq { width: 10px; height: 10px; background: var(--sienna); display: inline-block; }
+    .phi-hero h1 {
+      font-family: 'Inter', sans-serif; font-weight: 800;
+      font-size: clamp(38px, 5vw, 68px); line-height: 0.96; letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+    .phi-hero h1 em {
+      font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-style: italic;
+      color: var(--sienna); letter-spacing: -0.01em;
+    }
+    .phi-lead { font-size: 16px; color: var(--muted); max-width: 600px; line-height: 1.65; margin-bottom: 24px; }
+    .phi-lead strong { color: var(--ink); }
+    .phi-rule-metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+    }
+    .phi-rm { padding: 14px 12px 14px 0; border-right: 1px solid var(--soft-rule); }
+    .phi-rm:last-child { border-right: none; padding-left: 14px; }
+    .phi-rm:nth-child(2) { padding-left: 14px; }
+    .phi-rm b { display: block; font-family: 'Anton', sans-serif; font-size: 34px; line-height: 1; color: var(--ink); }
+    .phi-rm span { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+
+    .phi-stage-box {
+      border: 2px solid var(--ink);
+      background: var(--chalk);
+      position: relative;
+      box-shadow: 10px 10px 0 var(--ink);
+    }
+    .phi-stage-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: var(--ink); color: var(--paper);
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.12em;
+    }
+    .phi-stage-canvas { display: block; width: 100%; height: auto; cursor: pointer; }
+    .phi-stage-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 14px; border-top: 1px solid var(--soft-rule);
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted);
+    }
+
+    /* SECTION HEADERS */
+    .phi-sec { padding: 56px 0; border-bottom: 2px solid var(--ink); }
+    .phi-sec-head {
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+    .phi-sec-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--sienna); letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 6px; }
+    .phi-sec-title { font-weight: 800; font-size: clamp(28px, 3.6vw, 46px); line-height: 1.02; letter-spacing: -0.025em; }
+    .phi-sec-title em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-style: italic; color: var(--sienna); }
+    .phi-sec-sub { max-width: 480px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+    /* 6 INTERACTIVE LIVE ANIMATED ILLUSTRATION STUDIOS */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px;
+    }
+    @media (max-width: 900px) { .lab-grid { grid-template-columns: 1fr; } }
+    .lab-card {
+      border: 2px solid var(--ink);
+      background: var(--chalk);
+      display: flex; flex-direction: column;
+      box-shadow: 7px 7px 0 rgba(20, 20, 19, 0.92);
+    }
+    .lab-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px 14px; border-bottom: 2px solid var(--ink);
+      background: var(--paper2);
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em;
+    }
+    .lab-tag { background: var(--ink); color: var(--paper); padding: 3px 8px; font-size: 9.5px; }
+    .lab-canvas-wrap { position: relative; background: #141413; border-bottom: 2px solid var(--ink); }
+    .lab-canvas { display: block; width: 100%; height: auto; cursor: pointer; }
+    .lab-body { padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .lab-body h3 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .lab-body p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .lab-ctrl {
+      margin-top: auto; padding-top: 12px; border-top: 1px solid var(--soft-rule);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .phi-btn {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 9px 14px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper);
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+      transition: 0.14s;
+    }
+    .phi-btn:hover { background: var(--sienna); border-color: var(--sienna); color: var(--chalk); }
+    .phi-btn.ghost { background: transparent; color: var(--ink); }
+    .phi-btn.ghost:hover { background: var(--ink); color: var(--paper); }
+    .lab-slider-row { display: flex; align-items: center; gap: 10px; width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .lab-slider-row input[type=range] { flex: 1; accent-color: var(--sienna); }
+
+    /* 42-ARTWORK CURATORIAL EXPLORER */
+    .exp-toolbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+      margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--soft-rule);
+    }
+    .exp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .exp-tab {
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 7px 12px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+      cursor: pointer;
+    }
+    .exp-tab.active, .exp-tab:hover { background: var(--ink); color: var(--paper); }
+    .exp-search {
+      border: 2px solid var(--ink); background: var(--chalk); padding: 8px 12px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; min-width: 220px; color: var(--ink);
+    }
+    .exp-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .exp-layout { grid-template-columns: 1fr; } }
+    .exp-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+      max-height: 820px; overflow-y: auto; padding-right: 6px;
+    }
+    @media (max-width: 600px) { .exp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 460px; } }
+    .exp-item {
+      border: 2px solid var(--soft-rule); background: var(--chalk);
+      padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column;
+      transition: 0.14s;
+    }
+    .exp-item:hover, .exp-item.active {
+      border-color: var(--ink); box-shadow: 5px 5px 0 var(--ink); transform: translate(-2px, -2px);
+    }
+    .exp-item.active { border-color: var(--sienna); box-shadow: 5px 5px 0 var(--sienna); }
+    .exp-thumb-wrap, .dossier-img-wrap { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    .exp-thumb { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: #141413; pointer-events: none; }
+    .dossier-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border: 2px solid var(--ink); display: block; pointer-events: none; }
+    .wm-guard-mesh {
+      position: absolute; inset: 0; pointer-events: none; z-index: 4;
+      background-image:
+        repeating-linear-gradient(-30deg, rgba(14,14,16,0.11) 0 1px, transparent 1px 44px),
+        repeating-linear-gradient(30deg, rgba(212,184,134,0.16) 0 1px, transparent 1px 44px),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='110'%3E%3Cg transform='rotate(-26 90 55)'%3E%3Ctext x='90' y='55' text-anchor='middle' font-family='monospace' font-size='9.5' font-weight='700' fill='rgba(245,240,230,0.34)' stroke='rgba(14,14,16,0.28)' stroke-width='0.6'%3EKAZEPLAY · PREVIEW%3C/text%3E%3C/g%3E%3C/svg%3E");
+    }
+    .exp-sw-strip { display: flex; height: 7px; width: 100%; }
+    .exp-sw-strip i { flex: 1; display: block; }
+    .exp-meta { padding: 8px 9px 10px; }
+    .exp-meta-sku { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--sienna); font-weight: 700; letter-spacing: 0.06em; }
+    .exp-meta-name { font-size: 11.5px; font-weight: 700; color: var(--ink); line-height: 1.3; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* STICKY DOSSIER PANEL */
+    .dossier {
+      position: sticky; top: 76px;
+      border: 2px solid var(--ink); background: var(--chalk);
+      box-shadow: 10px 10px 0 var(--ink);
+    }
+    @media (max-width: 980px) { .dossier { position: static; } }
+    .dossier-head {
+      background: var(--ink); color: var(--paper); padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .dossier-body { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .dossier-top { display: grid; grid-template-columns: 196px 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 560px) { .dossier-top { grid-template-columns: 1fr; } }
+    .dossier-sec-lbl {
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.14em; color: var(--sienna); text-transform: uppercase;
+      border-bottom: 1.5px solid var(--ink); padding-bottom: 5px; margin-bottom: 10px;
+    }
+    .shape-row {
+      display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start;
+      padding: 8px 0; border-bottom: 1px solid var(--soft-rule);
+    }
+    .shape-row:last-child { border-bottom: none; }
+    .shape-idx {
+      width: 28px; height: 24px; background: var(--ink); color: var(--paper);
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
+      display: grid; place-items: center;
+    }
+    .shape-row b { display: block; font-size: 13px; color: var(--ink); }
+    .shape-row p { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+    .swatch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .swatch-card {
+      border: 1.5px solid var(--ink); background: var(--paper);
+      display: flex; flex-direction: column; cursor: pointer; transition: 0.12s;
+    }
+    .swatch-card:hover { transform: translateY(-2px); box-shadow: 4px 4px 0 var(--ink); }
+    .swatch-block { height: 42px; border-bottom: 1.5px solid var(--ink); position: relative; }
+    .swatch-copy {
+      position: absolute; right: 6px; bottom: 5px;
+      background: rgba(20,20,19,0.82); color: #FAF8F3;
+      font-family: 'JetBrains Mono', monospace; font-size: 9px; padding: 2px 6px;
+    }
+    .swatch-info { padding: 8px 10px; }
+    .swatch-info b { display: block; font-size: 12px; color: var(--ink); }
+    .swatch-codes { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--sienna); font-weight: 700; margin: 3px 0 4px; }
+    .swatch-info p { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .dossier-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .dossier-actions { grid-template-columns: 1fr; } }
+
+    /* 12 MASTERS MANIFESTO TABLE */
+    .masters-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 2px solid var(--ink); border-left: 2px solid var(--ink);
+    }
+    @media (max-width: 900px) { .masters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .masters-grid { grid-template-columns: 1fr; } }
+    .master-cell {
+      padding: 20px 18px;
+      border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+      background: var(--chalk);
+    }
+    .master-origin { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; color: var(--sienna); letter-spacing: 0.12em; text-transform: uppercase; }
+    .master-name { font-size: 18px; font-weight: 800; margin: 4px 0 6px; }
+    .master-prin { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+    .phi-footer {
+      padding: 32px 0 84px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted);
+    }
+    .phi-mob-dock {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+      background: #141413; border-top: 2px solid var(--sienna);
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .phi-mob-dock a {
+      text-decoration: none; color: #C4C0B6; padding: 9px 4px 10px; text-align: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .phi-mob-dock a.active { color: #FAF8F3; background: var(--sienna); }
+    @media (max-width: 780px) { .phi-mob-dock { display: grid; } }
+  </style>
+</head>
+<body>
+  <header class="phi-topbar">
+    <nav class="phi-nav" aria-label="Navigasi Halaman Filosofi">
+      <a href="/" class="phi-brand">
+        <span class="phi-brand-box"><img src="/assets/brand/favicon.svg" alt="" width="18" height="18" /></span>
+        <span>KAZEPLAY · FILOSOFI</span>
+      </a>
+      <div class="phi-links">
+        <a href="/" class="phi-link">← Koleksi (42)</a>
+        <a href="/#tab-layanan" class="phi-link">9 Pro</a>
+        <a href="/filosofi" class="phi-link active">Filosofi &amp; Warna</a>
+        <a href="/tools" class="phi-link">Tools</a>
+        <a href="/iklan" class="phi-link cta">7 Film Motion &amp; Iklan ↗</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="phi-wrap">
+    <!-- SECTION 1: HERO MANIFESTO + INTERACTIVE KINETIC MONOGRAM -->
+    <section class="phi-hero">
+      <div>
+        <div class="phi-kicker"><span class="phi-kicker-sq"></span><span>CURATORIAL EXHIBITION · 12 MASTERS × 42 ORIGINAL SYSTEMS</span></div>
+        <h1>Setiap Bentuk Punya Alasan.<br><em>Setiap Warna Punya Jiwa.</em></h1>
+        <p class="phi-lead">
+          KAZEPLAY menolak desain "asal ramai" dan menolak meniru mentah-mentah karya siapa pun.
+          Seluruh <strong>42 koleksi</strong> kami lahir dari sintesis prinsip <strong>7 maestro dunia</strong> dan
+          <strong>5 maestro &amp; studio desain Indonesia</strong> — dijelaskan transparan sampai ke makna tiap bentuk,
+          kode <strong>HEX · RGB · CMYK</strong>, hingga rekomendasi kertas cetaknya.
+        </p>
+        <div class="phi-rule-metrics">
+          <div class="phi-rm"><b>12</b><span>Maestro Inspirasi</span></div>
+          <div class="phi-rm"><b>42</b><span>Sistem Karya Orisinal</span></div>
+          <div class="phi-rm"><b>0%</b><span>Plagiarisme / Slop AI</span></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;">
+          <a href="#lab-interaktif" class="phi-btn">Lihat Animasi Prinsip ↓</a>
+          <a href="#eksplorer-42" class="phi-btn ghost">Bedah 42 Karya &amp; Warna ↓</a>
+        </div>
+      </div>
+
+      <div class="phi-stage-box">
+        <div class="phi-stage-bar">
+          <span>INTERACTIVE SPECIMEN 00 · SPLIT-PRISM MONOGRAM</span>
+          <span id="heroModeLbl">KLIK KANVAS → MORPH</span>
+        </div>
+        <canvas id="heroKineticCanvas" class="phi-stage-canvas" width="760" height="540" aria-label="Animasi interaktif Split-Prism KAZEPLAY"></canvas>
+        <div class="phi-stage-foot">
+          <span>Pilar Swiss (Hitam) · Kaze Gerak (Oker) · Play Aksi (Sienna)</span>
+          <button type="button" class="phi-btn" style="padding:5px 10px;font-size:10px;" onclick="window.KazeFilosofi.cycleHero()">Ubah Komposisi ↻</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 6 LIVE INTERACTIVE ANIMATED ILLUSTRATIONS OF THE 12 MASTERS' PRINCIPLES -->
+    <section id="lab-interaktif" class="phi-sec">
+      <div class="phi-sec-head">
+        <div>
+          <div class="phi-sec-num">01 / LABORATORIUM VISUAL HIDUP (60 FPS INTERAKTIF)</div>
+          <h2 class="phi-sec-title">Prinsip 12 Maestro <em>dalam Gerak Nyata.</em></h2>
+        </div>
+        <p class="phi-sec-sub">
+          Bukan sekadar teks teori — sentuh, klik, dan geser langsung 6 ilustrasi geometris hidup di bawah ini untuk merasakan
+          bagaimana bentuk, ruang negatif, ritme, dan proporsi bekerja pada karya-karya KAZEPLAY.
+        </p>
+      </div>
+
+      <div class="lab-grid">
+        <!-- LAB 1: Paul Rand x Thinking*Room -->
+        <article class="lab-card">
+          <div class="lab-top"><span>STUDIO 01 · PAUL RAND × THINKING*ROOM</span><span class="lab-tag">MODULAR WIT</span></div>
+          <div class="lab-canvas-wrap"><canvas id="labRand" class="lab-canvas" width="640" height="360"></canvas></div>
+          <div class="lab-body">
+            <h3>Kecerdasan Geometris &amp; Ruang Positif-Negatif</h3>
+            <p>Bentuk dasar (persegi, lingkaran, seperempat busur, dan segitiga) saling mengunci dalam grid asimetris. Satu perubahan sudut mengubah fungsi dari logo korporat menjadi stempel kemasan dan arah pertumbuhan bisnis.</p>
+            <div class="lab-ctrl">
+              <button type="button" class="phi-btn" onclick="window.KazeFilosofi.triggerRand()">Klik Morph Bentuk ↻</button>
+              <a href="/?open=PACK_BRAND_KIT_UMKM" class="phi-btn ghost">Uji di Brand Kit ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- LAB 2: Saul Bass x Sciencewerk -->
+        <article class="lab-card">
+          <div class="lab-top"><span>STUDIO 02 · SAUL BASS × SCIENCEWERK</span><span class="lab-tag">CUT-PAPER RHYTHM</span></div>
+          <div class="lab-canvas-wrap"><canvas id="labBass" class="lab-canvas" width="640" height="360"></canvas></div>
+          <div class="lab-body">
+            <h3>Potongan Kertas Organik &amp; Irisan Tipografi Kinetik</h3>
+            <p>Terinspirasi teknik <em>cut-paper</em> dan <em>performative title sequence</em> Saul Bass: tepi tak kaku, bilah gelombang akustik yang menari mengikuti ritme 120 BPM, dan tipografi terbelah horizontal penuh adrenalin panggung.</p>
+            <div class="lab-ctrl">
+              <button type="button" class="phi-btn" onclick="window.KazeFilosofi.triggerBass()">Picu Irisan Beat ▸</button>
+              <a href="/?open=PACK_PENSI_PEMUDA" class="phi-btn ghost">Uji di Pensi Akbar ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- LAB 3: Massimo Vignelli x Nusae -->
+        <article class="lab-card">
+          <div class="lab-top"><span>STUDIO 03 · MASSIMO VIGNELLI × NUSAE</span><span class="lab-tag">SWISS UNIGRID</span></div>
+          <div class="lab-canvas-wrap"><canvas id="labVignelli" class="lab-canvas" width="640" height="360"></canvas></div>
+          <div class="lab-body">
+            <h3>Tulang Punggung Vertikal &amp; Rel Optik Ledger</h3>
+            <p>Disiplin grid kolom tetap memandu mata perekrut HRD dan investor dalam 6 detik pertama. Garis merah vertikal dan tiga monolit bertingkat mengubah data kompleks menjadi keyakinan instan tanpa grafik 3D murahan.</p>
+            <div class="lab-ctrl">
+              <button type="button" class="phi-btn" id="btnGridToggle" onclick="window.KazeFilosofi.toggleGrid()">Tampilkan Garis Grid ⊞</button>
+              <a href="/?open=PACK_CV_ATS_PRO" class="phi-btn ghost">Uji di CV ATS ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- LAB 4: Paula Scher x Stefan Sagmeister -->
+        <article class="lab-card">
+          <div class="lab-top"><span>STUDIO 04 · PAULA SCHER × STEFAN SAGMEISTER</span><span class="lab-tag">TYPE AS ARCHITECTURE</span></div>
+          <div class="lab-canvas-wrap"><canvas id="labScher" class="lab-canvas" width="640" height="360"></canvas></div>
+          <div class="lab-body">
+            <h3>Tipografi Diagonal &amp; Garis Ambang Horizon</h3>
+            <p>Saat ruang etalase penuh gangguan, huruf itu sendiri menjadi arsitektur utama. Gerakkan kursor di atas kanvas untuk melihat ketegangan optis diagonal dan pembelahan horizon yang menghentikan scroll dalam 0,2 detik.</p>
+            <div class="lab-ctrl">
+              <span class="mono" style="font-size:10.5px;color:var(--muted);">GERAKKAN KURSOR / SENTUH KANVAS</span>
+              <a href="/?open=PACK_SHOPEE_TIKTOK_FRAME" class="phi-btn ghost">Uji di Bingkai Produk ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- LAB 5: Dieter Rams x TableSix -->
+        <article class="lab-card">
+          <div class="lab-top"><span>STUDIO 05 · DIETER RAMS × TABLESIX</span><span class="lab-tag">LESS, BUT BETTER</span></div>
+          <div class="lab-canvas-wrap"><canvas id="labRams" class="lab-canvas" width="640" height="360"></canvas></div>
+          <div class="lab-body">
+            <h3>Instrumen Fungsional Jujur (Skala Proporsi 50·30·20)</h3>
+            <p>Geser rasio tabungan di bawah ini dan lihat mistar proporsi merespons dengan ketenangan instrumen teknik Jerman: latar batu kapur matte, tinta grafit, dan satu titik sinyal oranye hanya untuk angka yang krusial.</p>
+            <div class="lab-ctrl">
+              <div class="lab-slider-row">
+                <span>TABUNGAN: <strong id="ramsPctLbl">20%</strong></span>
+                <input id="ramsSlider" type="range" min="10" max="50" value="20" oninput="window.KazeFilosofi.setRamsSavings(this.value)" />
+                <a href="/?open=PACK_BUDGET_PLANNER" class="phi-btn ghost" style="padding:6px 10px;font-size:10px;">Buka Planner ↗</a>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- LAB 6: Herry Dim x Monez Bali x Milton Glaser -->
+        <article class="lab-card">
+          <div class="lab-top"><span>STUDIO 06 · HERRY DIM × MONEZ BALI × MILTON GLASER</span><span class="lab-tag">NUSANTARA PRINT</span></div>
+          <div class="lab-canvas-wrap"><canvas id="labNusantara" class="lab-canvas" width="640" height="360"></canvas></div>
+          <div class="lab-body">
+            <h3>Surya Majapahit, Candi Bentar &amp; Geometri Vesica Piscis</h3>
+            <p>Menghormati budaya Indonesia lewat cetak cukil kayu, keseimbangan dualitas Rwa Bhineda, dan irisan suci dua lingkaran (Vesica Piscis) — hangat, berwibawa, dan jauh dari klise clipart turistik.</p>
+            <div class="lab-ctrl">
+              <button type="button" class="phi-btn" onclick="window.KazeFilosofi.toggleNusantara()">Ganti Mode: Surya / Vesica ↻</button>
+              <a href="/?open=PACK_NYEPI_GALUNGAN" class="phi-btn ghost">Uji di Karya Nyepi ↗</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE 42-ARTWORK CURATORIAL EXPLORER -->
+    <section id="eksplorer-42" class="phi-sec">
+      <div class="phi-sec-head">
+        <div>
+          <div class="phi-sec-num">02 / ENSIKLOPEDIA 42 KARYA — MAKNA BENTUK &amp; PALET WARNA</div>
+          <h2 class="phi-sec-title">Bedah Lengkap <em>42 Sistem Desain.</em></h2>
+        </div>
+        <p class="phi-sec-sub">
+          Pilih salah satu dari 42 karya di kiri untuk membaca filosofi utama, arti setiap shape/bentuk,
+          psikologi warna (klik warna untuk salin HEX), kode CMYK siap cetak, hingga tombol unduh lembar spesifikasi PNG.
+        </p>
+      </div>
+
+      <div class="exp-toolbar">
+        <div class="exp-tabs" id="expTabs">
+          <button type="button" class="exp-tab active" data-cat="ALL">Semua (42)</button>
+          <button type="button" class="exp-tab" data-cat="UMKM">UMKM &amp; Bisnis</button>
+          <button type="button" class="exp-tab" data-cat="EVENT">Event &amp; Budaya</button>
+          <button type="button" class="exp-tab" data-cat="FAMILY">Undangan &amp; Keluarga</button>
+          <button type="button" class="exp-tab" data-cat="CAREER">Karier &amp; Edukasi</button>
+          <button type="button" class="exp-tab" data-cat="CREATOR">Kreator &amp; Media</button>
+          <button type="button" class="exp-tab" data-cat="WEB">Website (4)</button>
+        </div>
+        <input id="expSearch" type="search" class="exp-search" placeholder="Cari karya, warna, atau maestro..." />
+      </div>
+
+      <div class="exp-layout">
+        <div id="expGrid" class="exp-grid" role="listbox" aria-label="Daftar 42 Karya KAZEPLAY"></div>
+        <aside id="expDossier" class="dossier" aria-live="polite"></aside>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 12 MASTERS REFERENCE INDEX -->
+    <section class="phi-sec" style="border-bottom:6px solid var(--ink);">
+      <div class="phi-sec-head">
+        <div>
+          <div class="phi-sec-num">03 / SILSILAH PRINSIP · 7 MAESTRO DUNIA + 5 MAESTRO INDONESIA</div>
+          <h2 class="phi-sec-title">Terinspirasi Prinsip, <em>Bukan Menjiplak Bentuk.</em></h2>
+        </div>
+        <p class="phi-sec-sub">
+          Kami tidak pernah menyalin garis IBM, kubus NeXT, lingkaran Subway NYC, atau spiral Vertigo.
+          Setiap bentuk di KAZEPLAY diciptakan ulang 100% orisinal berlandaskan prinsip abadi 12 tokoh ini.
+        </p>
+      </div>
+      <div id="mastersGrid" class="masters-grid"></div>
+    </section>
+
+    <footer class="phi-footer">
+      <div><strong>KAZEPLAY DESIGN HOUSE</strong> — Art Direction, Not Templates · 100% Original Print-Craft &amp; Kinetic Systems.</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;">
+        <a href="/" style="color:var(--ink);font-weight:700;text-decoration:none;">KOLEKSI (42)</a>
+        <a href="/#tab-layanan" style="color:var(--ink);font-weight:700;text-decoration:none;">9 PRO TOOLS</a>
+        <a href="/tools" style="color:var(--ink);font-weight:700;text-decoration:none;">TOOLS GRATIS (6)</a>
+        <a href="/iklan" style="color:var(--sienna);font-weight:700;text-decoration:none;">7 FILM MOTION &amp; IKLAN ↗</a>
+      </div>
+    </footer>
+  </main>
+
+  <nav class="phi-mob-dock" aria-label="Navigasi Cepat HP Filosofi">
+    <a href="/"><span>◈</span><span>Koleksi</span></a>
+    <a href="/#tab-layanan"><span>✦</span><span>9 Pro</span></a>
+    <a href="/tools"><span>⚙</span><span>Tools</span></a>
+    <a href="/filosofi" class="active"><span>◎</span><span>Filosofi</span></a>
+    <a href="/iklan"><span>▶</span><span>Iklan</span></a>
+  </nav>
+
+  <script src="/fine_art_core.js?v=20261229e"></script>
+  <script src="/fine_art_legends_art.js?v=20261229e"></script>
+  <script src="/fine_art_corporate.js?v=20261229e"></script>
+  <script src="/filosofi.js?v=20261229e"></script>
+</body>
+</html>

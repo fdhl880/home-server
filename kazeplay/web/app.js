@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261229c';
+const ASSET_VER = '20261229e';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -873,6 +873,8 @@ function handleStudioProductPhoto(input) {
     if (th) { th.src = CURRENT_STUDIO_PRODUCT_PHOTO; th.style.display = 'block'; }
     const st = document.getElementById('edProdStatus');
     if (st) { st.textContent = f.name; st.style.color = '#d4b886'; }
+    const stq = document.getElementById('edProdStatusQuick');
+    if (stq) { stq.textContent = '✓ ' + f.name; stq.style.color = '#d4b886'; }
     rerenderStudioCanvas();
   };
   r.readAsDataURL(f);
@@ -883,6 +885,7 @@ function clearStudioProductPhoto(silent) {
   const f = document.getElementById('edProdFile'); if (f) f.value = '';
   const th = document.getElementById('edProdThumb'); if (th) { th.src = ''; th.style.display = 'none'; }
   const st = document.getElementById('edProdStatus'); if (st) { st.textContent = 'Pakai visual bawaan'; st.style.color = '#9e9b95'; }
+  const stq = document.getElementById('edProdStatusQuick'); if (stq) { stq.textContent = 'Klik Upload → langsung masuk bingkai produk / thumbnail'; stq.style.color = '#b2afa8'; }
   if (!silent) rerenderStudioCanvas();
 }
 
@@ -1749,6 +1752,19 @@ function applyInitialHash() {
   } else if (h === '#vaultband') {
     setTimeout(() => document.getElementById('vaultBand')?.scrollIntoView({ behavior: 'smooth' }), 350);
   }
+  try {
+    const openSku = new URLSearchParams(window.location.search).get('open');
+    if (openSku) {
+      const tryOpen = (tries) => {
+        if (BOOTSTRAP && Array.isArray(BOOTSTRAP.products) && BOOTSTRAP.products.length) {
+          openStudioEditor(openSku.trim().toUpperCase());
+        } else if (tries > 0) {
+          setTimeout(() => tryOpen(tries - 1), 220);
+        }
+      };
+      setTimeout(() => tryOpen(15), 200);
+    }
+  } catch (_) {}
 }
 
 initAntiCopyShield();

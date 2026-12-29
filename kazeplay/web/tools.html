@@ -3,22 +3,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0e0e10" />
+  <meta name="theme-color" content="#F4EFE6" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="canonical" href="https://kazeplay.vercel.app/tools" />
-  <title>Tools Gratis UMKM &amp; CPNS — Kalkulator HPP, Kompres &lt;300KB &amp; Pas Foto · KAZEPLAY</title>
-  <meta name="description" content="Kalkulator HPP &amp; fee marketplace Shopee/Tokopedia/TikTok, kompres foto &lt;300 KB CPNS/BUMN, pas foto 3x4 merah/biru, dan gabung gambar jadi PDF. 100% gratis di browser." />
+  <title>6 Tools Gratis UMKM &amp; CPNS (Upgraded) — HPP, Kompres Massal, Pas Foto A4, PDF, QR WA &amp; Kuitansi · KAZEPLAY</title>
+  <meta name="description" content="6 alat gratis 100% di browser tanpa login &amp; tanpa upload server: Kalkulator HPP Marketplace (Shopee/TikTok/GoFood), Kompres Foto Massal CPNS/BUMN, Pas Foto 2×3/3×4/4×6 + Lembar Cetak A4, Gabung PDF Urutkan Halaman, QR Link WhatsApp HD &amp; Invoice Kuitansi Kilat UMKM." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://kazeplay.vercel.app/tools" />
-  <meta property="og:title" content="4 Tools Gratis UMKM &amp; CPNS — KAZEPLAY" />
-  <meta property="og:description" content="Kalkulator HPP &amp; Fee Marketplace, Kompres Foto &lt;300 KB, Pas Foto 3×4 Merah/Biru &amp; Gabung Gambar ke PDF — 100% gratis di browser tanpa login." />
+  <meta property="og:title" content="6 Tools Gratis UMKM &amp; CPNS (Upgraded) — KAZEPLAY" />
+  <meta property="og:description" content="Kalkulator HPP + Preset Platform, Kompres Foto Massal, Pas Foto 2×3/3×4/4×6 + Cetak A4, Gabung PDF Reorder, QR Link WA HD &amp; Kuitansi UMKM — 100% gratis tanpa login." />
   <meta property="og:image" content="https://kazeplay.vercel.app/assets/brand/og_home.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://kazeplay.vercel.app/assets/brand/og_home.jpg" />
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=20261227g" />
-  <style> body{user-select:text;-webkit-user-select:text} img,canvas{pointer-events:auto} .g2{display:grid;grid-template-columns:1fr 1fr;gap:20px} @media(max-width:860px){.g2{grid-template-columns:1fr}} .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px} @media(max-width:480px){.row2{grid-template-columns:1fr}} .big{font-family:'Instrument Serif',serif;font-size:40px;line-height:1} </style>
+  <style>
+    body { user-select: text; -webkit-user-select: text; background: #F4EFE6; color: #141413; }
+    img, canvas { pointer-events: auto; }
+    .t-hero { padding: 44px 0 28px; border-bottom: 4px solid #141413; margin-bottom: 28px; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+    .t-hero h1 { font-family: 'Inter', sans-serif; font-weight: 800; font-size: clamp(32px, 4.4vw, 54px); line-height: 0.98; letter-spacing: -0.03em; margin-top: 10px; }
+    .t-hero h1 em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-style: italic; color: #B84224; }
+    .t-jump-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 24px; }
+    .t-jump { text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; padding: 7px 11px; border: 1.5px solid #141413; background: #FAF8F3; color: #141413; transition: 0.14s; }
+    .t-jump:hover { background: #141413; color: #FAF8F3; }
+
+    .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    @media (max-width: 900px) { .g2 { grid-template-columns: 1fr; } }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    @media (max-width: 500px) { .row2, .row3 { grid-template-columns: 1fr; } }
+
+    .tool-card {
+      background: #FAF8F3; border: 2px solid #141413; box-shadow: 7px 7px 0 #141413;
+      padding: 22px 20px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .tool-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 2px solid #141413; }
+    .tool-badge { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; background: #141413; color: #FAF8F3; padding: 3px 8px; letter-spacing: 0.1em; }
+    .tool-badge.new { background: #B84224; }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .preset-btn {
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+      padding: 5px 9px; border: 1.5px solid #141413; background: #F4EFE6; color: #141413; cursor: pointer;
+    }
+    .preset-btn:hover, .preset-btn.active { background: #141413; color: #FAF8F3; }
+    .rams-bar-wrap { border: 1.5px solid #141413; background: #EBE7DF; padding: 10px 12px; }
+    .rams-bar { display: flex; height: 22px; width: 100%; overflow: hidden; background: #D6D2C9; }
+    .rams-seg { height: 100%; transition: width 0.2s; }
+    .rams-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #141413; }
+    .rams-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .rams-dot { width: 9px; height: 9px; display: inline-block; }
+
+    .pdf-queue { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+    .pdf-q-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 9px; background: #F4EFE6; border: 1px solid rgba(20,20,19,0.22); font-size: 11.5px; }
+    .pdf-q-btns { display: flex; gap: 4px; flex-shrink: 0; }
+    .pdf-q-btns button { border: 1px solid #141413; background: #FAF8F3; color: #141413; font-size: 11px; padding: 2px 7px; cursor: pointer; font-weight: 700; }
+    .pdf-q-btns button:hover { background: #141413; color: #FAF8F3; }
+    .tool-preview-box { border: 1.5px solid #141413; background: #EBE7DF; padding: 12px; text-align: center; }
+    .tool-out { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; white-space: pre-wrap; background: #F4EFE6; border: 1.5px solid rgba(20,20,19,0.25); padding: 10px 12px; color: #141413; line-height: 1.55; }
+  </style>
 </head>
 <body class="theme-tools">
   <div class="navbar-wrap"><div class="container"><nav class="navbar" aria-label="Navigasi Tools Gratis">
@@ -26,66 +71,226 @@
     <div class="nav-links">
       <a href="/" class="nav-tab" style="text-decoration:none;">← Koleksi (42)</a>
       <a href="/#tab-layanan" class="nav-tab" style="text-decoration:none;">9 Pro Tools</a>
-      <a href="/tools" class="nav-tab active" style="text-decoration:none;">Tools Gratis</a>
+      <a href="/filosofi" class="nav-tab" style="text-decoration:none;">Filosofi</a>
+      <a href="/tools" class="nav-tab active" style="text-decoration:none;">Tools Gratis (6)</a>
       <a href="/iklan" class="nav-tab" style="text-decoration:none;">Pasang Iklan ↗</a>
-      <button type="button" class="nav-tab" onclick="KazeGuide.open('studio')">Cara Pakai</button>
     </div>
     <div class="nav-right">
       <button type="button" class="nav-pass-btn" data-kp-account-btn onclick="KazeAccount.open()">Akun</button>
     </div>
   </nav></div></div>
-  <main class="container" style="padding-bottom:60px;">
-    <section style="padding:44px 0 24px;">
-      <div class="eyebrow"><span class="dot"></span><span>Gratis · Diproses di browser · Tanpa upload ke server</span></div>
-      <h1 class="serif" style="font-size:clamp(40px,5vw,64px);line-height:1;">Alat gratis untuk penjual online <em style="color:var(--bronze);">dan pelamar kerja.</em></h1>
+
+  <main class="container" style="padding-bottom:64px;">
+    <section class="t-hero">
+      <div>
+        <div class="mono" style="font-size:10.5px;font-weight:700;color:#B84224;letter-spacing:.16em;">6 TOOLS GRATIS · 100% PRIVAT DI BROWSER · RP 0 SELAMANYA</div>
+        <h1>Instrumen harian UMKM <br><em>&amp; pelamar kerja Indonesia.</em></h1>
+      </div>
+      <div style="max-width:410px;font-size:13px;color:#524E47;line-height:1.6;">
+        Seluruh pemrosesan berjalan <strong>100% lokal di HP/Laptop Anda</strong> — foto KTP, pas foto, &amp; dokumen lamaran tidak pernah diunggah ke server mana pun. Tanpa login, tanpa watermark.
+      </div>
     </section>
+
+    <div class="t-jump-bar" aria-label="Lompat ke alat">
+      <a href="#t-hpp" class="t-jump">01 · HPP &amp; Fee</a>
+      <a href="#t-kompres" class="t-jump">02 · Kompres Massal</a>
+      <a href="#t-pasfoto" class="t-jump">03 · Pas Foto + Cetak A4</a>
+      <a href="#t-pdf" class="t-jump">04 · Gabung PDF</a>
+      <a href="#t-qrwa" class="t-jump">05 · Link &amp; QR WhatsApp</a>
+      <a href="#t-invoice" class="t-jump">06 · Kuitansi / Invoice Kilat</a>
+    </div>
 
     <section class="g2">
-      <div class="tool-card">
-        <div class="mono faq-k">01 / KALKULATOR HPP & FEE MARKETPLACE</div>
-        <p style="font-size:12.5px;color:var(--muted);margin:6px 0 12px;">Persentase fee berbeda per kategori dan berubah berkala — isi sesuai tarif di Seller Center kamu. Nilai awal hanya contoh.</p>
-        <div class="row2"><div class="field"><label>Harga Jual (Rp)</label><input id="fPrice" class="input" type="number" value="100000" /></div><div class="field"><label>Modal / HPP (Rp)</label><input id="fCost" class="input" type="number" value="60000" /></div></div>
-        <div class="row2"><div class="field"><label>Fee Admin (%)</label><input id="fAdmin" class="input" type="number" step="0.1" value="8" /></div><div class="field"><label>Fee Layanan/Komisi (%)</label><input id="fSvc" class="input" type="number" step="0.1" value="4" /></div></div>
-        <div class="row2"><div class="field"><label>Biaya Tetap/Order (Rp)</label><input id="fFixed" class="input" type="number" value="1250" /></div><div class="field"><label>Voucher/Promo (Rp)</label><input id="fVoucher" class="input" type="number" value="0" /></div></div>
-        <div class="row2"><div class="field"><label>Packing (Rp)</label><input id="fPack" class="input" type="number" value="2000" /></div><div class="field"><label>Target Margin (%)</label><input id="fTarget" class="input" type="number" value="20" /></div></div>
+      <!-- TOOL 01: KALKULATOR HPP + PRESET PLATFORM + DIETER RAMS MARGIN BAR -->
+      <article class="tool-card" id="t-hpp">
+        <div class="tool-head">
+          <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;">01 / KALKULATOR HPP &amp; FEE MARKETPLACE</div>
+          <span class="tool-badge">UPGRADED</span>
+        </div>
+        <div class="preset-row" id="hppPresets">
+          <button type="button" class="preset-btn active" onclick="applyHppPreset('shopee', this)">Shopee (8%+4%)</button>
+          <button type="button" class="preset-btn" onclick="applyHppPreset('tiktok', this)">TikTok Shop (6.5%+4.5%)</button>
+          <button type="button" class="preset-btn" onclick="applyHppPreset('tokped', this)">Tokopedia (6%+4%)</button>
+          <button type="button" class="preset-btn" onclick="applyHppPreset('gofood', this)">GoFood / Grab (20%)</button>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Harga Jual (Rp)</label><input id="fPrice" class="input" type="number" value="100000" /></div>
+          <div class="field"><label>Modal / HPP (Rp)</label><input id="fCost" class="input" type="number" value="58000" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Fee Admin (%)</label><input id="fAdmin" class="input" type="number" step="0.1" value="8" /></div>
+          <div class="field"><label>Fee Layanan / Gratis Ongkir (%)</label><input id="fSvc" class="input" type="number" step="0.1" value="4" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Biaya Proses / Order (Rp)</label><input id="fFixed" class="input" type="number" value="1250" /></div>
+          <div class="field"><label>Voucher / Diskon Toko (Rp)</label><input id="fVoucher" class="input" type="number" value="0" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Packing &amp; Bubble (Rp)</label><input id="fPack" class="input" type="number" value="2000" /></div>
+          <div class="field"><label>Target Margin Bersih (%)</label><input id="fTarget" class="input" type="number" value="25" /></div>
+        </div>
+        <!-- Dieter Rams Honest Linear Margin Bar -->
+        <div class="rams-bar-wrap">
+          <div class="rams-bar" id="hppBar">
+            <div id="barCost" class="rams-seg" style="background:#141413;width:58%;"></div>
+            <div id="barFee" class="rams-seg" style="background:#B84224;width:13%;"></div>
+            <div id="barPack" class="rams-seg" style="background:#7A766E;width:2%;"></div>
+            <div id="barProfit" class="rams-seg" style="background:#0E4D3B;width:27%;"></div>
+          </div>
+          <div class="rams-legend">
+            <span><i class="rams-dot" style="background:#141413;"></i>Modal</span>
+            <span><i class="rams-dot" style="background:#B84224;"></i>Fee Platform</span>
+            <span><i class="rams-dot" style="background:#7A766E;"></i>Packing</span>
+            <span><i class="rams-dot" style="background:#0E4D3B;"></i>Laba Bersih</span>
+          </div>
+        </div>
         <div id="fOut" class="tool-out"></div>
-        <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="exportCsv()">Unduh CSV</button>
-      </div>
+        <div class="row2">
+          <button type="button" class="btn btn-primary btn-block" onclick="applyRecommendedPrice()">Terapkan Harga Target →</button>
+          <button type="button" class="btn btn-ghost btn-block" onclick="exportCsv()">⬇ Unduh CSV Excel</button>
+        </div>
+      </article>
 
-      <div class="tool-card">
-        <div class="mono faq-k">02 / KOMPRES FOTO < 300 KB (CPNS / BUMN)</div>
-        <div class="field" style="margin-top:10px;"><label>Pilih Foto</label><input id="cFile" type="file" accept="image/*" class="input" /></div>
-        <div class="row2"><div class="field"><label>Batas Ukuran (KB)</label><input id="cMax" class="input" type="number" value="300" /></div><div class="field"><label>Lebar Maks (px)</label><input id="cW" class="input" type="number" value="1200" /></div></div>
-        <button type="button" class="btn btn-primary btn-block" onclick="compressImg()">Kompres</button>
-        <div id="cOut" class="tool-out">Belum ada file.</div>
-      </div>
+      <!-- TOOL 02: KOMPRES & KONVERSI FOTO MASSAL CPNS / BUMN / SHOPEE -->
+      <article class="tool-card" id="t-kompres">
+        <div class="tool-head">
+          <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;">02 / KOMPRES &amp; KONVERSI FOTO MASSAL</div>
+          <span class="tool-badge">BATCH + WEBP</span>
+        </div>
+        <div class="preset-row">
+          <button type="button" class="preset-btn active" onclick="applyCompPreset(200, 1000, 'image/jpeg', this)">CPNS / SSCASN (&lt;200 KB)</button>
+          <button type="button" class="preset-btn" onclick="applyCompPreset(300, 1200, 'image/jpeg', this)">BUMN / KTP (&lt;300 KB)</button>
+          <button type="button" class="preset-btn" onclick="applyCompPreset(500, 1600, 'image/webp', this)">Shopee WebP (&lt;500 KB)</button>
+        </div>
+        <div class="field"><label>Pilih 1 atau Banyak Foto Sekaligus (JPG/PNG/WebP)</label><input id="cFile" type="file" multiple accept="image/*" class="input" /></div>
+        <div class="row3">
+          <div class="field"><label>Batas Ukuran (KB)</label><input id="cMax" class="input" type="number" value="200" /></div>
+          <div class="field"><label>Lebar Maks (px)</label><input id="cW" class="input" type="number" value="1000" /></div>
+          <div class="field"><label>Format Output</label><select id="cFmt" class="input"><option value="image/jpeg">JPG (CPNS/BUMN)</option><option value="image/webp">WebP (Super Ringan)</option></select></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" onclick="compressImg()">Kompres &amp; Unduh Sekarang</button>
+        <div id="cPreviewRow" style="display:none;gap:10px;align-items:center;background:#F4EFE6;border:1px solid rgba(20,20,19,0.2);padding:8px;">
+          <img id="cThumb" alt="Hasil kompres" style="width:64px;height:64px;object-fit:cover;border:1px solid #141413;" />
+          <div id="cStat" class="mono" style="font-size:11px;line-height:1.5;"></div>
+        </div>
+        <div id="cOut" class="tool-out">Pilih foto di atas — hasil otomatis mengecil di bawah batas KB dengan ketajaman maksimal.</div>
+      </article>
 
-      <div class="tool-card">
-        <div class="mono faq-k">03 / PAS FOTO 3×4 LATAR MERAH / BIRU</div>
-        <p style="font-size:12.5px;color:var(--muted);margin:6px 0 12px;">Paling akurat untuk foto berlatar polos (dinding rata). Latar diganti berdasarkan warna sudut foto.</p>
-        <div class="field"><label>Foto Berlatar Polos</label><input id="pFile" type="file" accept="image/*" class="input" /></div>
-        <div class="row2"><div class="field"><label>Warna Latar</label><select id="pColor"><option value="#C8102E">Merah</option><option value="#1E4FD8">Biru</option></select></div><div class="field"><label>Toleransi (10–120)</label><input id="pTol" class="input" type="number" value="55" /></div></div>
-        <button type="button" class="btn btn-primary btn-block" onclick="makePass()">Buat Pas Foto</button>
-        <canvas id="pCanvas" style="width:100%;max-width:240px;margin-top:10px;display:none;"></canvas>
-        <div id="pOut" class="tool-out">Belum ada file.</div>
-      </div>
+      <!-- TOOL 03: PAS FOTO RESMI 2x3 / 3x4 / 4x6 + FLOOD-FILL + LEMBAR CETAK A4 -->
+      <article class="tool-card" id="t-pasfoto">
+        <div class="tool-head">
+          <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;">03 / PAS FOTO RESMI 2×3 · 3×4 · 4×6 + A4</div>
+          <span class="tool-badge">SMART FLOOD-FILL</span>
+        </div>
+        <p style="font-size:12px;color:#524E47;">Algoritma <strong>Edge Flood-Fill</strong> hanya mengganti latar dari tepi foto — baju kemeja putih &amp; wajah aman tidak ikut terhapus! Bisa langsung cetak lembar A4 (12 foto).</p>
+        <div class="field"><label>Pilih Foto (Latar Polos Paling Akurat)</label><input id="pFile" type="file" accept="image/*" class="input" onchange="makePass(true)" /></div>
+        <div class="row3">
+          <div class="field"><label>Ukuran Resmi</label><select id="pSize" class="input" onchange="makePass(true)"><option value="3x4" selected>3×4 cm (600×800)</option><option value="4x6">4×6 cm (600×900)</option><option value="2x3">2×3 cm (400×600)</option></select></div>
+          <div class="field"><label>Warna Latar</label><select id="pColor" class="input" onchange="makePass(true)"><option value="#C8102E">Merah (Tahun Ganjil)</option><option value="#1E4FD8">Biru (Tahun Genap)</option><option value="#FAF9F6">Putih (Visa/Paspor)</option></select></div>
+          <div class="field"><label>Toleransi (<span id="pTolVal">52</span>)</label><input id="pTol" type="range" min="15" max="115" value="52" oninput="document.getElementById('pTolVal').textContent=this.value; makePass(true)" /></div>
+        </div>
+        <div class="field"><label>Geser Posisi Kepala Atas/Bawah (<span id="pShiftVal">0</span>%)</label><input id="pShift" type="range" min="-25" max="25" value="0" oninput="document.getElementById('pShiftVal').textContent=this.value; makePass(true)" /></div>
+        <div class="tool-preview-box" id="pPrevWrap" style="display:none;">
+          <canvas id="pCanvas" style="max-width:200px;width:100%;border:2px solid #141413;"></canvas>
+        </div>
+        <div class="row2">
+          <button type="button" class="btn btn-primary btn-block" onclick="makePass(false)">⬇ Unduh Pas Foto HD</button>
+          <button type="button" class="btn btn-ghost btn-block" onclick="downloadPassA4()">🖨 Cetak Lembar A4 (12 Foto PDF)</button>
+        </div>
+        <div id="pOut" class="tool-out">Upload foto berlatar polos untuk pratinjau langsung.</div>
+      </article>
 
-      <div class="tool-card">
-        <div class="mono faq-k">04 / GABUNG GAMBAR JADI 1 PDF</div>
-        <div class="field" style="margin-top:10px;"><label>Pilih banyak gambar (urut sesuai pilihan)</label><input id="mFiles" type="file" multiple accept="image/*" class="input" /></div>
-        <button type="button" class="btn btn-primary btn-block" onclick="mergePdf()">Gabung jadi PDF</button>
-        <div id="mOut" class="tool-out">Belum ada file.</div>
-      </div>
+      <!-- TOOL 04: GABUNG GAMBAR JADI 1 PDF + REORDER HALAMAN + KOMPRESI CPNS -->
+      <article class="tool-card" id="t-pdf">
+        <div class="tool-head">
+          <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;">04 / GABUNG GAMBAR JADI 1 PDF</div>
+          <span class="tool-badge">REORDER + COMPACT</span>
+        </div>
+        <p style="font-size:12px;color:#524E47;">Gabungkan KTP, Ijazah, Transkrip &amp; Sertifikat menjadi 1 file PDF rapi. Bisa ubah urutan halaman (↑/↓) dan pilih mode <strong>Ringan CPNS</strong>.</p>
+        <div class="field"><label>+ Tambah Gambar / Scan (JPG/PNG · Maks 40 Halaman)</label><input id="mFiles" type="file" multiple accept="image/*" class="input" onchange="addPdfFiles(this)" /></div>
+        <div id="mQueue" class="pdf-queue"></div>
+        <div class="row2">
+          <div class="field"><label>Kualitas &amp; Ukuran File</label><select id="mQual" class="input"><option value="0.62">Ringan CPNS / SSCASN (Hemat KB)</option><option value="0.82" selected>Standar Lamaran (Seimbang)</option><option value="0.93">HD Siap Cetak</option></select></div>
+          <div class="field"><label>Layout Halaman</label><select id="mLayout" class="input"><option value="a4" selected>Pas Kertas A4 Rapi</option><option value="auto">Ikuti Rasio Asli Foto</option></select></div>
+        </div>
+        <div class="row2">
+          <button type="button" class="btn btn-primary btn-block" onclick="mergePdf()">⬇ Gabung &amp; Unduh PDF</button>
+          <button type="button" class="btn btn-ghost btn-block" onclick="clearPdfQueue()">Bersihkan Antrean</button>
+        </div>
+        <div id="mOut" class="tool-out">Belum ada gambar dalam antrean.</div>
+      </article>
+
+      <!-- TOOL 05 (NEW FREE UPGRADE!): GENERATOR LINK WHATSAPP & POSTER QR UMKM HD -->
+      <article class="tool-card" id="t-qrwa">
+        <div class="tool-head">
+          <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;">05 / GENERATOR LINK &amp; QR CODE WHATSAPP HD</div>
+          <span class="tool-badge new">BARU · GRATIS</span>
+        </div>
+        <p style="font-size:12px;color:#524E47;">Buat tautan order <code>wa.me</code> otomatis untuk bio Instagram/TikTok sekaligus <strong>Poster QR Code HD siap tempel di meja kasir</strong>.</p>
+        <div class="row2">
+          <div class="field"><label>Nama Toko / Usaha</label><input id="waBrand" class="input" value="Kedai Kopi Nusantara" oninput="renderWaQr()" /></div>
+          <div class="field"><label>Nomor WhatsApp (08... / 628...)</label><input id="waPhone" class="input" value="081234567890" oninput="renderWaQr()" /></div>
+        </div>
+        <div class="field"><label>Pesan Otomatis Pembeli</label><input id="waMsg" class="input" value="Halo kak, saya mau pesan &amp; tanya daftar menu hari ini!" oninput="renderWaQr()" /></div>
+        <div class="tool-preview-box" style="display:flex;align-items:center;gap:14px;text-align:left;flex-wrap:wrap;">
+          <canvas id="waQrCanvas" width="320" height="380" style="width:150px;height:auto;border:2px solid #141413;background:#fff;"></canvas>
+          <div style="flex:1;min-width:180px;">
+            <div class="mono" style="font-size:10px;color:#B84224;font-weight:700;margin-bottom:4px;">LINK SIAP TEMPEL BIO:</div>
+            <div id="waLinkOut" class="tool-out" style="word-break:break-all;font-size:10.5px;margin-bottom:8px;"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" style="padding:7px 10px;font-size:11px;" onclick="copyWaLink(this)">Salin Link WA</button>
+              <button type="button" class="btn btn-primary" style="padding:7px 10px;font-size:11px;" onclick="downloadWaQrPng()">⬇ Unduh Poster QR HD</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- TOOL 06 (NEW FREE UPGRADE!): PEMBUAT INVOICE / KUITANSI KILAT SWISS LEDGER UMKM -->
+      <article class="tool-card" id="t-invoice">
+        <div class="tool-head">
+          <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.1em;">06 / INVOICE &amp; KUITANSI KILAT UMKM</div>
+          <span class="tool-badge new">BARU · GRATIS</span>
+        </div>
+        <p style="font-size:12px;color:#524E47;">Buat nota tagihan atau kuitansi LUNAS bergaya Swiss Editorial bersih — hitung total otomatis &amp; unduh <strong>PNG HD / PDF A4</strong> tanpa watermark!</p>
+        <div class="row2">
+          <div class="field"><label>Nama Usaha / Freelancer</label><input id="invBiz" class="input" value="STUDIO KREATIF NUSANTARA" oninput="renderInvoice()" /></div>
+          <div class="field"><label>Nama Klien / Pembeli</label><input id="invClient" class="input" value="PT Maju Bersama" oninput="renderInvoice()" /></div>
+        </div>
+        <div class="row3">
+          <div class="field"><label>No. Invoice</label><input id="invNo" class="input" value="INV-2027-001" oninput="renderInvoice()" /></div>
+          <div class="field"><label>Status</label><select id="invStatus" class="input" onchange="renderInvoice()"><option value="LUNAS">✓ LUNAS</option><option value="TAGIHAN">BELUM LUNAS</option><option value="DP 50%">DP 50%</option></select></div>
+          <div class="field"><label>Diskon (Rp)</label><input id="invDisc" class="input" type="number" value="0" oninput="renderInvoice()" /></div>
+        </div>
+        <div class="field"><label>Daftar Item (Format per baris: Nama Item | Qty | Harga Satuan)</label>
+          <textarea id="invItems" rows="3" class="input mono" style="font-size:11.5px;" oninput="renderInvoice()">Paket Desain Logo &amp; Brand Kit | 1 | 750000
+Cetak Kartu Nama Cotton 350gsm (Box) | 2 | 125000
+Stiker Kemasan Vinyl Anti Air | 1 | 95000</textarea>
+        </div>
+        <div class="tool-preview-box">
+          <canvas id="invCanvas" width="900" height="1180" style="max-width:290px;width:100%;border:2px solid #141413;background:#fff;"></canvas>
+        </div>
+        <div class="row2">
+          <button type="button" class="btn btn-primary btn-block" onclick="downloadInvoice('png')">⬇ Unduh Kuitansi PNG HD</button>
+          <button type="button" class="btn btn-ghost btn-block" onclick="downloadInvoice('pdf')">⬇ Unduh PDF A4</button>
+        </div>
+      </article>
     </section>
 
-    <section class="card-box" style="margin-top:28px;display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;">
-      <div><div class="mono faq-k">LANJUT KE LEVEL BERIKUTNYA</div><h3 class="serif" style="font-size:28px;font-weight:400;">Butuh poster, menu QR, atau CV ATS yang rapi?</h3></div>
-      <a class="btn btn-primary" href="/">Buka Studio KazePlay →</a>
+    <section class="card-box" style="margin-top:32px;border:2px solid #141413;background:#141413;color:#FAF8F3;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;">
+      <div>
+        <div class="mono" style="font-size:10px;color:#E3A82B;letter-spacing:.16em;">LANJUT KE STUDIO DESAIN &amp; 9 OTOMATISASI PRO</div>
+        <h3 class="serif" style="font-size:30px;font-weight:400;color:#FAF8F3;margin-top:4px;">Butuh 42+ Karya Seni Grafis, E-Sertifikat Massal, QR Menu /m atau CV ATS?</h3>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn btn-primary" style="background:#B84224;border-color:#B84224;color:#FAF8F3;text-decoration:none;" href="/">Buka Studio KazePlay →</a>
+        <a class="btn btn-ghost" style="border-color:#FAF8F3;color:#FAF8F3;text-decoration:none;" href="/filosofi">Lihat Filosofi 42 Karya</a>
+      </div>
     </section>
   </main>
+
   <footer class="site-footer">
     <div class="container footer-grid">
-      <div><strong class="mono" style="color:var(--ink);letter-spacing:.1em;">KAZEPLAY</strong> — Tools Gratis UMKM &amp; Pelamar Kerja Indonesia.</div>
+      <div><strong class="mono" style="color:var(--ink);letter-spacing:.1em;">KAZEPLAY</strong> — 6 Tools Gratis UMKM &amp; Pelamar Kerja Indonesia.</div>
       <div class="mono" style="display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;">
         <button type="button" onclick="KazeGuide.openLegal('lisensi')" style="background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0;">LISENSI</button>
         <button type="button" onclick="KazeGuide.openLegal('privasi')" style="background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0;">PRIVASI</button>
@@ -93,17 +298,18 @@
       </div>
     </div>
   </footer>
+
   <nav class="mobile-dock" aria-label="Navigasi Cepat Tools">
     <a href="/" class="md-item"><span class="md-ic">◈</span><span>Koleksi</span></a>
-    <a href="/tools" class="md-item active"><span class="md-ic">⚙</span><span>Tools</span></a>
-    <a href="/iklan" class="md-item"><span class="md-ic">▶</span><span>Iklan</span></a>
-    <a href="/#vaultBand" class="md-item"><span class="md-ic">❖</span><span>Vault</span></a>
     <a href="/#tab-layanan" class="md-item"><span class="md-ic">✦</span><span>9 Pro</span></a>
+    <a href="/tools" class="md-item active"><span class="md-ic">⚙</span><span>Tools</span></a>
+    <a href="/filosofi" class="md-item"><span class="md-ic">◎</span><span>Filosofi</span></a>
+    <a href="/iklan" class="md-item"><span class="md-ic">▶</span><span>Iklan</span></a>
   </nav>
-  <script src="/pro_services_v2.js?v=20261227g"></script>
-  <script src="/tools.js?v=20261227g"></script>
-  <script src="/account_guide.js?v=20261227i"></script>
-  <script src="/server_status.js?v=20261227g"></script>
-  <script src="/awwwards_fx.js?v=20261227g"></script>
+  <script src="/pro_services_v2.js?v=20261229e"></script>
+  <script src="/tools.js?v=20261229e"></script>
+  <script src="/account_guide.js?v=20261229e"></script>
+  <script src="/server_status.js?v=20261229e"></script>
+  <script src="/awwwards_fx.js?v=20261229e"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@
       philosophy: 'Perekrut HRD dan sistem ATS membaca CV dalam 6 detik. Disiplin tulang punggung vertikal dan garis ledger menghilangkan kebisingan visual sehingga prestasi kandidat langsung menonjol.',
       shapes: [
         ['Tulang Punggung Vertikal Gelap (Left Spine)', 'Jangkar struktural yang memisahkan metadata teknis dari narasi karier tanpa kotak-kotak sempit.'],
-        ['Garis Ledger Merah 10px', 'Pemandu jalur baca mata (*optical rail*) menuju nama kandidat dan judul jabatan.'],
+        ['Garis Ledger Merah 10px', 'Pemandu jalur baca mata (optical rail) menuju nama kandidat dan judul jabatan.'],
         ['Stempel Indeks Kotak [01][02][03]', 'Penanda urutan kronologis ketat yang memberi ritme arsitektural bersih dan mudah dipindai mesin ATS.'],
       ],
       colors: [
@@ -67,7 +67,7 @@
       philosophy: 'Sponsor membeli kepastian hasil, bukan slide ramai. Pembagian horizon gelap-terang dan tiga kolom monolit menaikkan kepercayaan diri penawaran sejak halaman sampul.',
       shapes: [
         ['Blok Horizon Arang Atas', 'Panggung serius bagi pernyataan misi utama agar langsung menciptakan kesan eksekutif.'],
-        ['Tiga Kolom Monolit Bertingkat', 'Representasi visual langsung eskalasi nilai (*Audiens → Exposure → Sponsor ROI +284%*) tanpa grafik 3D murahan.'],
+        ['Tiga Kolom Monolit Bertingkat', 'Representasi visual langsung eskalasi nilai (Audiens → Exposure → Sponsor ROI +284%) tanpa grafik 3D murahan.'],
         ['Garis Rambut Indeks Kanan', 'Menunjukkan keteraturan struktur 8 slide widescreen secara transparan.'],
       ],
       colors: [
@@ -83,13 +83,13 @@
       bg: '#F2BD1F', lineage: 'Sintesis Orisinal — Prinsip Paula Scher × Sciencewerk',
       philosophy: 'Di etalase marketplace yang padat, tipografi itu sendiri adalah arsitektur penarik klik. Bidang diagonal berenergi tinggi menghentikan jempol pembeli tanpa terlihat seperti stiker promo pasaran.',
       shapes: [
-        ['Tiga Bidang Diagonal Bertumpuk', 'Kemiringan tajam menciptakan efek gerak cepat (*flash momentum*) yang menstimulasi keputusan beli spontan.'],
-        ['Jendela Produk Kotak Kapur (Kanan Atas)', 'Panggung bersih bergaya podium arsitektural agar produk asli seller tetap menjadi raja.'],
-        ['Tipografi Vertikal Tepi Kanan', 'Memanfaatkan batas ruang secara ekspresif untuk pesan kepercayaan (*Gratis Ongkir · Ori · COD*).'],
+        ['Tiga Bidang Diagonal Bertumpuk', 'Kemiringan tajam menciptakan efek gerak cepat (flash momentum) yang menstimulasi keputusan beli spontan.'],
+        ['Jendela Produk Panggung Kapur Besar (Kanan)', 'Panggung bersih 488×524px bergaya podium arsitektural — siap menampung foto produk seller utuh (Cover/Contain) tanpa tertutup teks.'],
+        ['Bilah Garansi Hitam & Tipografi Diagonal', 'Menonjolkan pesan kepercayaan (Gratis Ongkir · Ori · COD) tepat di bawah produk agar klik checkout meningkat.'],
       ],
       colors: [
         ['#F2BD1F', 'Warm Saffron', 'Energi diskon instan dan keterbacaan tertinggi di layar HP kecil.'],
-        ['#DF3C1F', 'Persimmon Vermilion', 'Urgensi promo terbatas (*Flash Sale*) yang menggugah aksi cepat.'],
+        ['#DF3C1F', 'Persimmon Vermilion', 'Urgensi promo terbatas (Flash Sale) yang menggugah aksi cepat.'],
         ['#111111', 'Carbon Black', 'Penyeimbang kontras ekstrem agar warna cerah tetap terasa mahal.'],
         ['#F7F4EC', 'Chalk White', 'Latar netral bersih yang menjaga keaslian warna produk etalase.'],
       ],
@@ -115,7 +115,7 @@
     },
     PACK_BUDGET_PLANNER: {
       bg: '#EBE7DF', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Nusae',
-      philosophy: 'Mengatur keuangan sering memicu stres jika tampilannya penuh hiasan. Pendekatan instrumen fungsional jujur (*less, but better*) membuat arus kas terbaca setenang alat ukur presisi.',
+      philosophy: 'Mengatur keuangan sering memicu stres jika tampilannya penuh hiasan. Pendekatan instrumen fungsional jujur (less, but better) membuat arus kas terbaca setenang alat ukur presisi.',
       shapes: [
         ['Skala Proporsi Linear 50·30·20 + Garis Mistar', 'Menerjemahkan rumus keuangan menjadi perbandingan panjang nyata yang langsung dipahami otak tanpa berpikir keras.'],
         ['Matriks 30 Kotak Konsistensi', 'Visualisasi disiplin harian yang jujur dan terukur — satu kotak oranye menandai pencapaian hari aktif.'],
@@ -135,7 +135,7 @@
       philosophy: 'Keheningan Catur Brata Penyepian bukan kehampaan, melainkan titik keseimbangan kosmos. Perpaduan ukiran arsitektur Bali dan cetak sablon Nusantara menghadirkan kehormatan budaya tanpa klise turistik.',
       shapes: [
         ['Lengkung Kubah Terakota', 'Ruang lindung kosmos dan kehangatan tanah Pulau Dewata.'],
-        ['Siluet Candi Bentar Bertingkat', 'Gerbang suci keseimbangan dualitas (*Rwa Bhineda*) dalam tradisi arsitektur Bali.'],
+        ['Siluet Candi Bentar Bertingkat', 'Gerbang suci keseimbangan dualitas (Rwa Bhineda) dalam tradisi arsitektur Bali.'],
         ['16 Pancaran Surya Majapahit & Kamboja 5 Kelopak', 'Cahaya pencerahan batin dan kesucian doa di tengah heningnya malam Nyepi.'],
       ],
       colors: [
@@ -182,7 +182,7 @@
     },
     PACK_IMLEK_2027: {
       bg: '#8F1616', lineage: 'Sintesis Orisinal — Prinsip Saul Bass × Herry Dim',
-      philosophy: 'Menghormati kemeriahan Tahun Baru Imlek tanpa klise naga murahan. Gerbang bulan (*moon gate*) dan siluet lampion bergaris presisi menyalurkan kemakmuran bergaya dinasti kontemporer.',
+      philosophy: 'Menghormati kemeriahan Tahun Baru Imlek tanpa klise naga murahan. Gerbang bulan (moon gate) dan siluet lampion bergaris presisi menyalurkan kemakmuran bergaya dinasti kontemporer.',
       shapes: [
         ['Lingkaran Moon Gate Kertas Beras', 'Simbol keutuhan keluarga, reuni harmonis, dan siklus keberuntungan baru.'],
         ['Rangka Lampion Elips Berlapis', 'Cahaya penuntun rezeki dan semangat perayaan yang terstruktur rapi.'],
@@ -215,7 +215,7 @@
     },
     PACK_NATAL_YEAREND: {
       bg: '#0D261E', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Dieter Rams',
-      philosophy: 'Mengganti dekorasi Natal kartun dengan tumpukan tiga segitiga pinus *cut-paper* gaya Nordik. Sederhana, hangat, dan langsung memberi citra butik internasional pada kartu hampers.',
+      philosophy: 'Mengganti dekorasi Natal kartun dengan tumpukan tiga segitiga pinus cut-paper gaya Nordik. Sederhana, hangat, dan langsung memberi citra butik internasional pada kartu hampers.',
       shapes: [
         ['Tiga Segitiga Pinus Bertumpuk', 'Abstraksi geometris pohon cemara yang melambangkan kehidupan abadi dan kehangatan keluarga.'],
         ['Tiga Titik Berry Merah Simetris', 'Aksen sukacita secukupnya — membuktikan sedikit warna merah jauh lebih kuat daripada penuh dekorasi.'],
@@ -283,7 +283,7 @@
     },
     PACK_IDUL_ADHA_SANTRI: {
       bg: '#F2ECE0', lineage: 'Sintesis Orisinal — Prinsip Nusae × Massimo Vignelli',
-      philosophy: 'Bintang delapan *Rub el Hizb* — dua bujur sangkar yang saling berputar 45 derajat — menyimbolkan delapan penjuru keikhlasan, pembagian berkah qurban yang adil, dan keteguhan ilmu santri.',
+      philosophy: 'Bintang delapan Rub el Hizb — dua bujur sangkar yang saling berputar 45 derajat — menyimbolkan delapan penjuru keikhlasan, pembagian berkah qurban yang adil, dan keteguhan ilmu santri.',
       shapes: [
         ['Dua Persegi Berputar (Rub el Hizb)', 'Keseimbangan antara ibadah vertikal dan kepedulian sosial horizontal di 8 penjuru.'],
         ['Ruang Pusat Kertas Bersih + Sabit Kuningan', 'Keikhlasan hati yang menjadi pusat seluruh amal qurban dan kajian.'],
@@ -299,7 +299,7 @@
     },
     PACK_KARTINI_GURU_IBU: {
       bg: '#141E36', lineage: 'Sintesis Orisinal — Prinsip Monez × Thinking*Room',
-      philosophy: 'Motif *Batik Kawung* melambangkan kesucian hati, pengendalian diri, dan sumber manfaat bagi sekitar — diterjemahkan ke grid geometris modern untuk menghormati Hari Kartini, Hari Guru, dan Hari Ibu.',
+      philosophy: 'Motif Batik Kawung melambangkan kesucian hati, pengendalian diri, dan sumber manfaat bagi sekitar — diterjemahkan ke grid geometris modern untuk menghormati Hari Kartini, Hari Guru, dan Hari Ibu.',
       shapes: [
         ['Teselasi 8 Modul Batik Kawung Modern', 'Empat kelopak simetris pada setiap kotak menyimbolkan empat penjuru kebaikan dan keteladanan perempuan serta pendidik.'],
         ['Lingkaran Inti Gelap di Setiap Poros', 'Keteguhan prinsip dan karakter yang memancar keluar menjadi cahaya ("Habis Gelap Terbitlah Terang").'],
@@ -315,7 +315,7 @@
     },
     PACK_VALENTINE_2027: {
       bg: '#F6EFE6', lineage: 'Sintesis Orisinal — Prinsip Milton Glaser × Paul Rand',
-      philosophy: 'Menolak warna pink neon klise dengan pahatan ruang positif-negatif berbentuk hati-mawar dalam merah *burgundy* pekat — langsung mengangkat harga jual florist dan patisserie.',
+      philosophy: 'Menolak warna pink neon klise dengan pahatan ruang positif-negatif berbentuk hati-mawar dalam merah burgundy pekat — langsung mengangkat harga jual florist dan patisserie.',
       shapes: [
         ['Dua Lingkaran & Baji Hati Bertumpuk', 'Pertemuan dua karakter berbeda (burgundy & coral) yang menyatu menjadi satu kelopak hati utuh.'],
         ['Ruang Negatif Lingkaran Pusat', 'Keintiman ruang pribadi dan ketulusan rasa yang tak perlu berteriak keras.'],
@@ -331,7 +331,7 @@
     },
     PACK_UNDANGAN_NIKAH: {
       bg: '#F5F0E6', lineage: 'Sintesis Orisinal — Prinsip Thinking*Room × Stefan Sagmeister',
-      philosophy: 'Dua lingkaran *Vesica Piscis* yang saling beririsan adalah simbol arsitektural tertua tentang pernikahan: dua pribadi utuh yang bertemu dan melahirkan satu pusat kehidupan baru bersama.',
+      philosophy: 'Dua lingkaran Vesica Piscis yang saling beririsan adalah simbol arsitektural tertua tentang pernikahan: dua pribadi utuh yang bertemu dan melahirkan satu pusat kehidupan baru bersama.',
       shapes: [
         ['Dua Lingkaran Vesica Piscis Beririsan', 'Mempelai tetap utuh sebagai individu sekaligus menyatu harmonis di ruang tengah bersama.'],
         ['Segel Lingkaran Emas & Simbol "&"', 'Ikatan janji sakral yang mengunci kedua lingkaran pada titik temu.'],
@@ -363,10 +363,10 @@
     },
     PACK_ULANG_TAHUN_PARTY: {
       bg: '#13141A', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Paula Scher',
-      philosophy: 'Mengubah undangan ulang tahun dari balon kartun menjadi perayaan *intimate soirée* penuh kecerdasan geometris — kue bertingkat abstrak dan konfeti primer yang meriah sekaligus dewasa.',
+      philosophy: 'Mengubah undangan ulang tahun dari balon kartun menjadi perayaan intimate soirée penuh kecerdasan geometris — kue bertingkat abstrak dan konfeti primer yang meriah sekaligus dewasa.',
       shapes: [
         ['Monolit Kue 3 Tingkat & Lilin Tunggal', 'Simbol bertambahnya kedewasaan yang disederhanakan menjadi patung geometris ikonik.'],
-        ['Konfeti Busur, Titik & Segitiga Mengambang', 'Kegembiraan spontan ala *visual wit* Paul Rand — meriah tanpa terlihat berantakan.'],
+        ['Konfeti Busur, Titik & Segitiga Mengambang', 'Kegembiraan spontan ala visual wit Paul Rand — meriah tanpa terlihat berantakan.'],
       ],
       colors: [
         ['#13141A', 'Soirée Midnight', 'Atmosfer makan malam pesta malam yang intim dan bergaya.'],
@@ -460,7 +460,7 @@
     },
     PACK_ESPORTS_TOURNEY: {
       bg: '#0E0F13', lineage: 'Sintesis Orisinal — Prinsip Saul Bass × Sciencewerk',
-      philosophy: 'Pecahan kertas bersudut tajam (*angular shards*) dan petir hitam menangkap ketegangan arena turnamen sekelas liga dunia — gagah, agresif, tapi tetap rapi secara tipografi broadcast.',
+      philosophy: 'Pecahan kertas bersudut tajam (angular shards) dan petir hitam menangkap ketegangan arena turnamen sekelas liga dunia — gagah, agresif, tapi tetap rapi secara tipografi broadcast.',
       shapes: [
         ['Dua Pecahan Arena Bertabrakan (Merah & Kapur)', 'Konfrontasi dua tim finalis yang bertarung memperebutkan tahta juara.'],
         ['Kilatan Petir Hitam & Garis Bagan Bracket', 'Kecepatan refleks pertandingan dan jalur sistem gugur 32 tim.'],
@@ -478,7 +478,7 @@
       philosophy: 'Pemilik kendaraan mencari mekanik yang presisi dan jujur. Roda gigi 12-gigi dan grafik takometer RPM menghadirkan wibawa rekayasa teknis Jerman pada promosi bengkel & auto detailing.',
       shapes: [
         ['Roda Gigi 12-Gigi Presisi dengan Poros Oranye', 'Simbol ketepatan mekanis, perawatan berkala, dan performa mesin sehat.'],
-        ['8 Batang Takometer RPM Bertingkat', 'Akselerasi tenaga kendaraan — dua batang merah/oranye menandai performa puncak (*redline*).'],
+        ['8 Batang Takometer RPM Bertingkat', 'Akselerasi tenaga kendaraan — dua batang merah/oranye menandai performa puncak (redline).'],
       ],
       colors: [
         ['#181A1F', 'Gunmetal Steel', 'Ketangguhan logam mesin dan atmosfer bengkel modern bersih.'],
@@ -493,7 +493,7 @@
       philosophy: 'Menjauh dari garis barber-pole pasaran menuju ketenangan apotek & atelier cukur Tokyo. Ritme gigi sisir paralel dan gunting silang dengan poros kuningan menunjukkan ketelitian tukang cukur artisan.',
       shapes: [
         ['Siluet Sisir Paralel 11-Gigi', 'Ritme ketelitian garis potong rambut yang presisi milimeter demi milimeter.'],
-        ['Bilah Gunting Menyilang & Titik Poros Kuningan', 'Keahlian tangan pengrajin (*craftsmanship*) yang menjadi inti layanan barbershop premium.'],
+        ['Bilah Gunting Menyilang & Titik Poros Kuningan', 'Keahlian tangan pengrajin (craftsmanship) yang menjadi inti layanan barbershop premium.'],
       ],
       colors: [
         ['#141517', 'Slate Charcoal', 'Maskulinitas tenang, bersih, dan atmosfer atelier cukur modern.'],
@@ -603,7 +603,7 @@
       philosophy: 'Ritme pengulangan angka 70% bertingkat dan tiket barcode arsip menciptakan urgensi belanja luar biasa tinggi tanpa jatuh ke estetika diskon pasar yang murahan.',
       shapes: [
         ['Pengulangan Vertikal 70% / 70% / 70%', 'Efek gema kinetik yang mengunci perhatian audiens pada besarnya potongan harga.'],
-        ['Kartu Tiket Barcode 11.11 / 12.12', 'Rasa edisi terbatas (*limited drop*) layaknya rilisan merek streetwear dunia.'],
+        ['Kartu Tiket Barcode 11.11 / 12.12', 'Rasa edisi terbatas (limited drop) layaknya rilisan merek streetwear dunia.'],
       ],
       colors: [
         ['#0B0B0D', 'Drop Obsidian', 'Kontras ekstrem yang mengangkat prestise promo besar.'],
@@ -678,6 +678,27 @@
     },
   };
 
+  // Native Architectural Photo Slots (normalized 0..1) — prevents double-drawing in fine_art_core.js & aligns Canva .PPTX!
+  const LEGENDS_PHOTO_SLOTS = {
+    PACK_SHOPEE_TIKTOK_FRAME: { x: 0.506, y: 0.043, w: 0.437, h: 0.481 },
+    PACK_YOUTUBE_THUMBNAIL: { x: 0.450, y: 0.031, w: 0.511, h: 0.548 },
+    PACK_UNDANGAN_NIKAH: { x: 0.331, y: 0.143, w: 0.337, h: 0.411 },
+    PACK_AQIQAH_KHITANAN: { x: 0.339, y: 0.196, w: 0.322, h: 0.322 },
+    PACK_ULANG_TAHUN_PARTY: { x: 0.296, y: 0.119, w: 0.407, h: 0.476 },
+    PACK_WISUDA_GRAD: { x: 0.067, y: 0.109, w: 0.459, h: 0.476 },
+    PACK_BIMBEL_WEBINAR: { x: 0.639, y: 0.198, w: 0.270, h: 0.270 },
+    PACK_PROPERTI_KOS: { x: 0.067, y: 0.150, w: 0.867, h: 0.326 },
+    PACK_BARBER_DISTRO: { x: 0.067, y: 0.067, w: 0.393, h: 0.535 },
+    PACK_OTOMOTIF_BENGKEL: { x: 0.067, y: 0.067, w: 0.867, h: 0.481 },
+    PACK_PENSI_PEMUDA: { x: 0.515, y: 0.072, w: 0.422, h: 0.460 },
+    PACK_ESPORTS_TOURNEY: { x: 0.033, y: 0.072, w: 0.633, h: 0.430 },
+    PACK_BRAND_KIT_UMKM: { x: 0.078, y: 0.078, w: 0.381, h: 0.391 },
+    PACK_CV_ATS_PRO: { x: 0.048, y: 0.430, w: 0.178, h: 0.215 },
+    PACK_RAMADHAN_2027: { x: 0.300, y: 0.265, w: 0.400, h: 0.483 },
+    PACK_IMLEK_2027: { x: 0.209, y: 0.102, w: 0.581, h: 0.581 },
+    PACK_FREE_STARTER: { x: 0.067, y: 0.109, w: 0.430, h: 0.381 },
+  };
+
   // Register all 33 original 12-Legends print-craft compositions directly into KazeFineArt!
   if (LA && LA.drawers) {
     Object.entries(LA.drawers).forEach(([sku, drawFn]) => {
@@ -685,7 +706,7 @@
       FA.register(sku, {
         bgBase: m.bg || '#F4EFE6',
         meaning: m.philosophy || '',
-        photoSlot: null,
+        photoSlot: LEGENDS_PHOTO_SLOTS[sku] || null,
         legendsMeta: m,
         render(ctx, W, H, cfg, bgImg, logoImg, opts) {
           drawFn(ctx, W, H, cfg || {}, bgImg, logoImg, opts || {});

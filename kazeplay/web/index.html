@@ -48,8 +48,9 @@
     <nav class="split-tb-right" aria-label="Navigasi Utama">
       <button type="button" class="split-tb-link nav-tab active" data-tab="katalog">Koleksi</button>
       <button type="button" class="split-tb-link nav-tab" data-tab="layanan">9 Pro</button>
+      <a href="/tools" class="split-tb-link">Tools Gratis</a>
+      <a href="/filosofi" class="split-tb-link">Filosofi</a>
       <button type="button" class="split-tb-link" onclick="switchTab('katalog'); setTimeout(()=>document.getElementById('vaultBand')?.scrollIntoView({behavior:'smooth'}),80)">Vault</button>
-      <button type="button" class="split-tb-link" onclick="KazeGuide.open('studio')">Cara Pakai</button>
       <a href="/iklan" class="split-tb-link">Iklan ↗</a>
       <button type="button" class="split-tb-link acct-desk" data-kp-account-btn onclick="KazeAccount.open()">Akun</button>
       <button type="button" id="sultanNavBtn" class="split-tb-link pass" onclick="openSultanPassModal()">★ Pro Pass</button>
@@ -864,6 +865,9 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
           <div><strong class="mono" style="font-size:10.5px;color:var(--ink);letter-spacing:.08em;">01 · BUKAN HIASAN KOSONG</strong><p style="font-size:12px;color:var(--muted);margin-top:4px;">Setiap palet, rasio, dan tipografi menyimpan tesis visual yang selaras dengan konteks budaya lokal.</p></div>
           <div><strong class="mono" style="font-size:10.5px;color:var(--ink);letter-spacing:.08em;">02 · MILIK ANDA SEUTUHNYA</strong><p style="font-size:12px;color:var(--muted);margin-top:4px;">Langsung editable di browser maupun Canva (.PPTX multi-layer) tanpa merusak struktur grid artistiknya.</p></div>
         </div>
+        <div style="margin-top:18px;">
+          <a href="/filosofi" class="btn btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px;padding:11px 18px;font-size:12px;">Buka Pameran Interaktif Filosofi 12 Legenda &amp; 42 Karya →</a>
+        </div>
       </div>
     </section>
 
@@ -965,8 +969,18 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
 
           <!-- DRAWER PANEL (CONTEXTUAL FOR ACTIVE RAIL TAB) -->
           <div class="studio-panel cp-drawer">
-            <!-- TAB 01: TEKS & TAMBAH TEKS BEBAS -->
+            <!-- TAB 01: TEKS & UPLOAD FOTO PRODUK CEPAT -->
             <div class="st-sec active" id="stTabText">
+              <div class="st-upload-card" style="margin-bottom:10px;border-color:rgba(212,184,134,0.45);background:#121218;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                  <label style="margin:0;color:#d4b886;font-weight:700;">▣ MASUKKAN FOTO PRODUK / SUBJEK KE BINGKAI</label>
+                  <button type="button" class="st-mini-btn" style="padding:3px 7px;font-size:10px;" onclick="clearStudioProductPhoto()">Reset</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;">
+                  <span id="edProdStatusQuick" style="font-size:11px;color:#b2afa8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Klik Upload → langsung masuk bingkai produk / thumbnail</span>
+                  <label for="edProdFile" class="st-mini-btn accent" style="margin:0;color:#faf9f6;padding:7px 11px;cursor:pointer;">+ Upload Foto</label>
+                </div>
+              </div>
               <div class="cp-quick-add">
                 <div class="cp-sec-title">+ TAMBAH KOTAK TEKS BEBAS (GESER &amp; PUTAR)</div>
                 <div class="cp-add-text-stack">
@@ -1100,10 +1114,11 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
                 </div>
                 <input id="edProdFile" type="file" accept="image/*" style="display:none;" onchange="handleStudioProductPhoto(this)" />
                 <div style="margin-top:8px;">
-                  <label>Mode Foto Latar (desain non-slot)</label>
+                  <label>Mode Pas Foto dalam Bingkai</label>
                   <select id="edPhotoMode" class="input" onchange="rerenderStudioCanvas()">
-                    <option value="frame">Otomatis di Bingkai / Sisipan Galeri</option>
-                    <option value="backdrop">Latar Atmosfer Halus (18%)</option>
+                    <option value="frame">Penuh Bingkai (Cover — Rapi &amp; Tegas)</option>
+                    <option value="contain">Utuh Tanpa Terpotong (Cocok Produk PNG / Botol)</option>
+                    <option value="backdrop">Latar Atmosfer Halus (18% · Non-Slot)</option>
                   </select>
                 </div>
               </div>
@@ -1395,25 +1410,25 @@ Kolaborasi: gandeng komunitas lokal.</textarea></div>
   <nav class="mobile-dock" aria-label="Navigasi Cepat HP">
     <button type="button" class="md-item active" data-mdtab="katalog" onclick="switchTab('katalog'); document.getElementById('tab-katalog').scrollIntoView({behavior:'smooth'});"><span class="md-ic">◈</span><span>Koleksi</span></button>
     <button type="button" class="md-item" data-mdtab="layanan" onclick="switchTab('layanan')"><span class="md-ic">✦</span><span>9 Pro</span></button>
-    <button type="button" class="md-item" onclick="document.getElementById('vaultBand').scrollIntoView({behavior:'smooth'})"><span class="md-ic">❖</span><span>Vault</span></button>
+    <a href="/tools" class="md-item"><span class="md-ic">⚙</span><span>Tools</span></a>
+    <a href="/filosofi" class="md-item"><span class="md-ic">◎</span><span>Filosofi</span></a>
     <a href="/iklan" class="md-item"><span class="md-ic">▶</span><span>Iklan</span></a>
-    <button type="button" class="md-item" onclick="openSultanPassModal()"><span class="md-ic">★</span><span>Pro Pass</span></button>
   </nav>
 
-  <script src="/fine_art_core.js?v=20261229a"></script>
-  <script src="/fine_art_packs_a.js?v=20261229a"></script>
-  <script src="/fine_art_packs_b.js?v=20261229c"></script>
-  <script src="/fine_art_legends_art.js?v=20261229c"></script>
-  <script src="/fine_art_corporate.js?v=20261229c"></script>
-  <script src="/canva_exporter.js?v=20261229a"></script>
-  <script src="/canva_pro_workspace.js?v=20261229a"></script>
-  <script src="/studio_editor.js?v=20261229a"></script>
-  <script src="/pro_services.js?v=20261229a"></script>
-  <script src="/pro_services_v2.js?v=20261229a"></script>
-  <script src="/app.js?v=20261229c"></script>
-  <script src="/checkout_v2.js?v=20261229a"></script>
-  <script src="/account_guide.js?v=20261229a"></script>
-  <script src="/server_status.js?v=20261229a"></script>
-  <script src="/awwwards_fx.js?v=20261229a"></script>
+  <script src="/fine_art_core.js?v=20261229e"></script>
+  <script src="/fine_art_packs_a.js?v=20261229e"></script>
+  <script src="/fine_art_packs_b.js?v=20261229e"></script>
+  <script src="/fine_art_legends_art.js?v=20261229e"></script>
+  <script src="/fine_art_corporate.js?v=20261229e"></script>
+  <script src="/canva_exporter.js?v=20261229e"></script>
+  <script src="/canva_pro_workspace.js?v=20261229e"></script>
+  <script src="/studio_editor.js?v=20261229e"></script>
+  <script src="/pro_services.js?v=20261229e"></script>
+  <script src="/pro_services_v2.js?v=20261229e"></script>
+  <script src="/app.js?v=20261229e"></script>
+  <script src="/checkout_v2.js?v=20261229e"></script>
+  <script src="/account_guide.js?v=20261229e"></script>
+  <script src="/server_status.js?v=20261229e"></script>
+  <script src="/awwwards_fx.js?v=20261229e"></script>
 </body>
 </html>

@@ -90,6 +90,8 @@
     .tiktok-mock-ov { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9,9,11,0.35) 0%, rgba(9,9,11,0.12) 42%, rgba(9,9,11,0.92) 100%); padding: 14px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; }
     .safety-seal { margin-top: 24px; background: linear-gradient(135deg, #121218 0%, #0b0b0e 100%); color: #faf9f6; padding: 26px 28px; border: 1px solid rgba(212,184,134,0.28); display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr); gap: 22px; align-items: center; }
     .safety-checks { border-left: 1px solid #2a2a32; padding-left: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 2.1; color: #e4e1da; }
+    .cinema-spot-frame { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    .cinema-spot-frame img { pointer-events: none; }
     @media (max-width: 760px) { .safety-seal { grid-template-columns: 1fr; padding: 20px 18px; } .safety-checks { border-left: none; border-top: 1px solid #2a2a32; padding-left: 0; padding-top: 14px; } }
   </style>
 </head>
@@ -104,11 +106,11 @@
         </a>
         <div class="nav-links">
           <a href="/" class="nav-tab" style="text-decoration:none;">← Koleksi (42)</a>
-          <a href="/#tab-layanan" class="nav-tab" style="text-decoration:none;">9 Pro Tools</a>
-          <a href="#motion-player" class="nav-tab" style="text-decoration:none;">7 Film Motion</a>
-          <a href="#paket-iklan" class="nav-tab" style="text-decoration:none;">Tarif</a>
+          <a href="/#tab-layanan" class="nav-tab" style="text-decoration:none;">9 Pro</a>
+          <a href="/tools" class="nav-tab" style="text-decoration:none;">Tools Gratis</a>
+          <a href="/filosofi" class="nav-tab" style="text-decoration:none;">Filosofi</a>
+          <a href="#motion-player" class="nav-tab" style="text-decoration:none;">7 Film</a>
           <a href="#studio-kampanye" class="nav-tab active" style="text-decoration:none;">Pasang Iklan</a>
-          <button type="button" class="nav-tab" onclick="KazeGuide.open('iklan')">Cara Pakai</button>
         </div>
         <div class="nav-right">
           <button type="button" class="nav-pass-btn" data-kp-account-btn onclick="KazeAccount.open()" style="color:#faf9f6;border-color:#3a3a48;">Akun</button>
@@ -140,7 +142,7 @@
             <span id="heroFilmTitle" class="cinema-frame-title">Keynote Showcase (16:9)</span>
           </div>
           <div id="heroVideoStage" class="cinema-video-stage pro-wm-locked">
-            <video id="heroMotionVideo" autoplay muted playsinline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture src="/assets/motion/keynote_commerce_16x9.mp4?v=20261229c"></video>
+            <video id="heroMotionVideo" autoplay muted playsinline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture src="/assets/motion/keynote_commerce_16x9.mp4?v=20261229e"></video>
           </div>
         </div>
       </div>
@@ -171,21 +173,21 @@
       </div>
     </div>
 
-    <!-- OPSI B: 3-Column Illuminated Darkroom Spotlight Row -->
+    <!-- OPSI B: 3-Column Illuminated Darkroom Spotlight Row (Protected by Archival Anti-Rip Watermark Mesh!) -->
     <section class="cinema-spotlight-row" id="jaringan" aria-label="Sorotan Distribusi">
       <div class="cinema-spot" onclick="selectHeroFilm(5); window.scrollTo({top:0,behavior:'smooth'});">
         <div class="cinema-spot-num">01 · FILM 06</div>
-        <div class="cinema-spot-frame"><img src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261229c" alt="Telegram, IG & TikTok" /></div>
+        <div class="cinema-spot-frame" oncontextmenu="return false;"><img src="/assets/catalog/PACK_NEWYEAR_2027.webp?v=20261229e" alt="Telegram, IG & TikTok" draggable="false" /><div class="p-art-shield" aria-hidden="true"></div></div>
         <div class="cinema-spot-cap">EXHIBITION 01 / TIKTOK · IG REELS · TELEGRAM PIN</div>
       </div>
       <div class="cinema-spot" onclick="selectHeroFilm(3); window.scrollTo({top:0,behavior:'smooth'});">
         <div class="cinema-spot-num">02 · FILM 04</div>
-        <div class="cinema-spot-frame"><img src="/assets/catalog/PACK_RAMADHAN_2027.webp?v=20261229c" alt="Facebook, LinkedIn & X" /></div>
+        <div class="cinema-spot-frame" oncontextmenu="return false;"><img src="/assets/catalog/PACK_RAMADHAN_2027.webp?v=20261229e" alt="Facebook, LinkedIn & X" draggable="false" /><div class="p-art-shield" aria-hidden="true"></div></div>
         <div class="cinema-spot-cap">EXHIBITION 02 / FACEBOOK · LINKEDIN · X · BLUESKY</div>
       </div>
       <div class="cinema-spot" onclick="selectHeroFilm(6); window.scrollTo({top:0,behavior:'smooth'});">
         <div class="cinema-spot-num">03 · FILM 07</div>
-        <div class="cinema-spot-frame"><img src="/assets/catalog/PACK_AGENCY_WHITELABEL.webp?v=20261229c" alt="Discord & Web Spotlight" /></div>
+        <div class="cinema-spot-frame" oncontextmenu="return false;"><img src="/assets/catalog/PACK_AGENCY_WHITELABEL.webp?v=20261229e" alt="Discord & Web Spotlight" draggable="false" /><div class="p-art-shield" aria-hidden="true"></div></div>
         <div class="cinema-spot-cap">EXHIBITION 03 / DISCORD · BANNER WEB · TRACKER /R/</div>
       </div>
     </section>
@@ -496,18 +498,18 @@
   <!-- Sticky Mobile Quick-Access Dock for /iklan -->
   <nav class="mobile-dock" aria-label="Navigasi Cepat Media">
     <a href="#motion-player" class="md-item active"><span class="md-ic">▶</span><span>Theater</span></a>
-    <a href="#paket-iklan" class="md-item"><span class="md-ic">◈</span><span>Paket</span></a>
     <a href="#studio-kampanye" class="md-item"><span class="md-ic">✎</span><span>Isi Brief</span></a>
-    <a href="#studi-kasus" class="md-item"><span class="md-ic">✦</span><span>Contoh</span></a>
+    <a href="/tools" class="md-item"><span class="md-ic">⚙</span><span>Tools</span></a>
+    <a href="/filosofi" class="md-item"><span class="md-ic">◎</span><span>Filosofi</span></a>
     <a href="/" class="md-item"><span class="md-ic">←</span><span>Studio</span></a>
   </nav>
 
   <script src="/motion_engine.js?v=20261227g"></script>
   <script src="/motion_engine_extra.js?v=20261227g"></script>
   <script src="/motion_client_ads.js?v=20261227g"></script>
-  <script src="/iklan.js?v=20261229c"></script>
-  <script src="/account_guide.js?v=20261227i"></script>
-  <script src="/server_status.js?v=20261227g"></script>
-  <script src="/awwwards_fx.js?v=20261227g"></script>
+  <script src="/iklan.js?v=20261229e"></script>
+  <script src="/account_guide.js?v=20261229e"></script>
+  <script src="/server_status.js?v=20261229e"></script>
+  <script src="/awwwards_fx.js?v=20261229e"></script>
 </body>
 </html>

@@ -36,7 +36,7 @@
       ]
     },
     {
-      "source": "/(|index\\.html|iklan|iklan\\.html|u|u\\.html|m|m\\.html|tools|tools\\.html)",
+      "source": "/(|index\\.html|iklan|iklan\\.html|filosofi|filosofi\\.html|u|u\\.html|m|m\\.html|tools|tools\\.html)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]

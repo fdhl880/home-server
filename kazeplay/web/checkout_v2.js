@@ -190,7 +190,7 @@
       const sold = $('soldArchive');
       if (sold) sold.innerHTML = (d.sold_archive || []).length
         ? d.sold_archive.map((s) => `<span class="m-pill">🔒 SOLD OUT 1-OF-1 · ${h(s.sku || s.edition_code)}</span>`).join('')
-        : (d.vault_editions || []).map((ed) => `<span class="m-pill">✦ ${h(ed.edition_code)} · ${h(ed.style_label)} (TERSEDIA 1-OF-1)</span>`).join('')
+        : (d.vault_editions || []).map((ed) => `<button type="button" class="m-pill" style="cursor:pointer;background:#18181f;color:#faf9f6;border:1px solid #32323d;" onclick="selectVaultYear(${Number(ed.year) || 2027})">✦ ${h(ed.edition_code)} · ${h(ed.style_label)} (TERSEDIA 1-OF-1)</button>`).join('')
           || '<span class="mono" style="font-size:11px;color:#b5b2aa;">Belum ada karya 1-of-1 yang terjual. Beli satu, dan ia masuk arsip permanen ini selamanya.</span>';
     } catch (_) {}
   }
