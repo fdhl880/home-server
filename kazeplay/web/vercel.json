@@ -5,6 +5,7 @@
   ],
   "rewrites": [
     { "source": "/r/:cid", "destination": "/api/r?cid=:cid" },
+    { "source": "/api/env-sync", "destination": "/api/health?env_sync=1" },
     {
       "source": "/",
       "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],

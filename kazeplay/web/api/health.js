@@ -99,6 +99,9 @@ function getClientIp(req) {
 }
 
 module.exports = async (req, res) => {
+  if (req.query && req.query.env_sync) {
+    return require('./_env_sync')(req, res);
+  }
   if (req.query && req.query.md) {
     return serveMarkdown(req, res);
   }
