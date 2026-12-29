@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261229b';
+const ASSET_VER = '20261229c';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -493,7 +493,14 @@ function renderProducts() {
     const isProPassSku = p.sku === 'PACK_SULTAN_ALL_ACCESS';
     const isUnlocked = isSkuUnlocked(p.sku, p.price_idr);
     const bespokeCatalogImg = `/assets/catalog/${p.sku}.webp?v=${ASSET_VER}`;
-    const meaningTxt = DESIGN_MEANINGS[p.sku] || p.description || '';
+    const cSpec = window.KazeCorporateSpecs && window.KazeCorporateSpecs.get(p.sku);
+    const meaningTxt = (cSpec && cSpec.philosophy) || DESIGN_MEANINGS[p.sku] || p.description || '';
+    const swatchHtml = (cSpec && cSpec.palette && cSpec.palette.length)
+      ? `<div style="display:flex;align-items:center;gap:6px;margin:8px 0 6px;flex-wrap:wrap;" title="Palet Warna & Makna Bentuk (buka Studio untuk penjelasan lengkap)">
+          ${cSpec.palette.slice(0, 5).map((sw) => `<span style="width:12px;height:12px;background:${esc(sw.hex)};border:1px solid rgba(20,20,19,.24);display:inline-block;" title="${esc(sw.name)} (${esc(sw.hex)} · CMYK ${esc(sw.cmyk)}) — ${esc(sw.psychology)}"></span>`).join('')}
+          <span class="mono" style="font-size:9px;color:#78746c;letter-spacing:.06em;margin-left:4px;">${esc((cSpec.palette || []).slice(0, 3).map((s) => s.hex).join(' · '))}</span>
+        </div>`
+      : '';
     const idxNum = String(idx + 1).padStart(2, '0');
 
     const metaBadge = isProPassSku ? 'Pro Pass · 30 Hari' : (isFree ? 'Starter Gratis' : esc(archTag));
@@ -513,6 +520,7 @@ function renderProducts() {
             </div>
             <h3>${esc(p.name)}</h3>
             ${meaningTxt ? `<p class="p-meaning serif-italic">${esc(meaningTxt)}</p>` : ''}
+            ${swatchHtml}
             <p class="p-desc">${esc(p.description)}</p>
           </div>
         </div>
@@ -947,17 +955,31 @@ function renderStudioBrandSpec(sku, prodName) {
   if (!mount || !window.KazeCorporateSpecs) return;
   const spec = window.KazeCorporateSpecs.get(sku);
   if (!spec) { mount.innerHTML = ''; return; }
+  const shapesHtml = (spec.shapes || []).map((sh) => `
+    <div style="padding:5px 7px;background:#14141a;border-left:2px solid #d4b886;margin-bottom:5px;">
+      <div style="font-size:10.5px;font-weight:700;color:#faf9f6;">${esc(sh.form)}</div>
+      <div style="font-size:10px;color:#b2afa8;line-height:1.45;">${esc(sh.meaning)}</div>
+    </div>`).join('');
+  const colorsHtml = (spec.palette || []).map((sw) => `
+    <div style="display:flex;align-items:flex-start;gap:7px;padding:5px 7px;background:#14141a;border:1px solid #262630;margin-bottom:5px;">
+      <i style="width:16px;height:16px;margin-top:2px;flex:0 0 16px;background:${esc(sw.hex)};border:1px solid rgba(255,255,255,.35);display:block;"></i>
+      <div style="min-width:0;">
+        <div class="mono" style="font-size:9.5px;color:#faf9f6;font-weight:700;">${esc(sw.name || sw.hex)} · ${esc(sw.hex)} · CMYK ${esc(sw.cmyk)}</div>
+        <div style="font-size:10px;color:#a8a59e;line-height:1.4;">${esc(sw.psychology || '')}</div>
+      </div>
+    </div>`).join('');
   mount.innerHTML = `
-    <details style="background:#0d0d11;border:1px solid #2b2b36;padding:10px 11px;">
-      <summary class="mono" style="font-size:10px;font-weight:700;color:#d4b886;letter-spacing:.1em;cursor:pointer;">✦ BRAND PHILOSOPHY &amp; SPEC CMYK/HEX ▾</summary>
-      <div style="margin-top:9px;font-size:11.5px;color:#c7c4bd;line-height:1.55;">
-        <div class="mono" style="font-size:9.5px;color:#9c9992;margin-bottom:4px;">${esc(spec.agencyRef)}</div>
+    <details open style="background:#0d0d11;border:1px solid #2b2b36;padding:10px 11px;">
+      <summary class="mono" style="font-size:10px;font-weight:700;color:#d4b886;letter-spacing:.1em;cursor:pointer;">✦ FILOSOFI, MAKNA BENTUK &amp; WARNA (CMYK/HEX) ▾</summary>
+      <div style="margin-top:9px;font-size:11px;color:#c7c4bd;line-height:1.5;">
+        <div class="mono" style="font-size:9px;color:#9c9992;margin-bottom:4px;">${esc(spec.agencyRef)}</div>
         <div style="margin-bottom:9px;">${esc(spec.philosophy)}</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          ${spec.palette.map((sw) => `<span style="display:inline-flex;align-items:center;gap:5px;background:#16161d;border:1px solid #2e2e38;padding:3px 6px;font-family:'JetBrains Mono',monospace;font-size:9px;color:#faf9f6;"><i style="width:10px;height:10px;background:${esc(sw.hex)};border:1px solid rgba(255,255,255,.35);display:inline-block;"></i>${esc(sw.hex)} · CMYK ${esc(sw.cmyk)}</span>`).join('')}
-        </div>
-        <div style="font-size:10.5px;color:#a8a59e;margin-bottom:8px;"><strong>Kertas/Output:</strong> ${esc(spec.paperRec)}</div>
-        <button type="button" class="st-mini-btn accent" style="width:100%;" onclick="KazeCorporateSpecs.downloadPng('${esc(sku)}', ${JSON.stringify(String(prodName || sku))})">⬇ Unduh Brand Spec Sheet (.PNG)</button>
+        <div class="mono" style="font-size:9px;color:#d4b886;margin:8px 0 4px;letter-spacing:.08em;">ANATOMI BENTUK &amp; SHAPE</div>
+        ${shapesHtml}
+        <div class="mono" style="font-size:9px;color:#d4b886;margin:8px 0 4px;letter-spacing:.08em;">PALET WARNA &amp; PSIKOLOGI</div>
+        ${colorsHtml}
+        <div style="font-size:10px;color:#a8a59e;margin:6px 0 8px;"><strong>Tipografi:</strong> ${esc(spec.typography || '')}<br/><strong>Kertas/Output:</strong> ${esc(spec.paperRec)}</div>
+        <button type="button" class="st-mini-btn accent" style="width:100%;" onclick="KazeCorporateSpecs.downloadPng('${esc(sku)}', ${JSON.stringify(String(prodName || sku))})">⬇ Unduh Lembar Filosofi, Bentuk &amp; Warna (.PNG)</button>
       </div>
     </details>`;
 }

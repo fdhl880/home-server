@@ -666,13 +666,13 @@ function showInvoiceStep(inv) {
 // AFTER-EFFECTS-GRADE 60FPS MOTION GRAPHICS ENGINE (REAL RACK-FOCUS GAUSSIAN BLUR)
 // =====================================================================================
 const KAZEPLAY_SHOWCASE_PRESETS = [
-  { id: 'keynote_commerce', label: '01 · Startup Keynote Showcase (16:9 HD)', short: 'Startup Keynote (16:9)', dur: 16, aspect: '16:9', mp4: '/assets/motion/keynote_commerce_16x9.mp4?v=20261229b' },
-  { id: 'kazeplay_kinetic', label: '02 · Kinetic Launch & DOF (16:9 HD)', short: 'Kinetic Launch (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/kazeplay_kinetic_16x9.mp4?v=20261229b' },
-  { id: 'picasso_gallery', label: '03 · Art Direction Manifesto (16:9 HD)', short: 'Art Manifesto (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/picasso_gallery_16x9.mp4?v=20261229b' },
-  { id: 'bhinneka_heritage', label: '04 · 17 Event Nusantara (16:9 HD)', short: '17 Event Nusantara (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/bhinneka_heritage_16x9.mp4?v=20261229b' },
-  { id: 'agency_monolith', label: '05 · B2B Agency White-Label (16:9 HD)', short: 'Agency B2B (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/agency_monolith_16x9.mp4?v=20261229b' },
-  { id: 'newyear_before_after', label: '06 · Before/After 2027 Reels (9:16 HD)', short: 'Before/After 2027 (9:16)', dur: 14, aspect: '9:16', mp4: '/assets/motion/newyear_before_after_9x16.mp4?v=20261229b' },
-  { id: 'agency_cuan_b2b', label: '07 · Agency Cuan Reels (9:16 HD)', short: 'Agency Cuan (9:16)', dur: 14, aspect: '9:16', mp4: '/assets/motion/agency_cuan_b2b_9x16.mp4?v=20261229b' },
+  { id: 'keynote_commerce', label: '01 · Paul Rand × Saul Bass Reel (16:9 HD)', short: 'House Reel (16:9)', dur: 16, aspect: '16:9', mp4: '/assets/motion/keynote_commerce_16x9.mp4?v=20261229c' },
+  { id: 'kazeplay_kinetic', label: '02 · Paula Scher Kinetic Type (16:9 HD)', short: 'Kinetic Type (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/kazeplay_kinetic_16x9.mp4?v=20261229c' },
+  { id: 'picasso_gallery', label: '03 · Filosofi & Anatomi Bentuk (16:9 HD)', short: 'Filosofi & Shape (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/picasso_gallery_16x9.mp4?v=20261229c' },
+  { id: 'bhinneka_heritage', label: '04 · Nusantara Printmaking (16:9 HD)', short: '17 Event Nusantara (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/bhinneka_heritage_16x9.mp4?v=20261229c' },
+  { id: 'agency_monolith', label: '05 · Dieter Rams B2B White-Label (16:9 HD)', short: 'Agency B2B (16:9)', dur: 14, aspect: '16:9', mp4: '/assets/motion/agency_monolith_16x9.mp4?v=20261229c' },
+  { id: 'newyear_before_after', label: '06 · Cut-Paper Before/After Reels (9:16 HD)', short: 'Cut-Paper Reels (9:16)', dur: 14, aspect: '9:16', mp4: '/assets/motion/newyear_before_after_9x16.mp4?v=20261229c' },
+  { id: 'agency_cuan_b2b', label: '07 · Swiss Ledger Agency Reels (9:16 HD)', short: 'Agency Ledger (9:16)', dur: 14, aspect: '9:16', mp4: '/assets/motion/agency_cuan_b2b_9x16.mp4?v=20261229c' },
 ];
 
 const HERO_CINEMA = {

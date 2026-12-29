@@ -1,24 +1,18 @@
-// KAZEPLAY Corporate Art-Direction Engine v2.0 (`web/fine_art_corporate.js`)
-// Benchmarked against Pentagram, Collins, Koto, Studio Dumbar, Aesop, Kinfolk, LeBoYe, Thinking*Room & Sciencewerk.
-// Replaces flat procedural vector covers across 33 Tier B/C SKUs with 6 distinct tactile photography & physical mockup systems:
-//   1. chiaroscuro_bleed     — Full-bleed dramatic studio photography + monumental Instrument Serif typography
-//   2. kinfolk_split         — Editorial 56/44 asymmetric split monograph (warm museum paper + tactile photo)
-//   3. letterpress_stationery — Tactile cotton paper & sunlit stationery framing with classical centered serif
-//   4. physical_dossier      — Real physical brand collateral / hardcover mockup + Swiss color-spec header band
-//   5. kinetic_impact        — Studio Dumbar / Sciencewerk high-contrast Syne 800 headline over dramatic photo
-//   6. commerce_podium       — Architectural travertine product display stage ready for merchant photography
-// PLUS provides `window.KazeCorporateSpecs` (Design Philosophy, HEX/RGB/CMYK Print Palette, Typography & Paper Spec) for ALL 42 SKUs!
+// KAZEPLAY Curatorial Manifesto, Color Psychology & Shape-Anatomy Engine v4.0 (`web/fine_art_corporate.js`)
+// Registers all 33 original 12-Legends print-craft artworks from `web/fine_art_legends_art.js` into `KazeFineArt`
+// AND delivers complete Brand Philosophy, Shape/Form Anatomy, Color Ecosystem (HEX/RGB/CMYK + Psychology),
+// Typography Logic & Print Paper Spec for ALL 42 KAZEPLAY SKUs!
 (function (root) {
-  const FA = root.KazeFineArt || (typeof require === 'function' ? require('./fine_art_core') : null);
+  const FA = root.KazeFineArt;
+  const LA = root.KazeLegendsArt;
   if (!FA) return;
 
+  const HELV = '"Inter", "Plus Jakarta Sans", sans-serif';
   const SERIF = '"Instrument Serif", Georgia, serif';
-  const SANS = '"Plus Jakarta Sans", sans-serif';
-  const SYNE = '"Syne", "Plus Jakarta Sans", sans-serif';
   const MONO = '"JetBrains Mono", monospace';
 
   function hexToRgbCmyk(hex) {
-    const h = String(hex || '#0E0E10').replace('#', '').trim();
+    const h = String(hex || '#111111').replace('#', '').trim();
     const r = parseInt(h.slice(0, 2), 16) || 0;
     const g = parseInt(h.slice(2, 4), 16) || 0;
     const b = parseInt(h.slice(4, 6), 16) || 0;
@@ -30,977 +24,797 @@
     return { hex: '#' + h.toUpperCase(), rgb: `${r}, ${g}, ${b}`, cmyk: `${c}/${m}/${y}/${Math.round(k * 100)}` };
   }
 
-  function resolveAccent(cfg, fallback) {
-    return (cfg && cfg.accentTouched && cfg.accent) ? cfg.accent : fallback;
-  }
-
-  function cleanLines(ctx, raw, maxW, maxLines) {
-    const s = String(raw || '').trim();
-    if (!s) return [];
-    if (s.includes('\n')) {
-      const explicit = s.split('\n').map((l) => l.trim()).filter(Boolean);
-      if (explicit.length <= maxLines) return explicit;
-      return FA.wrapLines(ctx, explicit.join(' '), maxW, maxLines);
-    }
-    return FA.wrapLines(ctx, s, maxW, maxLines);
-  }
-
-  function cleanSub(raw, fallback) {
-    const s = String(raw || fallback || '').trim();
-    if (!s) return '';
-    return s.replace(/\s*\|\s*/g, ' — ').replace(/\s*•\s*/g, ' · ');
-  }
-
-  function drawSubtleGrain(ctx, W, H, opacity) {
-    ctx.save();
-    ctx.globalAlpha = opacity || 0.03;
-    ctx.fillStyle = '#000';
-    for (let y = 0; y < H; y += 6) {
-      for (let x = (y % 12 === 0 ? 0 : 3); x < W; x += 12) {
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-    ctx.restore();
-  }
-
-  // ==================== 6 DISTINCT CORPORATE ART-DIRECTION RENDERERS ====================
-
-  // 1. CHIAROSCURO FULL-BLEED EDITORIAL (Ritz Paris x Vogue x Diptyque x Porsche Design)
-  function renderChiaroscuroBleed(ctx, W, H, cfg, bgImg, logoImg, opts, meta) {
-    const artOnly = Boolean(opts && opts.artOnly);
-    const acc = resolveAccent(cfg, meta.acc);
-    const darkTone = meta.bg || '#0B0B0D';
-
-    ctx.fillStyle = darkTone;
-    ctx.fillRect(0, 0, W, H);
-    if (bgImg && bgImg.naturalWidth) {
-      FA.drawCoverPhoto(ctx, bgImg, 0, 0, W, H);
-    }
-
-    // Sculptural directional chiaroscuro gradient — preserves luminous hero subject in upper/mid frame!
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    if (meta.align === 'top') {
-      g.addColorStop(0, 'rgba(8,8,10,0.84)');
-      g.addColorStop(0.42, 'rgba(8,8,10,0.34)');
-      g.addColorStop(0.75, 'rgba(8,8,10,0.12)');
-      g.addColorStop(1, 'rgba(8,8,10,0.72)');
-    } else {
-      g.addColorStop(0, 'rgba(8,8,10,0.48)');
-      g.addColorStop(0.28, 'rgba(8,8,10,0.06)');
-      g.addColorStop(0.56, 'rgba(8,8,10,0.22)');
-      g.addColorStop(0.80, 'rgba(8,8,10,0.76)');
-      g.addColorStop(1, 'rgba(8,8,10,0.94)');
-    }
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    drawSubtleGrain(ctx, W, H, 0.025);
-    if (artOnly) return;
-
-    const pad = 74;
-    const badge = String(cfg.badge || meta.defBadge).toUpperCase().slice(0, 46);
-    const title = String(cfg.title || meta.defTitle).trim();
-    const sub = cleanSub(cfg.sub, meta.defSub);
-    const cta = String(cfg.cta || meta.defCta).toUpperCase().slice(0, 48);
-    const brand = String(cfg.brand || 'KAZEPLAY').toUpperCase().slice(0, 28);
-
-    // Clean top editorial eyebrow (single crisp line — zero clutter!)
-    ctx.textBaseline = 'top';
-    ctx.font = `700 14px ${MONO}`;
-    ctx.fillStyle = acc;
-    FA.drawTracked(ctx, badge, pad, 56, 2.2, 'left');
-    ctx.fillStyle = 'rgba(250,249,246,0.72)';
-    FA.drawTracked(ctx, meta.edition || 'MMXXVII', W - pad, 56, 2.0, 'right');
-
-    // Monumental Editorial Headline (bottom-anchored or center-anchored per composition)
-    const isCenter = meta.textAlign === 'center';
-    const tx = isCenter ? W / 2 : pad;
-    const maxW = W - pad * 2;
-    ctx.font = `400 94px ${SERIF}`;
-    const lines = cleanLines(ctx, title, maxW, 2);
-    const lineH = 104;
-    const baseY = meta.align === 'top' ? 128 : (lines.length === 1 ? 748 : 668);
-
-    ctx.textAlign = isCenter ? 'center' : 'left';
-    lines.forEach((ln, idx) => {
-      const italic = idx === 1 || (lines.length === 1 && meta.italicSingle);
-      FA.fitFont(ctx, ln, maxW, 112, 56, SERIF, 400, italic ? 'italic' : 'normal');
-      ctx.fillStyle = italic ? acc : '#FAF8F3';
-      ctx.fillText(ln, tx, baseY + idx * lineH);
-    });
-
-    // Concise human-scale editorial subtitle (crisp & readable even at mobile thumbnail size!)
-    const subY = baseY + lines.length * lineH + 14;
-    ctx.font = `400 22px ${SANS}`;
-    ctx.fillStyle = 'rgba(244,240,232,0.88)';
-    FA.wrapLines(ctx, sub, maxW * (isCenter ? 0.84 : 0.86), 2).forEach((ln, i) => {
-      ctx.fillText(ln, tx, subY + i * 32);
-    });
-
-    // Single crisp bottom architectural hairline + Brand & CTA
-    ctx.fillStyle = 'rgba(250,249,246,0.22)';
-    ctx.fillRect(pad, 984, W - pad * 2, 1.4);
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 13.5px ${MONO}`;
-    ctx.fillStyle = '#FAF8F3';
-    FA.drawTracked(ctx, brand, pad, 1022, 2.0, 'left');
-    ctx.fillStyle = acc;
-    FA.drawTracked(ctx, cta, W - pad, 1022, 1.8, 'right');
-
-    FA.drawOptionalLogo(ctx, logoImg, W - pad, 106, 72);
-  }
-
-  // 2. KINFOLK / CEREAL ASYMMETRIC SPLIT MONOGRAPH (Pentagram x LeBoYe x Kinfolk)
-  function renderKinfolkSplit(ctx, W, H, cfg, bgImg, logoImg, opts, meta) {
-    const artOnly = Boolean(opts && opts.artOnly);
-    const acc = resolveAccent(cfg, meta.acc);
-    const paper = meta.paper || '#F5F1E8';
-    const ink = meta.ink || '#141416';
-    const muted = meta.muted || '#5C5952';
-    const photoLeft = meta.photoSide !== 'right';
-    const splitX = photoLeft ? 580 : 500;
-
-    if (!artOnly) {
-      ctx.fillStyle = paper;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // Hero Tactile Photograph occupying clean asymmetric half (with subtle museum shadow seam)
-    const px = photoLeft ? 0 : splitX;
-    const pw = photoLeft ? splitX : (W - splitX);
-    ctx.save();
-    ctx.fillStyle = '#18181A';
-    ctx.fillRect(px, 0, pw, H);
-    if (bgImg && bgImg.naturalWidth) {
-      FA.drawCoverPhoto(ctx, bgImg, px, 0, pw, H);
-    }
-    // Delicate edge polish tint
-    const pg = ctx.createLinearGradient(px, 0, px, H);
-    pg.addColorStop(0, 'rgba(14,14,16,0.08)');
-    pg.addColorStop(0.85, 'rgba(14,14,16,0.04)');
-    pg.addColorStop(1, 'rgba(14,14,16,0.22)');
-    ctx.fillStyle = pg;
-    ctx.fillRect(px, 0, pw, H);
-    ctx.restore();
-
-    if (artOnly) return;
-
-    // Editorial Text Column
-    const tx = photoLeft ? (splitX + 52) : 56;
-    const tw = (photoLeft ? (W - splitX) : splitX) - 104;
-    const badge = String(cfg.badge || meta.defBadge).toUpperCase().slice(0, 32);
-    const title = String(cfg.title || meta.defTitle).trim();
-    const sub = cleanSub(cfg.sub, meta.defSub);
-    const cta = String(cfg.cta || meta.defCta).toUpperCase().slice(0, 38);
-    const brand = String(cfg.brand || 'KAZEPLAY').toUpperCase().slice(0, 26);
-
-    ctx.textBaseline = 'top';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = acc;
-    ctx.font = `700 13.5px ${MONO}`;
-    FA.drawTracked(ctx, badge, tx, 78, 1.8, 'left');
-
-    // Architectural Accent Rule
-    ctx.fillStyle = acc;
-    ctx.fillRect(tx, 118, 56, 3);
-
-    // Expressive Monumental Serif Title
-    ctx.font = `400 72px ${SERIF}`;
-    const lines = cleanLines(ctx, title, tw, 3);
-    let cy = 164;
-    lines.forEach((ln, idx) => {
-      const sz = FA.fitFont(ctx, ln, tw, 84, 42, SERIF, 400, idx === lines.length - 1 ? 'italic' : 'normal');
-      ctx.fillStyle = idx === lines.length - 1 ? acc : ink;
-      ctx.fillText(ln, tx, cy);
-      cy += Math.round(sz * 1.04);
-    });
-
-    // Editorial Body Copy
-    ctx.fillStyle = muted;
-    ctx.font = `400 20px ${SANS}`;
-    const subLines = FA.wrapLines(ctx, sub, tw, 4);
-    let sy = cy + 28;
-    subLines.forEach((ln) => { ctx.fillText(ln, tx, sy); sy += 31; });
-
-    // Optional Spec / Highlight Pill List (max 2 clean architectural rows!)
-    if (Array.isArray(meta.highlights) && meta.highlights.length) {
-      let hy = Math.max(sy + 44, 675);
-      meta.highlights.slice(0, 2).forEach(([k, v]) => {
-        ctx.fillStyle = meta.rule || 'rgba(20,20,22,0.14)';
-        ctx.fillRect(tx, hy, tw, 1.2);
-        ctx.fillStyle = acc;
-        ctx.font = `700 12px ${MONO}`;
-        FA.drawTracked(ctx, k, tx, hy + 16, 1.5, 'left');
-        ctx.fillStyle = ink;
-        ctx.font = `600 18px ${SANS}`;
-        ctx.fillText(v, tx, hy + 38);
-        hy += 84;
-      });
-    }
-
-    // Bottom Brand & Format Anchor
-    ctx.fillStyle = meta.rule || 'rgba(20,20,22,0.18)';
-    ctx.fillRect(tx, 938, tw, 1.4);
-    ctx.fillStyle = ink;
-    ctx.font = `700 13px ${MONO}`;
-    FA.drawTracked(ctx, brand, tx, 962, 1.6, 'left');
-    ctx.fillStyle = acc;
-    ctx.font = `700 12.5px ${MONO}`;
-    FA.drawTracked(ctx, cta, tx, 992, 1.4, 'left');
-
-    FA.drawOptionalLogo(ctx, logoImg, photoLeft ? (W - 52) : (splitX - 48), 72, 62);
-  }
-
-  // 3. LUXURY LETTERPRESS STATIONERY (Royal Cotton Paper & Organic Light)
-  function renderLetterpressStationery(ctx, W, H, cfg, bgImg, logoImg, opts, meta) {
-    const artOnly = Boolean(opts && opts.artOnly);
-    const acc = resolveAccent(cfg, meta.acc);
-    const ink = meta.ink || '#1C1917';
-    const isDark = meta.dark;
-
-    ctx.fillStyle = meta.bg || '#F3EFE6';
-    ctx.fillRect(0, 0, W, H);
-    if (bgImg && bgImg.naturalWidth) {
-      FA.drawCoverPhoto(ctx, bgImg, 0, 0, W, H);
-    }
-
-    // Soft editorial gallery scrim so classical letterpress serif reads effortlessly over real sunlit cotton paper!
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    if (isDark) {
-      g.addColorStop(0, 'rgba(12,12,14,0.34)');
-      g.addColorStop(0.50, 'rgba(12,12,14,0.14)');
-      g.addColorStop(1, 'rgba(12,12,14,0.88)');
-    } else {
-      g.addColorStop(0, 'rgba(247,244,237,0.35)');
-      g.addColorStop(0.54, 'rgba(247,244,237,0.18)');
-      g.addColorStop(0.76, 'rgba(247,244,237,0.84)');
-      g.addColorStop(1, 'rgba(247,244,237,0.96)');
-    }
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    if (artOnly) return;
-
-    // Centered Editorial Plaque (Lower Third — lets the real sunlit paper/cake/wax seal breathe unobstructed!)
-    const badge = String(cfg.badge || meta.defBadge).toUpperCase().slice(0, 46);
-    const title = String(cfg.title || meta.defTitle).replace(/\n/g, ' ').trim();
-    const sub = cleanSub(cfg.sub, meta.defSub);
-    const cta = String(cfg.cta || meta.defCta).toUpperCase().slice(0, 46);
-
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = isDark ? acc : '#755628';
-    ctx.font = `700 14px ${MONO}`;
-    FA.drawTracked(ctx, badge, W / 2, 58, 2.4, 'center');
-
-    // Monumental Centered Letterpress Title (re-assert center align after drawTracked!)
-    ctx.textAlign = 'center';
-    const titleY = 736;
-    const tSz = FA.fitFont(ctx, title, 900, 102, 50, SERIF, 400, 'italic');
-    ctx.fillStyle = isDark ? '#FAF8F3' : ink;
-    ctx.fillText(title, W / 2, titleY);
-
-    ctx.fillStyle = isDark ? acc : '#8B6A35';
-    ctx.fillRect(W / 2 - 48, titleY + tSz + 16, 96, 2);
-
-    ctx.textAlign = 'center';
-    ctx.font = `400 21px ${SANS}`;
-    ctx.fillStyle = isDark ? 'rgba(245,242,235,0.88)' : '#3F3B37';
-    FA.wrapLines(ctx, sub, 840, 2).forEach((ln, i) => {
-      ctx.fillText(ln, W / 2, titleY + tSz + 36 + i * 30);
-    });
-
-    ctx.font = `700 13.5px ${MONO}`;
-    ctx.fillStyle = isDark ? acc : '#755628';
-    FA.drawTracked(ctx, cta, W / 2, 1004, 2.0, 'center');
-
-    FA.drawOptionalLogo(ctx, logoImg, W - 64, 56, 62);
-  }
-
-  // 4. CORPORATE PHYSICAL DOSSIER & COLLATERAL SHOWCASE (Pentagram x Aesop x Braun)
-  function renderPhysicalDossier(ctx, W, H, cfg, bgImg, logoImg, opts, meta) {
-    const artOnly = Boolean(opts && opts.artOnly);
-    const acc = resolveAccent(cfg, meta.acc);
-    const isDark = Boolean(meta.dark);
-    const bg = isDark ? '#0D0D10' : '#F4F1EA';
-    const ink = isDark ? '#FAF8F3' : '#111113';
-    const muted = isDark ? '#A8A59E' : '#57534E';
-    const rule = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(17,17,19,0.14)';
-
-    if (!artOnly) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // Upper 64% Crisp Physical Mockup Photograph (framed edge-to-edge cleanly!)
-    const splitY = 678;
-    ctx.save();
-    ctx.fillStyle = '#141418';
-    ctx.fillRect(0, 0, W, splitY);
-    if (bgImg && bgImg.naturalWidth) {
-      FA.drawCoverPhoto(ctx, bgImg, 0, 0, W, splitY);
-    }
-    const fg = ctx.createLinearGradient(0, 0, 0, splitY);
-    fg.addColorStop(0, 'rgba(10,10,12,0.64)');
-    fg.addColorStop(0.16, 'rgba(10,10,12,0.22)');
-    fg.addColorStop(0.34, 'rgba(10,10,12,0.0)');
-    fg.addColorStop(1, isDark ? 'rgba(13,13,16,0.52)' : 'rgba(14,14,16,0.12)');
-    ctx.fillStyle = fg;
-    ctx.fillRect(0, 0, W, splitY);
-    ctx.restore();
-
-    // Accent hairline divider separating physical photograph from Swiss corporate dossier footer
-    ctx.fillStyle = acc;
-    ctx.fillRect(0, splitY, W, 3);
-    if (artOnly) return;
-
-    const pad = 64;
-    const badge = String(cfg.badge || meta.defBadge).toUpperCase().slice(0, 48);
-    const title = String(cfg.title || meta.defTitle).replace(/\n/g, ' ').trim();
-    const sub = cleanSub(cfg.sub, meta.defSub);
-    const cta = String(cfg.cta || meta.defCta).toUpperCase().slice(0, 48);
-    const brand = String(cfg.brand || 'KAZEPLAY').toUpperCase().slice(0, 26);
-
-    // Top-left photo tag + Right Palette Swatches (True Corporate Identity System look!)
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 13.5px ${MONO}`;
-    ctx.fillStyle = '#FAF8F3';
-    FA.drawTracked(ctx, badge, pad, 54, 2.0, 'left');
-
-    const swatches = meta.swatches || [bg, acc, ink];
-    swatches.slice(0, 4).forEach((hex, idx) => {
-      const sx = W - pad - (swatches.length - idx) * 28;
-      ctx.fillStyle = hex;
-      ctx.fillRect(sx, 42, 22, 22);
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(sx, 42, 22, 22);
-    });
-
-    // Lower Corporate Dossier Typography
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    const tSz = FA.fitFont(ctx, title, W - pad * 2, 82, 46, SERIF, 400, 'normal');
-    ctx.fillStyle = ink;
-    ctx.fillText(title, pad, splitY + 34);
-
-    ctx.font = `400 21px ${SANS}`;
-    ctx.fillStyle = muted;
-    FA.wrapLines(ctx, sub, W - pad * 2, 2).forEach((ln, i) => {
-      ctx.fillText(ln, pad, splitY + 42 + tSz + 10 + i * 30);
-    });
-
-    // Crisp Bottom Corporate Spec Bar
-    ctx.fillStyle = rule;
-    ctx.fillRect(pad, 982, W - pad * 2, 1.4);
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 13.5px ${MONO}`;
-    ctx.fillStyle = ink;
-    FA.drawTracked(ctx, brand, pad, 1020, 1.8, 'left');
-    ctx.fillStyle = acc;
-    FA.drawTracked(ctx, cta, W - pad, 1020, 1.8, 'right');
-
-    FA.drawOptionalLogo(ctx, logoImg, W - pad, 92, 68);
-  }
-
-  // 5. STUDIO DUMBAR / SCIENCEWERK KINETIC IMPACT (Bold Gen-Z, Esports, Pensi, YouTube)
-  function renderKineticImpact(ctx, W, H, cfg, bgImg, logoImg, opts, meta) {
-    const artOnly = Boolean(opts && opts.artOnly);
-    const acc = resolveAccent(cfg, meta.acc);
-
-    ctx.fillStyle = '#070709';
-    ctx.fillRect(0, 0, W, H);
-    if (bgImg && bgImg.naturalWidth) {
-      FA.drawCoverPhoto(ctx, bgImg, 0, 0, W, H);
-    }
-
-    // High-contrast dark directional scrim + vertical accent spine
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(7,7,9,0.52)');
-    g.addColorStop(0.40, 'rgba(7,7,9,0.18)');
-    g.addColorStop(0.75, 'rgba(7,7,9,0.82)');
-    g.addColorStop(1, 'rgba(7,7,9,0.96)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
-    // Bold 18px Vertical Accent Spine (Studio Dumbar / Sciencewerk architectural anchor)
-    ctx.fillStyle = acc;
-    ctx.fillRect(0, 0, 18, H);
-    if (artOnly) return;
-
-    const pad = 70;
-    const badge = String(cfg.badge || meta.defBadge).toUpperCase().slice(0, 46);
-    const title = String(cfg.title || meta.defTitle).toUpperCase().trim();
-    const sub = cleanSub(cfg.sub, meta.defSub);
-    const cta = String(cfg.cta || meta.defCta).toUpperCase().slice(0, 48);
-    const brand = String(cfg.brand || 'KAZEPLAY').toUpperCase().slice(0, 26);
-
-    ctx.textBaseline = 'top';
-    ctx.textAlign = 'left';
-    // Crisp Pill Tag top-left
-    ctx.font = `700 14px ${MONO}`;
-    const bw = ctx.measureText(badge).width + 32;
-    ctx.fillStyle = acc;
-    ctx.fillRect(pad, 56, Math.min(bw, 560), 34);
-    ctx.fillStyle = meta.badgeInk || '#070709';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(badge, pad + 16, 73);
-
-    // Oversized High-Impact Syne / Jakarta Display Headline
-    ctx.textBaseline = 'top';
-    const maxW = W - pad * 2;
-    ctx.font = `800 84px ${SYNE}`;
-    const lines = cleanLines(ctx, title, maxW, 2);
-    const baseY = lines.length === 1 ? 734 : 642;
-    lines.forEach((ln, idx) => {
-      FA.fitFont(ctx, ln, maxW, 108, 52, SYNE, 800, 'normal');
-      ctx.fillStyle = idx === 1 ? acc : '#FAF9F6';
-      ctx.fillText(ln, pad, baseY + idx * 100);
-    });
-
-    const subY = baseY + lines.length * 100 + 18;
-    ctx.font = `500 21px ${SANS}`;
-    ctx.fillStyle = 'rgba(244,244,245,0.86)';
-    FA.wrapLines(ctx, sub, maxW * 0.88, 2).forEach((ln, i) => ctx.fillText(ln, pad, subY + i * 30));
-
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(pad, 982, maxW, 1.4);
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 14px ${MONO}`;
-    ctx.fillStyle = '#FAF9F6';
-    FA.drawTracked(ctx, brand, pad, 1020, 1.8, 'left');
-    ctx.fillStyle = acc;
-    FA.drawTracked(ctx, cta, W - pad, 1020, 1.8, 'right');
-
-    FA.drawOptionalLogo(ctx, logoImg, W - pad, 54, 72);
-  }
-
-  // 6. LUXURY ARCHITECTURAL E-COMMERCE PODIUM (Aesop x Apple Studio Product Frame)
-  function renderCommercePodium(ctx, W, H, cfg, bgImg, logoImg, opts, meta) {
-    const artOnly = Boolean(opts && opts.artOnly);
-    const acc = resolveAccent(cfg, meta.acc);
-
-    ctx.fillStyle = '#EAE4D8';
-    ctx.fillRect(0, 0, W, H);
-    if (bgImg && bgImg.naturalWidth) {
-      FA.drawCoverPhoto(ctx, bgImg, 0, 0, W, H);
-    }
-
-    // Subtle top & bottom framing bands leaving the stepped travertine podium 100% sunlit & unobstructed!
-    ctx.fillStyle = '#0E0E10';
-    ctx.fillRect(0, 0, W, 94);
-    ctx.fillRect(0, 910, W, 170);
-    ctx.fillStyle = acc;
-    ctx.fillRect(0, 94, W, 3);
-    ctx.fillRect(0, 907, W, 3);
-    if (artOnly) return;
-
-    const pad = 60;
-    const badge = String(cfg.badge || meta.defBadge).toUpperCase().slice(0, 44);
-    const title = String(cfg.title || meta.defTitle).replace(/\n/g, ' ').trim();
-    const cta = String(cfg.cta || meta.defCta).toUpperCase().slice(0, 32);
-
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 14px ${MONO}`;
-    ctx.fillStyle = '#FAF9F6';
-    FA.drawTracked(ctx, badge, pad, 47, 2.0, 'left');
-    ctx.fillStyle = acc;
-    FA.drawTracked(ctx, '100% ORIGINAL · COD', W - pad, 47, 1.8, 'right');
-
-    // Crisp floating Editorial Promo Tag (upper-right — clean, never cheap starburst!)
-    ctx.fillStyle = acc;
-    ctx.fillRect(W - pad - 186, 134, 186, 56);
-    ctx.fillStyle = '#FAF9F6';
-    ctx.font = `800 22px ${SANS}`;
-    ctx.textAlign = 'center';
-    ctx.fillText('50% OFF', W - pad - 93, 162);
-
-    // Lower Architectural Store Bar
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    FA.fitFont(ctx, title, W - pad * 2 - 220, 58, 34, SERIF, 400, 'normal');
-    ctx.fillStyle = '#FAF9F6';
-    ctx.fillText(title, pad, 938);
-
-    ctx.font = `700 13.5px ${MONO}`;
-    ctx.fillStyle = '#D4B886';
-    FA.drawTracked(ctx, cta, pad, 1020, 1.6, 'left');
-
-    FA.drawBarcode(ctx, W - pad - 170, 956, 170, 56, '#FAF9F6');
-    FA.drawOptionalLogo(ctx, logoImg, pad + 84, 134, 68);
-  }
-
-  // Standard Canva .PPTX text layer generator matching the 6 movements cleanly
-  function buildCanvaLayers(cfg, meta) {
-    const isDark = meta.movement === 'chiaroscuro_bleed' || meta.movement === 'kinetic_impact' || meta.dark;
-    const ink = isDark ? 'FAF8F3' : '141416';
-    const acc = String(meta.acc || '#D4B886').replace('#', '');
-    const title = String(cfg.title || meta.defTitle || '').trim();
-    const sub = String(cfg.sub || meta.defSub || '').trim();
-    const badge = String(cfg.badge || meta.defBadge || '').toUpperCase();
-    const cta = String(cfg.cta || meta.defCta || '').toUpperCase();
-    if (meta.movement === 'kinfolk_split') {
-      const left = meta.photoSide !== 'right';
-      const x = left ? 0.58 : 0.05;
-      return [
-        { x, y: 0.07, w: 0.37, h: 0.04, text: badge, font: 'Space Mono', bold: true, sizePt: 10, color: acc, align: 'left' },
-        { x, y: 0.15, w: 0.37, h: 0.24, text: title, font: 'Playfair Display', italic: true, sizePt: 40, color: ink, align: 'left' },
-        { x, y: 0.42, w: 0.37, h: 0.16, text: sub, font: 'Plus Jakarta Sans', sizePt: 13, color: '5C5952', align: 'left' },
-        { x, y: 0.90, w: 0.37, h: 0.05, text: cta, font: 'Space Mono', bold: true, sizePt: 10, color: acc, align: 'left' },
-      ];
-    }
-    return [
-      { x: 0.06, y: 0.05, w: 0.65, h: 0.04, text: badge, font: 'Space Mono', bold: true, sizePt: 10.5, color: acc, align: 'left' },
-      { x: 0.06, y: 0.63, w: 0.88, h: 0.18, text: title, font: meta.movement === 'kinetic_impact' ? 'Plus Jakarta Sans' : 'Playfair Display', bold: meta.movement === 'kinetic_impact', italic: meta.movement === 'letterpress_stationery', sizePt: 46, color: ink, align: meta.textAlign || 'left' },
-      { x: 0.06, y: 0.82, w: 0.84, h: 0.08, text: sub, font: 'Plus Jakarta Sans', sizePt: 13, color: isDark ? 'E4E1DA' : '4A4843', align: meta.textAlign || 'left' },
-      { x: 0.50, y: 0.93, w: 0.44, h: 0.04, text: cta, font: 'Space Mono', bold: true, sizePt: 10, color: acc, align: 'right' },
-    ];
-  }
-
-  // ==================== 33 UPGRADED CORPORATE SKUS (REPLACES ALL FLAT VECTOR TIER B/C COVERS!) ====================
-  const CORPORATE_UPGRADES = {
-    // --- MOVEMENT 1: CHIAROSCURO FULL-BLEED EDITORIAL ---
-    PACK_NEWYEAR_2027: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/tpl_newyear_2027.webp', bg: '#09090D', acc: '#E5C675',
-      edition: '01 · 01 · 2027', defBadge: 'ANNUAL NOCTURNE · RITZ EDITION',
-      defTitle: 'Selamat Tahun\nBaru 2027', defSub: 'Kampanye midnight champagne & tipografi editorial untuk hotel, restoran, dan brand korporat.',
-      defCta: 'IG FEED · STORY · POSTER A4 · PPTX',
-      agencyRef: 'Ritz Paris × Pentagram Editorial',
-      philosophy: 'Cahaya lilin hangat dan kilau sampanye di atas latar malam menciptakan persepsi eksklusif tanpa kembang api klise — membangun otoritas brand di awal tahun.',
-      palette: ['#09090D', '#E5C675', '#FAF8F3'], paperRec: 'Art Carton 260gsm Matte + Spot UV Gold',
-    },
-    PACK_NATAL_YEAREND: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_solstice_candle.webp', bg: '#0A1914', acc: '#E0C382',
-      edition: '25 · 12 · 2027', defBadge: 'SOLSTICE EDITION · NATAL & YEAR-END',
-      defTitle: 'Merry Christmas\n& Year-End', defSub: 'Kehangatan cahaya lilin kuningan & pinus hutan untuk ucapan resmi, hampers, dan cuci gudang akhir tahun.',
-      defCta: 'UCAPAN · HAMPERS · YEAR-END SALE',
-      agencyRef: 'Diptyque × Byredo Holiday',
-      philosophy: 'Mengganti merah-hijau kartun pasaran dengan hijau pinus dalam (*deep pine slate*) dan kuningan hangat agar ucapan Natal terasa seperti butik Eropa.',
-      palette: ['#0A1914', '#E0C382', '#FAF8F3'], paperRec: 'Textured Cotton 300gsm / Foil Stamping',
-    },
-    PACK_DEEPAVALI_DIWALI: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_deepavali_diya.webp', bg: '#160A08', acc: '#F2B738',
-      edition: 'DEEPAVALI 2027', defBadge: 'FESTIVAL OF LIGHTS · SHUBH DEEPAVALI',
-      defTitle: 'Happy Deepavali\n& Diwali.', defSub: 'Cahaya pelita kuningan Diya & kelopak marigold di atas batu basalt — kemenangan terang atas gelap.',
-      defCta: 'UCAPAN RESMI · HAMPERS · CANVA PPTX',
-      agencyRef: 'Hermès × Kinfolk Cultural',
-      philosophy: 'Api nyata pelita Diya dan tekstur batu vulkanik menghadirkan martabat budaya asli yang jauh lebih berkelas dibanding mandala vektor datar.',
-      palette: ['#160A08', '#F2B738', '#D96B27'], paperRec: 'Mohawk Eggshell 270gsm Warm White',
-    },
-    PACK_WAISAK_VESAK: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_waisak_borobudur.webp', bg: '#0B1221', acc: '#E5C675',
-      edition: '2571 BE', defBadge: 'TRI SUCI WAISAK · BOROBUDUR',
-      defTitle: 'Selamat Hari\nRaya Waisak', defSub: 'Sabbe Satta Bhavantu Sukhitatta — keheningan stupa batu & lampion cahaya emas pencerahan.',
-      defCta: 'UCAPAN · POSTER LAMPION · PPTX',
-      agencyRef: 'LeBoYe × Museum Archive',
-      philosophy: 'Ruang langit malam yang lapang di sisi kiri menciptakan rasa tenang meditatif dan memberikan panggung penuh bagi tipografi doa Waisak.',
-      palette: ['#0B1221', '#E5C675', '#FAF8F3'], paperRec: 'Matte Fine-Art Paper 250gsm',
-    },
-    PACK_VALENTINE_2027: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_chiaroscuro_roses.webp', bg: '#18090C', acc: '#E5C685',
-      edition: '14 · 02 · 2027', defBadge: 'CHIAROSCURO BOTANICAL · FLORIST',
-      defTitle: "L'Amour\nNocturne.", defSub: 'Buket mawar gelap bergaya lukisan Dutch Master untuk florist, patisserie, dan kampanye pasangan.',
-      defCta: 'FLORIST · PATISSERIE · PROMO COUPLE',
-      agencyRef: 'Caravaggio Still-Life × Vogue',
-      philosophy: 'Menolak warna pink neon norak dengan palet mawar *crimson* gelap dan pencahayaan Chiaroscuro — langsung menaikkan nilai jual buket dan hampers.',
-      palette: ['#18090C', '#9E1B32', '#E5C685'], paperRec: 'Velvet Matte 300gsm + Emboss',
-    },
-    PACK_BARBER_DISTRO: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_barber_shears.webp', bg: '#0E0F11', acc: '#D4B886',
-      edition: 'GROOMING NO. 08', defBadge: 'TOKYO BARBER & APOTHECARY',
-      defTitle: 'Precision Cut\n& Craft.', defSub: 'Katalog pricelist barbershop, pomade, dan streetwear dengan atmosfer batu slate maskulin.',
-      defCta: 'PRICELIST · BOOKING WA · STORY',
-      agencyRef: 'Aesop × Neighborhood Tokyo',
-      philosophy: 'Baja presisi dan kaca apothecary amber mengkomunikasikan standar pengerjaan artisan tanpa ornamen barber-pole klise.',
-      palette: ['#0E0F11', '#D4B886', '#FAF8F3'], paperRec: 'Uncoated Charcoal Stock 300gsm',
-    },
-    PACK_OTOMOTIF_BENGKEL: {
-      movement: 'chiaroscuro_bleed', art: '/assets/templates/art_titanium_carbon.webp', bg: '#0B0C0E', acc: '#F97316',
-      edition: 'PRECISION LAB', defBadge: 'AUTO DETAILING & PERFORMANCE',
-      defTitle: 'Nano Ceramic\n& Tune-Up.', defSub: 'Visual presisi titanium & karbon matte untuk bengkel premium, auto detailing, dan modifikasi.',
-      defCta: 'BOOKING SERVIS · PRICELIST · IG',
-      agencyRef: 'Porsche Design × Rimowa',
-      philosophy: 'Material logam titanium dan serat karbon nyata menanamkan kepercayaan teknis tinggi bagi pemilik kendaraan sebelum masuk bengkel.',
-      palette: ['#0B0C0E', '#F97316', '#E4E4E7'], paperRec: 'Satin Metallic Coated 260gsm',
-    },
-    PACK_SULTAN_ALL_ACCESS: {
-      movement: 'chiaroscuro_bleed', bentoKey: 'bento_pro_pass', art: '/assets/templates/art_emerald_prism.webp', bg: '#090D0B', acc: '#10B981',
-      edition: 'PRO PASS · 30H', defBadge: 'KAZEPLAY · ALL-ACCESS PASS',
-      defTitle: 'Satu akses.\nTiga puluh hari.', defSub: 'Buka seluruh 42+ karya seni museum, 4 website live, dan 9 Otomatisasi Pro lintas HP & Laptop.',
-      defCta: 'RP 49.000 / 30 HARI · TANPA AUTO-DEBIT',
-      agencyRef: 'Bottega Veneta × Cartier',
-      philosophy: 'Prisma zamrud di atas marmer hitam melambangkan satu kunci tunggal yang membuka seluruh galeri kreasi tanpa batasan.',
-      palette: ['#090D0B', '#14532D', '#D4B886'], paperRec: 'Digital Pass · Cross-Device HMAC',
-    },
-
-    // --- MOVEMENT 2: KINFOLK ASYMMETRIC SPLIT MONOGRAPH ---
-    PACK_PROPERTI_KOS: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_bali_villa.webp', paper: '#0E1C17', ink: '#FAF8F3', muted: '#B8C4BE', acc: '#D4B886', rule: 'rgba(250,248,243,0.16)', photoSide: 'left',
-      defBadge: 'ARCHITECTURAL LIVING · 2027', defTitle: 'Private Suites\n& Villa.', defSub: 'Brosur hunian, kost eksklusif, dan properti modern dengan pencahayaan arsitektural nyata.',
-      defCta: 'BROSUR · DENAH · CHAT WA',
-      highlights: [['MULAI DARI', 'Rp 1,8 Jt / Bulan · Full Furnished'], ['FASILITAS', 'WiFi Fiber · Parkir · Akses 24 Jam']],
-      agencyRef: 'Architectural Digest × Snøhetta',
-      philosophy: 'Fotografi arsitektur senja dengan pantulan air kolam langsung memosisikan properti atau kost kamu 2 tingkat lebih bernilai dibanding brosur agen biasa.',
-      palette: ['#0E1C17', '#D4B886', '#FAF8F3'], paperRec: 'Art Paper 190gsm Matte Folded Brochure',
-    },
-    PACK_RAMADHAN_2027: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_alabaster_arch.webp', paper: '#0F261D', ink: '#FAF8F3', muted: '#B9C7BF', acc: '#D4B886', rule: 'rgba(212,184,134,0.22)', photoSide: 'right',
-      defBadge: 'RAMADHAN KAREEM · 1448H', defTitle: 'Marhaban\nYa Ramadhan.', defSub: 'Katalog hampers, jadwal imsakiyah A4, dan menu bukber dengan keagungan lengkung batu alabaster.',
-      defCta: 'OPEN PO HAMPERS · CANVA PPTX',
-      highlights: [['FORMAT UTAMA', 'Katalog Hampers + Imsakiyah A4'], ['EDITABILITAS', '100% Editable Browser & Canva']],
-      agencyRef: 'Kinfolk × Alabaster Architecture',
-      philosophy: 'Cahaya fajar yang jatuh ke lengkung batu alabaster menghadirkan kekhusyukan arsitektural tanpa ketupat/lentera kartun generik.',
-      palette: ['#0F261D', '#D4B886', '#F4EFE6'], paperRec: 'Ivory Textured Linen 250gsm',
-    },
-    PACK_LEBARAN_2027: {
-      movement: 'kinfolk_split', art: '/assets/templates/tpl_ramadhan_lebaran.webp', paper: '#F5F1E8', ink: '#122920', muted: '#545B56', acc: '#9A7640', photoSide: 'left',
-      defBadge: 'IDUL FITRI 1448H · SYAWAL', defTitle: 'Eid Mubarak\n1448H.', defSub: 'Taqabbalallahu minna wa minkum. Kartu ucapan resmi, katalog parcel kue kering, dan info libur toko.',
-      defCta: 'KARTU UCAPAN · PARCEL · STORY',
-      highlights: [['KOLEKSI', 'Kartu Hangtag + Feed + Story 9:16'], ['GAYA', 'Warm Sunlit Heritage Editorial']],
-      agencyRef: 'Kinfolk Table × LeBoYe',
-      philosophy: 'Anyaman rotan, teko kuningan, dan sinar pagi membangkitkan memori hangat silaturahmi Nusantara secara autentik dan mewah.',
-      palette: ['#F5F1E8', '#122920', '#9A7640'], paperRec: 'Natural Cotton Cardstock 300gsm',
-    },
-    PACK_IMLEK_2027: {
-      movement: 'kinfolk_split', art: '/assets/templates/tpl_imlek_lunar.webp', paper: '#6E1313', ink: '#FAF6EE', muted: '#E8CFC9', acc: '#E5C675', rule: 'rgba(229,198,117,0.28)', photoSide: 'left',
-      defBadge: 'GONG XI FA CAI · IMLEK 2578', defTitle: 'Hongbao\nEdition.', defSub: 'Merah imperial & ranting plum di atas travertine untuk hampers kue keranjang, restoran & angpao.',
-      defCta: 'HAMPERS IMLEK · ANGPAO · PPTX',
-      highlights: [['EDISI', 'Imperial Lunar 2578 · Gold Foil Tone'], ['COCOK UNTUK', 'Patisserie · Restoran · Korporat']],
-      agencyRef: 'Shang Xia × Hermès Lunar',
-      philosophy: 'Merah cinnabar pekat dipadukan vas keramik hitam dan bunga plum asli memberikan kemewahan Dinasti modern tanpa grafis naga klise.',
-      palette: ['#6E1313', '#E5C675', '#FAF6EE'], paperRec: 'Red Dyed Cotton Paper + Gold Foil',
-    },
-    PACK_KARTINI_GURU_IBU: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_couture_batik.webp', paper: '#111827', ink: '#FAF8F3', muted: '#C4C9D4', acc: '#D8B46C', rule: 'rgba(216,180,108,0.26)', photoSide: 'right',
-      defBadge: 'HERITAGE COUTURE · 3-IN-1', defTitle: 'Habis Gelap\nTerbitlah Terang.', defSub: 'Edisi Hari Kartini, Hari Guru & Hari Ibu Nasional dengan tekstur kain tenun indigo-emas asli.',
-      defCta: 'INSTANSI · SEKOLAH · BOUTIQUE',
-      highlights: [['3 EVENT RESMI', 'Hari Kartini · Hari Guru · Hari Ibu'], ['MATERIAL', 'Indigo Tenun & Benang Emas Couture']],
-      agencyRef: 'LeBoYe × Dior Heritage',
-      philosophy: 'Kain tenun bermotif emas nyata menghormati warisan kriya perempuan Indonesia jauh lebih dalam daripada ilustrasi vektor datar.',
-      palette: ['#111827', '#D8B46C', '#FAF8F3'], paperRec: 'Fine Linen Paper 260gsm',
-    },
-    PACK_NYEPI_GALUNGAN: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_nyepi_bali.webp', paper: '#F4EFE6', ink: '#1C1917', muted: '#5C574F', acc: '#9A7640', photoSide: 'left',
-      defBadge: 'NYEPI 1949 SAKA · GALUNGAN', defTitle: 'Harmoni\nDalam Hening.', defSub: 'Rahajeng Rahina Nyepi & Galungan — ukiran batu candi Bali dan kamboja putih dalam cahaya pagi.',
-      defCta: 'UCAPAN · INFO TUTUP TOKO · STORY',
-      highlights: [['NILAI BUDAYA', 'Tri Hita Karana · Catur Brata'], ['PEMAKAIAN', 'Hotel · Villa · Instansi · Brand']],
-      agencyRef: 'Cereal Magazine × Nusae',
-      philosophy: 'Tekstur batu padas Bali yang dipahat cahaya pagi menyalurkan ketenangan Catur Brata Penyepian secara sakral dan berwibawa.',
-      palette: ['#F4EFE6', '#1C1917', '#9A7640'], paperRec: 'Raw Uncoated Natural Paper 280gsm',
-    },
-    PACK_PASKAH_EASTER: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_paskah_lily.webp', paper: '#FAF8F3', ink: '#1E1C1A', muted: '#605B54', acc: '#A68344', photoSide: 'right',
-      defBadge: 'HAPPY EASTER · PASKAH 2027', defTitle: 'Hari Raya\nPaskah & Damai.', defSub: 'Bunga bakung putih dalam vas travertine & bayangan fajar — simbol pembaruan dan pengharapan.',
-      defCta: 'POSTER IBADAH · UCAPAN · HAMPERS',
-      highlights: [['ESTETIKA', 'Minimalist Dawn Still-Life'], ['KELENGKAPAN', 'Poster Ibadah + Kartu + Slide']],
-      agencyRef: 'Kinfolk × Aesop Dawn',
-      philosophy: 'Bayangan cahaya pagi yang lembut di dinding kapur dan bunga bakung putih tunggal menghadirkan simbol kebangkitan yang tenang & modern.',
-      palette: ['#FAF8F3', '#A68344', '#1E1C1A'], paperRec: 'Warm Cotton Rag 300gsm',
-    },
-    PACK_IDUL_ADHA_SANTRI: {
-      movement: 'kinfolk_split', art: '/assets/templates/art_alabaster_arch.webp', paper: '#F3EEE2', ink: '#0F3124', muted: '#4E5752', acc: '#B54A28', photoSide: 'left',
-      defBadge: '1448H · QURBAN & KAJIAN', defTitle: 'Idul Adha\n& Kajian.', defSub: 'Poster panitia qurban A4, kupon pembagian daging, dan slide kajian dengan arsitektur hangat.',
-      defCta: 'POSTER A4 · KUPON · SLIDE KAJIAN',
-      highlights: [['PANITIA QURBAN', 'Poster + Kupon + Jadwal Shalat Ied'], ['ARSITEKTUR', 'Warm Terracotta & Cypress Ink']],
-      agencyRef: 'Nusae × Ikko Tanaka Heritage',
-      philosophy: 'Perpaduan ruang arsitektur alabaster dengan tipografi hijau cypress dan terakota menyampaikan kekhidmatan ibadah dan transparansi panitia.',
-      palette: ['#F3EEE2', '#0F3124', '#B54A28'], paperRec: 'Art Paper 170gsm Matte',
-    },
-    PACK_WORKSHEET_ANAK: {
-      movement: 'kinfolk_split', bentoKey: 'bento_worksheet_kids', art: '/assets/templates/art_montessori_blocks.webp', paper: '#FAF7F0', ink: '#1F2937', muted: '#57534E', acc: '#C25934', photoSide: 'right',
-      defBadge: 'MONTESSORI PLAY & LEARN · A4', defTitle: 'Belajar Huruf\n& Berhitung.', defSub: 'Lembar edukasi siap cetak A4 untuk orang tua, guru PAUD/TK, dan bimbel anak usia dini.',
-      defCta: 'TRACING A-Z · BERHITUNG · FLASHCARD',
-      highlights: [['ISI CETAK A4', '4 Modul Siap Print + Flashcard'], ['ESTETIKA', 'Warm Scandinavian Montessori']],
-      agencyRef: 'Muji Kids × Copenhagen Studio',
-      philosophy: 'Warna kayu oak alami dan palet bumi menenangkan fokus kognitif anak, jauh lebih edukatif dibanding lembar kerja warna neon mencolok.',
-      palette: ['#FAF7F0', '#C25934', '#1F2937'], paperRec: 'HVS 100gsm / Art Carton 230gsm (Flashcard)',
-    },
-
-    // --- MOVEMENT 3: LUXURY LETTERPRESS STATIONERY ---
-    PACK_UNDANGAN_NIKAH: {
-      movement: 'letterpress_stationery', art: '/assets/templates/art_wax_seal.webp', bg: '#F4EFE6', ink: '#1C1917', acc: '#9A7640', dark: false,
-      defBadge: 'THE WEDDING INVITATION · MMXXVII', defTitle: 'Dinda & Raka',
-      defSub: 'Minggu, 25 Mei 2027 · Ballroom Hotel Nusantara — Letterpress Cotton Edition + RSVP WhatsApp.',
-      defCta: 'UNDANGAN CETAK · STORY · WEB /U',
-      agencyRef: 'Royal Stationery × Kinfolk',
-      philosophy: 'Tekstur kertas katun sobek tangan (*deckle edge*) dan segel lilin emas memberi kesan sakral & abadi setara undangan cetak Rp 50rb/lembar.',
-      palette: ['#F4EFE6', '#9A7640', '#1C1917'], paperRec: 'Cotton Paper 350gsm Deckle Edge + Wax Seal',
-    },
-    PACK_AQIQAH_KHITANAN: {
-      movement: 'letterpress_stationery', art: '/assets/templates/art_olive_limestone.webp', bg: '#F3EFE6', ink: '#152C22', acc: '#8C7042', dark: false,
-      defBadge: 'TASYAKURAN AQIQAH & KHITANAN · 1448H', defTitle: 'Muhammad Arkan',
-      defSub: 'Tunas zaitun & kertas katun alami melambangkan awal kehidupan yang bersih dan tumbuh dalam berkah.',
-      defCta: 'KARTU BOX NASI · UNDANGAN WA · STORY',
-      agencyRef: 'Cereal Magazine × Atelier Stationery',
-      philosophy: 'Ranting zaitun dan bayangan matahari pagi di atas batu kapur menghadirkan ucapan kelahiran dan khitanan yang lembut, bersih, dan elegan.',
-      palette: ['#F3EFE6', '#152C22', '#8C7042'], paperRec: 'Concorde Ivory 220gsm / Sticker Chromo',
-    },
-    PACK_ULANG_TAHUN_PARTY: {
-      movement: 'letterpress_stationery', art: '/assets/templates/art_parisian_soiree.webp', bg: '#161412', ink: '#FAF8F3', acc: '#E5C675', dark: true,
-      defBadge: "SOIRÉE D'ANNIVERSAIRE · SWEET 17", defTitle: "Alya's Sweet Seventeen",
-      defSub: 'Sabtu, 18 April 2027 · 19.00 WIB · Rooftop Senja — Undangan perayaan intim bergaya Paris.',
-      defCta: 'PRIVATE DINNER · DRESS CODE · RSVP WA',
-      agencyRef: 'Kinfolk Paris × Editorial Soirée',
-      philosophy: 'Kue minimalis di atas pedestal marmer dan satu lilin emas mengubah undangan ulang tahun dari balon kartun menjadi perayaan *intimate luxury*.',
-      palette: ['#161412', '#E5C675', '#FAF8F3'], paperRec: 'Ivory Pearl 260gsm / Digital Vertical Story',
-    },
-    PACK_WISUDA_GRAD: {
-      movement: 'letterpress_stationery', art: '/assets/templates/tpl_wisuda_grad.webp', bg: '#F4F0E7', ink: '#151E32', acc: '#9A7640', dark: false,
-      defBadge: 'ACADEMIC CONVOCATION · MMXXVII', defTitle: 'Class of 2027',
-      defSub: 'Akhir satu bab, awal perjalanan panjang — poster ucapan, katalog buket, dan slide sidang skripsi.',
-      defCta: 'UCAPAN WISUDA · BUKET · SLIDE SIDANG',
-      agencyRef: 'Braun × Monocle Academic',
-      philosophy: 'Cahaya pagi di atas meja kayu oak, buku catatan terbuka, dan ruang bersih merayakan pencapaian intelektual secara dewasa & berkelas.',
-      palette: ['#F4F0E7', '#151E32', '#9A7640'], paperRec: 'Fine Matte 260gsm + Hangtag Buket',
-    },
-
-    // --- MOVEMENT 4: CORPORATE PHYSICAL DOSSIER & COLLATERAL ---
+  // ==================== COMPLETE CURATORIAL MANIFESTO FOR ALL 42 SKUS ====================
+  // Format per SKU:
+  //   bg, lineage, philosophy, shapes: [[form, meaning], ...], colors: [[hex, name, psychology], ...], typography, paperRec
+  const MANIFESTO_42 = {
     PACK_BRAND_KIT_UMKM: {
-      movement: 'physical_dossier', bentoKey: 'bento_brand_kit', art: '/assets/templates/art_brand_stationery.webp', dark: false, acc: '#9A7640',
-      swatches: ['#141416', '#9A7640', '#D8CFC0', '#FAF8F3'],
-      defBadge: 'CORPORATE IDENTITY SUITE · UMKM', defTitle: 'Brand Dossier.',
-      defSub: 'Logo starter, kartu nama emboss, amplop, stiker kemasan & nota resmi — setara agensi dalam 10 menit.',
-      defCta: 'LOGO · KARTU NAMA · STIKER · INVOICE',
-      agencyRef: 'Pentagram × Thinking*Room',
-      philosophy: 'Memperlihatkan fisik kartu nama katun, amplop arang, dan klip kuningan menegaskan bahwa UMKM lokal pun berhak punya wibawa korporat.',
-      palette: ['#141416', '#9A7640', '#FAF8F3'], paperRec: 'Black/Ivory Cotton 350gsm Letterpress',
-    },
-    PACK_AGENCY_WHITELABEL: {
-      movement: 'physical_dossier', bentoKey: 'bento_agency_wl', art: '/assets/templates/art_agency_dossier.webp', dark: true, acc: '#D4B886',
-      swatches: ['#0B0B0D', '#26262E', '#D4B886', '#FAF8F3'],
-      defBadge: 'B2B AGENCY · 0% WATERMARK & BRANDING', defTitle: 'Studio Kamu. Tanpa Branding.',
-      defSub: 'Lisensi White-Label 30 hari penuh untuk agensi, WO & percetakan — jual ke klien unlimited atas nama studionya sendiri.',
-      defCta: 'RP 149.000 / 30 HARI · UNLIMITED KLIEN',
-      agencyRef: 'Pentagram × Bottega Veneta',
-      philosophy: 'Buku portofolio linen hitam pekat tanpa merek pihak ketiga memancarkan otoritas studio kreatif independen di depan klien korporat.',
-      palette: ['#0B0B0D', '#D4B886', '#FAF8F3'], paperRec: 'Cloth-Bound Linen Hardcover + Blind Deboss',
-    },
-    PACK_PROPOSAL_SPONSOR: {
-      movement: 'physical_dossier', bentoKey: 'bento_pitch_deck', art: '/assets/templates/art_proposal_monolith.webp', dark: true, acc: '#6366F1',
-      swatches: ['#0D1017', '#1E293B', '#D4B886', '#FAF8F3'],
-      defBadge: 'EXECUTIVE DECK · SPONSORSHIP & PITCH', defTitle: 'Proposal Sponsor & Pitch Deck.',
-      defSub: 'Presentasi 16:9 widescreen untuk sponsor event, investor, dan penawaran B2B — langsung edit di PowerPoint & Canva.',
-      defCta: 'PPTX 8 SLIDE · RAB · BENEFIT MITRA',
-      agencyRef: 'McKinsey × Pentagram Executive',
-      philosophy: 'Estetika ruang rapat eksekutif — buku pitch arang dan kaca smokey — membangun keyakinan sponsor sejak halaman sampul pertama.',
-      palette: ['#0D1017', '#D4B886', '#FAF8F3'], paperRec: '16:9 Widescreen PDF & Hardcover Print',
-    },
-    PACK_BUDGET_PLANNER: {
-      movement: 'physical_dossier', bentoKey: 'bento_budget_planner', art: '/assets/templates/art_budget_ledger.webp', dark: false, acc: '#10B981',
-      swatches: ['#1E4035', '#9A7640', '#E5DFD3', '#FAF8F3'],
-      defBadge: 'FINANCIAL LEDGER · 50 / 30 / 20', defTitle: 'Rencana Keuangan.',
-      defSub: 'Tracker arus kas bulanan, target tabungan, dan jadwal habit rapi — printable A4 + template Spreadsheet.',
-      defCta: 'PRINTABLE A4 · EXCEL CSV · HABIT',
-      agencyRef: 'Muji × Dieter Rams Braun',
-      philosophy: 'Kejernihan grid jurnal linen di atas meja oak menghilangkan stres saat mencatat keuangan dan membuat disiplin finansial terasa menyenangkan.',
-      palette: ['#FAF8F3', '#1E4035', '#9A7640'], paperRec: 'Bookpaper Cream 90gsm / HVS 100gsm A4',
+      bg: '#F4EFE6', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Thinking*Room',
+      philosophy: 'Identitas UMKM yang cerdas tidak butuh ornamen rumit. Empat blok tinta primer yang saling mengunci membuktikan bahwa bisnis lokal bisa tampil setegas korporasi global.',
+      shapes: [
+        ['Monogram Split-Prism K', 'Dua bidang tajam yang bertemu di poros tengah — melambangkan pertemuan antara kualitas produk dan daya ingat pasar.'],
+        ['Bingkai Bertingkat & Lingkaran Mata', 'Kesinambungan sistem identitas dari logo ke kartu nama dan kemasan, dengan titik pandang fokus audiens.'],
+        ['Seperempat Busur Kompas & Segitiga Diagonal', 'Arah pertumbuhan usaha yang terukur serta keseimbangan antara seni (craft) dan penjualan (commerce).'],
+      ],
+      colors: [
+        ['#F4EFE6', 'Raw Cotton', 'Kejujuran material kertas cetak dan ruang bernapas bagi mata.'],
+        ['#141413', 'Archival Ink', 'Wibawa, ketegasan struktur, dan keabadian identitas.'],
+        ['#B84224', 'Terracotta Sienna', 'Kehangatan tangan pengrajin lokal dan energi wirausaha.'],
+        ['#1B4965', 'Mineral Blue', 'Kepercayaan korporat, stabilitas, dan kredibilitas B2B.'],
+        ['#E3A82B', 'Warm Ochre', 'Optimisme, kecerdasan visual, dan sorotan perhatian instan.'],
+      ],
+      typography: 'Inter ExtraBold + JetBrains Mono — kejernihan Neo-Grotesk tahan lama.',
+      paperRec: 'Uncoated Cotton 350gsm (Kartu Nama) + Matte Sticker Vinyl',
     },
     PACK_CV_ATS_PRO: {
-      movement: 'physical_dossier', bentoKey: 'bento_cv_ats', art: '/assets/templates/art_cv_editorial.webp', dark: false, acc: '#2563EB',
-      swatches: ['#111113', '#52525B', '#D4CFC5', '#FFFFFF'],
-      defBadge: '100% PARSABLE · TRUE-TEXT ATS', defTitle: 'Executive CV ATS & Surat Lamaran.',
-      defSub: 'Struktur tipografi Swiss berstandar HRD multinasional & BUMN — 100% terbaca mesin ATS, lengkap ID & EN.',
-      defCta: 'TRUE-TEXT PDF · COVER LETTER ID/EN',
-      agencyRef: 'Braun × Swiss Editorial Print',
-      philosophy: 'Kertas katun putih bersih dan presisi tipografi tanpa grafik pie-chart norak membuat perekrut langsung melihat kompetensi kandidat dalam 6 detik.',
-      palette: ['#FFFFFF', '#111113', '#52525B'], paperRec: 'Concord / HVS 100gsm Ultra-White A4',
+      bg: '#F6F4EE', lineage: 'Sintesis Orisinal — Prinsip Massimo Vignelli × Nusae',
+      philosophy: 'Perekrut HRD dan sistem ATS membaca CV dalam 6 detik. Disiplin tulang punggung vertikal dan garis ledger menghilangkan kebisingan visual sehingga prestasi kandidat langsung menonjol.',
+      shapes: [
+        ['Tulang Punggung Vertikal Gelap (Left Spine)', 'Jangkar struktural yang memisahkan metadata teknis dari narasi karier tanpa kotak-kotak sempit.'],
+        ['Garis Ledger Merah 10px', 'Pemandu jalur baca mata (*optical rail*) menuju nama kandidat dan judul jabatan.'],
+        ['Stempel Indeks Kotak [01][02][03]', 'Penanda urutan kronologis ketat yang memberi ritme arsitektural bersih dan mudah dipindai mesin ATS.'],
+      ],
+      colors: [
+        ['#F6F4EE', 'Alabaster Stock', 'Kontras cetak ramah mata tanpa silau putih digital tajam.'],
+        ['#161922', 'Deep Slate Ink', 'Otoritas intelektual dan ketenangan profesional eksekutif.'],
+        ['#C42525', 'Crimson Ledger', 'Penanda fokus presisi pada pencapaian dan hierarki bagian.'],
+      ],
+      typography: 'Inter Bold/Regular + JetBrains Mono — 100% True-Text terbaca ATS.',
+      paperRec: 'HVS / Concord Ultra-Smooth 100gsm A4 + Digital PDF True-Text',
     },
-    PACK_BIMBEL_WEBINAR: {
-      movement: 'physical_dossier', bentoKey: 'bento_webinar_kit', art: '/assets/templates/art_webinar_atelier.webp', dark: true, acc: '#D4B886',
-      swatches: ['#121318', '#D4B886', '#5C4430', '#FAF8F3'],
-      defBadge: 'ACADEMIC SEMINAR · UTBK & WEBINAR', defTitle: 'Masterclass & Webinar 2027.',
-      defSub: 'Poster pengumuman pembicara, virtual background Zoom, dan e-sertifikat peserta berstandar institusi.',
-      defCta: 'POSTER · ZOOM BG · E-SERTIFIKAT',
-      agencyRef: 'Monocle × Bauhaus Academic',
-      philosophy: 'Cahaya lampu kuningan Bauhaus di ruang belajar kayu walnut memancarkan kredibilitas akademis untuk menaikkan pendaftar webinar & kelas.',
-      palette: ['#121318', '#D4B886', '#FAF8F3'], paperRec: 'Art Paper 150gsm Gloss/Matte A3/A4',
+    PACK_PROPOSAL_SPONSOR: {
+      bg: '#F4F1EA', lineage: 'Sintesis Orisinal — Prinsip Massimo Vignelli × TableSix',
+      philosophy: 'Sponsor membeli kepastian hasil, bukan slide ramai. Pembagian horizon gelap-terang dan tiga kolom monolit menaikkan kepercayaan diri penawaran sejak halaman sampul.',
+      shapes: [
+        ['Blok Horizon Arang Atas', 'Panggung serius bagi pernyataan misi utama agar langsung menciptakan kesan eksekutif.'],
+        ['Tiga Kolom Monolit Bertingkat', 'Representasi visual langsung eskalasi nilai (*Audiens → Exposure → Sponsor ROI +284%*) tanpa grafik 3D murahan.'],
+        ['Garis Rambut Indeks Kanan', 'Menunjukkan keteraturan struktur 8 slide widescreen secara transparan.'],
+      ],
+      colors: [
+        ['#121419', 'Obsidian Slate', 'Kredibilitas dewan direksi dan ketajaman presentasi strategis.'],
+        ['#F4F1EA', 'Bone Paper', 'Kejernihan data dan ruang negatif lega bagi angka-angka kunci.'],
+        ['#1D4ED8', 'Cobalt Trust', 'Integritas bisnis dan pertumbuhan audiens yang terukur.'],
+        ['#D97706', 'Signal Ochre', 'Sorotan langsung pada puncak ROI (+284%) dan ajakan kemitraan.'],
+      ],
+      typography: 'Inter ExtraBold + JetBrains Mono — terbaca jelas di proyektor ruang rapat.',
+      paperRec: '16:9 Widescreen PPTX/PDF + Art Carton 260gsm (Hardcopy Pitch)',
+    },
+    PACK_SHOPEE_TIKTOK_FRAME: {
+      bg: '#F2BD1F', lineage: 'Sintesis Orisinal — Prinsip Paula Scher × Sciencewerk',
+      philosophy: 'Di etalase marketplace yang padat, tipografi itu sendiri adalah arsitektur penarik klik. Bidang diagonal berenergi tinggi menghentikan jempol pembeli tanpa terlihat seperti stiker promo pasaran.',
+      shapes: [
+        ['Tiga Bidang Diagonal Bertumpuk', 'Kemiringan tajam menciptakan efek gerak cepat (*flash momentum*) yang menstimulasi keputusan beli spontan.'],
+        ['Jendela Produk Kotak Kapur (Kanan Atas)', 'Panggung bersih bergaya podium arsitektural agar produk asli seller tetap menjadi raja.'],
+        ['Tipografi Vertikal Tepi Kanan', 'Memanfaatkan batas ruang secara ekspresif untuk pesan kepercayaan (*Gratis Ongkir · Ori · COD*).'],
+      ],
+      colors: [
+        ['#F2BD1F', 'Warm Saffron', 'Energi diskon instan dan keterbacaan tertinggi di layar HP kecil.'],
+        ['#DF3C1F', 'Persimmon Vermilion', 'Urgensi promo terbatas (*Flash Sale*) yang menggugah aksi cepat.'],
+        ['#111111', 'Carbon Black', 'Penyeimbang kontras ekstrem agar warna cerah tetap terasa mahal.'],
+        ['#F7F4EC', 'Chalk White', 'Latar netral bersih yang menjaga keaslian warna produk etalase.'],
+      ],
+      typography: 'Anton Condensed + Inter ExtraBold — daya henti scroll dalam 0,2 detik.',
+      paperRec: '1080×1080 Marketplace Digital Master (Shopee / TikTok / Tokopedia)',
+    },
+    PACK_PENSI_PEMUDA: {
+      bg: '#CC331E', lineage: 'Sintesis Orisinal — Prinsip Saul Bass × Sciencewerk',
+      philosophy: 'Festival musik anak muda harus terasa liar, hidup, dan organik — bukan kaku. Potongan kertas asimetris dan ritme gelombang suara menangkap getaran panggung live secara autentik.',
+      shapes: [
+        ['Blok Kertas Potong Asimetris', 'Tepi sedikit miring meniru potongan gunting tangan poster cetak analog — penuh energi pemberontakan kreatif.'],
+        ['Corong Akustik & 4 Bilah Gelombang Suara', 'Simbol amplifikasi musik live dan detak bass panggung festival.'],
+        ['Huruf Judul Bergoyang Organik', 'Kemiringan mikro per karakter menghidupkan irama musik bahkan dalam media diam.'],
+      ],
+      colors: [
+        ['#CC331E', 'Signal Scarlet', 'Adrenalin panggung, gairah pemuda, dan keberanian berekspresi.'],
+        ['#131211', 'Matte Ink Black', 'Bobot akustik, kontras dramatis, dan nuansa konser malam.'],
+        ['#F3ECE0', 'Raw Newsprint', 'Kejujuran zine independen dan poster cetak jalanan.'],
+        ['#F0B418', 'Cadmium Spotlight', 'Sorotan lampu panggung bagi informasi tiket presale.'],
+      ],
+      typography: 'Anton Cut-Lettering + Inter Bold — karisma poster konser legendaris.',
+      paperRec: 'Art Paper 190gsm Matte / Risograph Print A3 & Digital Story 9:16',
+    },
+    PACK_BUDGET_PLANNER: {
+      bg: '#EBE7DF', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Nusae',
+      philosophy: 'Mengatur keuangan sering memicu stres jika tampilannya penuh hiasan. Pendekatan instrumen fungsional jujur (*less, but better*) membuat arus kas terbaca setenang alat ukur presisi.',
+      shapes: [
+        ['Skala Proporsi Linear 50·30·20 + Garis Mistar', 'Menerjemahkan rumus keuangan menjadi perbandingan panjang nyata yang langsung dipahami otak tanpa berpikir keras.'],
+        ['Matriks 30 Kotak Konsistensi', 'Visualisasi disiplin harian yang jujur dan terukur — satu kotak oranye menandai pencapaian hari aktif.'],
+        ['Bingkai Garis Ukir Halus', 'Memberi ketertiban ruang layaknya lembar instrumen cetak Jerman.'],
+      ],
+      colors: [
+        ['#EBE7DF', 'Limestone Chalk', 'Permukaan matte tenang yang menurunkan kecemasan saat mencatat uang.'],
+        ['#191918', 'Graphite Charcoal', 'Kejelasan angka pokok dan disiplin struktur anggaran.'],
+        ['#7A766E', 'Warm Stone', 'Hierarki sekunder yang lembut untuk pos gaya hidup (30%).'],
+        ['#D9480F', 'Signal Vermilion', 'Satu-satunya titik aksen fungsional untuk target tabungan & investasi (20%).'],
+      ],
+      typography: 'Inter Bold/Regular — keterbacaan angka dan tabel tingkat instrumen.',
+      paperRec: 'Bookpaper Cream 90gsm / HVS 100gsm A4 + Spreadsheet CSV Formula',
+    },
+    PACK_NYEPI_GALUNGAN: {
+      bg: '#14213D', lineage: 'Sintesis Orisinal — Prinsip Herry Dim × Monez Bali × Thinking*Room',
+      philosophy: 'Keheningan Catur Brata Penyepian bukan kehampaan, melainkan titik keseimbangan kosmos. Perpaduan ukiran arsitektur Bali dan cetak sablon Nusantara menghadirkan kehormatan budaya tanpa klise turistik.',
+      shapes: [
+        ['Lengkung Kubah Terakota', 'Ruang lindung kosmos dan kehangatan tanah Pulau Dewata.'],
+        ['Siluet Candi Bentar Bertingkat', 'Gerbang suci keseimbangan dualitas (*Rwa Bhineda*) dalam tradisi arsitektur Bali.'],
+        ['16 Pancaran Surya Majapahit & Kamboja 5 Kelopak', 'Cahaya pencerahan batin dan kesucian doa di tengah heningnya malam Nyepi.'],
+      ],
+      colors: [
+        ['#14213D', 'Indigo Night', 'Keheningan langit malam Nyepi dan kedalaman refleksi batin.'],
+        ['#C8553D', 'Bali Terracotta', 'Kehangatan bata merah candi dan akar bumi Nusantara.'],
+        ['#EAB308', 'Turmeric Gold', 'Kesucian sinar surya, kemuliaan tradisi, dan cahaya kesadaran.'],
+        ['#F4E8D1', 'Natural Lontar', 'Kejernihan daun lontar tempat aksara suci ditulis.'],
+      ],
+      typography: 'Instrument Serif Italic + Space Grotesk — harmoni puitis & modern.',
+      paperRec: 'Natural Uncoated Textured Paper 280gsm + Digital Greeting',
+    },
+    PACK_RAMADHAN_2027: {
+      bg: '#0D2B22', lineage: 'Sintesis Orisinal — Prinsip Thinking*Room × Herry Dim',
+      philosophy: 'Ramadhan adalah perjalanan masuk ke dalam ruang hening menuju cahaya. Tiga lengkung mihrab bertingkat dan seberkas sinar fajar miring menghadirkan kekhusyukan tanpa kartun lentera pasaran.',
+      shapes: [
+        ['Tiga Lengkung Mihrab Bertingkat', 'Simbol tiga fase Ramadhan (rahmat, ampunan, pembebasan) yang membawa pandangan masuk ke pusat spiritual.'],
+        ['Berkas Cahaya Miring Emas', 'Sinar fajar sahur yang membelah keheningan — simbol hidayah dan kehangatan berbagi hampers.'],
+        ['Sabit Geometris & Garis Lot Vertikal', 'Keteguhan iman yang lurus dan kesederhanaan kalender hijriah.'],
+      ],
+      colors: [
+        ['#0D2B22', 'Deep Cypress', 'Ketenangan taman spiritual dan wibawa tradisi Islam klasik.'],
+        ['#D69F4C', 'Sandstone Gold', 'Kehangatan lentera senja berbuka dan kemewahan hampers.'],
+        ['#F4EFE4', 'Alabaster Ivory', 'Kesucian niat dan keterbacaan bersih jadwal imsakiyah.'],
+      ],
+      typography: 'Instrument Serif Italic + Space Grotesk — khidmat dan berwibawa.',
+      paperRec: 'Ivory Textured Linen 250gsm + Hangtag Hampers Foil Emas',
+    },
+    PACK_LEBARAN_2027: {
+      bg: '#F5F0E5', lineage: 'Sintesis Orisinal — Prinsip Nusae × Paul Rand',
+      philosophy: 'Ketupat adalah mahakarya geometri anyaman Nusantara yang melambangkan kerendahan hati dan ikatan silaturahmi. Mengabstraksinya ke konstruktivisme bersih menjadikan ucapan Idul Fitri segar & abadi.',
+      shapes: [
+        ['Belah Ketupat Anyaman 3×3 Interlocking', 'Simbol rajutan silaturahmi yang saling menguatkan dan kesempurnaan saling memaafkan.'],
+        ['Inti Kotak Ivory di Pusat', 'Melambangkan hati yang kembali fitri, bersih, dan lapang di hari kemenangan.'],
+        ['Dua Pita Ekor Vertikal', 'Kesinambungan tradisi Nusantara yang membumi.'],
+      ],
+      colors: [
+        ['#F5F0E5', 'Warm Janur Ivory', 'Kesucian fitrah dan kehangatan pagi Lebaran bersama keluarga.'],
+        ['#0E4D3B', 'Emerald Leaf', 'Kesegaran daun janur muda dan pembaruan kehidupan.'],
+        ['#C9933B', 'Woven Brass', 'Kemuliaan hari raya dan bingkisan parcel istimewa.'],
+        ['#7EA68C', 'Soft Sage', 'Keteduhan suasana maaf lahir dan batin.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter Bold — hangat, ramah, tetap mewah.',
+      paperRec: 'Cotton Cardstock 300gsm (Kartu Parcel & Amplop Lebaran)',
+    },
+    PACK_IMLEK_2027: {
+      bg: '#8F1616', lineage: 'Sintesis Orisinal — Prinsip Saul Bass × Herry Dim',
+      philosophy: 'Menghormati kemeriahan Tahun Baru Imlek tanpa klise naga murahan. Gerbang bulan (*moon gate*) dan siluet lampion bergaris presisi menyalurkan kemakmuran bergaya dinasti kontemporer.',
+      shapes: [
+        ['Lingkaran Moon Gate Kertas Beras', 'Simbol keutuhan keluarga, reuni harmonis, dan siklus keberuntungan baru.'],
+        ['Rangka Lampion Elips Berlapis', 'Cahaya penuntun rezeki dan semangat perayaan yang terstruktur rapi.'],
+        ['Stempel Hanko Persegi 2578', 'Pengesahan otentik ala cap tinta klasik kaligrafi Timur.'],
+      ],
+      colors: [
+        ['#8F1616', 'Cinnabar Lacquer', 'Keberuntungan, kegembiraan, dan kemakmuran klasik Imperial.'],
+        ['#EAB748', 'Burnished Gold', 'Kelimpahan rezeki dan kehormatan tradisi angpao.'],
+        ['#F6EFE2', 'Rice Paper', 'Keseimbangan tenang agar merah pekat terasa elegan.'],
+        ['#141010', 'Sumi Ink', 'Kedalaman aksen kaligrafi dan ketegasan siluet.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter ExtraBold — kemewahan oriental modern.',
+      paperRec: 'Red Dyed Cotton Stock 300gsm + Hot Foil Stamping Gold',
+    },
+    PACK_NEWYEAR_2027: {
+      bg: '#0E0F12', lineage: 'Sintesis Orisinal — Prinsip Stefan Sagmeister × Massimo Vignelli',
+      philosophy: 'Pergantian tahun adalah garis ambang tipis antara masa lalu dan masa depan. Angka raksasa 20/27 yang terbelah tepat di horizon tengah menciptakan ketegangan optis yang langsung berkesan.',
+      shapes: [
+        ['Angka Monumental 20 & 27 Terpisah Diagonal', 'Menangkap momen transisi dari bab lama menuju lompatan besar 2027.'],
+        ['Garis Horizon Sampanye Tipis', 'Ambang tengah malam tepat pukul 00:00 — garis presisi awal babak baru.'],
+        ['Titik Cahaya Pusat', 'Fokus resolusi dan mercusuar visi brand di tahun baru.'],
+      ],
+      colors: [
+        ['#0E0F12', 'Midnight Obsidian', 'Keheningan detik pergantian tahun yang dramatis dan eksklusif.'],
+        ['#DFB96B', 'Champagne Gold', 'Selebrasi berkelas, pencapaian, dan optimisme elegan.'],
+        ['#F6F3EC', 'Chalk Ivory', 'Kejelasan niat baru yang tajam dan modern.'],
+      ],
+      typography: 'Anton Monumental + Instrument Serif Italic — kontras arsitektural & puitis.',
+      paperRec: 'Matte Black Art Carton 300gsm + Spot UV / Gold Foil',
+    },
+    PACK_NATAL_YEAREND: {
+      bg: '#0D261E', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Dieter Rams',
+      philosophy: 'Mengganti dekorasi Natal kartun dengan tumpukan tiga segitiga pinus *cut-paper* gaya Nordik. Sederhana, hangat, dan langsung memberi citra butik internasional pada kartu hampers.',
+      shapes: [
+        ['Tiga Segitiga Pinus Bertumpuk', 'Abstraksi geometris pohon cemara yang melambangkan kehidupan abadi dan kehangatan keluarga.'],
+        ['Tiga Titik Berry Merah Simetris', 'Aksen sukacita secukupnya — membuktikan sedikit warna merah jauh lebih kuat daripada penuh dekorasi.'],
+        ['Bintang 8-Sinar Kertas Potong', 'Bintang penuntun damai di puncak komposisi.'],
+      ],
+      colors: [
+        ['#0D261E', 'Deep Pine', 'Ketenangan hutan musim dingin dan kemewahan butik Eropa.'],
+        ['#F5EFE4', 'Winter Ivory', 'Kemurnian damai Natal dan kejelasan ruang cetak.'],
+        ['#D9A74A', 'Warm Brass', 'Kehangatan cahaya lilin dan kebersamaan akhir tahun.'],
+        ['#B82924', 'Holly Berry', 'Percikan sukacita tradisional yang terkendali dan berkelas.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter — hangat dan abadi.',
+      paperRec: 'Textured Cotton 300gsm + Emboss / Foil Stamping',
+    },
+    PACK_DEEPAVALI_DIWALI: {
+      bg: '#1F0E24', lineage: 'Sintesis Orisinal — Prinsip Monez × Milton Glaser',
+      philosophy: 'Deepavali merayakan kemenangan cahaya ilmu atas kegelapan. Pelita Diya geometris dengan lingkaran pancaran marigold berlapis memancarkan martabat budaya yang hangat dan megah.',
+      shapes: [
+        ['Wadah Pelita Diya Setengah Lingkaran', 'Kestabilan tanah liat yang menopang api kehidupan dengan rendah hati.'],
+        ['Lidah Api Tetesan Berlapis', 'Energi terang spiritual yang menyala tenang di pusat gelapnya malam.'],
+        ['Tiga Lingkaran Konsentris Marigold', 'Gelombang kehangatan dan kebahagiaan yang menyebar ke sekeliling rumah.'],
+      ],
+      colors: [
+        ['#1F0E24', 'Deep Aubergine', 'Kemuliaan malam perayaan yang mempertegas kilau api pelita.'],
+        ['#F29F05', 'Marigold Saffron', 'Kemakmuran, kesucian, dan sukacita khas festival cahaya.'],
+        ['#D93D1A', 'Flame Vermilion', 'Kehangatan energi hidup dan semangat perayaan.'],
+        ['#FAF1DF', 'Warm Cream', 'Kecerahan inti cahaya yang lembut di mata.'],
+      ],
+      typography: 'Instrument Serif Italic + Space Grotesk — perpaduan tradisi dan modernitas.',
+      paperRec: 'Mohawk Eggshell 270gsm Warm White',
+    },
+    PACK_WAISAK_VESAK: {
+      bg: '#111D35', lineage: 'Sintesis Orisinal — Prinsip Herry Dim × Thinking*Room',
+      philosophy: 'Terinspirasi keheningan candi Borobudur di bawah purnama Waisak. Siluet stupa lonceng berlubang berlian di atas kelopak teratai Padma menyalurkan ketenangan meditatif yang mendalam.',
+      shapes: [
+        ['Bulan Purnama Penuh', 'Simbol pencerahan sempurna dan kejernihan batin pada malam Tri Suci Waisak.'],
+        ['Siluet Stupa Borobudur & Lubang Belah Ketupat', 'Monumen warisan Nusantara dengan jendela cahaya emas pencerahan di dalamnya.'],
+        ['Tujuh Kelopak Teratai Padma', 'Kemurnian yang tumbuh mekar tenang di atas permukaan dunia.'],
+      ],
+      colors: [
+        ['#111D35', 'Twilight Cobalt', 'Ketenangan langit senja Borobudur yang meditatif.'],
+        ['#E8BC52', 'Lotus Gold', 'Cahaya kebijaksanaan dan lampion doa yang melangit.'],
+        ['#D6B88C', 'Temple Sandstone', 'Tekstur batu andesit candi yang abadi.'],
+        ['#F3EDE0', 'Moonlight Cream', 'Kedamaian dan kesejukan purnama.'],
+      ],
+      typography: 'Instrument Serif Italic + Space Grotesk — tenang dan agung.',
+      paperRec: 'Matte Fine-Art Paper 250gsm',
+    },
+    PACK_PASKAH_EASTER: {
+      bg: '#F7F3EA', lineage: 'Sintesis Orisinal — Prinsip Milton Glaser × Thinking*Room',
+      philosophy: 'Paskah adalah fajar pembaruan dan pengharapan baru. Setengah matahari terbit yang ditembus tangkai bunga bakung putih tunggal menghadirkan puisi visual yang tenang dan menyentuh.',
+      shapes: [
+        ['Setengah Lingkaran Matahari Fajar', 'Simbol kebangkitan, hari baru, dan cahaya pengharapan yang terbit pasti.'],
+        ['Bunga Bakung Putih Tunggal', 'Kemurnian, pembaruan jiwa, dan ketulusan kasih dalam garis botani anggun.'],
+        ['Blok Horizon Hijau Zaitun', 'Bumi yang damai dan menopang tumbuhnya kehidupan baru.'],
+      ],
+      colors: [
+        ['#F7F3EA', 'Dawn Chalk', 'Kecerahan pagi hari yang bersih dan penuh damai.'],
+        ['#E3B23C', 'Morning Ochre', 'Kehangatan sinar matahari terbit dan harapan baru.'],
+        ['#2E4A3B', 'Olive Cypress', 'Kedamaian, kehidupan baru, dan keteduhan rohani.'],
+        ['#C96543', 'Warm Terracotta', 'Sentuhan kemanusiaan dan kehangatan pelayanan.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter ExtraBold — lembut sekaligus berwibawa.',
+      paperRec: 'Warm Cotton Rag 300gsm',
+    },
+    PACK_IDUL_ADHA_SANTRI: {
+      bg: '#F2ECE0', lineage: 'Sintesis Orisinal — Prinsip Nusae × Massimo Vignelli',
+      philosophy: 'Bintang delapan *Rub el Hizb* — dua bujur sangkar yang saling berputar 45 derajat — menyimbolkan delapan penjuru keikhlasan, pembagian berkah qurban yang adil, dan keteguhan ilmu santri.',
+      shapes: [
+        ['Dua Persegi Berputar (Rub el Hizb)', 'Keseimbangan antara ibadah vertikal dan kepedulian sosial horizontal di 8 penjuru.'],
+        ['Ruang Pusat Kertas Bersih + Sabit Kuningan', 'Keikhlasan hati yang menjadi pusat seluruh amal qurban dan kajian.'],
+      ],
+      colors: [
+        ['#F2ECE0', 'Archival Parchment', 'Kejernihan lembar kitab dan transparansi informasi panitia.'],
+        ['#0F3829', 'Cypress Ink', 'Keteduhan masjid dan keteguhan tradisi pesantren.'],
+        ['#B84323', 'Earth Terracotta', 'Keberanian berkurban dan kehangatan berbagi kepada sesama.'],
+        ['#C79A4B', 'Heritage Brass', 'Kemuliaan hari raya Dzulhijjah.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter Bold — khidmat dan sangat mudah dibaca.',
+      paperRec: 'Art Paper 170gsm Matte (Poster A4 & Kupon Qurban)',
+    },
+    PACK_KARTINI_GURU_IBU: {
+      bg: '#141E36', lineage: 'Sintesis Orisinal — Prinsip Monez × Thinking*Room',
+      philosophy: 'Motif *Batik Kawung* melambangkan kesucian hati, pengendalian diri, dan sumber manfaat bagi sekitar — diterjemahkan ke grid geometris modern untuk menghormati Hari Kartini, Hari Guru, dan Hari Ibu.',
+      shapes: [
+        ['Teselasi 8 Modul Batik Kawung Modern', 'Empat kelopak simetris pada setiap kotak menyimbolkan empat penjuru kebaikan dan keteladanan perempuan serta pendidik.'],
+        ['Lingkaran Inti Gelap di Setiap Poros', 'Keteguhan prinsip dan karakter yang memancar keluar menjadi cahaya ("Habis Gelap Terbitlah Terang").'],
+      ],
+      colors: [
+        ['#141E36', 'Indigo Tenun', 'Kedalaman kebijaksanaan dan warisan kain tradisional Nusantara.'],
+        ['#B56537', 'Sogan Copper', 'Kehangatan batik klasik Jawa dan kasih sayang tulus.'],
+        ['#E0B45A', 'Gold Thread', 'Penghormatan tertinggi atas jasa perempuan, guru, dan ibu.'],
+        ['#F4EFE4', 'Natural Bone', 'Kejelasan narasi dan keanggunan ruang baca.'],
+      ],
+      typography: 'Instrument Serif Italic + JetBrains Mono — anggun dan berwibawa.',
+      paperRec: 'Fine Linen Paper 260gsm (Ucapan Instansi & Sekolah)',
+    },
+    PACK_VALENTINE_2027: {
+      bg: '#F6EFE6', lineage: 'Sintesis Orisinal — Prinsip Milton Glaser × Paul Rand',
+      philosophy: 'Menolak warna pink neon klise dengan pahatan ruang positif-negatif berbentuk hati-mawar dalam merah *burgundy* pekat — langsung mengangkat harga jual florist dan patisserie.',
+      shapes: [
+        ['Dua Lingkaran & Baji Hati Bertumpuk', 'Pertemuan dua karakter berbeda (burgundy & coral) yang menyatu menjadi satu kelopak hati utuh.'],
+        ['Ruang Negatif Lingkaran Pusat', 'Keintiman ruang pribadi dan ketulusan rasa yang tak perlu berteriak keras.'],
+      ],
+      colors: [
+        ['#F6EFE6', 'Silk Alabaster', 'Kelembutan kertas surat cinta dan kemewahan butik bunga.'],
+        ['#7A1424', 'Deep Burgundy', 'Gairah dewasa, romantisme mahal, dan kedalaman rasa.'],
+        ['#D94E5A', 'Coral Rose', 'Kehangatan manis dan kelembutan kelopak mawar segar.'],
+        ['#181314', 'Velvet Ink', 'Ketegasan editorial agar komposisi tetap tajam.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter Bold — puitis bergaya Paris.',
+      paperRec: 'Velvet Matte 300gsm + Blind Emboss',
+    },
+    PACK_UNDANGAN_NIKAH: {
+      bg: '#F5F0E6', lineage: 'Sintesis Orisinal — Prinsip Thinking*Room × Stefan Sagmeister',
+      philosophy: 'Dua lingkaran *Vesica Piscis* yang saling beririsan adalah simbol arsitektural tertua tentang pernikahan: dua pribadi utuh yang bertemu dan melahirkan satu pusat kehidupan baru bersama.',
+      shapes: [
+        ['Dua Lingkaran Vesica Piscis Beririsan', 'Mempelai tetap utuh sebagai individu sekaligus menyatu harmonis di ruang tengah bersama.'],
+        ['Segel Lingkaran Emas & Simbol "&"', 'Ikatan janji sakral yang mengunci kedua lingkaran pada titik temu.'],
+        ['Bingkai Garis Tipis Emas', 'Kehormatan tata krama surat undangan cetak kelas kerajaan.'],
+      ],
+      colors: [
+        ['#F5F0E6', 'Handmade Cotton', 'Kesakralan kertas katun letterpress yang abadi disimpan tamu.'],
+        ['#1A1816', 'Charcoal Print', 'Ketegasan informasi tanggal & lokasi yang elegan.'],
+        ['#9C7A3C', 'Burnished Olive-Gold', 'Kemewahan hangat dan ikatan abadi tanpa kesan mencolok.'],
+      ],
+      typography: 'Instrument Serif Italic + JetBrains Mono — sakral, bersih, tak lekang waktu.',
+      paperRec: 'Cotton Paper 350gsm Deckle Edge + Digital Web /u',
+    },
+    PACK_AQIQAH_KHITANAN: {
+      bg: '#F4EFE4', lineage: 'Sintesis Orisinal — Prinsip Monez × Thinking*Room',
+      philosophy: 'Kelahiran dan khitanan adalah doa bagi tumbuhnya generasi bersih. Tunas zaitun simetris yang bangkit dari buaian sabit emas memancarkan keteduhan doa keluarga.',
+      shapes: [
+        ['Busur Sabit Buaian di Bawah', 'Pelukan perlindungan orang tua dan rahmat yang menaungi langkah pertama sang anak.'],
+        ['Tangkai & Empat Daun Zaitun Simetris', 'Pertumbuhan jiwa yang sehat, damai, dan membawa manfaat bagi banyak orang.'],
+        ['Titik Cahaya di Puncak Tangkai', 'Harapan masa depan cerah yang selalu mengarah ke atas.'],
+      ],
+      colors: [
+        ['#F4EFE4', 'Soft Linen', 'Kemurnian awal kehidupan dan kelembutan suasana syukuran.'],
+        ['#2A5240', 'Botanical Sage', 'Pertumbuhan yang teduh, sehat, dan penuh keberkahan.'],
+        ['#C99742', 'Warm Ochre', 'Kehangatan doa keluarga dan kemuliaan syukuran.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter — lembut, ramah keluarga, tetap rapi.',
+      paperRec: 'Concorde Ivory 220gsm / Sticker Box Nasi Chromo',
+    },
+    PACK_ULANG_TAHUN_PARTY: {
+      bg: '#13141A', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Paula Scher',
+      philosophy: 'Mengubah undangan ulang tahun dari balon kartun menjadi perayaan *intimate soirée* penuh kecerdasan geometris — kue bertingkat abstrak dan konfeti primer yang meriah sekaligus dewasa.',
+      shapes: [
+        ['Monolit Kue 3 Tingkat & Lilin Tunggal', 'Simbol bertambahnya kedewasaan yang disederhanakan menjadi patung geometris ikonik.'],
+        ['Konfeti Busur, Titik & Segitiga Mengambang', 'Kegembiraan spontan ala *visual wit* Paul Rand — meriah tanpa terlihat berantakan.'],
+      ],
+      colors: [
+        ['#13141A', 'Soirée Midnight', 'Atmosfer makan malam pesta malam yang intim dan bergaya.'],
+        ['#E03E2D', 'Celebration Vermilion', 'Percikan kegembiraan dan semangat masa muda.'],
+        ['#E8C568', 'Champagne Glow', 'Kemeriahan cahaya lilin dan momen spesial sekali setahun.'],
+        ['#FAF7F0', 'Ivory Cream', 'Kejelasan detail waktu, tempat & dresscode tamu.'],
+      ],
+      typography: 'Instrument Serif Italic + JetBrains Mono — perayaan intim bergaya editorial.',
+      paperRec: 'Ivory Pearl 260gsm / Digital Vertical Story 9:16',
+    },
+    PACK_WISUDA_GRAD: {
+      bg: '#142A5C', lineage: 'Sintesis Orisinal — Prinsip Massimo Vignelli × Paul Rand',
+      philosophy: 'Wisuda adalah puncak disiplin intelektual. Belah ketupat toga raksasa dan satu garis rumbai emas vertikal merayakan kelulusan dengan martabat akademik tingkat universitas dunia.',
+      shapes: [
+        ['Belah Ketupat Toga Monumental', 'Cakrawala ilmu luas yang membentang ke empat arah setelah kelulusan.'],
+        ['Garis Rumbai Emas Vertikal', 'Pemindahan kuncir toga — momen simbolis peralihan dari mahasiswa menjadi sarjana.'],
+      ],
+      colors: [
+        ['#142A5C', 'Academic Cobalt', 'Wibawa institusi pendidikan, kecerdasan, dan masa depan profesional.'],
+        ['#F5F0E5', 'Diploma Parchment', 'Kertas ijazah resmi dan lembaran baru kehidupan.'],
+        ['#DFAF42', 'Tassel Gold', 'Prestasi, kebanggaan keluarga, dan pencapaian cum laude.'],
+      ],
+      typography: 'Inter ExtraBold + Instrument Serif Italic — modern dan membanggakan.',
+      paperRec: 'Fine Matte 260gsm + Hangtag Buket Wisuda',
+    },
+    PACK_WORKSHEET_ANAK: {
+      bg: '#FAF5E8', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Milton Glaser',
+      philosophy: 'Anak-anak berhak atas estetika buku bergambar terbaik sejak dini. Ilustrasi apel tersenyum dan burung geometris bergaya buku anak klasik abad pertengahan memicu imajinasi sekaligus melatih motorik menulis.',
+      shapes: [
+        ['Tiga Blok Primer (Apel · Huruf Aa · Burung)', 'Mengajarkan asosiasi objek–huruf–warna melalui bentuk ramah yang merangsang daya kenal visual anak.'],
+        ['Jalur Garis Putus-Putus Tracing A–C', 'Panduan motorik nyata berstandar Montessori yang langsung siap dicetak di kertas A4.'],
+      ],
+      colors: [
+        ['#FAF5E8', 'Warm Story Paper', 'Ramah mata anak, bebas silau, nyaman dicoret pensil warna.'],
+        ['#D93829', 'Apple Red', 'Merangsang fokus awal dan keceriaan belajar.'],
+        ['#1C64A8', 'Storybook Blue', 'Kejelasan batas garis panduan menulis.'],
+        ['#F0B418', 'Sunshine Yellow', 'Rasa ingin tahu, tawa, dan energi positif.'],
+        ['#237A4B', 'Meadow Green', 'Kesegaran alam dan keseimbangan visual.'],
+      ],
+      typography: 'Inter ExtraBold + Instrument Serif — huruf bulat terbuka ramah literasi anak.',
+      paperRec: 'HVS 100gsm A4 (Lembar Kerja) / Art Carton 230gsm (Flashcard)',
     },
     PACK_STUDENT_PPT_CV: {
-      movement: 'physical_dossier', bentoKey: 'bento_student_ppt', art: '/assets/templates/tpl_wisuda_grad.webp', dark: false, acc: '#1D4ED8',
-      swatches: ['#1D4ED8', '#141416', '#E8E3D9', '#FAF8F3'],
-      defBadge: 'CAMPUS MINIMALIST · PPTX + CV + PPDB', defTitle: 'Analisis Strategi Digital 2027.',
-      defSub: 'Slide sidang skripsi, tugas kuliah, lomba OSIS, dan poster PPDB bergaya Skandinavia super rapi.',
-      defCta: 'PPTX 16:9 · CV MAGANG · POSTER PPDB',
-      agencyRef: 'Copenhagen Minimalist × Apple Keynote',
-      philosophy: 'Meja studi terang dan aksen biru kobalt menjaga perhatian dosen/audiens pada isi riset, bukan pada transisi slide yang berisik.',
-      palette: ['#FAF8F3', '#1D4ED8', '#141416'], paperRec: '16:9 Projector Ready · High Legibility',
+      bg: '#F5F4F0', lineage: 'Sintesis Orisinal — Prinsip Massimo Vignelli × Nusae',
+      philosophy: 'Slide sidang skripsi yang menang bukan yang penuh animasi melayang, melainkan yang argumennya terbaca dalam 3 detik. Grid 4-kuadran dan diagram batang riset memancarkan kesiapan ilmiah di depan dosen penguji.',
+      shapes: [
+        ['Blok Judul Kobalt Kiri', 'Menahan fokus audiens pada tesis utama sejak slide pembuka.'],
+        ['Empat Batang Progres Riset Bertingkat', 'Visualisasi lugas pertumbuhan data penelitian (+42%) tanpa dekorasi berlebihan.'],
+        ['Matriks 4 Kuadran (Bab I – Hasil)', 'Peta jalan metodologi ilmiah yang terstruktur rapi.'],
+      ],
+      colors: [
+        ['#F5F4F0', 'Nordic Paper', 'Kejernihan bacaan maksimal saat diproyeksikan di ruang sidang.'],
+        ['#1A46B8', 'Academic Cobalt', 'Logika ilmiah, objektivitas riset, dan rasa percaya diri.'],
+        ['#121316', 'Carbon Ink', 'Ketegasan struktur argumen dan data.'],
+        ['#E59500', 'Signal Amber', 'Penanda fokus pada temuan utama dan simpulan.'],
+      ],
+      typography: 'Inter ExtraBold + JetBrains Mono — keterbacaan proyektor 16:9.',
+      paperRec: '16:9 Widescreen PPTX + A4 CV Magang',
     },
-    PACK_FREE_STARTER: {
-      movement: 'physical_dossier', bentoKey: 'bento_free_starter', art: '/assets/templates/art_linen_book.webp', dark: false, acc: '#123C2D',
-      swatches: ['#123C2D', '#9E472A', '#E6E1D6', '#FAF8F3'],
-      defBadge: '00 / STARTER EDITION · GRATIS RP 0', defTitle: 'Starter Specimen.',
-      defSub: 'Uji langsung kualitas studio KAZEPLAY tanpa login dan tanpa watermark — export PNG HD & Canva .PPTX gratis.',
-      defCta: 'GRATIS RP 0 · COBA STUDIO SEKARANG',
-      agencyRef: 'Kinfolk × MoMA Publication',
-      philosophy: 'Buku linen berikat pita terakota menjadi perkenalan jujur standar materialitas KAZEPLAY — buktikan sendiri kualitasnya sebelum membeli.',
-      palette: ['#FAF8F3', '#123C2D', '#9E472A'], paperRec: 'Natural Linen Bookstock 250gsm',
-    },
-
-    // --- MOVEMENT 5: STUDIO DUMBAR / SCIENCEWERK KINETIC IMPACT ---
-    PACK_PENSI_PEMUDA: {
-      movement: 'kinetic_impact', art: '/assets/templates/art_liquid_chrome.webp', acc: '#EF4444', badgeInk: '#FAF9F6',
-      defBadge: 'YOUTH MUSIC FEST · SUMPAH PEMUDA', defTitle: 'PENSI AKBAR\n2027',
-      defSub: 'Poster lineup guest star, tiket masuk, dan proposal sponsor dengan estetika liquid chrome avant-garde.',
-      defCta: 'LINEUP · TICKET PASS · SPONSOR PPTX',
-      agencyRef: 'Studio Dumbar × Gentle Monster',
-      philosophy: 'Patung krom cair melayang di atas batu basalt menyatukan energi futuristik Gen-Z dengan struktur poster festival musik internasional.',
-      palette: ['#070709', '#EF4444', '#D4D4D8'], paperRec: 'Art Paper 190gsm + Spot UV Silver',
-    },
-    PACK_ESPORTS_TOURNEY: {
-      movement: 'kinetic_impact', art: '/assets/templates/tpl_esports_cyber.webp', acc: '#E11D48', badgeInk: '#FAF9F6',
-      defBadge: 'AAA CHAMPIONSHIP · 32 SLOTS · 3JT', defTitle: 'GARUDA\nMATCHDAY.',
-      defSub: 'Poster open registration, bracket turnamen, dan HUD matchday sekelas MPL / Valorant Masters.',
-      defCta: 'OPEN REG · BRACKET · HUD MATCHDAY',
-      agencyRef: 'Riot VCT × DixonBaxi Broadcast',
-      philosophy: 'Sorotan lampu stadion nyata dan aksen merah crimson memberi atmosfer liga profesional bagi turnamen kampus maupun komunitas.',
-      palette: ['#070709', '#E11D48', '#FAF9F6'], paperRec: 'Digital 1080p Broadcast & Banner Flexi',
+    PACK_BIMBEL_WEBINAR: {
+      bg: '#14161D', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Sciencewerk',
+      philosophy: 'Kerucut cahaya panggung kuliah Bauhaus yang menyapu ruang gelap menyimbolkan ilmu pengetahuan yang menerangi kebingungan — menaikkan kredibilitas penyelenggara webinar, bimbel & bootcamp.',
+      shapes: [
+        ['Kerucut Cahaya Oker Diagonal', 'Sorotan lampu kuliah yang mengarahkan mata ke jadwal live & materi utama.'],
+        ['Pilar Biru & Segel Lingkaran Konsentris', 'Struktur kurikulum teruji dan sertifikat resmi yang diakui institusi.'],
+      ],
+      colors: [
+        ['#14161D', 'Auditorium Charcoal', 'Suasana panggung seminar profesional dan fokus tinggi.'],
+        ['#E3A72F', 'Spotlight Ochre', 'Pencerahan ilmu dan daya tarik pendaftar.'],
+        ['#2563EB', 'Institute Blue', 'Kredibilitas akademik dan mutu pengajar.'],
+        ['#F4EFE6', 'Chalk White', 'Kejelasan detail materi dan sertifikat.'],
+      ],
+      typography: 'Inter ExtraBold + JetBrains Mono — tegas untuk poster & Zoom 16:9.',
+      paperRec: 'Art Paper 150gsm A3/A4 + 1920×1080 Zoom Virtual Background',
     },
     PACK_YOUTUBE_THUMBNAIL: {
-      movement: 'kinetic_impact', bentoKey: 'bento_youtube_ctr', art: '/assets/templates/art_youtube_cinema.webp', acc: '#B9F92E', badgeInk: '#070709',
-      defBadge: 'HIGH-CTR SYSTEM · 16:9 & REELS', defTitle: 'RAHASIA VIRAL\n1 JUTA VIEWS.',
-      defSub: 'Sistem thumbnail YouTube & sampul Reels berdaya klik tinggi dengan kontras lensa anamorphic Leica.',
-      defCta: 'THUMBNAIL 16:9 · COVER REELS · PSD/PPTX',
-      agencyRef: 'Sciencewerk × Sony Cinema',
-      philosophy: 'Lensa sinema makro + kontras lime neon pada hitam pekat memastikan judul terbaca dalam 0,2 detik di layar feed YouTube HP yang kecil.',
-      palette: ['#070709', '#B9F92E', '#FAF9F6'], paperRec: '1280×720 / 1920×1080 RGB High-Contrast',
+      bg: '#0E0E10', lineage: 'Sintesis Orisinal — Prinsip Paula Scher × Stefan Sagmeister',
+      philosophy: 'Di layar HP, thumbnail hanya punya 0,2 detik untuk menang klik. Kontras karbon–chartreuse dan panah tangga raksasa memadukan psikologi CTR tinggi dengan seni poster avant-garde.',
+      shapes: [
+        ['Pembelahan Diagonal Merah Sinyal', 'Ketegangan visual instan yang memisahkan angka awal (0) dengan lompatan hasil (10 Juta).'],
+        ['Panah Tangga Geometris Naik', 'Arah pergerakan mata langsung ke puncak pertumbuhan — simbol hasil nyata bagi penonton.'],
+      ],
+      colors: [
+        ['#0E0E10', 'Studio Carbon', 'Membuat teks raksasa meledak kontras di tema gelap maupun terang YouTube.'],
+        ['#C8F526', 'Acid Chartreuse', 'Warna sinyal pertumbuhan dengan daya tangkap retina tercepat di feed video.'],
+        ['#E62E2D', 'Broadcast Red', 'Energi urgensi dan karakter kuat ekosistem YouTube.'],
+        ['#FAF9F5', 'Crisp White', 'Keterbacaan judul instan dari jarak pandang jauh.'],
+      ],
+      typography: 'Anton Condensed Extra-Large — 2–3 kata kunci terbaca dalam sekejap.',
+      paperRec: '1280×720 / 1920×1080 Digital sRGB High-Contrast',
+    },
+    PACK_ESPORTS_TOURNEY: {
+      bg: '#0E0F13', lineage: 'Sintesis Orisinal — Prinsip Saul Bass × Sciencewerk',
+      philosophy: 'Pecahan kertas bersudut tajam (*angular shards*) dan petir hitam menangkap ketegangan arena turnamen sekelas liga dunia — gagah, agresif, tapi tetap rapi secara tipografi broadcast.',
+      shapes: [
+        ['Dua Pecahan Arena Bertabrakan (Merah & Kapur)', 'Konfrontasi dua tim finalis yang bertarung memperebutkan tahta juara.'],
+        ['Kilatan Petir Hitam & Garis Bagan Bracket', 'Kecepatan refleks pertandingan dan jalur sistem gugur 32 tim.'],
+      ],
+      colors: [
+        ['#0E0F13', 'Arena Obsidian', 'Atmosfer stadion gelap yang memusatkan fokus ke laga utama.'],
+        ['#DC1E32', 'Arena Crimson', 'Semangat kompetisi, adrenalin pertandingan, dan jiwa juara.'],
+        ['#F5F2EB', 'Chalk Contrast', 'Kejelasan nama tim, hadiah, dan struktur bracket.'],
+      ],
+      typography: 'Anton Cut-Lettering + Inter Bold — agresif berstandar broadcast MPL/VCT.',
+      paperRec: 'Digital 1080p Broadcast HUD & Flexi Banner Turnamen',
+    },
+    PACK_OTOMOTIF_BENGKEL: {
+      bg: '#181A1F', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Saul Bass',
+      philosophy: 'Pemilik kendaraan mencari mekanik yang presisi dan jujur. Roda gigi 12-gigi dan grafik takometer RPM menghadirkan wibawa rekayasa teknis Jerman pada promosi bengkel & auto detailing.',
+      shapes: [
+        ['Roda Gigi 12-Gigi Presisi dengan Poros Oranye', 'Simbol ketepatan mekanis, perawatan berkala, dan performa mesin sehat.'],
+        ['8 Batang Takometer RPM Bertingkat', 'Akselerasi tenaga kendaraan — dua batang merah/oranye menandai performa puncak (*redline*).'],
+      ],
+      colors: [
+        ['#181A1F', 'Gunmetal Steel', 'Ketangguhan logam mesin dan atmosfer bengkel modern bersih.'],
+        ['#EDEAE2', 'Technical Chalk', 'Kejelasan daftar servis & harga tanpa membingungkan pelanggan.'],
+        ['#E85012', 'Racing Orange', 'Energi performa tinggi, akselerasi, dan titik inspeksi penting.'],
+      ],
+      typography: 'Inter ExtraBold + JetBrains Mono — terasa seperti buku manual pabrikan Jerman.',
+      paperRec: 'Satin Metallic Coated 260gsm / Poster Pricelist A3',
+    },
+    PACK_BARBER_DISTRO: {
+      bg: '#141517', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Thinking*Room',
+      philosophy: 'Menjauh dari garis barber-pole pasaran menuju ketenangan apotek & atelier cukur Tokyo. Ritme gigi sisir paralel dan gunting silang dengan poros kuningan menunjukkan ketelitian tukang cukur artisan.',
+      shapes: [
+        ['Siluet Sisir Paralel 11-Gigi', 'Ritme ketelitian garis potong rambut yang presisi milimeter demi milimeter.'],
+        ['Bilah Gunting Menyilang & Titik Poros Kuningan', 'Keahlian tangan pengrajin (*craftsmanship*) yang menjadi inti layanan barbershop premium.'],
+      ],
+      colors: [
+        ['#141517', 'Slate Charcoal', 'Maskulinitas tenang, bersih, dan atmosfer atelier cukur modern.'],
+        ['#EFEAE0', 'Warm Bone', 'Kejelasan daftar harga dan kontras elegan di cermin salon.'],
+        ['#C99D52', 'Atelier Brass', 'Sentuhan baja & kuningan alat cukur kelas profesional.'],
+      ],
+      typography: 'Instrument Serif Italic + JetBrains Mono — rapi ala katalog Tokyo.',
+      paperRec: 'Uncoated Charcoal Stock 300gsm / Frame Pricelist Dinding',
+    },
+    PACK_PROPERTI_KOS: {
+      bg: '#122620', lineage: 'Sintesis Orisinal — Prinsip Massimo Vignelli × Nusae',
+      philosophy: 'Brosur hunian & kost eksklusif harus terasa seperti makalah arsitektur, bukan selebaran tempel tiang. Elevasi fasad modernis Bauhaus dengan atap kantilever dan pantulan air langsung mengangkat nilai sewa.',
+      shapes: [
+        ['Lempeng Atap Kantilever & Blok Ruang Bertingkat', 'Proporsi arsitektur modernis yang memancarkan kenyamanan, sirkulasi cahaya, dan tata ruang lapang.'],
+        ['Garis Pantulan Air Horizontal', 'Ketenangan lingkungan hunian tempat penghuni pulang beristirahat.'],
+      ],
+      colors: [
+        ['#122620', 'Pine Slate', 'Keteduhan hunian asri, privasi, dan nilai investasi properti tinggi.'],
+        ['#F3EFE6', 'Limestone Cream', 'Kejujuran material beton terang dan kebersihan kamar.'],
+        ['#C89B54', 'Architectural Brass', 'Kemewahan detail interior dan fasilitas eksklusif.'],
+        ['#528273', 'Pool Sage', 'Kesegaran udara dan ketenangan suasana tempat tinggal.'],
+      ],
+      typography: 'Instrument Serif Italic + Inter — sekelas majalah Architectural Digest.',
+      paperRec: 'Art Paper 190gsm Matte Folded Brochure + Digital WA Catalog',
+    },
+    PACK_AGENCY_WHITELABEL: {
+      bg: '#111215', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × TableSix',
+      philosophy: 'Agensi butuh infrastruktur belakang layar yang tak pernah mencuri panggung kliennya. Tiga lempeng arsitektural bertingkat tanpa logo pihak ketiga mencerminkan otoritas penuh studionya sendiri.',
+      shapes: [
+        ['Tiga Lempeng Monolit Bertingkat (/u · /m · PDF)', 'Tiga pilar layanan siap jual agensi yang berdiri kokoh bertumpuk — seluruhnya 100% atas nama studio pemegang lisensi.'],
+        ['Garis Tajam Atas Emas', 'Batas mutu komersial B2B tanpa kompromi watermark.'],
+      ],
+      colors: [
+        ['#111215', 'Executive Obsidian', 'Kerahasiaan white-label dan kewibawaan agensi profesional.'],
+        ['#D8D4CA', 'Matte Titanium', 'Ketahanan sistem kerja dan kejelasan deliverables klien.'],
+        ['#D4A94E', 'Signal Gold', 'Margin profit tinggi dan status lisensi komersial penuh.'],
+      ],
+      typography: 'Inter ExtraBold + Instrument Serif + JetBrains Mono — presisi B2B.',
+      paperRec: 'Digital White-Label License · Cross-Device Unlimited Client Delivery',
+    },
+    PACK_SULTAN_ALL_ACCESS: {
+      bg: '#0A241A', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Massimo Vignelli',
+      philosophy: 'Satu kunci tunggal untuk membuka seluruh galeri kreasi tanpa rasa khawatir biaya tersembunyi. Empat pilar angka raksasa disatukan palang kunci horizontal menunjukkan nilai besar dalam sekali pandang.',
+      shapes: [
+        ['Empat Pilar Angka (42+ · 9 · 4 · 30)', 'Transparansi mutlak seluruh ekosistem yang terbuka — nol janji samar.'],
+        ['Palang Kunci Master Horizontal', 'Bentuk kunci geometris ikonik yang menghubungkan keempat pilar menjadi satu akses tunggal.'],
+      ],
+      colors: [
+        ['#0A241A', 'Emerald Vault', 'Kekayaan katalog dan keamanan brankas aset digital.'],
+        ['#E6B33D', 'Master Key Gold', 'Nilai eksklusif dan akses penuh lintas perangkat.'],
+        ['#D9381E', 'Signal Vermilion', 'Sorotan nilai hemat 94% dibanding pembelian satuan.'],
+        ['#F5F1E8', 'Vault Ivory', 'Kejujuran skema tanpa langganan auto-debit.'],
+      ],
+      typography: 'Anton Numerals + Inter ExtraBold + Instrument Serif — tegas & meyakinkan.',
+      paperRec: 'Digital Pro Pass 30 Hari · Aktivasi Instan QRIS',
+    },
+    PACK_FREE_STARTER: {
+      bg: '#F4EFE4', lineage: 'Sintesis Orisinal — Prinsip Paul Rand × Massimo Vignelli',
+      philosophy: 'Kepercayaan dibangun dengan bukti nyata, bukan janji. Angka "00" dan triad bentuk dasar (Lingkaran, Segitiga, Persegi) mengajak siapa pun menguji langsung kejujuran standar desain KAZEPLAY secara gratis.',
+      shapes: [
+        ['Blok Nomor Arsip "00"', 'Titik nol perjalanan kreatif — terbuka untuk semua orang tanpa syarat login maupun bayar.'],
+        ['Triad Bentuk Dasar (Lingkaran · Segitiga · Batang)', 'Tiga elemen fundamental seluruh seni rupa dan desain grafis modern (Bauhaus / Rand).'],
+      ],
+      colors: [
+        ['#F4EFE4', 'Open Archive Cream', 'Sambutan hangat, jujur, dan tanpa hambatan.'],
+        ['#103A2B', 'Studio Forest', 'Kematangan craft dan komitmen mutu bebas watermark.'],
+        ['#C84B28', 'Terracotta Spark', 'Percikan keberanian untuk mulai berkarya sekarang.'],
+        ['#E3A82B', 'Compass Ochre', 'Optimisme eksperimen kreatif.'],
+      ],
+      typography: 'Anton + Inter ExtraBold — ramah, tegas, dan transparan.',
+      paperRec: 'Free Open Specimen · Export PNG HD & Canva .PPTX Rp 0',
     },
 
-    // --- MOVEMENT 6: LUXURY ARCHITECTURAL E-COMMERCE PODIUM ---
-    PACK_SHOPEE_TIKTOK_FRAME: {
-      movement: 'commerce_podium', bentoKey: 'bento_shopee_frame', art: '/assets/templates/art_sculptural_fragrance.webp', acc: '#EA580C',
-      defBadge: 'OFFICIAL MALL · ETALASE STUDIO', defTitle: 'Etalase Official Mall',
-      defSub: 'Podium travertine arsitektural siap pasang foto produk untuk Shopee, Tokopedia & TikTok Shop.',
-      defCta: 'FRAME 1:1 · VOUCHER · BADGE COD',
-      agencyRef: 'Aesop × Apple E-Commerce Stage',
-      philosophy: 'Podium batu travertine bertingkat menaikkan persepsi harga produk olshop tanpa menutupi barang dengan bingkai promo murahan.',
-      palette: ['#EAE4D8', '#0E0E10', '#DC2626'], paperRec: '1080×1080 Marketplace PNG Transparent',
+    // --- 9 TIER A EXISTING MASTERPIECES (COMPLETE SHAPE & COLOR MANIFESTO!) ---
+    PACK_UMKM_CAFE: {
+      bg: '#F5EFE6', lineage: 'Sintesis Orisinal — Prinsip Thinking*Room × Kyoto Editorial',
+      philosophy: 'Kopi artisan dinikmati perlahan; daftar menunya pun harus memberi ruang tenang bagi mata. Foto cangkir dalam jendela lengkung dan daftar harga rapi langsung menaikkan persepsi cita rasa seduhan.',
+      shapes: [
+        ['Jendela Lengkung Arsitektural (Arch Frame)', 'Membingkai foto kopi hangat layaknya jendela kedai slow-bar Kyoto.'],
+        ['Blok Tabel Menu Kontras Gelap', 'Memudahkan pelanggan memindai nama minuman & harga dalam 2 detik di meja kasir.'],
+      ],
+      colors: [
+        ['#F5EFE6', 'Oat Paper', 'Kehangatan susu, kertas menu natural, dan suasana santai kedai.'],
+        ['#161311', 'Espresso Roast', 'Kedalaman aroma kopi sangrai dan ketajaman bacaan menu.'],
+        ['#9A7640', 'Crema Brass', 'Sentuhan crema espresso dan kualitas biji pilihan.'],
+      ],
+      typography: 'Instrument Serif Italic + Plus Jakarta Sans — hangat dan artisan.',
+      paperRec: 'Uncoated Natural Kraft / Cotton 260gsm (Menu Meja & Stand)',
+    },
+    PACK_BEAUTY_SKINCARE: {
+      bg: '#F6F1EA', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Aesop Editorial',
+      philosophy: 'Perawatan kulit adalah ritual klinis sekaligus sensorik. Garis botani halus, daftar perawatan bersih, dan jendela botol kaca di atas batu alam memancarkan kemurnian formula.',
+      shapes: [
+        ['Bingkai Oval Kapsul', 'Menyerupai siluet cermin meja rias dan bentuk organik batu spa alami.'],
+        ['Garis Tabel Perawatan Tipis', 'Kejujuran daftar layanan klinis yang rapi dan menenangkan.'],
+      ],
+      colors: [
+        ['#F6F1EA', 'Porcelain Cream', 'Kebersihan kulit sehat, ketenangan klinik, dan kemurnian bahan.'],
+        ['#9A6B52', 'Botanical Clay', 'Kehangatan alami ekstrak tumbuhan dan warna kulit manusia.'],
+        ['#1C1917', 'Mineral Ink', 'Kepercayaan medis dan ketepatan formulasi.'],
+      ],
+      typography: 'Instrument Serif + Plus Jakarta Sans — lembut namun presisi.',
+      paperRec: 'Textured Matte 300gsm + Blind Emboss (Katalog Klinik & Treatment)',
+    },
+    PACK_HARBOLNAS_SALE: {
+      bg: '#0B0B0D', lineage: 'Sintesis Orisinal — Prinsip Paula Scher × Studio Dumbar',
+      philosophy: 'Ritme pengulangan angka 70% bertingkat dan tiket barcode arsip menciptakan urgensi belanja luar biasa tinggi tanpa jatuh ke estetika diskon pasar yang murahan.',
+      shapes: [
+        ['Pengulangan Vertikal 70% / 70% / 70%', 'Efek gema kinetik yang mengunci perhatian audiens pada besarnya potongan harga.'],
+        ['Kartu Tiket Barcode 11.11 / 12.12', 'Rasa edisi terbatas (*limited drop*) layaknya rilisan merek streetwear dunia.'],
+      ],
+      colors: [
+        ['#0B0B0D', 'Drop Obsidian', 'Kontras ekstrem yang mengangkat prestise promo besar.'],
+        ['#E63222', 'Signal Scarlet', 'Pemicu aksi belanja cepat dan penanda potongan harga.'],
+        ['#F4F0E6', 'Ticket Ivory', 'Kejelasan kode tanggal kampanye dan barcode.'],
+      ],
+      typography: 'Plus Jakarta Sans Heavy + Instrument Serif Italic — ritme kinetik modern.',
+      paperRec: 'High-Contrast Digital Feed/Story + Gloss Art Paper 190gsm',
+    },
+    PACK_MERDEKA_82: {
+      bg: '#F5F2EB', lineage: 'Sintesis Orisinal — Prinsip Paula Scher × Konstruktivisme Nusantara',
+      philosophy: 'Merayakan HUT RI ke-82 dengan bahasa poster museum konstruktivis — garis merah-putih berkibar tegas, kolom vertikal Republik Indonesia, dan angka 82 monumental penuh kebanggaan.',
+      shapes: [
+        ['Lima Bilah Garis Berkibar Merah-Hitam', 'Simbol lima sila Pancasila dan kibaran bendera yang dinamis.'],
+        ['Pita Vertikal Merah Tepi Kiri', 'Tiang bendera tipografis yang menegakkan marwah Republik Indonesia.'],
+        ['Blok Angka 82 Kontras Tinggi', 'Penanda usia kemerdekaan yang gagah terlihat dari jarak jauh di baliho & gang RT.'],
+      ],
+      colors: [
+        ['#F5F2EB', 'Kemerdekaan Ivory', 'Kesucian niat perjuangan dan kejelasan poster cetak.'],
+        ['#C81E1E', 'Merah Pusaka', 'Keberanian, semangat gotong-royong, dan energi lomba 17 Agustus.'],
+        ['#0E0E10', 'Ink Black', 'Ketegasan sejarah dan struktur poster berstandar pameran.'],
+      ],
+      typography: 'Plus Jakarta Sans Heavy — lantang, gagah, dan membangkitkan semangat.',
+      paperRec: 'Poster A3/A4 Art Paper 190gsm & Spanduk Flexi Outdoor',
+    },
+    PACK_MEDIA_KIT_INFLUENCER: {
+      bg: '#0E0E10', lineage: 'Sintesis Orisinal — Prinsip Massimo Vignelli × Editorial Talent Deck',
+      philosophy: 'Brand besar membayar mahal kreator yang datang membawa data rapi. Bingkai lingkaran panggung dan tabel metrik bersih langsung memosisikan kreator sebagai mitra kampanye profesional.',
+      shapes: [
+        ['Bingkai Lingkaran Spotlight Panggung', 'Memusatkan persona kreator layaknya sorotan lensa kamera dokumenter.'],
+        ['Bilah Metrik Horizontal (Reach & ER%)', 'Menyajikan performa audiens secara objektif dan cepat dibaca tim marketing brand.'],
+      ],
+      colors: [
+        ['#0E0E10', 'Backstage Black', 'Kemewahan dunia editorial dan panggung hiburan.'],
+        ['#D4B886', 'Talent Brass', 'Nilai eksklusif rate card dan standar kolaborasi premium.'],
+        ['#FAF9F6', 'Editorial White', 'Kejelasan angka statistik dan paket endorse.'],
+      ],
+      typography: 'Instrument Serif + JetBrains Mono — berkarisma sekaligus berbasis data.',
+      paperRec: 'Interactive PDF A4 & 16:9 Brand Pitch Deck',
+    },
+    PACK_WEB_UMKM_CAFE: {
+      bg: '#FAF9F6', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Editorial Commerce Web',
+      philosophy: 'Website order WhatsApp tanpa biaya bulanan yang mengedepankan kejujuran foto menu, daftar harga lega, dan tombol pesan 1-klik.',
+      shapes: [['Grid Split 2-Kolom Editorial', 'Memisahkan narasi kedai dengan foto menu secara seimbang di layar laptop maupun HP.']],
+      colors: [['#FAF9F6', 'Paper White', 'Bersih dan menggugah selera.'], ['#0E0E10', 'Roast Ink', 'Ketegasan tombol order.'], ['#9A7640', 'Warm Gold', 'Aksen artisan.']],
+      typography: 'Instrument Serif + Plus Jakarta Sans — ringan dan cepat dimuat.',
+      paperRec: 'Responsive HTML/CSS/JS · Gratis Hosting Selamanya',
+    },
+    PACK_WEB_PORTFOLIO_EVENT: {
+      bg: '#FAF9F6', lineage: 'Sintesis Orisinal — Prinsip Thinking*Room × Awwwards Editorial',
+      philosophy: 'Dua website utuh (Portofolio Galeri + Undangan RSVP) yang membiarkan karya dan momen berbicara lewat ruang putih lapang.',
+      shapes: [['Tiga Kolom Galeri Proporsi 3:4', 'Menampilkan karya visual tanpa terpotong dengan ritme pameran seni.']],
+      colors: [['#FAF9F6', 'Gallery Wall', 'Latar museum netral.'], ['#141416', 'Curator Ink', 'Ketajaman judul.'], ['#9A7640', 'Exhibition Gold', 'Penanda interaktif.']],
+      typography: 'Instrument Serif + Plus Jakarta Sans — berkelas untuk personal branding.',
+      paperRec: 'Responsive HTML/CSS/JS · Gratis Hosting Selamanya',
+    },
+    PACK_WEB_ESPORTS_HUB: {
+      bg: '#09090B', lineage: 'Sintesis Orisinal — Prinsip Sciencewerk × Broadcast Portal',
+      philosophy: 'Portal turnamen responsif kontras tinggi dengan struktur jadwal, total hadiah, dan pendaftaran tim yang cepat dipindai gamer.',
+      shapes: [['Grid Kartu Hadiah & Slot 3-Kolom', 'Menyoroti informasi paling dicari peserta turnamen di detik pertama.']],
+      colors: [['#09090B', 'Stadium Black', 'Fokus tinggi di layar gelap.'], ['#DC2626', 'Match Crimson', 'Energi pertandingan.'], ['#FAF9F6', 'HUD White', 'Kejelasan data bracket.']],
+      typography: 'Syne + Plus Jakarta Sans — tegas khas broadcast esports.',
+      paperRec: 'Responsive HTML/CSS/JS · Gratis Hosting Selamanya',
+    },
+    PACK_WEB_LINK_BIO: {
+      bg: '#F3EFE6', lineage: 'Sintesis Orisinal — Prinsip Dieter Rams × Swiss Mobile Utility',
+      philosophy: 'Pengganti Linktree berbayar yang tampil elegan seperti kartu nama digital arsitektural — kendali penuh atas warna brand dan tombol WA/Shopee.',
+      shapes: [['Kartu Monolit Mobile Tunggal', 'Memusatkan perhatian pengunjung media sosial tepat pada daftar tautan aksi utama.']],
+      colors: [['#F3EFE6', 'Cotton Ground', 'Bersih dan ramah mata.'], ['#0E0E10', 'Obsidian Card', 'Kontras mewah untuk tautan utama.'], ['#9A7640', 'Monogram Gold', 'Identitas eksklusif pemilik akun.']],
+      typography: 'Instrument Serif + JetBrains Mono — instan terasa premium.',
+      paperRec: 'Mobile-First HTML · Gratis Hosting Selamanya',
     },
   };
 
-  // Register all 33 corporate upgrades into KazeFineArt (seamlessly drives Catalog Bake, Live Studio & Canva .PPTX!)
-  const RENDERERS = {
-    chiaroscuro_bleed: renderChiaroscuroBleed,
-    kinfolk_split: renderKinfolkSplit,
-    letterpress_stationery: renderLetterpressStationery,
-    physical_dossier: renderPhysicalDossier,
-    kinetic_impact: renderKineticImpact,
-    commerce_podium: renderCommercePodium,
-  };
-
-  Object.entries(CORPORATE_UPGRADES).forEach(([sku, meta]) => {
-    const fn = RENDERERS[meta.movement];
-    if (!fn) return;
-    FA.register(sku, {
-      bgBase: meta.bg || meta.paper || '#0B0B0D',
-      meaning: meta.philosophy,
-      photoSlot: { x: 0, y: 0, w: 1, h: 1 },
-      corporateMeta: meta,
-      render(ctx, W, H, cfg, bgImg, logoImg, opts) {
-        const BENTO = root.KazeFineArtBento;
-        const isCatalog = Boolean(opts && opts.catalogPreview);
-        const isArtOnly = Boolean(opts && opts.artOnly);
-        if (!isArtOnly && BENTO) {
-          if (isCatalog && meta.bentoKey && BENTO.renderers[meta.bentoKey]) {
-            BENTO.renderers[meta.bentoKey](ctx, W, H, cfg, bgImg, logoImg, meta);
-            return;
-          }
-          if (isCatalog && !meta.bentoKey && BENTO.renderMultiFormatBundle) {
-            BENTO.renderMultiFormatBundle(ctx, W, H, cfg, bgImg, logoImg, meta, fn);
-            return;
-          }
-        }
-        fn(ctx, W, H, cfg, bgImg, logoImg, opts, meta);
-      },
-      textLayers: (cfg) => buildCanvaLayers(cfg, meta),
+  // Register all 33 original 12-Legends print-craft compositions directly into KazeFineArt!
+  if (LA && LA.drawers) {
+    Object.entries(LA.drawers).forEach(([sku, drawFn]) => {
+      const m = MANIFESTO_42[sku] || {};
+      FA.register(sku, {
+        bgBase: m.bg || '#F4EFE6',
+        meaning: m.philosophy || '',
+        photoSlot: null,
+        legendsMeta: m,
+        render(ctx, W, H, cfg, bgImg, logoImg, opts) {
+          drawFn(ctx, W, H, cfg || {}, bgImg, logoImg, opts || {});
+        },
+        textLayers: (cfg) => {
+          const isDark = (m.bg || '#F4EFE6').startsWith('#0') || (m.bg || '#F4EFE6').startsWith('#1') || (m.bg || '').startsWith('#8F');
+          const ink = isDark ? 'FAF8F3' : '141413';
+          const acc = String((m.colors && m.colors[2] && m.colors[2][0]) || '#C84B28').replace('#', '');
+          return [
+            { x: 0.06, y: 0.05, w: 0.88, h: 0.05, text: String((cfg && cfg.badge) || m.lineage || '').toUpperCase(), font: 'Space Mono', bold: true, sizePt: 10.5, color: acc, align: 'left' },
+            { x: 0.06, y: 0.62, w: 0.88, h: 0.16, text: String((cfg && cfg.title) || sku).replace(/\n/g, ' '), font: 'Plus Jakarta Sans', bold: true, sizePt: 44, color: ink, align: 'left' },
+            { x: 0.06, y: 0.80, w: 0.88, h: 0.08, text: String((cfg && cfg.sub) || m.philosophy || '').slice(0, 120), font: 'Plus Jakarta Sans', sizePt: 13, color: isDark ? 'D4D2CA' : '4A4740', align: 'left' },
+          ];
+        },
+      });
     });
-  });
-
-  // Also provide complete Corporate Brand Spec Sheets for the 9 existing Tier A SKUs!
-  const TIER_A_SPECS = {
-    PACK_BEAUTY_SKINCARE: { agencyRef: 'Aesop × Glossier Editorial', philosophy: 'Botol parfum kaca di atas batu alam berpadu ruang negatif hangat menciptakan kesan formula klinis-botanical yang elegan.', palette: ['#F6F1EA', '#9A6B52', '#1C1917'], paperRec: 'Textured Matte 300gsm + Blind Emboss' },
-    PACK_UMKM_CAFE: { agencyRef: 'Blue Bottle × Kyoto Kinfolk', philosophy: 'Cahaya pagi pada cangkir keramik espresso + tipografi menu bersih mengkomunikasikan kualitas seduhan artisan.', palette: ['#F5EFE6', '#161311', '#9A7640'], paperRec: 'Uncoated Natural Kraft / Cotton 260gsm' },
-    PACK_HARBOLNAS_SALE: { agencyRef: 'Studio Dumbar × Swiss Kinetic', philosophy: 'Pengulangan tipografi kinetik 70% dan tiket barcode arsip menciptakan urgensi belanja premium tanpa stiker norak.', palette: ['#0B0B0D', '#E63222', '#F4F0E6'], paperRec: 'High-Contrast RGB / Gloss Art Paper' },
-    PACK_MERDEKA_82: { agencyRef: 'Pentagram × Constructivist Poster', philosophy: 'Komposisi merah-hitam-putih yang tegas dan angka 82 monumental menghadirkan kebanggaan nasional berstandar poster museum.', palette: ['#F5F2EB', '#C81E1E', '#0E0E10'], paperRec: 'Poster A3/A4 Art Paper 190gsm' },
-    PACK_MEDIA_KIT_INFLUENCER: { agencyRef: 'Billboard × Vogue Talent Deck', philosophy: 'Foto panggung konser asli + tabel rate card terstruktur membuat brand langsung melihat profesionalisme kreator.', palette: ['#0E0E10', '#D4B886', '#FAF9F6'], paperRec: 'Interactive PDF A4 & 16:9 Pitch' },
-    PACK_WEB_UMKM_CAFE: { agencyRef: 'Kinfolk Digital × Apple Store', philosophy: 'Website order WhatsApp tanpa biaya bulanan yang mengutamakan foto menu menggugah selera dan tombol pesan 1-klik.', palette: ['#FAF9F6', '#0E0E10', '#9A7640'], paperRec: 'Responsive HTML/CSS/JS · Hosting Rp 0' },
-    PACK_WEB_PORTFOLIO_EVENT: { agencyRef: 'Awwwards Portfolio × Editorial RSVP', philosophy: 'Dua situs utuh (Portofolio + Undangan Digital) bergaya galeri untuk membangun impresi pertama berkelas di browser.', palette: ['#FAF9F6', '#141416', '#9A7640'], paperRec: 'Responsive HTML/CSS/JS · Hosting Rp 0' },
-    PACK_WEB_ESPORTS_HUB: { agencyRef: 'Riot Esports × Broadcast Portal', philosophy: 'Portal turnamen gelap kontras tinggi dengan struktur jadwal, hadiah, dan pendaftaran tim yang mudah dipindai.', palette: ['#09090B', '#DC2626', '#FAF9F6'], paperRec: 'Responsive HTML/CSS/JS · Hosting Rp 0' },
-    PACK_WEB_LINK_BIO: { agencyRef: 'Linktree Pro × Swiss Minimal', philosophy: 'Pengganti Linktree berbayar dengan kendali penuh warna brand, tipografi editorial, dan tombol WA/Shopee bersih.', palette: ['#F3EFE6', '#0E0E10', '#9A7640'], paperRec: 'Mobile-First HTML · Hosting Rp 0' },
-  };
+  }
 
   function getCorporateSpec(sku) {
     const k = String(sku || '').toUpperCase();
-    const u = CORPORATE_UPGRADES[k] || TIER_A_SPECS[k];
-    if (!u) return null;
+    const m = MANIFESTO_42[k];
+    if (!m) return null;
     return {
       sku: k,
-      agencyRef: u.agencyRef || 'Pentagram × LeBoYe Editorial',
-      philosophy: u.philosophy || '',
-      palette: (u.palette || ['#0E0E10', '#D4B886', '#FAF9F6']).map(hexToRgbCmyk),
-      typography: u.movement === 'kinetic_impact' ? 'Syne 800 + Plus Jakarta Sans + JetBrains Mono' : 'Instrument Serif + Plus Jakarta Sans + JetBrains Mono',
-      paperRec: u.paperRec || 'Art Carton 260gsm Matte / Digital 1080p',
+      agencyRef: m.lineage,
+      philosophy: m.philosophy,
+      shapes: (m.shapes || []).map(([form, meaning]) => ({ form, meaning })),
+      palette: (m.colors || []).map(([hex, name, psychology]) => ({
+        ...hexToRgbCmyk(hex),
+        name,
+        psychology,
+      })),
+      typography: m.typography,
+      paperRec: m.paperRec,
       deliverables: [
-        'Master Studio Browser (1:1 Feed, 9:16 Story, 3:4 Poster A4, 16:9 PPT)',
-        'Canva Editable Multi-Layer (.PPTX) + Vector (.SVG) + PNG/PDF HD',
-        'Brand Philosophy, Color Ecosystem (HEX/RGB/CMYK) & Print Spec Sheet',
+        'Master Karya Orisinal (1:1 Feed, 9:16 Story, 3:4 Poster A4, 16:9 Slide)',
+        'Canva Editable Multi-Layer (.PPTX) + Vector (.SVG) + PNG/PDF Ultra HD',
+        'Lembar Filosofi, Makna Shape & Ekosistem Warna Cetak (HEX/RGB/CMYK)',
       ],
     };
   }
 
-  // Render a downloadable 1200x800 Corporate Brand Spec Sheet PNG (Pentagram Brand Guidelines Card!)
+  // Downloadable 1600x1160 Swiss Curatorial Manifesto & Print Spec Sheet PNG (Massimo Vignelli x Dieter Rams print layout!)
   function downloadBrandSpecPng(sku, titleOverride) {
     const spec = getCorporateSpec(sku);
     if (!spec || typeof document === 'undefined') return;
     const c = document.createElement('canvas');
-    c.width = 1400; c.height = 900;
+    c.width = 1600; c.height = 1160;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#FAF8F3'; ctx.fillRect(0, 0, 1400, 900);
-    ctx.fillStyle = '#0E0E10'; ctx.fillRect(0, 0, 1400, 118);
-    ctx.fillStyle = '#D4B886'; ctx.fillRect(0, 118, 1400, 3);
 
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.font = `700 14px ${MONO}`; ctx.fillStyle = '#D4B886';
-    FA.drawTracked(ctx, 'KAZEPLAY DESIGN HOUSE · CORPORATE BRAND SPEC SHEET', 64, 44, 2.0, 'left');
-    ctx.font = `400 38px ${SERIF}`; ctx.fillStyle = '#FAF8F3';
-    ctx.fillText(String(titleOverride || sku).replace(/\n/g, ' '), 64, 84);
-    ctx.font = `700 13px ${MONO}`; ctx.fillStyle = '#A8A59E'; ctx.textAlign = 'right';
-    ctx.fillText(spec.agencyRef.toUpperCase(), 1336, 62);
+    ctx.fillStyle = '#F5F2EB'; ctx.fillRect(0, 0, 1600, 1160);
+    ctx.fillStyle = '#121211'; ctx.fillRect(0, 0, 1600, 134);
+    ctx.fillStyle = (spec.palette[1] && spec.palette[1].hex) || '#C84B28';
+    ctx.fillRect(0, 134, 1600, 6);
 
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.font = `700 13px ${MONO}`; ctx.fillStyle = '#9A7640';
-    FA.drawTracked(ctx, '01 / FILOSOFI & ARAH SENI (BRAND RATIONALE)', 64, 162, 1.8, 'left');
-    ctx.font = `400 24px ${SANS}`; ctx.fillStyle = '#1C1917';
-    FA.wrapLines(ctx, spec.philosophy, 1260, 3).forEach((ln, i) => ctx.fillText(ln, 64, 198 + i * 36));
+    ctx.fillStyle = '#D4B886'; ctx.font = `700 13.5px ${MONO}`;
+    ctx.fillText('KAZEPLAY DESIGN HOUSE  ·  CURATORIAL PHILOSOPHY, SHAPE ANATOMY & CMYK SPEC', 64, 30);
+    ctx.fillStyle = '#FAF8F3'; ctx.font = `800 44px ${HELV}`;
+    ctx.fillText(String(titleOverride || sku).replace(/\n/g, ' ').slice(0, 48), 64, 62);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#B8B4AA'; ctx.font = `700 14px ${MONO}`;
+    ctx.fillText(spec.agencyRef.toUpperCase(), 1536, 64);
 
-    ctx.font = `700 13px ${MONO}`; ctx.fillStyle = '#9A7640';
-    FA.drawTracked(ctx, '02 / EKOSISTEM WARNA (DIGITAL HEX/RGB + CETAK CMYK)', 64, 342, 1.8, 'left');
-    spec.palette.forEach((sw, i) => {
-      const x = 64 + i * 426;
-      ctx.fillStyle = sw.hex; ctx.fillRect(x, 378, 396, 118);
-      ctx.strokeStyle = 'rgba(14,14,16,0.16)'; ctx.lineWidth = 1.5; ctx.strokeRect(x, 378, 396, 118);
-      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, 496, 396, 98); ctx.strokeRect(x, 496, 396, 98);
-      ctx.fillStyle = '#0E0E10'; ctx.font = `700 16px ${MONO}`; ctx.fillText(`HEX  ${sw.hex}`, x + 18, 514);
-      ctx.fillStyle = '#57534E'; ctx.font = `600 13px ${MONO}`;
-      ctx.fillText(`RGB  ${sw.rgb}`, x + 18, 544);
-      ctx.fillText(`CMYK ${sw.cmyk}`, x + 18, 566);
+    const wrap = (txt, maxW, maxL) => {
+      const ws = String(txt || '').split(/\s+/); const out = []; let ln = '';
+      for (const w of ws) { const t = ln ? ln + ' ' + w : w; if (ctx.measureText(t).width > maxW && ln) { out.push(ln); ln = w; } else ln = t; }
+      if (ln) out.push(ln); return out.slice(0, maxL);
+    };
+
+    // 01 / FILOSOFI UTAMA
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#B84224'; ctx.font = `800 14px ${MONO}`; ctx.fillText('01 / FILOSOFI UTAMA KARYA', 64, 174);
+    ctx.fillStyle = '#121211'; ctx.fillRect(64, 198, 1472, 2);
+    ctx.font = `500 22px ${HELV}`; ctx.fillStyle = '#1E1D1B';
+    wrap(spec.philosophy, 1460, 2).forEach((ln, i) => ctx.fillText(ln, 64, 214 + i * 32));
+
+    // 02 / ANATOMI BENTUK & MAKNA SETIAP SHAPE
+    ctx.fillStyle = '#B84224'; ctx.font = `800 14px ${MONO}`; ctx.fillText('02 / ANATOMI BENTUK & MAKNA SETIAP SHAPE', 64, 306);
+    ctx.fillStyle = '#121211'; ctx.fillRect(64, 330, 1472, 2);
+    spec.shapes.slice(0, 3).forEach((sh, i) => {
+      const sy = 350 + i * 76;
+      ctx.fillStyle = '#121211'; ctx.fillRect(64, sy, 34, 28);
+      ctx.fillStyle = '#FAF8F3'; ctx.font = `700 13px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('0' + (i + 1), 81, sy + 7);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#121211'; ctx.font = `800 19px ${HELV}`; ctx.fillText(sh.form, 114, sy + 2);
+      ctx.fillStyle = '#4A4741'; ctx.font = `400 17px ${HELV}`;
+      wrap(sh.meaning, 1410, 2).forEach((ln, j) => ctx.fillText(ln, 114, sy + 28 + j * 22));
     });
 
-    ctx.fillStyle = '#141416'; ctx.fillRect(64, 636, 610, 192);
-    ctx.fillStyle = '#D4B886'; ctx.font = `700 12.5px ${MONO}`; FA.drawTracked(ctx, '03 / TIPOGRAFI & REKOMENDASI CETAK', 92, 666, 1.6, 'left');
-    ctx.fillStyle = '#FAF8F3'; ctx.font = `600 19px ${SANS}`; ctx.fillText(spec.typography, 92, 706);
-    ctx.fillStyle = '#B5B2AA'; ctx.font = `500 16px ${SANS}`; ctx.fillText(`Kertas / Output: ${spec.paperRec}`, 92, 754);
+    // 03 / EKOSISTEM WARNA & PSIKOLOGI (HEX / RGB / CMYK)
+    ctx.fillStyle = '#B84224'; ctx.font = `800 14px ${MONO}`; ctx.fillText('03 / PALET WARNA & PSIKOLOGI (DIGITAL HEX/RGB + CETAK CMYK)', 64, 606);
+    ctx.fillStyle = '#121211'; ctx.fillRect(64, 630, 1472, 2);
+    const cols = spec.palette.slice(0, 5);
+    const cw = Math.floor((1472 - (cols.length - 1) * 18) / cols.length);
+    cols.forEach((sw, i) => {
+      const x = 64 + i * (cw + 18);
+      ctx.fillStyle = sw.hex; ctx.fillRect(x, 650, cw, 96);
+      ctx.strokeStyle = 'rgba(18,18,17,0.22)'; ctx.lineWidth = 1.5; ctx.strokeRect(x, 650, cw, 96);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, 746, cw, 162); ctx.strokeRect(x, 746, cw, 162);
+      ctx.fillStyle = '#121211'; ctx.font = `800 17px ${HELV}`; ctx.fillText(sw.name, x + 14, 760);
+      ctx.fillStyle = '#4A4741'; ctx.font = `700 12.5px ${MONO}`;
+      ctx.fillText(`HEX  ${sw.hex}`, x + 14, 788);
+      ctx.fillText(`RGB  ${sw.rgb}`, x + 14, 808);
+      ctx.fillText(`CMYK ${sw.cmyk}`, x + 14, 828);
+      ctx.fillStyle = '#57534E'; ctx.font = `400 13.5px ${HELV}`;
+      wrap(sw.psychology, cw - 28, 3).forEach((ln, j) => ctx.fillText(ln, x + 14, 852 + j * 17));
+    });
 
-    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#D6D1C7'; ctx.fillRect(706, 636, 630, 192); ctx.strokeRect(706, 636, 630, 192);
-    ctx.fillStyle = '#9A7640'; ctx.font = `700 12.5px ${MONO}`; FA.drawTracked(ctx, '04 / KELENGKAPAN DELIVERABLES', 734, 666, 1.6, 'left');
-    ctx.fillStyle = '#1C1917'; ctx.font = `500 16px ${SANS}`;
-    spec.deliverables.forEach((d, i) => ctx.fillText(`— ${d}`, 734, 704 + i * 36));
+    // 04 / TIPOGRAFI, MATERIAL CETAK & DELIVERABLES
+    ctx.fillStyle = '#121211'; ctx.fillRect(64, 944, 718, 164);
+    ctx.fillStyle = '#D4B886'; ctx.font = `700 13px ${MONO}`; ctx.fillText('04 / TIPOGRAFI & REKOMENDASI KERTAS CETAK', 92, 968);
+    ctx.fillStyle = '#FAF8F3'; ctx.font = `700 19px ${HELV}`;
+    wrap(spec.typography, 660, 2).forEach((ln, i) => ctx.fillText(ln, 92, 1000 + i * 26));
+    ctx.fillStyle = '#C2BEB5'; ctx.font = `500 16px ${HELV}`; ctx.fillText(`Material: ${spec.paperRec}`, 92, 1066);
+
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#121211'; ctx.lineWidth = 1.5; ctx.fillRect(818, 944, 718, 164); ctx.strokeRect(818, 944, 718, 164);
+    ctx.fillStyle = '#B84224'; ctx.font = `800 13px ${MONO}`; ctx.fillText('05 / KELENGKAPAN FILE SIAP PAKAI', 846, 968);
+    ctx.fillStyle = '#121211'; ctx.font = `500 16px ${HELV}`;
+    spec.deliverables.forEach((d, i) => ctx.fillText(`— ${d}`, 846, 1000 + i * 32));
 
     const a = document.createElement('a');
     a.href = HTMLCanvasElement.prototype.toDataURL.call(c, 'image/png');
-    a.download = `KazePlay_BrandSpec_${sku}.png`;
+    a.download = `KazePlay_Filosofi_Spec_${sku}.png`;
     a.click();
   }
 
   root.KazeCorporateSpecs = {
     get: getCorporateSpec,
+    all: () => Object.keys(MANIFESTO_42).map((k) => getCorporateSpec(k)),
     downloadPng: downloadBrandSpecPng,
-    artworkMap: Object.fromEntries(Object.entries(CORPORATE_UPGRADES).map(([k, v]) => [k, v.art])),
+    legendsSkus: LA ? LA.listSkus() : [],
   };
 })(typeof window !== 'undefined' ? window : globalThis);
