@@ -14,7 +14,7 @@ let CURRENT_STUDIO_CUSTOM_ARTWORK = '';
 let CURRENT_STUDIO_CUSTOM_LIGHT = null;
 let CURRENT_STUDIO_LAYOUT_MODE = 'auto';
 const BRAND_PROFILE_KEY = 'kp_brand_profile_v1';
-const ASSET_VER = '20261227g';
+const ASSET_VER = '20261229a';
 
 // Cryptographic License Vault (ONLY server-signed KAZE1.<payload>.<hmac_sha256> tokens are trusted!)
 localStorage.removeItem('kp_unlocked_skus'); // Purge legacy non-cryptographic cache
@@ -529,11 +529,11 @@ function renderProducts() {
 
 // === OPSI C: AVANT-GARDE SWISS SPLIT-STAGE HERO CONTROLLER ===
 const SPLIT_HERO_WORKS = [
-  { num: '01', sku: 'PACK_NEWYEAR_2027', tag: 'EDITORIAL · MOTION', year: '2027', title: 'VOGUE NOCTURNE 2027', sub: 'Celestial Art Deco Eclipse · Tahun Baru', meaning: 'Gerhana matahari emas & meridian astronomi — kemewahan editorial 2027.' },
+  { num: '01', sku: 'PACK_NEWYEAR_2027', tag: 'EDITORIAL · MOTION', year: '2027', title: 'VOGUE NOCTURNE 2027', sub: 'Midnight Champagne Still-Life · Tahun Baru', meaning: 'Cahaya lilin hangat & sampanye editorial — kemewahan tanpa kembang api klise.' },
   { num: '02', sku: 'PACK_UMKM_CAFE', tag: 'IDENTITY · MENU', year: '2027', title: 'KEDAI SENJU ROASTERY', sub: 'Kyoto Paper & Artisan Coffee System', meaning: 'Kesederhanaan kertas Kinfolk — menaikkan nilai rasa tiap cangkir.' },
-  { num: '03', sku: 'PACK_RAMADHAN_2027', tag: 'ARCHITECTURAL LIGHT', year: '1448H', title: 'SACRED MIHRAB RAMADHAN', sub: 'Sacred Light & Emerald Calligraphy', meaning: 'Ketenangan cahaya mihrab emas — khidmat, berwibawa & bebas klise.' },
-  { num: '04', sku: 'PACK_UNDANGAN_NIKAH', tag: 'EXHIBITION · PRINT', year: 'PICASSO', title: 'PICASSO LOVERS INVITATION', sub: 'Continuous-Line Fine Art Wedding', meaning: 'Dua jiwa dalam satu garis tak terputus & Vesica Piscis emas.' },
-  { num: '05', sku: 'PACK_AGENCY_WHITELABEL', tag: 'B2B · WHITE-LABEL', year: 'PRO', title: 'AGENCY MONOLITH B2B', sub: 'Isometric 3-Layer White-Label Studio', meaning: 'Infrastruktur studio agensi 100% bebas logo untuk jual ulang klien.' },
+  { num: '03', sku: 'PACK_RAMADHAN_2027', tag: 'ARCHITECTURAL LIGHT', year: '1448H', title: 'ALABASTER ARCH RAMADHAN', sub: 'Sunlit Alabaster & Cypress Monograph', meaning: 'Lengkung batu alabaster & cahaya fajar — khidmat, berwibawa & bebas klise.' },
+  { num: '04', sku: 'PACK_UNDANGAN_NIKAH', tag: 'LETTERPRESS · PRINT', year: 'COTTON', title: 'ROYAL WAX SEAL INVITATION', sub: 'Deckle-Edge Cotton Paper & Gold Seal', meaning: 'Tekstur kertas katun sobek tangan & segel lilin emas abadi.' },
+  { num: '05', sku: 'PACK_AGENCY_WHITELABEL', tag: 'B2B · WHITE-LABEL', year: 'PRO', title: 'AGENCY DOSSIER B2B', sub: 'Black Linen White-Label Studio System', meaning: 'Infrastruktur studio agensi 100% bebas logo untuk jual ulang klien.' },
 ];
 let ACTIVE_SPLIT_IDX = 0;
 
@@ -728,6 +728,7 @@ function openStudioEditor(sku) {
       (c) => `<span class="swatch" style="background:${c};" onclick="pickStudioAccent('${c}')"></span>`
     ).join('');
     if (window.KazeCanvaPro) window.KazeCanvaPro.selectLayer(null);
+    renderStudioBrandSpec(sku, prod.name);
     rerenderStudioCanvas();
   }
 
@@ -939,6 +940,26 @@ function applyStudioBrandProfile() {
     if (m) m.textContent = '⚡ Profil perusahaan & logo berhasil diterapkan ke desain ini!';
     rerenderStudioCanvas();
   } catch (_) {}
+}
+
+function renderStudioBrandSpec(sku, prodName) {
+  const mount = document.getElementById('cpBrandSpecMount');
+  if (!mount || !window.KazeCorporateSpecs) return;
+  const spec = window.KazeCorporateSpecs.get(sku);
+  if (!spec) { mount.innerHTML = ''; return; }
+  mount.innerHTML = `
+    <details style="background:#0d0d11;border:1px solid #2b2b36;padding:10px 11px;">
+      <summary class="mono" style="font-size:10px;font-weight:700;color:#d4b886;letter-spacing:.1em;cursor:pointer;">✦ BRAND PHILOSOPHY &amp; SPEC CMYK/HEX ▾</summary>
+      <div style="margin-top:9px;font-size:11.5px;color:#c7c4bd;line-height:1.55;">
+        <div class="mono" style="font-size:9.5px;color:#9c9992;margin-bottom:4px;">${esc(spec.agencyRef)}</div>
+        <div style="margin-bottom:9px;">${esc(spec.philosophy)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          ${spec.palette.map((sw) => `<span style="display:inline-flex;align-items:center;gap:5px;background:#16161d;border:1px solid #2e2e38;padding:3px 6px;font-family:'JetBrains Mono',monospace;font-size:9px;color:#faf9f6;"><i style="width:10px;height:10px;background:${esc(sw.hex)};border:1px solid rgba(255,255,255,.35);display:inline-block;"></i>${esc(sw.hex)} · CMYK ${esc(sw.cmyk)}</span>`).join('')}
+        </div>
+        <div style="font-size:10.5px;color:#a8a59e;margin-bottom:8px;"><strong>Kertas/Output:</strong> ${esc(spec.paperRec)}</div>
+        <button type="button" class="st-mini-btn accent" style="width:100%;" onclick="KazeCorporateSpecs.downloadPng('${esc(sku)}', ${JSON.stringify(String(prodName || sku))})">⬇ Unduh Brand Spec Sheet (.PNG)</button>
+      </div>
+    </details>`;
 }
 
 function resetStudioToDefault() {
