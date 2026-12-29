@@ -142,7 +142,7 @@
     ctx.restore();
   }
 
-  // Animated Split-Prism K Mark OR User's Animated Uploaded Company Logo!
+  // Animated Official Full-White KAZEPLAY Logo (Pixar Hop + Squash/Stretch!) OR User's Animated Company Logo!
   function drawKineticBrandLogo(ctx, cx, cy, sz, fg, acc, t, userLogoImg) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -151,7 +151,6 @@
       const sc = Math.min(sz / userLogoImg.naturalWidth, sz / userLogoImg.naturalHeight) * pulse;
       const dw = userLogoImg.naturalWidth * sc;
       const dh = userLogoImg.naturalHeight * sc;
-      // Subtle animated geometric bracket frame around user's uploaded company logo!
       const b = Math.max(dw, dh) * 0.58;
       ctx.strokeStyle = acc; ctx.lineWidth = Math.max(1.5, sz * 0.022);
       ctx.beginPath();
@@ -162,17 +161,61 @@
       ctx.restore();
       return;
     }
-    // Kinetic Split-Prism K (blades breathe subtly along the 45-deg prism axis!)
+    // EXACT Official KAZEPLAY Full-White Logo (#FFFFFF on #0A0A0B rounded square) with Pixar Hop & Elastic Squash/Stretch!
     const s = sz / 100;
-    const shift = Math.max(0, Math.sin(t * 2.1)) * 5 * s;
-    ctx.fillStyle = fg;
-    ctx.fillRect(-44 * s, -46 * s, 24 * s, 92 * s);
-    ctx.save(); ctx.translate(shift, -shift * 0.8);
-    ctx.beginPath(); ctx.moveTo(-12 * s, 0); ctx.lineTo(34 * s, -46 * s); ctx.lineTo(44 * s, -46 * s); ctx.lineTo(44 * s, -24 * s); ctx.lineTo(8 * s, 0); ctx.closePath(); ctx.fill();
+    ctx.scale(s, s);
+    ctx.translate(-50, -50);
+    // Obsidian Rounded Emblem Ground (#0A0A0B)
+    ctx.fillStyle = '#0A0A0B';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(0, 0, 100, 100, 23.5);
+    else ctx.rect(0, 0, 100, 100);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 1.6; ctx.stroke();
+
+    const lt = ((t % 3.2) + 3.2) % 3.2;
+    ctx.fillStyle = '#FFFFFF';
+
+    // 1. Pillar (I) — Elastic Pixar breath
+    const pBump = (lt > 0.6 && lt < 0.95) ? Math.sin(((lt - 0.6) / 0.35) * Math.PI * 2) * 0.07 : 0;
+    ctx.save();
+    ctx.translate(28.75, 78); ctx.scale(1 + pBump, 1 - pBump); ctx.translate(-28.75, -78);
+    ctx.fillRect(22.5, 22, 12.5, 56);
     ctx.restore();
-    ctx.save(); ctx.translate(shift * 1.1, shift * 0.9);
-    ctx.fillStyle = acc;
-    ctx.beginPath(); ctx.moveTo(-12 * s, 0); ctx.lineTo(8 * s, 0); ctx.lineTo(44 * s, 24 * s); ctx.lineTo(44 * s, 46 * s); ctx.lineTo(34 * s, 46 * s); ctx.closePath(); ctx.fill();
+
+    // 2. Chevron (<) — Sympathetic recoil
+    ctx.save();
+    ctx.translate(56 - pBump * 24, 50); ctx.scale(1 - pBump * 0.6, 1 + pBump * 0.6); ctx.translate(-56, -50);
+    ctx.beginPath();
+    ctx.moveTo(62, 22); ctx.lineTo(77.5, 22); ctx.lineTo(56.8, 50);
+    ctx.lineTo(77.5, 78); ctx.lineTo(62, 78); ctx.lineTo(41.3, 50);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // 3. Play Triangle (▶) — Playful Pixar hop & squash/stretch into K pocket!
+    let tx = 0, ty = 0, tsx = 1, tsy = 1, trot = 0;
+    if (lt < 0.62) {
+      const p = lt / 0.62;
+      tx = lerp(14, 0, p);
+      ty = -Math.sin(p * Math.PI) * 14;
+      tsx = p > 0.8 ? 1.2 : 0.88;
+      tsy = p > 0.8 ? 0.8 : 1.16;
+      trot = -Math.sin(p * Math.PI) * 0.22;
+    } else if (lt < 0.96) {
+      const p = (lt - 0.62) / 0.34;
+      const w = Math.sin(p * Math.PI * 2) * (1 - p);
+      tsx = 1 + w * 0.2; tsy = 1 - w * 0.18;
+    } else if (lt > 2.2 && lt < 2.65) {
+      const p = (lt - 2.2) / 0.45;
+      tx = Math.sin(p * Math.PI) * 3.5;
+      ty = -Math.sin(p * Math.PI) * 2.5;
+      trot = -Math.sin(p * Math.PI) * 0.12;
+    }
+    ctx.save();
+    ctx.translate(71.5 + tx, 50 + ty); ctx.rotate(trot); ctx.scale(tsx, tsy); ctx.translate(-71.5, -50);
+    ctx.beginPath();
+    ctx.moveTo(66.8, 41.2); ctx.lineTo(77.5, 50); ctx.lineTo(66.8, 58.8);
+    ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.restore();
   }

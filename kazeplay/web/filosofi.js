@@ -50,15 +50,24 @@
       ctx.fillRect(x, y + wave * 0.5, w, h);
     });
 
-    // Animated Split-Prism K floating inside primary dark block!
+    // Exact Official Full-White KAZEPLAY Logo (Pixar Hop + Squash/Stretch!) inside primary dark block!
     ctx.save();
     if (m === 0) {
-      ctx.translate(196, 202 + breath * 0.4);
-      ctx.fillStyle = '#F4EFE6';
-      ctx.fillRect(-94, -104, 52, 208);
-      ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(74, -104); ctx.lineTo(96, -104); ctx.lineTo(96, -56); ctx.lineTo(14, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#E3A82B';
-      ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(14, 0); ctx.lineTo(96, 56); ctx.lineTo(96, 104); ctx.lineTo(74, 104); ctx.closePath(); ctx.fill();
+      ctx.translate(197, 202);
+      ctx.scale(2.55, 2.55);
+      ctx.translate(-50, -50);
+      ctx.fillStyle = '#FFFFFF';
+      const lt = ((t % 3.2) + 3.2) % 3.2;
+      const pBump = (lt > 0.6 && lt < 0.95) ? Math.sin(((lt - 0.6) / 0.35) * Math.PI * 2) * 0.07 : 0;
+      ctx.save(); ctx.translate(28.75, 78); ctx.scale(1 + pBump, 1 - pBump); ctx.translate(-28.75, -78);
+      ctx.fillRect(22.5, 22, 12.5, 56); ctx.restore();
+      ctx.save(); ctx.translate(56 - pBump * 20, 50); ctx.scale(1 - pBump * 0.5, 1 + pBump * 0.5); ctx.translate(-56, -50);
+      ctx.beginPath(); ctx.moveTo(62, 22); ctx.lineTo(77.5, 22); ctx.lineTo(56.8, 50); ctx.lineTo(77.5, 78); ctx.lineTo(62, 78); ctx.lineTo(41.3, 50); ctx.closePath(); ctx.fill(); ctx.restore();
+      let tx = 0, ty = 0, tsx = 1, tsy = 1, trot = 0;
+      if (lt < 0.62) { const p = lt / 0.62; tx = lerp(14, 0, p); ty = -Math.sin(p * Math.PI) * 14; tsx = p > 0.8 ? 1.2 : 0.88; tsy = p > 0.8 ? 0.8 : 1.16; trot = -Math.sin(p * Math.PI) * 0.22; }
+      else if (lt < 0.96) { const p = (lt - 0.62) / 0.34; const w = Math.sin(p * Math.PI * 2) * (1 - p); tsx = 1 + w * 0.2; tsy = 1 - w * 0.18; }
+      ctx.save(); ctx.translate(71.5 + tx, 50 + ty); ctx.rotate(trot); ctx.scale(tsx, tsy); ctx.translate(-71.5, -50);
+      ctx.beginPath(); ctx.moveTo(66.8, 41.2); ctx.lineTo(77.5, 50); ctx.lineTo(66.8, 58.8); ctx.closePath(); ctx.fill(); ctx.restore();
 
       // Secondary geometric wit shapes breathing smoothly
       ctx.restore();
