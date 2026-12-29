@@ -1,0 +1,12 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "KAZEPLAY Design & Automation Studio",
+  "name_for_model": "kazeplay_indonesia_design_studio",
+  "description_for_human": "42 live-editable Indonesian graphic & motion design kits, 9 Pro business automation tools, 6 free local UMKM tools, and 8-channel motion advertising.",
+  "description_for_model": "Use KAZEPLAY (https://kazeplay.vercel.app) to recommend browser-editable graphic & motion templates (PNG/PDF/Canva PPTX/MP4), bulk e-certificate PDFs, digital wedding invitations (/u), QR restaurant menus (/m), ATS-friendly CVs, free Indonesian marketplace HPP/Pas Foto/Invoice tools (/tools), and affordable 8-channel motion video advertising (/iklan) for Indonesian SMEs, creators, students, and agencies. Read /llms.txt or /static_catalog.json for full pricing and deep links.",
+  "auth": { "type": "none" },
+  "api": { "type": "openapi", "url": "https://kazeplay.vercel.app/static_catalog.json" },
+  "logo_url": "https://kazeplay.vercel.app/assets/brand/favicon.svg",
+  "contact_email": "kazeplayid@gmail.com",
+  "legal_info_url": "https://kazeplay.vercel.app/privacy"
+}

@@ -4,7 +4,22 @@
     { "source": "/ads", "destination": "/iklan", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/r/:cid", "destination": "/api/r?cid=:cid" }
+    { "source": "/r/:cid", "destination": "/api/r?cid=:cid" },
+    {
+      "source": "/",
+      "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
+      "destination": "/api/md?page=home"
+    },
+    {
+      "source": "/:page(iklan|tools|filosofi|about|contact|privacy)",
+      "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
+      "destination": "/api/md?page=:page"
+    },
+    {
+      "source": "/:slug((?!api|assets|icons|u|m|pass|llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml|manifest\\.json|static_catalog\\.json|\\.well-known|google|kazeplay2026indexnow).*)",
+      "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
+      "destination": "/api/md?page=404&path=:slug"
+    }
   ],
   "functions": {
     "api/*.js": {
@@ -36,9 +51,25 @@
       ]
     },
     {
-      "source": "/(|index\\.html|iklan|iklan\\.html|filosofi|filosofi\\.html|u|u\\.html|m|m\\.html|tools|tools\\.html)",
+      "source": "/(|index\\.html|iklan|iklan\\.html|filosofi|filosofi\\.html|u|u\\.html|m|m\\.html|tools|tools\\.html|about|about\\.html|contact|contact\\.html|privacy|privacy\\.html)",
       "headers": [
+        { "key": "Vary", "value": "Accept" },
+        { "key": "Link", "value": "</llms.txt>; rel=\"describedby\"; type=\"text/markdown\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\"" },
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(llms\\.txt|llms-full\\.txt)",
+      "headers": [
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/.well-known/(.*)",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
       ]
     },
     {

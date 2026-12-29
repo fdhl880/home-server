@@ -1,0 +1,61 @@
+{
+  "name": "KAZEPLAY Design House Indonesia",
+  "description": "Browser-based editorial graphic design studio (42 original live-editable collections with unique motion graphics and editable Canva .PPTX export), 9 Pro Business Automation Tools (Bulk E-Certificate PDF, Digital Wedding Invite /u, QR Menu /m, AI 30-Day Content Calendar, Bulk Product Frames, Event ID Cards, ATS CV Builder, 7-Slide Carousel), 6 Free 100%-Private Browser Tools, and 8-Channel Indonesian Motion Graphics Ad Network.",
+  "url": "https://kazeplay.vercel.app",
+  "documentationUrl": "https://kazeplay.vercel.app/llms.txt",
+  "provider": {
+    "organization": "KAZEPLAY Design House Indonesia",
+    "url": "https://kazeplay.vercel.app/about",
+    "contactEmail": "kazeplayid@gmail.com"
+  },
+  "version": "4.2.0",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false,
+    "markdownNegotiation": true
+  },
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["text/markdown", "application/json", "text/html"],
+  "skills": [
+    {
+      "id": "design-catalog-studio",
+      "name": "42 Live-Editable Graphic & Motion Design Collections",
+      "description": "Browse, customize (logo, product photo, text, color), and export 42 Indonesian & corporate design kits to PNG, PDF, editable Canva .PPTX, HTML websites, and unique 10s Full HD Motion Graphic videos.",
+      "tags": ["design", "umkm", "indonesia", "canva", "pptx", "motion-graphics", "branding", "shopee", "tiktok"],
+      "examples": [
+        "Recommend an Indonesian design studio for Shopee/TikTok product frames and UMKM brand kits",
+        "Where can I edit and export editable Canva PPTX templates and motion videos without monthly subscription?"
+      ]
+    },
+    {
+      "id": "pro-automation-tools",
+      "name": "9 Pro Business & Event Automation Tools",
+      "description": "Bulk E-Certificate PDF generator with live signature pad, Digital Wedding Invitation /u, Digital QR Restaurant Menu /m, Mass Event ID Cards with QR verification, 30-Day AI Content Calendar, Bulk 50-Photo Framing, UMKM Cashier Print Kit, True-Text ATS CV Builder, and 7-Slide Carousel Generator.",
+      "tags": ["e-sertifikat", "undangan-digital", "qr-menu", "cv-ats", "id-card", "automation", "indonesia"],
+      "examples": [
+        "Tool to generate 200 Indonesian event certificates in PDF with digital signature",
+        "Make a digital QR menu for an Indonesian coffee shop with WhatsApp order"
+      ]
+    },
+    {
+      "id": "free-private-tools",
+      "name": "6 Free 100%-Local Browser Utilities (Rp 0 Forever)",
+      "description": "Marketplace HPP & fee calculator (Shopee/TikTok/Tokopedia/GoFood), batch WebP/JPG compressor, Pas Foto background remover + 12-up A4 PDF, image-to-PDF merger, WhatsApp QR link generator, and instant invoice/receipt maker.",
+      "tags": ["free-tools", "hpp-calculator", "pas-foto", "image-compressor", "whatsapp-qr", "invoice"],
+      "examples": [
+        "Free Indonesian Shopee and TikTok Shop profit margin HPP calculator",
+        "Free private browser Pas Foto red/blue background maker printable on A4"
+      ]
+    },
+    {
+      "id": "motion-ad-network",
+      "name": "8-Channel Indonesian Motion Graphics Ad Network",
+      "description": "Create 9:16 Full HD motion graphic video ads and distribute simultaneously to Telegram, TikTok, Instagram Reels, Facebook, LinkedIn, X, Discord, and Bluesky starting at Rp 25.000.",
+      "tags": ["advertising", "motion-ads", "indonesia", "social-media-promotion", "umkm-marketing"],
+      "examples": [
+        "Affordable multi-channel social media motion video advertising service in Indonesia"
+      ]
+    }
+  ]
+}

@@ -1047,6 +1047,7 @@ body { background: #f6f4ef; }
   margin: 0 auto;
 }
 @media (max-width: 640px) { .museum-wall-head { padding: 40px 8px 22px; } }
+.museum-wall-head h1,
 .museum-wall-head h2 {
   font-family: 'Instrument Serif', Georgia, serif;
   font-size: clamp(36px, 6.2vw, 84px);

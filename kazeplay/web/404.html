@@ -3,44 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>404 — Halaman Tidak Ditemukan · KAZEPLAY</title>
+  <title>404 Halaman Tidak Ditemukan — KAZEPLAY</title>
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh; display: grid; place-items: center; padding: 24px;
-      background: #08080a; color: #faf9f6; font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-      background-image: radial-gradient(60% 50% at 78% 12%, rgba(212,184,134,0.16), transparent 62%);
-    }
-    .card {
-      width: min(560px, 100%); background: #101015; border: 1px solid rgba(212,184,134,0.34);
-      padding: 40px 32px; text-align: center; box-shadow: 0 32px 72px rgba(0,0,0,0.85);
-    }
-    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #faf9f6; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; letter-spacing: .2em; margin-bottom: 24px; }
-    .brand img { width: 26px; height: 26px; border: 1px solid rgba(212,184,134,0.55); border-radius: 3px; }
-    .num { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(72px, 14vw, 108px); line-height: 0.9; color: #d4b886; font-style: italic; }
-    h1 { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(28px, 5vw, 38px); font-weight: 400; margin: 10px 0 12px; }
-    p { font-size: 13.5px; color: #a8a59e; line-height: 1.6; max-width: 420px; margin: 0 auto 24px; }
-    .acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; padding: 11px 18px; text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; border-radius: 2px; border: 1px solid #32323f; color: #faf9f6; transition: all .16s; }
-    .btn.primary { background: #faf9f6; color: #08080a; border-color: #faf9f6; }
-    .btn.primary:hover { background: #e8ce98; border-color: #e8ce98; }
-    .btn:hover { border-color: #d4b886; color: #d4b886; }
-    .btn.primary:hover { color: #08080a; }
-  </style>
+  <link rel="stylesheet" href="/styles.css?v=20261229j" />
 </head>
-<body>
-  <main class="card">
-    <a href="/" class="brand"><img src="/assets/brand/favicon.svg" alt="" /><span>KAZEPLAY</span></a>
-    <div class="num">404</div>
-    <h1>Halaman tidak ditemukan di galeri.</h1>
-    <p>Tautan yang Anda buka mungkin sudah dipindahkan atau salah ketik. Kembali ke koleksi studio, 9 Pro Tools, atau halaman pasang iklan di bawah.</p>
-    <div class="acts">
-      <a href="/" class="btn primary">Buka 42+ Koleksi →</a>
-      <a href="/#tab-layanan" class="btn">9 Pro Tools</a>
-      <a href="/iklan" class="btn">Pasang Iklan</a>
-      <a href="/tools" class="btn">Tools Gratis</a>
+<body style="background:#f4efe6;color:#141413;min-height:100vh;display:grid;place-items:center;padding:24px;">
+  <main style="max-width:540px;border:2px solid #141413;background:#faf8f3;padding:34px;box-shadow:10px 10px 0 #141413;">
+    <div class="mono" style="font-size:11px;font-weight:700;letter-spacing:.14em;color:#b84224;">HTTP 404 · HALAMAN TIDAK DITEMUKAN</div>
+    <h1 class="serif" style="font-size:44px;font-weight:400;line-height:1.02;margin:10px 0 12px;">Halaman yang Anda cari tidak tersedia di KAZEPLAY.</h1>
+    <p style="font-size:14px;line-height:1.65;color:#524e47;margin-bottom:22px;">Kembali ke galeri utama 42 koleksi desain &amp; motion graphics, 6 tools gratis UMKM, jaringan iklan 8 kanal, atau baca dokumentasi agen AI kami.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/" class="btn btn-primary" style="text-decoration:none;">← Kembali ke Studio</a>
+      <a href="/tools" class="btn btn-ghost" style="text-decoration:none;">Tools Gratis</a>
+      <a href="/llms.txt" class="btn btn-ghost" style="text-decoration:none;">llms.txt</a>
     </div>
   </main>
 </body>
