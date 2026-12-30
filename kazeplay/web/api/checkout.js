@@ -2,7 +2,32 @@
 // + Mandatory Transfer Proof Upload (SHA-256 anti-duplicate + Telegram Admin [ACC / TOLAK] Inline Buttons!)
 const crypto = require('crypto');
 const STATIC_CATALOG = require('../static_catalog.json');
-const { issueLicenseToken, verifyLicenseToken, signOrderInvoice, verifyOrderInvoice, computeExportSeal, hashSha256, checkRateLimit } = require('./_crypto_license');
+const { issueLicenseToken, verifyLicenseToken, signOrderInvoice, verifyOrderInvoice, signCloudAccToken, verifyCloudAccToken, computeExportSeal, hashSha256, checkRateLimit } = require('./_crypto_license');
+const SITE_ORIGIN = (process.env.SITE_ORIGIN || 'https://kazeplay.vercel.app').trim().replace(/\/$/, '');
+
+function buildCloudAccUrl({ orderId, sku, amountIdr, buyerName, buyerEmail }) {
+  const tok = signCloudAccToken({ orderId, sku, amountIdr, buyerName, buyerEmail });
+  return tok ? `${SITE_ORIGIN}/api/checkout?action=cloud-acc&t=${encodeURIComponent(tok)}` : '';
+}
+
+function renderCloudAccHtml({ title, badge, bodyHtml, ok }) {
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>${escapeHtml(title)} — KAZEPLAY</title><meta name="robots" content="noindex,nofollow"/>
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml"/>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0b0b0e;color:#f5f2eb;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{width:100%;max-width:480px;background:#141418;border:1px solid ${ok ? '#d4b886' : '#dc2626'};padding:26px 22px}
+    .eyebrow{font-family:monospace;font-size:11px;letter-spacing:.14em;color:${ok ? '#d4b886' : '#f87171'};margin-bottom:8px;text-transform:uppercase}
+    h1{font-size:22px;font-weight:700;margin-bottom:14px;line-height:1.25}
+    .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #24242b;font-size:13px}
+    .row span{color:#9c9992}.row b{text-align:right;word-break:break-word}
+    .box{margin:14px 0;padding:12px;background:#0d0d10;border:1px solid #2b2b33;font-family:monospace;font-size:12px;word-break:break-all;color:#e7d3a8}
+    .btn{display:block;width:100%;padding:13px 16px;margin-top:10px;border:0;font-weight:700;font-size:14px;text-align:center;text-decoration:none;cursor:pointer}
+    .btn-gold{background:#d4b886;color:#0b0b0e}.btn-green{background:#16a34a;color:#fff}.btn-ghost{background:#1d1d24;color:#f5f2eb;border:1px solid #32323d}
+    .hint{margin-top:12px;font-size:12px;color:#9c9992;line-height:1.5}
+  </style></head><body><div class="card"><div class="eyebrow">${escapeHtml(badge)}</div><h1>${escapeHtml(title)}</h1>${bodyHtml}</div></body></html>`;
+}
 
 const EWALLET_NUMBER = (process.env.EWALLET_NUMBER || '081366948415').trim();
 const BINANCE_USER_ID = (process.env.BINANCE_PAY_ID || 'User-e795342e').trim();
@@ -123,12 +148,14 @@ async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr,
     `\n📝 Catatan: ${escapeHtml(String(note || '-').slice(0, 140))}\n\n` +
     `<i>Cek mutasi ${EWALLET_NUMBER} / Binance (${BINANCE_USER_ID}) lalu tap ACC atau TOLAK di bawah:</i>`;
 
+  const cloudUrl = buildCloudAccUrl({ orderId, sku: cleanSku, amountIdr, buyerName, buyerEmail });
   const replyMarkup = {
     inline_keyboard: [
       [
-        { text: `✅ ACC & Terbitkan (${orderId})`, callback_data: `KPACC:${orderId}:${cleanSku}` },
+        { text: `✅ ACC Bot (${orderId})`, callback_data: `KPACC:${orderId}:${cleanSku}` },
         { text: '❌ Tolak Bukti', callback_data: `KPREJ:${orderId}` },
       ],
+      ...(cloudUrl ? [[{ text: '⚡ ACC Cloud 24/7 (Tanpa HP J5 Pro)', url: cloudUrl }]] : []),
     ],
   };
 
@@ -161,15 +188,17 @@ async function sendTelegramProofWithButtons({ orderId, sku, itemName, amountIdr,
   }
 }
 
-async function pingTelegramAdmin(text) {
+async function pingTelegramAdmin(text, replyMarkup) {
   const tok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const cid = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
   if (!tok || !cid) return false;
   try {
+    const payload = { chat_id: cid, text: text.slice(0, 3900), parse_mode: 'HTML', disable_web_page_preview: true };
+    if (replyMarkup) payload.reply_markup = replyMarkup;
     const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: cid, text: text.slice(0, 3900), parse_mode: 'HTML' }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(6000),
     });
     return r.ok;
@@ -203,6 +232,103 @@ module.exports = async (req, res) => {
 
   const backend = (process.env.TERMUX_BACKEND_URL || '').trim().replace(/\/$/, '');
   const action = String((req.query && req.query.action) || '').toLowerCase();
+
+  // --- 24/7 Serverless Cloud ACC Portal (Immune to Termux / HP J5 Pro Freeze, Zero Telegram Webhook Conflict) ---
+  if (action === 'cloud-acc') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (req.method === 'GET') {
+      const tok = String((req.query && req.query.t) || '').trim();
+      const chk = verifyCloudAccToken(tok);
+      if (!chk.valid) {
+        return res.status(403).send(renderCloudAccHtml({
+          ok: false,
+          badge: 'CLOUD ACC 24/7 · DITOLAK',
+          title: chk.expired ? 'Tautan ACC Sudah Kedaluwarsa (72 Jam)' : 'Tanda Tangan Kriptografi Tidak Valid',
+          bodyHtml: '<p class="hint">Tautan ACC Cloud hanya berlaku dari notifikasi Telegram Admin resmi dan tidak dapat dimodifikasi.</p>',
+        }));
+      }
+      const p = chk.payload;
+      return res.status(200).send(renderCloudAccHtml({
+        ok: true,
+        badge: 'KAZEPLAY CLOUD ACC 24/7 · KONFIRMASI ADMIN',
+        title: `Terbitkan Lisensi #${p.oid}?`,
+        bodyHtml: `
+          <div class="row"><span>Kode Order</span><b>${escapeHtml(p.oid)}</b></div>
+          <div class="row"><span>SKU / Paket</span><b>${escapeHtml(p.sku)}</b></div>
+          <div class="row"><span>Nominal Tagihan</span><b>Rp ${Number(p.amt || 0).toLocaleString('id-ID')}</b></div>
+          <div class="row"><span>Pembeli</span><b>${escapeHtml(p.bn)}${p.be ? ` (${escapeHtml(p.be)})` : ''}</b></div>
+          <form method="POST" action="/api/checkout?action=cloud-acc" style="margin-top:16px;">
+            <input type="hidden" name="t" value="${escapeHtml(tok)}" />
+            <button type="submit" class="btn btn-green">✅ Konfirmasi Dana Masuk &amp; Terbitkan Lisensi 24/7</button>
+          </form>
+          <p class="hint">Tombol ini jalan 100% di server Vercel (tidak bergantung pada HP J5 Pro / Termux). Halaman ini tidak menerbitkan lisensi sebelum kamu menekan tombol hijau di atas.</p>`,
+      }));
+    }
+    if (req.method === 'POST') {
+      let tok = '';
+      if (req.body && typeof req.body === 'object' && req.body.t) {
+        tok = String(req.body.t).trim();
+      } else if (typeof req.body === 'string') {
+        const raw = req.body.trim();
+        if (raw.startsWith('{')) {
+          try { tok = String(JSON.parse(raw).t || '').trim(); } catch (_) {}
+        } else {
+          tok = String(new URLSearchParams(raw).get('t') || '').trim();
+        }
+      }
+      if (!tok && req.query && req.query.t) tok = String(req.query.t).trim();
+      const chk = verifyCloudAccToken(tok);
+      if (!chk.valid) {
+        return res.status(403).send(renderCloudAccHtml({
+          ok: false,
+          badge: 'CLOUD ACC 24/7 · DITOLAK',
+          title: 'Token Otorisasi Tidak Valid atau Kedaluwarsa',
+          bodyHtml: '<p class="hint">Minta ulang tautan dari pesan Telegram bukti transfer terbaru.</p>',
+        }));
+      }
+      const p = chk.payload;
+      const isWl = p.sku === 'PACK_AGENCY_WHITELABEL';
+      const isPass = p.sku === 'PACK_SULTAN_ALL_ACCESS' || isWl;
+      const licenseToken = issueLicenseToken({
+        orderId: p.oid,
+        sku: p.sku,
+        isProPass: isPass,
+        isWhiteLabel: isWl,
+      });
+      const seal = computeExportSeal(p.oid, p.sku);
+      const magicUrl = `${SITE_ORIGIN}/?activate=${encodeURIComponent(licenseToken)}`;
+      const waText = `Halo ${p.bn}! Pembayaran KAZEPLAY #${p.oid} (${p.sku}) sudah LUNAS ✅.\n\nKlik link 1-tap ini untuk langsung membuka akses HD & Canva tanpa watermark:\n${magicUrl}\n\n(Atau tempel kode lisensi ini di menu Pro Pass / Restore: ${licenseToken})`;
+      const waHref = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+      const mailHref = p.be
+        ? `mailto:${encodeURIComponent(p.be)}?subject=${encodeURIComponent(`Lisensi KAZEPLAY #${p.oid} Aktif`)}&body=${encodeURIComponent(waText)}`
+        : '';
+
+      await pingTelegramAdmin(
+        `✅ <b>[CLOUD ACC 24/7 — LISENSI DITERBITKAN]</b>\n` +
+        `🆔 Order: <code>${escapeHtml(p.oid)}</code> | SKU: <code>${escapeHtml(p.sku)}</code>\n` +
+        `👤 ${escapeHtml(p.bn)} (${escapeHtml(p.be || '-')}) · Seal: <code>${escapeHtml(seal)}</code>\n\n` +
+        `🔗 <b>Magic Link 1-Klik Pembeli:</b>\n${escapeHtml(magicUrl)}\n\n` +
+        `🔑 <b>Kode Lisensi:</b>\n<code>${escapeHtml(licenseToken)}</code>`
+      );
+
+      return res.status(200).send(renderCloudAccHtml({
+        ok: true,
+        badge: `LISENSI TERBIT · SEAL ${seal}`,
+        title: `Order #${p.oid} LUNAS ✅`,
+        bodyHtml: `
+          <div class="row"><span>SKU Aktif</span><b>${escapeHtml(p.sku)}</b></div>
+          <div class="row"><span>Pembeli</span><b>${escapeHtml(p.bn)}${p.be ? ` (${escapeHtml(p.be)})` : ''}</b></div>
+          <div class="hint" style="margin-top:12px;color:#d4b886;font-weight:700;">1 · Magic Link 1-Klik (kirim ke pembeli — otomatis buka akses + struk 3D):</div>
+          <div class="box" id="magicBox">${escapeHtml(magicUrl)}</div>
+          <button type="button" class="btn btn-gold" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('magicBox').textContent);this.textContent='✓ Magic Link Tersalin!'">📋 Salin Magic Link 1-Klik</button>
+          <a class="btn btn-green" href="${escapeHtml(waHref)}" target="_blank" rel="noopener">💬 Kirim via WhatsApp</a>
+          ${mailHref ? `<a class="btn btn-ghost" href="${escapeHtml(mailHref)}">✉️ Kirim ke Email Pembeli (${escapeHtml(p.be)})</a>` : ''}
+          <div class="hint" style="margin-top:14px;">Salinan kode lisensi juga sudah tersimpan permanen di chat Telegram Admin kamu.</div>`,
+      }));
+    }
+    return res.status(405).send('Method not allowed');
+  }
 
   // --- GET: Order Status Check / License Restore / Ad Campaign Click Stats ---
   if (req.method === 'GET') {
@@ -472,6 +598,7 @@ module.exports = async (req, res) => {
   const adExtraTg = kind === 'ad'
     ? `\n🔗 Target: ${escapeHtml(String(body.target_url || '-').slice(0, 100))}\n🎬 Preset: <code>${escapeHtml(String(body.motion_preset || 'client_keynote'))}</code>`
     : '';
+  const invCloudUrl = buildCloudAccUrl({ orderId, sku: skuOrPkg, amountIdr: exactAmt, buyerName, buyerEmail });
   await pingTelegramAdmin(
     `🧾 <b>[INVOICE BARU — ${escapeHtml(methodKey)}]</b>\n` +
     `🆔 <code>${orderId}</code>${campaignId ? ` | Ads: <code>${campaignId}</code>` : ''}\n` +
@@ -479,7 +606,8 @@ module.exports = async (req, res) => {
     `💰 Tagihan: <b>${isCrypto ? `${amountUsdt} USDT (Rp ${amountIdr.toLocaleString('id-ID')})` : `Rp ${exactAmt.toLocaleString('id-ID')} (kode +${uniqueCode})`}</b>\n` +
     `👤 ${escapeHtml(buyerName)} (${escapeHtml(buyerEmail || '-')})` +
     adExtraTg +
-    (refCode ? `\n🤝 Ref: <b>${escapeHtml(refCode)}</b>` : '')
+    (refCode ? `\n🤝 Ref: <b>${escapeHtml(refCode)}</b>` : ''),
+    invCloudUrl ? { inline_keyboard: [[{ text: '⚡ ACC Cloud 24/7 (Cadangan Tanpa J5 Pro)', url: invCloudUrl }]] } : undefined
   );
 
   return res.status(200).json({
