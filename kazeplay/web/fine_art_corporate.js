@@ -677,25 +677,546 @@
     },
   };
 
-  // Native Architectural Photo Slots (normalized 0..1) — prevents double-drawing in fine_art_core.js & aligns Canva .PPTX!
+  // Native Architectural Photo Slots (normalized 0..1 of 1080x1080 stage) — matches fine_art_legends_art.js 1-to-1!
   const LEGENDS_PHOTO_SLOTS = {
-    PACK_SHOPEE_TIKTOK_FRAME: { x: 0.506, y: 0.043, w: 0.437, h: 0.481 },
-    PACK_YOUTUBE_THUMBNAIL: { x: 0.450, y: 0.031, w: 0.511, h: 0.548 },
-    PACK_UNDANGAN_NIKAH: { x: 0.331, y: 0.143, w: 0.337, h: 0.411 },
-    PACK_AQIQAH_KHITANAN: { x: 0.339, y: 0.196, w: 0.322, h: 0.322 },
-    PACK_ULANG_TAHUN_PARTY: { x: 0.296, y: 0.119, w: 0.407, h: 0.476 },
-    PACK_WISUDA_GRAD: { x: 0.067, y: 0.109, w: 0.459, h: 0.476 },
-    PACK_BIMBEL_WEBINAR: { x: 0.639, y: 0.198, w: 0.270, h: 0.270 },
-    PACK_PROPERTI_KOS: { x: 0.067, y: 0.150, w: 0.867, h: 0.326 },
-    PACK_BARBER_DISTRO: { x: 0.067, y: 0.067, w: 0.393, h: 0.535 },
-    PACK_OTOMOTIF_BENGKEL: { x: 0.067, y: 0.067, w: 0.867, h: 0.481 },
-    PACK_PENSI_PEMUDA: { x: 0.515, y: 0.072, w: 0.422, h: 0.460 },
-    PACK_ESPORTS_TOURNEY: { x: 0.033, y: 0.072, w: 0.633, h: 0.430 },
-    PACK_BRAND_KIT_UMKM: { x: 0.078, y: 0.078, w: 0.381, h: 0.391 },
-    PACK_CV_ATS_PRO: { x: 0.048, y: 0.430, w: 0.178, h: 0.215 },
-    PACK_RAMADHAN_2027: { x: 0.300, y: 0.265, w: 0.400, h: 0.483 },
-    PACK_IMLEK_2027: { x: 0.209, y: 0.102, w: 0.581, h: 0.581 },
-    PACK_FREE_STARTER: { x: 0.067, y: 0.109, w: 0.430, h: 0.381 },
+    PACK_SHOPEE_TIKTOK_FRAME: { x: 554 / 1080, y: 54 / 1080, w: 456 / 1080, h: 504 / 1080, geom: 'rect' },
+    PACK_YOUTUBE_THUMBNAIL:   { x: 486 / 1080, y: 34 / 1080, w: 552 / 1080, h: 592 / 1080, geom: 'rect' },
+    PACK_UNDANGAN_NIKAH:      { x: 358 / 1080, y: 154 / 1080, w: 364 / 1080, h: 444 / 1080, geom: 'round2SameRect' },
+    PACK_AQIQAH_KHITANAN:     { x: 366 / 1080, y: 214 / 1080, w: 348 / 1080, h: 348 / 1080, geom: 'ellipse' },
+    PACK_ULANG_TAHUN_PARTY:   { x: 332 / 1080, y: 140 / 1080, w: 416 / 1080, h: 490 / 1080, geom: 'rect' },
+    PACK_WISUDA_GRAD:         { x: 84 / 1080,  y: 130 / 1080, w: 472 / 1080, h: 490 / 1080, geom: 'rect' },
+    PACK_BIMBEL_WEBINAR:      { x: 694 / 1080, y: 194 / 1080, w: 284 / 1080, h: 284 / 1080, geom: 'ellipse' },
+    PACK_PROPERTI_KOS:        { x: 72 / 1080,  y: 160 / 1080, w: 936 / 1080, h: 354 / 1080, geom: 'rect' },
+    PACK_BARBER_DISTRO:       { x: 84 / 1080,  y: 84 / 1080,  w: 400 / 1080, h: 554 / 1080, geom: 'rect' },
+    PACK_OTOMOTIF_BENGKEL:    { x: 84 / 1080,  y: 84 / 1080,  w: 912 / 1080, h: 496 / 1080, geom: 'rect' },
+    PACK_PENSI_PEMUDA:        { x: 568 / 1080, y: 96 / 1080,  w: 430 / 1080, h: 474 / 1080, geom: 'rect' },
+    PACK_ESPORTS_TOURNEY:     { x: 40 / 1080,  y: 82 / 1080,  w: 672 / 1080, h: 452 / 1080, geom: 'rect' },
+    PACK_BRAND_KIT_UMKM:      { x: 84 / 1080,  y: 84 / 1080,  w: 412 / 1080, h: 422 / 1080, geom: 'rect' },
+    PACK_CV_ATS_PRO:          { x: 58 / 1080,  y: 470 / 1080, w: 180 / 1080, h: 220 / 1080, geom: 'rect' },
+    PACK_RAMADHAN_2027:       { x: 324 / 1080, y: 286 / 1080, w: 432 / 1080, h: 522 / 1080, geom: 'round2SameRect' },
+    PACK_IMLEK_2027:          { x: 226 / 1080, y: 110 / 1080, w: 628 / 1080, h: 628 / 1080, geom: 'ellipse' },
+    PACK_FREE_STARTER:        { x: 84 / 1080,  y: 130 / 1080, w: 440 / 1080, h: 388 / 1080, geom: 'rect' },
+  };
+
+  // ==================== EXACT 1-TO-1 CANVA EDITABLE LAYERS FOR ALL 33 LEGENDS SKUS ====================
+  // Mirrors EVERY SINGLE pixel coordinate, font, size (`px1080`), alignment, color, backing bar & cleared-field behavior
+  // of `web/fine_art_legends_art.js` so exporting to Canva .PPTX / .SVG NEVER shifts, loses text, or re-adds deleted text!
+  const L_PICK = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+  const L_HEX = (h, fb) => String(h || fb || '141413').replace('#', '').trim().toUpperCase();
+  const L_ACC = (cfg, defHex) => L_HEX((cfg && cfg.accentTouched && cfg.accent) ? cfg.accent : defHex, defHex);
+  const L_SPLIT2 = (raw, fb1, fb2) => {
+    if (raw === undefined || raw === null) return [fb1, fb2];
+    const s = String(raw).trim();
+    if (!s) return ['', ''];
+    if (s.includes('\n')) {
+      const p = s.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+      return [p[0] || '', p.slice(1).join(' ') || ''];
+    }
+    const w = s.split(/\s+/).filter(Boolean);
+    if (w.length <= 1) return [s, ''];
+    const mid = Math.ceil(w.length / 2);
+    return [w.slice(0, mid).join(' '), w.slice(mid).join(' ')];
+  };
+  const L_LIST = (raw, fb) => {
+    if (raw === undefined || raw === null) return fb;
+    const t = String(raw).trim();
+    if (!t) return [];
+    return t.split(/\s*[•\n]\s*/).map((s) => s.trim()).filter(Boolean);
+  };
+  const L_PRICES = (raw, fb) => {
+    if (raw === undefined || raw === null) return fb;
+    const t = String(raw).trim();
+    if (!t) return [];
+    return t.split(/\s*[•\n]\s*/).map((p) => {
+      if (p.includes('|')) {
+        const [k, v] = p.split('|').map((x) => x.trim());
+        return [k.toUpperCase(), (v || '').toUpperCase()];
+      }
+      return [p.toUpperCase(), ''];
+    }).filter(([k]) => Boolean(k));
+  };
+  const L_EST_FIT = (text, maxW, maxPx, minPx, factor) => {
+    const len = Math.max(1, String(text || '').length);
+    const est = Math.floor(maxW / (len * (factor || 0.56)));
+    return Math.max(minPx, Math.min(maxPx, est));
+  };
+
+  function makeLayerBuilder() {
+    const out = [];
+    const rect = (x, y, w, h, fill, alpha, stroke, strokeW, rotDeg) => {
+      out.push({
+        kind: 'rect',
+        x: x / 1080, y: y / 1080, w: w / 1080, h: Math.max(1.5, h) / 1080,
+        fill: fill ? L_HEX(fill) : '', alpha: alpha == null ? 1 : alpha,
+        stroke: stroke ? L_HEX(stroke) : '', strokeW: strokeW || 1.2, rotDeg: rotDeg || 0,
+      });
+    };
+    const txt = (x, y, w, h, text, o) => {
+      const s = String(text == null ? '' : text).trim();
+      if (!s) return;
+      const opt = o || {};
+      out.push({
+        kind: 'text',
+        x: x / 1080, y: y / 1080, w: w / 1080, h: h / 1080,
+        text: s,
+        font: opt.font || 'Inter',
+        px1080: opt.px || 24,
+        color: L_HEX(opt.color, '141413'),
+        bold: Boolean(opt.bold),
+        italic: Boolean(opt.italic),
+        align: opt.align || 'left',
+        valign: opt.valign || 't',
+        rotDeg: opt.rotDeg || 0,
+      });
+    };
+    const footer = (y, pad, leftTxt, rightTxt, ruleCol, inkL, inkR, ruleAlpha) => {
+      const l = String(leftTxt || '').trim();
+      const r = String(rightTxt || '').trim();
+      if (!l && !r) return;
+      rect(pad, y, 1080 - pad * 2, 2, ruleCol, ruleAlpha == null ? 1 : ruleAlpha);
+      if (l) txt(pad, y + 18, 520, 34, l.toUpperCase().slice(0, 44), { font: 'Inter', px: 15, bold: true, color: inkL, align: 'left' });
+      if (r) txt(1080 - pad - 440, y + 18, 440, 34, r.toUpperCase().slice(0, 38), { font: 'Inter', px: 15, bold: true, color: inkR, align: 'right' });
+    };
+    return { out, rect, txt, footer };
+  }
+
+  const LEGENDS_TEXT_LAYERS = {
+    PACK_BRAND_KIT_UMKM(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'B84224');
+      b.rect(72, 558, 936, 6, '141413');
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Brand Kit', 'UMKM.');
+      const s1 = L_EST_FIT(t1, 456, 78, 40, 0.56);
+      b.txt(72, 592, 464, Math.round(s1 * 1.25), t1, { font: 'Inter', px: s1, bold: true, color: '141413' });
+      if (t2) b.txt(72, 592 + Math.round(s1 * 1.08), 464, Math.round(s1 * 1.25), t2, { font: 'Inter', px: L_EST_FIT(t2, 456, s1, 40, 0.56), bold: true, color: '141413' });
+      const items = L_LIST(cfg.sub, ['Monogram & Logo System', 'Kartu Nama & Kop Surat', 'Stiker Kemasan & Nota', 'Panduan Warna CMYK']).slice(0, 4);
+      items.forEach((t, i) => {
+        const ln = /^\d{2}\s/.test(t) ? t : `0${i + 1}  ${t}`;
+        b.txt(548, 606 + i * 48, 464, 38, ln, { font: 'Inter', px: L_EST_FIT(ln, 460, 22, 15, 0.55), bold: true, color: '141413' });
+      });
+      b.footer(926, 72, L_PICK(cfg.brand, 'KAZEPLAY IDENTITY ARCHIVE'), L_PICK(cfg.cta, 'PRINT · CANVA · CMYK'), '141413', '4E4A42', acc);
+      return b.out;
+    },
+
+    PACK_CV_ATS_PRO(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C42525');
+      b.txt(52, 66, 220, 128, 'CV\nATS.', { font: 'Inter', px: 50, bold: true, color: 'F6F4EE' });
+      b.rect(52, 198, 72, 4, acc);
+      b.txt(52, 230, 220, 190, 'TRUE-TEXT PDF\n100% PARSABLE\nID & ENGLISH\nCOVER LETTER\nA4 PRINT GRID', { font: 'Inter', px: 16, bold: true, color: 'B8B4AA' });
+      b.rect(52, 906, 192, 2, 'F6F4EE');
+      b.txt(52, 924, 210, 28, L_PICK(cfg.badge, 'UNIGRID SYSTEM').toUpperCase().slice(0, 20), { font: 'Space Mono', px: 14, bold: true, color: 'D4B886' });
+      b.txt(52, 948, 210, 28, L_PICK(cfg.brand, 'HRD & BUMN READY').toUpperCase().slice(0, 22), { font: 'Inter', px: 13, color: '9CA3AF' });
+      const rx = 356, rw = 662;
+      const cand = L_PICK(cfg.title, 'Rizky Pratama').replace(/\n/g, ' ');
+      b.txt(rx, 64, rw, 78, cand, { font: 'Inter', px: L_EST_FIT(cand, rw, 62, 34, 0.56), bold: true, color: '161922' });
+      const role = L_PICK(cfg.sub, 'Senior Product & Brand Architect  ·  Jakarta').replace(/\n/g, ' ');
+      b.txt(rx, 142, rw, 40, role, { font: 'Inter', px: L_EST_FIT(role, rw, 20, 14, 0.52), color: '57534E' });
+      b.rect(rx, 194, rw, 4, '161922');
+      const sec = (y, num, hd, rows) => {
+        b.rect(rx, y, 42, 32, '161922');
+        b.txt(rx, y + 4, 42, 26, num, { font: 'Space Mono', px: 15, bold: true, color: 'F6F4EE', align: 'center', valign: 'ctr' });
+        b.txt(rx + 58, y + 4, rw - 58, 30, hd, { font: 'Inter', px: 17, bold: true, color: acc });
+        rows.forEach(([bl, sb], i) => {
+          const ly = y + 48 + i * 74;
+          b.txt(rx, ly, rw, 30, bl, { font: 'Inter', px: 20, bold: true, color: '161922' });
+          b.txt(rx, ly + 30, rw, 34, sb, { font: 'Inter', px: 16.5, color: '4A4741' });
+        });
+      };
+      sec(230, '01', 'EXPERIENCE', [
+        ['Lead Design Systems — Nusantara Digital (2024–Now)', 'Menaikkan konversi checkout +38% YoY di 1,2 juta pengguna aktif.'],
+        ['UI/UX Designer — FinPay Indonesia (2022–2024)', 'Merancang sistem QR merchant untuk 85.000+ pelaku UMKM nasional.'],
+      ]);
+      b.rect(rx, 456, rw, 1.5, 'CFCBC2');
+      sec(486, '02', 'EDUCATION & HONORS', [['S1 Ilmu Komputer — Universitas Indonesia', 'Cum Laude (IPK 3.87 / 4.00) · Fokus Interaksi Manusia & Komputer.']]);
+      b.rect(rx, 636, rw, 1.5, 'CFCBC2');
+      sec(666, '03', 'CORE DISCIPLINES', [['Design Systems · Product Strategy · SQL · Figma', 'Bebas grafik jebakan ATS — 100% teks terbaca oleh mesin HRD.']]);
+      b.rect(rx, 906, rw, 2, '161922');
+      b.txt(rx, 924, 380, 32, 'EXECUTIVE CV ATS + SURAT LAMARAN', { font: 'Inter', px: 15, bold: true, color: '161922' });
+      b.txt(rx + 360, 924, rw - 360, 32, L_PICK(cfg.cta, 'EDIT BROWSER & CANVA').toUpperCase().slice(0, 28), { font: 'Inter', px: 15, bold: true, color: acc, align: 'right' });
+      return b.out;
+    },
+
+    PACK_PROPOSAL_SPONSOR(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, '1D4ED8');
+      [[72, 272, 210, '01  AUDIENS', '120K+'], [374, 272, 316, '02  EXPOSURE', '3.4×'], [676, 332, 384, '03  SPONSOR ROI', '+284%']].forEach(([x, w, h, lbl, val]) => {
+        b.txt(x + 26, 910 - h + 24, w - 40, 26, lbl, { font: 'Space Mono', px: 14, bold: true, color: 'E8E4DA' });
+        b.txt(x + 26, 910 - h + 56, w - 40, 74, val, { font: 'Inter', px: 56, bold: true, color: 'FAF8F3' });
+      });
+      b.txt(72, 62, 936, 32, L_PICK(cfg.badge, 'EXECUTIVE SPONSORSHIP & PITCH DECK · 16:9 WIDESCREEN').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: 'D97706' });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Proposal', 'Sponsor.');
+      const ts = L_EST_FIT(t1, 610, 84, 42, 0.56);
+      b.txt(72, 116, 620, Math.round(ts * 1.2), t1, { font: 'Inter', px: ts, bold: true, color: 'F4F1EA' });
+      if (t2) b.txt(72, 116 + Math.round(ts * 1.05), 620, Math.round(ts * 1.2), t2, { font: 'Inter', px: L_EST_FIT(t2, 610, ts, 42, 0.56), bold: true, color: 'F4F1EA' });
+      b.txt(72, 324, 608, 86, L_PICK(cfg.sub, 'Struktur presentasi investor, event & penawaran B2B — lengkap RAB, skema paket & proyeksi dampak.'), { font: 'Inter', px: 21, color: 'B0AEA6' });
+      b.rect(720, 126, 288, 2, 'F4F1EA', 0.25);
+      b.txt(720, 146, 292, 178, '8 Slide Master 16:9\nSkema Silver · Gold · Platinum\nTabel RAB & Timeline\nPowerPoint & Canva Editable', { font: 'Inter', px: 17, bold: true, color: 'F4F1EA' });
+      b.footer(944, 72, L_PICK(cfg.brand, 'KAZEPLAY EDITORIAL DECK'), L_PICK(cfg.cta, 'PPTX 16:9 · PDF · CANVA'), '121419', '121419', acc);
+      return b.out;
+    },
+
+    PACK_SHOPEE_TIKTOK_FRAME(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'DF3C1F');
+      const [l1, l2] = L_SPLIT2(cfg.title, 'FLASH', '50%OFF');
+      b.txt(36, 56, 472, 200, l1.toUpperCase(), { font: 'Anton', px: L_EST_FIT(l1, 414, 158, 60, 0.52), color: 'F2BD1F', rotDeg: -4.7 });
+      if (l2) b.txt(44, 384, 472, 190, l2.toUpperCase(), { font: 'Anton', px: L_EST_FIT(l2, 414, 146, 58, 0.52), color: 'F7F4EC', rotDeg: -4.7 });
+      const stripTxt = L_PICK(cfg.badge, 'GRATIS ONGKIR  ·  ORI  ·  COD').toUpperCase();
+      if (stripTxt) {
+        b.rect(546, 592, 472, 62, '111111');
+        b.txt(556, 598, 452, 50, stripTxt, { font: 'Anton', px: L_EST_FIT(stripTxt, 440, 26, 14, 0.48), color: 'F2BD1F', align: 'center', valign: 'ctr' });
+      }
+      const subTxt = L_PICK(cfg.sub, 'SHOPEE & TIKTOK').replace(/\n/g, ' ').toUpperCase();
+      b.txt(56, 788, 960, 142, subTxt, { font: 'Anton', px: L_EST_FIT(subTxt, 950, 118, 46, 0.50), color: '111111', rotDeg: -2.1 });
+      b.rect(0, 966, 1080, 114, '111111');
+      b.txt(58, 998, 560, 48, L_PICK(cfg.brand, 'COMMERCE FRAME — TYPE AS ARCHITECTURE').toUpperCase().slice(0, 38), { font: 'Inter', px: 22, bold: true, color: 'F2BD1F', valign: 'ctr' });
+      b.txt(620, 998, 402, 48, L_PICK(cfg.cta, '1:1 · VOUCHER · CANVA').toUpperCase().slice(0, 26), { font: 'Inter', px: 20, bold: true, color: 'F7F4EC', align: 'right', valign: 'ctr' });
+      return b.out;
+    },
+
+    PACK_PENSI_PEMUDA(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'CC331E');
+      b.txt(138, 196, 330, 66, L_PICK(cfg.badge, 'YOUTH MUSIC & ART FESTIVAL 2027').toUpperCase(), { font: 'Inter', px: 20, bold: true, color: '131211' });
+      b.txt(138, 270, 330, 36, L_PICK(cfg.cta, 'PRESALE RP 35K · OPEN GATE').toUpperCase().slice(0, 28), { font: 'Inter', px: 17, bold: true, color: acc });
+      b.txt(122, 512, 372, 72, L_PICK(cfg.sub, 'GUEST STAR · STAGE PASS · TICKET').toUpperCase(), { font: 'Inter', px: 18, bold: true, color: 'F3ECE0' });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'PENSI', 'AKBAR 27');
+      b.txt(88, 664, 900, 180, t1.toUpperCase(), { font: 'Anton', px: L_EST_FIT(t1, 880, 166, 62, 0.50), color: '131211' });
+      if (t2) b.txt(88, 832, 900, 152, t2.toUpperCase(), { font: 'Anton', px: L_EST_FIT(t2, 880, 134, 54, 0.50), color: 'F3ECE0' });
+      b.txt(520, 1004, 492, 34, L_PICK(cfg.brand, 'LINEUP · TICKET · SPONSOR PPTX').toUpperCase().slice(0, 34), { font: 'Inter', px: 18, bold: true, color: '131211', align: 'right' });
+      return b.out;
+    },
+
+    PACK_BUDGET_PLANNER(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'D9480F');
+      b.txt(96, 92, 760, 36, L_PICK(cfg.badge, 'kazeplay  /  financial ledger').toLowerCase().slice(0, 44), { font: 'Inter', px: 20, bold: true, color: '191918' });
+      b.txt(96, 182, 880, 82, '50 · 30 · 20', { font: 'Inter', px: 68, bold: true, color: '191918' });
+      b.txt(96, 264, 880, 38, L_PICK(cfg.brand, 'Proportional Cashflow Architecture & Habit Ledger').slice(0, 58), { font: 'Inter', px: 21, color: '57534E' });
+      const vals = String(cfg.sub || '').split('|').map((x) => x.trim()).filter(Boolean);
+      [['50%  KEBUTUHAN', vals[0] || 'Rp 4.250.000', 96, '191918'], ['30%  GAYA HIDUP', vals[1] || 'Rp 2.550.000', 488, '57534E'], ['20%  TABUNGAN', vals[2] || 'Rp 1.700.000', 780, acc]].forEach(([k, v, x, c]) => {
+        b.txt(x, 468, 260, 26, k, { font: 'Inter', px: 15, bold: true, color: c });
+        b.txt(x, 496, 240, 42, v, { font: 'Inter', px: 26, bold: true, color: '191918' });
+      });
+      b.rect(96, 586, 888, 1.5, 'C2BDB2');
+      b.txt(96, 614, 520, 28, '30-DAY CONSISTENCY LEDGER', { font: 'Inter', px: 15, bold: true, color: '191918' });
+      b.rect(96, 816, 888, 3, '191918');
+      const title = L_PICK(cfg.title, 'Budget Planner.').replace(/\n/g, ' ');
+      b.txt(96, 844, 620, 72, title, { font: 'Inter', px: L_EST_FIT(title, 610, 56, 34, 0.56), bold: true, color: '191918' });
+      b.txt(96, 920, 760, 34, 'Kejelasan finansial tanpa hiasan berlebih — Printable A4 & Excel CSV', { font: 'Inter', px: 19, color: '57534E' });
+      b.txt(720, 864, 264, 38, L_PICK(cfg.cta, 'PDF A4 · CSV FORMULA').toUpperCase().slice(0, 24), { font: 'Inter', px: 17, bold: true, color: acc, align: 'right' });
+      return b.out;
+    },
+
+    PACK_NYEPI_GALUNGAN(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C8553D');
+      b.txt(60, 44, 960, 36, L_PICK(cfg.badge, 'RAHAJENG RAHINA NYEPI 1949 SAKA  ·  GALUNGAN').toUpperCase().slice(0, 56), { font: 'Inter', px: 18, bold: true, color: 'EAB308', align: 'center' });
+      b.rect(96, 880, 888, 136, 'F4E8D1');
+      const title = L_PICK(cfg.title, 'Harmoni Dalam Hening.').replace(/\n/g, ' ');
+      b.txt(128, 906, 568, 86, title, { font: 'Playfair Display', px: L_EST_FIT(title, 560, 58, 32, 0.48), italic: true, color: '14213D', valign: 'ctr' });
+      b.txt(680, 916, 272, 32, L_PICK(cfg.brand, 'NUSANTARA PRINT').toUpperCase().slice(0, 22), { font: 'Inter', px: 16, bold: true, color: acc, align: 'right' });
+      b.txt(680, 948, 272, 32, L_PICK(cfg.cta, 'FEED · STORY · A4').toUpperCase().slice(0, 24), { font: 'Inter', px: 15, bold: true, color: '14213D', align: 'right' });
+      return b.out;
+    },
+
+    PACK_RAMADHAN_2027(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'D69F4C');
+      b.txt(60, 54, 960, 36, L_PICK(cfg.badge, 'RAMADHAN KAREEM  ·  1448 HIJRIAH').toUpperCase().slice(0, 52), { font: 'Inter', px: 17, bold: true, color: acc, align: 'center' });
+      const title = L_PICK(cfg.title, 'Marhaban Ya Ramadhan.').replace(/\n/g, ' ');
+      b.txt(60, 830, 960, 112, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 86, 44, 0.46), italic: true, color: 'F4EFE4', align: 'center' });
+      b.txt(60, 952, 960, 36, L_PICK(cfg.sub, 'HAMPERS CATALOG · IMSAKIYAH A4 · BUKBER · CANVA PPTX').toUpperCase().slice(0, 62), { font: 'Inter', px: 17, bold: true, color: acc, align: 'center' });
+      return b.out;
+    },
+
+    PACK_LEBARAN_2027(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, '0E4D3B');
+      b.txt(60, 52, 960, 36, L_PICK(cfg.badge, 'SYAWAL 1448H  ·  TAQABBALALLAHU MINNA WA MINKUM').toUpperCase().slice(0, 56), { font: 'Inter', px: 17, bold: true, color: acc, align: 'center' });
+      const title = L_PICK(cfg.title, 'Eid Mubarak 1448H.').replace(/\n/g, ' ');
+      b.txt(60, 770, 960, 122, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 92, 46, 0.46), italic: true, color: '122920', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.sub, 'KARTU UCAPAN · PARCEL KUE KERING · HANGTAG'), L_PICK(cfg.cta, 'EDITABLE · CANVA PPTX'), '122920', '4A5550', 'C9933B');
+      return b.out;
+    },
+
+    PACK_IMLEK_2027(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'EAB748');
+      b.txt(72, 70, 780, 36, L_PICK(cfg.badge, 'GONG XI FA CAI  ·  IMPERIAL LUNAR 2578').toUpperCase().slice(0, 48), { font: 'Inter', px: 18, bold: true, color: acc });
+      const title = L_PICK(cfg.title, 'Hongbao Edition.').replace(/\n/g, ' ');
+      b.txt(60, 770, 960, 128, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 102, 48, 0.46), italic: true, color: 'F6EFE2', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.sub, 'HAMPERS KUE KERANJANG · ANGPAO · RESTORAN'), L_PICK(cfg.cta, 'GOLD FOIL · CANVA PPTX'), acc, 'F6EFE2', acc);
+      return b.out;
+    },
+
+    PACK_NEWYEAR_2027(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'DFB96B');
+      b.txt(72, 60, 860, 34, L_PICK(cfg.badge, '01 · 01 · 2027  —  MIDNIGHT THRESHOLD EDITION').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const title = L_PICK(cfg.title, 'Selamat Tahun Baru 2027.').replace(/\n/g, ' ');
+      b.txt(72, 738, 936, 104, title, { font: 'Playfair Display', px: L_EST_FIT(title, 936, 84, 42, 0.46), italic: true, color: 'F6F3EC' });
+      b.txt(72, 850, 936, 40, L_PICK(cfg.sub, 'Kampanye editorial tahun baru untuk hotel, restoran & brand korporat.'), { font: 'Inter', px: 22, color: 'A8A59E' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'KAZEPLAY ARCHIVE'), L_PICK(cfg.cta, 'FEED · STORY · POSTER A4 · PPTX'), 'F6F3EC', 'F6F3EC', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_NATAL_YEAREND(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'D9A74A');
+      b.txt(72, 72, 936, 34, L_PICK(cfg.badge, '25 · 12 · 2027  —  NORDIC SOLSTICE EDITION').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: acc, align: 'center' });
+      const title = L_PICK(cfg.title, 'Merry Christmas & Year-End.').replace(/\n/g, ' ');
+      b.txt(80, 740, 920, 102, title, { font: 'Playfair Display', px: L_EST_FIT(title, 880, 82, 42, 0.46), italic: true, color: 'F5EFE4', align: 'center' });
+      b.txt(80, 848, 920, 42, L_PICK(cfg.sub, 'Ucapan resmi korporat, kartu hampers & kampanye akhir tahun.'), { font: 'Inter', px: 21, color: 'B9C7C0', align: 'center' });
+      b.footer(932, 78, L_PICK(cfg.brand, 'KAZEPLAY SOLSTICE SERIES'), L_PICK(cfg.cta, 'HAMPERS · FEED · STORY · PPTX'), 'F5EFE4', 'F5EFE4', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_DEEPAVALI_DIWALI(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'F29F05');
+      b.txt(60, 46, 960, 36, L_PICK(cfg.badge, 'SHUBH DEEPAVALI  ·  FESTIVAL OF LIGHTS').toUpperCase().slice(0, 56), { font: 'Inter', px: 17, bold: true, color: acc, align: 'center' });
+      const title = L_PICK(cfg.title, 'Happy Deepavali.').replace(/\n/g, ' ');
+      b.txt(60, 738, 960, 108, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 90, 44, 0.46), italic: true, color: 'FAF1DF', align: 'center' });
+      b.txt(60, 848, 960, 40, L_PICK(cfg.sub, 'Kemenangan terang atas gelap — ucapan resmi & paket hampers.'), { font: 'Inter', px: 21, color: 'D7C4DB', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'FESTIVAL OF LIGHTS EDITION'), L_PICK(cfg.cta, 'FEED · STORY · HAMPERS · PPTX'), 'FAF1DF', 'FAF1DF', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_WAISAK_VESAK(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'E8BC52');
+      b.txt(60, 46, 960, 36, L_PICK(cfg.badge, 'TRI SUCI WAISAK  ·  2571 BE  ·  BOROBUDUR').toUpperCase().slice(0, 56), { font: 'Inter', px: 17, bold: true, color: acc, align: 'center' });
+      const title = L_PICK(cfg.title, 'Selamat Hari Raya Waisak.').replace(/\n/g, ' ');
+      b.txt(60, 732, 960, 106, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 84, 42, 0.46), italic: true, color: 'F3EDE0', align: 'center' });
+      b.txt(60, 842, 960, 42, L_PICK(cfg.sub, 'Sabbe Satta Bhavantu Sukhitatta — Semoga semua makhluk berbahagia.'), { font: 'Inter', px: 21, color: 'BAC4D6', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'BOROBUDUR ARCHIVE EDITION'), L_PICK(cfg.cta, 'UCAPAN · POSTER LAMPION · PPTX'), 'F3EDE0', 'F3EDE0', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_PASKAH_EASTER(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C96543');
+      b.txt(60, 50, 960, 34, L_PICK(cfg.badge, 'HAPPY EASTER  ·  SELAMAT HARI PASKAH 2027').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: acc, align: 'center' });
+      b.txt(210, 604, 660, 78, 'Pembaruan & Pengharapan.', { font: 'Playfair Display', px: 56, italic: true, color: 'F7F3EA', align: 'center' });
+      const title = L_PICK(cfg.title, 'Hari Raya Paskah.').replace(/\n/g, ' ');
+      b.txt(60, 744, 960, 76, title, { font: 'Inter', px: L_EST_FIT(title, 920, 58, 34, 0.56), bold: true, color: '1E2420', align: 'center' });
+      b.txt(60, 824, 960, 42, L_PICK(cfg.sub, 'Poster ibadah, kartu ucapan & paket hampers Paskah siap edit.'), { font: 'Inter', px: 20, color: '57534E', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'DAWN BOTANICAL EDITION'), L_PICK(cfg.cta, 'POSTER · UCAPAN · SLIDE · PPTX'), '2E4A3B', '2E4A3B', acc);
+      return b.out;
+    },
+
+    PACK_IDUL_ADHA_SANTRI(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'B84323');
+      b.txt(60, 50, 960, 34, L_PICK(cfg.badge, '10 DZULHIJJAH 1448H  ·  QURBAN & KAJIAN').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 17, bold: true, color: '0F3829', align: 'center' });
+      const title = L_PICK(cfg.title, 'Idul Adha & Santri.').replace(/\n/g, ' ');
+      b.txt(60, 718, 960, 108, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 88, 44, 0.46), italic: true, color: '0F3829', align: 'center' });
+      b.txt(60, 830, 960, 42, L_PICK(cfg.sub, 'Poster panitia qurban A4, kupon daging & slide kajian masjid.'), { font: 'Inter', px: 21, color: '4E5752', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'PANITIA QURBAN & KAJIAN'), L_PICK(cfg.cta, 'POSTER A4 · KUPON · PPTX'), '0F3829', '0F3829', acc);
+      return b.out;
+    },
+
+    PACK_KARTINI_GURU_IBU(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'E0B45A');
+      b.txt(72, 54, 936, 34, L_PICK(cfg.badge, 'HERITAGE COUTURE  ·  HARI KARTINI · HARI GURU · HARI IBU').toUpperCase().slice(0, 62), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const title = L_PICK(cfg.title, 'Habis Gelap Terbitlah Terang.').replace(/\n/g, ' ');
+      b.txt(72, 624, 936, 108, title, { font: 'Playfair Display', px: L_EST_FIT(title, 936, 84, 42, 0.46), italic: true, color: 'F4EFE4' });
+      b.txt(72, 742, 936, 80, L_PICK(cfg.sub, 'Tiga momen kehormatan perempuan & pendidik dalam geometri Kawung modern.'), { font: 'Inter', px: 22, color: 'C4C9D4' });
+      b.footer(926, 72, L_PICK(cfg.brand, 'KAZEPLAY NUSANTARA 3-IN-1'), L_PICK(cfg.cta, 'INSTANSI · SEKOLAH · BOUTIQUE'), acc, 'F4EFE4', acc);
+      return b.out;
+    },
+
+    PACK_VALENTINE_2027(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, '7A1424');
+      b.txt(60, 52, 960, 34, L_PICK(cfg.badge, '14 · 02 · 2027  —  FLORIST & PATISSERIE EDITION').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 17, bold: true, color: acc, align: 'center' });
+      const title = L_PICK(cfg.title, "L'Amour Nocturne.").replace(/\n/g, ' ');
+      b.txt(60, 714, 960, 120, title, { font: 'Playfair Display', px: L_EST_FIT(title, 920, 100, 48, 0.46), italic: true, color: '181314', align: 'center' });
+      b.txt(60, 836, 960, 42, L_PICK(cfg.sub, 'Buket bunga, cokelat artisan & kampanye pasangan tanpa warna norak.'), { font: 'Inter', px: 21, color: '57504A', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'POETIC GRAPHIC SERIES'), L_PICK(cfg.cta, 'FLORIST · PATISSERIE · CANVA'), '181314', '181314', acc);
+      return b.out;
+    },
+
+    PACK_UNDANGAN_NIKAH(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, '9C7A3C');
+      b.txt(80, 90, 920, 34, L_PICK(cfg.badge, 'THE WEDDING INVITATION  ·  MMXXVII').toUpperCase().slice(0, 52), { font: 'Space Mono', px: 16, bold: true, color: acc, align: 'center' });
+      const couple = L_PICK(cfg.title, 'Dinda & Raka').replace(/\n/g, ' ');
+      b.txt(100, 632, 880, 124, couple, { font: 'Playfair Display', px: L_EST_FIT(couple, 840, 104, 50, 0.46), italic: true, color: '1A1816', align: 'center' });
+      b.rect(476, 764, 128, 2, acc);
+      b.txt(100, 790, 880, 76, L_PICK(cfg.sub, 'Minggu, 25 Mei 2027 · Ballroom Hotel Nusantara'), { font: 'Inter', px: 22, color: '4A4640', align: 'center' });
+      b.txt(80, 952, 920, 34, L_PICK(cfg.cta, 'UNDANGAN CETAK · STORY 9:16 · WEB RSVP /U').toUpperCase().slice(0, 52), { font: 'Space Mono', px: 15, bold: true, color: acc, align: 'center' });
+      return b.out;
+    },
+
+    PACK_AQIQAH_KHITANAN(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, '2A5240');
+      b.txt(80, 82, 920, 34, L_PICK(cfg.badge, 'TASYAKURAN AQIQAH & KHITANAN  ·  1448H').toUpperCase().slice(0, 52), { font: 'Space Mono', px: 16, bold: true, color: acc, align: 'center' });
+      const child = L_PICK(cfg.title, 'Muhammad Arkan').replace(/\n/g, ' ');
+      b.txt(100, 664, 880, 112, child, { font: 'Playfair Display', px: L_EST_FIT(child, 840, 94, 48, 0.46), italic: true, color: '162920', align: 'center' });
+      b.rect(482, 774, 116, 2, 'C99742');
+      b.txt(100, 794, 880, 76, L_PICK(cfg.sub, 'Tunas zaitun & sabit doa — kartu box nasi, undangan WA & story.'), { font: 'Inter', px: 21, color: '525754', align: 'center' });
+      b.txt(80, 952, 920, 34, L_PICK(cfg.cta, 'KARTU BOX NASI · UNDANGAN WA · CANVA EDITABLE').toUpperCase().slice(0, 52), { font: 'Space Mono', px: 15, bold: true, color: 'C99742', align: 'center' });
+      return b.out;
+    },
+
+    PACK_ULANG_TAHUN_PARTY(cfg) {
+      const b = makeLayerBuilder();
+      b.txt(80, 52, 920, 34, L_PICK(cfg.badge, "SOIRÉE D'ANNIVERSAIRE  ·  SWEET SEVENTEEN").toUpperCase().slice(0, 54), { font: 'Space Mono', px: 16, bold: true, color: 'E8C568', align: 'center' });
+      const nm = L_PICK(cfg.title, "Alya's Sweet Seventeen").replace(/\n/g, ' ');
+      b.txt(80, 700, 920, 112, nm, { font: 'Playfair Display', px: L_EST_FIT(nm, 880, 90, 46, 0.46), italic: true, color: 'FAF7F0', align: 'center' });
+      b.txt(80, 820, 920, 42, L_PICK(cfg.sub, 'Sabtu, 18 April 2027 · 19.00 WIB · Rooftop Senja'), { font: 'Inter', px: 21, color: 'B8B5AC', align: 'center' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'PRIVATE DINNER · DRESS CODE · RSVP'), L_PICK(cfg.cta, 'STORY 9:16 · CANVA'), 'FAF7F0', 'FAF7F0', 'E8C568', 0.25);
+      return b.out;
+    },
+
+    PACK_WISUDA_GRAD(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'DFAF42');
+      b.txt(72, 52, 900, 36, L_PICK(cfg.badge, 'ACADEMIC CONVOCATION  ·  MMXXVII').toUpperCase().slice(0, 54), { font: 'Space Mono', px: 17, bold: true, color: acc });
+      const title = L_PICK(cfg.title, 'Class of 2027.').replace(/\n/g, ' ');
+      b.txt(72, 672, 936, 130, title, { font: 'Inter', px: L_EST_FIT(title, 936, 106, 46, 0.56), bold: true, color: 'F5F0E5' });
+      b.txt(72, 820, 936, 42, L_PICK(cfg.sub, 'Poster ucapan wisuda, katalog buket & slide sidang skripsi.'), { font: 'Inter', px: 22, color: 'C3CDE4' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'WISUDA & SIDANG SKRIPSI'), L_PICK(cfg.cta, 'UCAPAN · BUKET · SLIDE PPTX'), 'F5F0E5', 'F5F0E5', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_WORKSHEET_ANAK(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'D93829');
+      b.rect(72, 622, 936, 5, '141413');
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Worksheet Anak', 'Belajar Huruf & Berhitung.');
+      b.txt(72, 650, 936, 90, t1, { font: 'Inter', px: L_EST_FIT(t1, 936, 76, 40, 0.56), bold: true, color: '141413' });
+      if (t2) b.txt(72, 738, 936, 92, t2, { font: 'Playfair Display', px: L_EST_FIT(t2, 936, 76, 40, 0.46), italic: true, color: '237A4B' });
+      b.txt(72, 840, 936, 42, L_PICK(cfg.sub, '8 Halaman Cetak A4 untuk PAUD, TK & Orang Tua — Tracing A-Z + Flashcard.'), { font: 'Inter', px: 22, color: '57534E' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'MONTESSORI PRINT SERIES · A4'), L_PICK(cfg.cta, 'SIAP PRINT PDF · CANVA'), '141413', '141413', acc);
+      return b.out;
+    },
+
+    PACK_STUDENT_PPT_CV(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, '1A46B8');
+      b.txt(108, 108, 400, 30, L_PICK(cfg.badge, 'ACADEMIC KEYNOTE · 16:9').toUpperCase().slice(0, 32), { font: 'Space Mono', px: 15, bold: true, color: 'DFDDD6' });
+      b.txt(108, 166, 396, 224, L_PICK(cfg.title, 'Sidang Skripsi & Riset.'), { font: 'Inter', px: 54, bold: true, color: 'F5F4F0' });
+      b.rect(108, 404, 96, 6, 'E59500');
+      b.txt(108, 432, 396, 36, '8 Slide + CV Magang + PPDB', { font: 'Inter', px: 18, bold: true, color: 'F5F4F0' });
+      b.rect(72, 576, 936, 5, '121316');
+      const mainH = L_PICK(cfg.title, 'Campus & Student Pack.').replace(/\n/g, ' ');
+      b.txt(72, 606, 936, 92, mainH, { font: 'Inter', px: L_EST_FIT(mainH, 936, 76, 40, 0.56), bold: true, color: '121316' });
+      b.txt(72, 710, 936, 78, L_PICK(cfg.sub, 'Slide sidang skripsi, tugas kuliah, poster PPDB & CV Magang ATS — rapi tanpa berisik.'), { font: 'Inter', px: 22, color: '4B5563' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'KAZEPLAY ACADEMIC MONOGRAPH'), L_PICK(cfg.cta, 'PPTX 16:9 · CV · PPDB · CANVA'), '121316', '121316', acc);
+      return b.out;
+    },
+
+    PACK_BIMBEL_WEBINAR(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'E3A72F');
+      b.txt(106, 122, 496, 26, 'CURRICULUM · LIVE INTERACTIVE', { font: 'Space Mono', px: 14, bold: true, color: '2563EB' });
+      b.txt(106, 154, 496, 114, 'Masterclass\n2027.', { font: 'Inter', px: 46, bold: true, color: '14161D' });
+      b.rect(106, 274, 496, 2.5, '14161D');
+      b.txt(106, 292, 496, 30, '01 MODUL PDF   ·   02 STUDI KASUS   ·   03 SERTIFIKAT', { font: 'Space Mono', px: 15, bold: true, color: '14161D' });
+      b.txt(106, 402, 420, 36, 'LIVE ZOOM 1080P', { font: 'Inter', px: 26, bold: true, color: '14161D' });
+      b.txt(106, 442, 420, 32, '200 Kuota · Rekaman Full HD', { font: 'Inter', px: 20, color: '14161D' });
+      b.rect(106, 498, 220, 48, '14161D');
+      b.txt(106, 504, 220, 36, 'DAFTAR SEKARANG →', { font: 'Space Mono', px: 16, bold: true, color: 'F4EFE6', align: 'center', valign: 'ctr' });
+      b.txt(72, 666, 936, 32, L_PICK(cfg.badge, 'SEMINAR NASIONAL  ·  UTBK  ·  BOOTCAMP').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const title = L_PICK(cfg.title, 'Bimbel & Webinar.').replace(/\n/g, ' ');
+      b.txt(72, 700, 936, 98, title, { font: 'Inter', px: L_EST_FIT(title, 936, 78, 42, 0.56), bold: true, color: 'F4EFE6' });
+      b.txt(72, 810, 936, 74, L_PICK(cfg.sub, 'Poster pembicara, virtual background Zoom 16:9 & e-sertifikat peserta.'), { font: 'Inter', px: 22, color: 'A8AEB8' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'BAUHAUS ACADEMIC EDITION'), L_PICK(cfg.cta, 'POSTER · ZOOM BG · E-SERTIFIKAT'), 'F4EFE6', 'F4EFE6', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_YOUTUBE_THUMBNAIL(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C8F526');
+      b.txt(64, 50, 560, 36, L_PICK(cfg.badge, 'HIGH-CTR CREATOR SYSTEM  ·  16:9 & 9:16').toUpperCase().slice(0, 44), { font: 'Space Mono', px: 18, bold: true, color: acc });
+      const [h1, h2] = L_SPLIT2(cfg.title, 'RP 0 →', '10 JUTA');
+      const maxTW = cfg && cfg.hasCustomProductPhoto ? 460 : 540;
+      const s1 = L_EST_FIT(h1, maxTW, 162, 68, 0.50);
+      b.txt(64, 128, maxTW + 20, Math.round(s1 * 1.15), h1.toUpperCase(), { font: 'Anton', px: s1, color: 'FAF9F5' });
+      if (h2) b.txt(64, 128 + Math.round(s1 * 1.04), maxTW + 40, 210, h2.toUpperCase(), { font: 'Anton', px: L_EST_FIT(h2, maxTW + 24, 186, 68, 0.50), color: acc });
+      const subHead = L_PICK(cfg.sub, 'YouTube & Reels Kit.').replace(/\n/g, ' ');
+      b.txt(64, 690, 940, 72, subHead, { font: 'Inter', px: L_EST_FIT(subHead, 940, 52, 28, 0.56), bold: true, color: 'FAF9F5' });
+      b.txt(64, 772, 940, 42, 'Komposisi tipografi kontras ekstrem — terbaca dalam 0,2 detik di layar HP.', { font: 'Inter', px: 22, color: 'B8B8C0' });
+      b.footer(932, 64, L_PICK(cfg.brand, 'KAZEPLAY CREATOR ARCHIVE'), L_PICK(cfg.cta, 'THUMBNAIL 16:9 · REELS · CANVA'), 'FFFFFF', 'FAF9F5', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_ESPORTS_TOURNEY(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'DC1E32');
+      b.txt(68, 592, 940, 36, L_PICK(cfg.badge, '32 SLOTS  ·  PRIZEPOOL 3 JUTA  ·  MLBB / VALO / FF').toUpperCase().slice(0, 58), { font: 'Inter', px: 18, bold: true, color: 'F5F2EB' });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'GARUDA', 'MATCHDAY.');
+      b.txt(68, 642, 940, 160, t1.toUpperCase(), { font: 'Anton', px: L_EST_FIT(t1, 940, 148, 58, 0.50), color: 'F5F2EB' });
+      if (t2) b.txt(68, 786, 940, 148, t2.toUpperCase(), { font: 'Anton', px: L_EST_FIT(t2, 940, 130, 52, 0.50), color: acc });
+      b.footer(960, 68, L_PICK(cfg.brand, 'TOURNAMENT BROADCAST SYSTEM'), L_PICK(cfg.cta, 'OPEN REG · BRACKET · HUD'), 'F5F2EB', 'F5F2EB', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_OTOMOTIF_BENGKEL(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'E85012');
+      b.txt(72, 634, 936, 34, L_PICK(cfg.badge, 'SPECIFICATION N° 22  ·  AUTO DETAILING & GARAGE').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 17, bold: true, color: acc });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Nano Ceramic', '& Tune-Up.');
+      const ts = L_EST_FIT(t1, 936, 84, 44, 0.56);
+      b.txt(72, 676, 936, Math.round(ts * 1.2), t1, { font: 'Inter', px: ts, bold: true, color: 'EDEAE2' });
+      if (t2) b.txt(72, 676 + Math.round(ts * 1.05), 936, Math.round(ts * 1.2), t2, { font: 'Inter', px: L_EST_FIT(t2, 936, ts, 44, 0.56), bold: true, color: acc });
+      b.footer(932, 72, L_PICK(cfg.brand, 'BENGKEL · DETAILING · MODIFIKASI'), L_PICK(cfg.cta, 'PRICELIST · BOOKING WA · IG'), 'EDEAE2', 'EDEAE2', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_BARBER_DISTRO(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C99D52');
+      b.txt(544, 86, 464, 34, L_PICK(cfg.badge, 'GROOMING ATELIER  ·  TOKYO SPEC').toUpperCase().slice(0, 38), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Precision Cut', '& Craft.');
+      const ts = L_EST_FIT(t1, 464, 82, 42, 0.48);
+      b.txt(544, 134, 464, Math.round(ts * 1.2), t1, { font: 'Playfair Display', px: ts, italic: true, color: 'EFEAE0' });
+      if (t2) b.txt(544, 134 + Math.round(ts * 1.04), 464, Math.round(ts * 1.2), t2, { font: 'Playfair Display', px: L_EST_FIT(t2, 464, ts, 42, 0.48), italic: true, color: 'EFEAE0' });
+      const rows = L_PRICES(cfg.sub, [['SIGNATURE HAIRCUT', '45K'], ['HOT TOWEL SHAVE', '30K'], ['FULL STYLING SET', '65K'], ['POMADE & TONIC', '85K']]).slice(0, 4);
+      rows.forEach(([nm, pr], i) => {
+        const y = 368 + i * 70;
+        b.rect(544, y, 464, 1.5, 'EFEAE0', 0.2);
+        b.txt(544, y + 20, 346, 32, nm, { font: 'Inter', px: L_EST_FIT(nm, 340, 19, 13, 0.56), bold: true, color: 'EFEAE0' });
+        if (pr) b.txt(880, y + 19, 128, 32, pr, { font: 'Space Mono', px: 20, bold: true, color: acc, align: 'right' });
+      });
+      b.txt(72, 706, 936, 74, L_PICK(cfg.brand, 'Barber & Distro Kit.').slice(0, 26), { font: 'Inter', px: 56, bold: true, color: 'EFEAE0' });
+      b.txt(72, 790, 936, 38, 'Katalog pricelist barbershop, pomade & streetwear siap pakai.', { font: 'Inter', px: 22, color: 'A8A59E' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'IRON BLADE ATELIER'), L_PICK(cfg.cta, 'PRICELIST · BOOKING · STORY'), 'EFEAE0', 'EFEAE0', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_PROPERTI_KOS(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C89B54');
+      b.txt(72, 56, 936, 34, L_PICK(cfg.badge, 'ARCHITECTURAL LIVING  ·  RESIDENCE & KOST EKSKLUSIF').toUpperCase().slice(0, 58), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const title = L_PICK(cfg.title, 'Private Suites & Villa.').replace(/\n/g, ' ');
+      b.txt(72, 622, 936, 110, title, { font: 'Playfair Display', px: L_EST_FIT(title, 936, 90, 44, 0.46), italic: true, color: 'F3EFE6' });
+      b.txt(72, 746, 936, 82, L_PICK(cfg.sub, 'Mulai Rp 1,8 Jt / Bulan · Full Furnished · WiFi Fiber · Akses 24 Jam'), { font: 'Inter', px: 22, color: 'B8C4BE' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'KAZEPLAY ARCHITECTURAL SERIES'), L_PICK(cfg.cta, 'BROSUR · DENAH · CHAT WA'), 'F3EFE6', 'F3EFE6', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_AGENCY_WHITELABEL(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'D4A94E');
+      [[72, 118, 660, '01  UNDANGAN WEB /U', '0% FOOTER BRANDING', false],
+       [192, 260, 680, '02  QR MENU KAFE /M', 'CUSTOM LOGO KLIEN', false],
+       [324, 402, 684, '03  EXPORT PDF & PPTX', 'ATAS NAMA STUDIO KAMU', true]].forEach(([x, y, w, k, v, light]) => {
+        b.txt(x + 36, y + 34, w - 60, 28, k, { font: 'Space Mono', px: 16, bold: true, color: light ? '111215' : acc });
+        b.txt(x + 36, y + 74, w - 60, 52, v, { font: 'Inter', px: 34, bold: true, color: light ? '111215' : 'FAF8F3' });
+      });
+      b.txt(72, 54, 936, 34, L_PICK(cfg.badge, 'B2B WHITE-LABEL INFRASTRUCTURE  ·  UNLIMITED KLIEN').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Studio Kamu.', 'Tanpa Branding.');
+      b.txt(72, 676, 568, 86, t1, { font: 'Inter', px: L_EST_FIT(t1, 560, 72, 38, 0.56), bold: true, color: 'FAF8F3' });
+      if (t2) b.txt(72, 756, 568, 92, t2, { font: 'Playfair Display', px: L_EST_FIT(t2, 560, 76, 38, 0.46), italic: true, color: acc });
+      b.txt(660, 706, 348, 58, L_PICK(cfg.cta, 'Rp 149.000').split('/')[0].trim(), { font: 'Inter', px: 44, bold: true, color: 'FAF8F3', align: 'right' });
+      b.txt(640, 768, 368, 32, '/ 30 HARI · 0% BAGI HASIL', { font: 'Space Mono', px: 18, bold: true, color: '9CA3AF', align: 'right' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'AGENSI · WEDDING ORGANIZER · PERCETAKAN'), 'LISENSI KOMERSIAL B2B', 'FFFFFF', 'FAF8F3', acc, 0.22);
+      return b.out;
+    },
+
+    PACK_SULTAN_ALL_ACCESS(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'E6B33D');
+      [[72, 222, '0A241A', '42+', 'SISTEM\nDESAIN'], [312, 222, '0A241A', '9', 'PRO\nTOOLS'], [552, 222, 'F5F1E8', '4', 'LIVE\nWEBSITE'], [792, 216, 'F5F1E8', '30', 'HARI\nPENUH']].forEach(([x, w, fg, num, lbl]) => {
+        b.txt(x + 20, 140, w - 32, 134, num, { font: 'Anton', px: 118, color: fg });
+        b.txt(x + 22, 346, w - 32, 68, lbl, { font: 'Inter', px: 22, bold: true, color: fg });
+      });
+      b.txt(72, 54, 936, 34, L_PICK(cfg.badge, 'KAZEPLAY PRO PASS  ·  ALL-IN-ONE ACCESS KEY').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 16, bold: true, color: acc });
+      const [t1, t2] = L_SPLIT2(cfg.title, 'Satu akses.', 'Tiga puluh hari.');
+      b.txt(72, 586, 568, 96, t1, { font: 'Inter', px: L_EST_FIT(t1, 560, 82, 42, 0.56), bold: true, color: 'F5F1E8' });
+      if (t2) b.txt(72, 678, 568, 108, t2, { font: 'Playfair Display', px: L_EST_FIT(t2, 560, 88, 44, 0.46), italic: true, color: acc });
+      b.txt(650, 642, 358, 68, L_PICK(cfg.cta, 'Rp 49.000').split('/')[0].trim(), { font: 'Inter', px: 54, bold: true, color: 'F5F1E8', align: 'right' });
+      b.txt(640, 716, 368, 32, 'TANPA AUTO-DEBIT · QRIS', { font: 'Space Mono', px: 18, bold: true, color: 'A7C4B5', align: 'right' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'BUKA SEMUA 42+ KARYA · LINTAS HP & LAPTOP'), 'PRO PASS · 30 HARI', 'F5F1E8', 'F5F1E8', acc, 0.25);
+      return b.out;
+    },
+
+    PACK_FREE_STARTER(cfg) {
+      const b = makeLayerBuilder(); const acc = L_ACC(cfg, 'C84B28');
+      b.txt(72, 54, 936, 34, L_PICK(cfg.badge, 'OPEN ARCHIVE  ·  GRATIS RP 0  ·  0% WATERMARK').toUpperCase().slice(0, 56), { font: 'Space Mono', px: 17, bold: true, color: '103A2B' });
+      b.rect(72, 574, 936, 6, '103A2B');
+      const title = L_PICK(cfg.title, 'Starter Specimen.').replace(/\n/g, ' ');
+      b.txt(72, 604, 936, 102, title, { font: 'Inter', px: L_EST_FIT(title, 936, 84, 42, 0.56), bold: true, color: '103A2B' });
+      b.txt(72, 716, 936, 86, L_PICK(cfg.sub, 'Uji langsung kualitas Studio KAZEPLAY di browser HP & Laptop. Export PNG HD & Canva Editable (.PPTX) gratis tanpa login.'), { font: 'Inter', px: 23, color: '4A524D' });
+      b.footer(932, 72, L_PICK(cfg.brand, 'TEST DRIVE STUDIO · TANPA WATERMARK'), L_PICK(cfg.cta, 'GRATIS RP 0 · COBA SEKARANG'), '103A2B', '103A2B', acc);
+      return b.out;
+    },
   };
 
   // Register all 33 original 12-Legends print-craft compositions directly into KazeFineArt!
@@ -711,14 +1232,15 @@
           drawFn(ctx, W, H, cfg || {}, bgImg, logoImg, opts || {});
         },
         textLayers: (cfg) => {
+          if (LEGENDS_TEXT_LAYERS[sku]) return LEGENDS_TEXT_LAYERS[sku](cfg || {});
           const isDark = (m.bg || '#F4EFE6').startsWith('#0') || (m.bg || '#F4EFE6').startsWith('#1') || (m.bg || '').startsWith('#8F');
           const ink = isDark ? 'FAF8F3' : '141413';
           const acc = String((m.colors && m.colors[2] && m.colors[2][0]) || '#C84B28').replace('#', '');
-          return [
-            { x: 0.06, y: 0.05, w: 0.88, h: 0.05, text: String((cfg && cfg.badge) || m.lineage || '').toUpperCase(), font: 'Space Mono', bold: true, sizePt: 10.5, color: acc, align: 'left' },
-            { x: 0.06, y: 0.62, w: 0.88, h: 0.16, text: String((cfg && cfg.title) || sku).replace(/\n/g, ' '), font: 'Plus Jakarta Sans', bold: true, sizePt: 44, color: ink, align: 'left' },
-            { x: 0.06, y: 0.80, w: 0.88, h: 0.08, text: String((cfg && cfg.sub) || m.philosophy || '').slice(0, 120), font: 'Plus Jakarta Sans', sizePt: 13, color: isDark ? 'D4D2CA' : '4A4740', align: 'left' },
-          ];
+          const b = makeLayerBuilder();
+          b.txt(68, 54, 944, 48, L_PICK(cfg && cfg.badge, m.lineage || '').toUpperCase(), { font: 'Space Mono', px: 16, bold: true, color: acc });
+          b.txt(68, 668, 944, 150, L_PICK(cfg && cfg.title, sku).replace(/\n/g, ' '), { font: 'Inter', px: 64, bold: true, color: ink });
+          b.txt(68, 840, 944, 72, L_PICK(cfg && cfg.sub, '').slice(0, 120), { font: 'Inter', px: 20, color: isDark ? 'D4D2CA' : '4A4740' });
+          return b.out;
         },
       });
     });

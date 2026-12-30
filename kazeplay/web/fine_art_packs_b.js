@@ -25,17 +25,18 @@
   }
 
   function stdTexts(cfg, o) {
-    const title = String(cfg.title || '').trim();
-    const badge = String(cfg.badge || '').trim().toUpperCase();
-    const sub = String(cfg.sub || '').trim();
-    const cta = String(cfg.cta || '').trim().toUpperCase();
-    const brand = String(cfg.brand || 'KAZEPLAY').trim().toUpperCase();
+    const pick = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+    const title = pick(cfg.title, o.defTitle || '');
+    const badge = pick(cfg.badge, o.defBadge || '').toUpperCase();
+    const sub = pick(cfg.sub, o.defSub || '');
+    const cta = pick(cfg.cta, o.defCta || '').toUpperCase();
+    const brand = pick(cfg.brand, o.defBrand || '').toUpperCase();
     const res = [];
-    if (o.badgeBox) res.push({ ...o.badgeBox, text: badge, font: 'Space Mono', bold: true, sizePt: 10.5, color: o.accCol });
-    if (o.titleBox) res.push({ ...o.titleBox, text: title, font: o.titleFont || 'Playfair Display', bold: Boolean(o.titleBold), italic: Boolean(o.titleItalic), sizePt: o.titlePt || 46, color: o.inkCol });
-    if (o.subBox) res.push({ ...o.subBox, text: sub, font: 'Plus Jakarta Sans', sizePt: 13, color: o.mutCol });
-    if (o.ctaBox) res.push({ ...o.ctaBox, text: cta, font: 'Space Mono', bold: true, sizePt: 10.5, color: o.accCol });
-    if (o.brandBox) res.push({ ...o.brandBox, text: brand, font: 'Space Mono', bold: true, sizePt: 10, color: o.inkCol });
+    if (o.badgeBox && badge) res.push({ ...o.badgeBox, text: badge, font: 'Space Mono', bold: true, px1080: o.badgePx || 13, color: o.accCol });
+    if (o.titleBox && title) res.push({ ...o.titleBox, text: title, font: o.titleFont || 'Playfair Display', bold: Boolean(o.titleBold), italic: Boolean(o.titleItalic), px1080: o.titlePx || 78, color: o.inkCol });
+    if (o.subBox && sub) res.push({ ...o.subBox, text: sub, font: o.subFont || 'Plus Jakarta Sans', bold: Boolean(o.subBold), px1080: o.subPx || 16, color: o.mutCol });
+    if (o.ctaBox && cta) res.push({ ...o.ctaBox, text: cta, font: 'Space Mono', bold: true, px1080: o.ctaPx || 13, color: o.accCol });
+    if (o.brandBox && brand) res.push({ ...o.brandBox, text: brand, font: 'Space Mono', bold: true, px1080: o.brandPx || 13, color: o.inkCol });
     return res;
   }
 
@@ -48,20 +49,34 @@
     meaning: 'Tipografi kinetik berulang bergaya Studio Dumbar & tiket arsip Swiss — urgensi promo mahal tanpa stiker pasaran.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
+      const A = opts && opts.anim;
+      const t = A ? A.t : 0;
+      const eOut = (a, b) => { const x = Math.max(0, Math.min(1, (t - a) / Math.max(0.001, b - a))); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
       if (!artOnly) { ctx.fillStyle = '#0B0B0D'; ctx.fillRect(0, 0, W, H); }
       FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(255,255,255,0.06)', 1);
       // Kinetic Vermilion Echo Band + Archival Ticket Base
-      ctx.fillStyle = '#E63222'; ctx.fillRect(62, 395, 595, 198);
+      const bandP = A ? eOut(0.0, 0.52) : 1;
+      ctx.fillStyle = '#E63222'; ctx.fillRect(62, 395, 595 * bandP, 198);
+      const tickP = A ? eOut(0.14, 0.64) : 1;
+      ctx.save(); ctx.translate(0, A ? (1 - tickP) * 90 : 0);
       ctx.fillStyle = '#F4F0E6'; ctx.fillRect(688, 298, 322, 412);
       ctx.fillStyle = '#E63222'; ctx.fillRect(688, 298, 322, 14);
       FA.drawBarcode(ctx, 718, 626, 262, 54, '#0B0B0D');
-      // Sculptural Repeating 70% Typography Art (Part of visual sculpture!)
+      if (A) {
+        const scanX = 718 + ((Math.sin(t * 3.4) + 1) * 0.5) * 256;
+        ctx.fillStyle = '#E63222'; ctx.fillRect(scanX, 620, 4, 66);
+      }
+      ctx.restore();
+      // Sculptural Repeating 70% Typography Art — Opposite-Direction Studio Dumbar Kinetic Drift!
+      const dx1 = A ? Math.sin(t * 2.4) * 34 : 0;
+      const dx2 = A ? -Math.sin(t * 2.4) * 26 : 0;
+      const dx3 = A ? Math.sin(t * 2.4 + 0.9) * 30 : 0;
       ctx.save();
       ctx.font = `800 205px ${SYNE}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.strokeStyle = 'rgba(244,240,230,0.24)'; ctx.lineWidth = 2.4;
-      ctx.strokeText('70%', 72, 326);
-      ctx.fillStyle = '#0B0B0D'; ctx.fillText('70%', 72, 496);
-      ctx.fillStyle = '#F4F0E6'; ctx.fillText('70%', 72, 668);
+      ctx.strokeStyle = 'rgba(244,240,230,0.28)'; ctx.lineWidth = 2.4;
+      ctx.strokeText('70%', 72 + dx1, 326);
+      ctx.fillStyle = '#0B0B0D'; ctx.fillText('70%', 72 + dx2, 496);
+      ctx.fillStyle = '#F4F0E6'; ctx.fillText('70%', 72 + dx3, 668);
       ctx.restore();
       if (artOnly) return;
 
@@ -100,13 +115,23 @@
       }
       FA.drawOptionalLogo(ctx, logoImg, 995, 114, 56);
     },
-    textLayers: (cfg) => stdTexts(cfg, {
-      inkCol: 'F4F0E6', accCol: 'E63222', mutCol: 'A1A1AA',
-      badgeBox: { x: 0.06, y: 0.045, w: 0.56, h: 0.04, align: 'left' },
-      titleBox: { x: 0.06, y: 0.78, w: 0.72, h: 0.11, align: 'left' }, titlePt: 48,
-      ctaBox: { x: 0.58, y: 0.915, w: 0.36, h: 0.04, align: 'right' },
-      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
-    }),
+    textLayers: (cfg) => {
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      const out = stdTexts(cfg, {
+        inkCol: 'F4F0E6', accCol: 'E63222', mutCol: 'A1A1AA',
+        defBadge: '● DOUBLE DATE · KINETIC SYSTEM', defTitle: 'Harbolnas Flash Drop.', defBrand: 'KAZEPLAY COMMERCE', defCta: 'CANVA PPTX · SVG',
+        badgeBox: { x: 68 / 1080, y: 52 / 1080, w: 580 / 1080, h: 32 / 1080, align: 'left' },
+        titleBox: { x: 68 / 1080, y: 848 / 1080, w: 944 / 1080, h: 106 / 1080, align: 'left' }, titlePx: 82,
+        ctaBox: { x: 560 / 1080, y: 988 / 1080, w: 452 / 1080, h: 34 / 1080, align: 'right' },
+        brandBox: { x: 68 / 1080, y: 988 / 1080, w: 460 / 1080, h: 34 / 1080, align: 'left' },
+      });
+      out.push({ x: 680 / 1080, y: 52 / 1080, w: 332 / 1080, h: 32 / 1080, text: '11.11 / 12.12 — EDITION 2027', font: 'Space Mono', bold: true, px1080: 13, color: 'A1A1AA', align: 'right' });
+      out.push({ x: 718 / 1080, y: 332 / 1080, w: 264 / 1080, h: 24 / 1080, text: 'OFFICIAL ARCHIVE TAG', font: 'Space Mono', bold: true, px1080: 11.5, color: '6E6C68', align: 'left' });
+      out.push({ x: 718 / 1080, y: 364 / 1080, w: 264 / 1080, h: 146 / 1080, text: '11·11\n12·12', font: 'Playfair Display', italic: true, px1080: 68, color: '0B0B0D', align: 'left' });
+      const subTxt = pickB(cfg.sub, 'Tipografi kinetik tanpa stiker norak. 100% vector editable di browser & Canva.');
+      if (subTxt) out.push({ x: 718 / 1080, y: 534 / 1080, w: 262 / 1080, h: 86 / 1080, text: subTxt, font: 'Plus Jakarta Sans', px1080: 14.5, color: '2C2B29', align: 'left' });
+      return out;
+    },
   });
 
   // =========================================================================
@@ -197,16 +222,21 @@
     meaning: 'Pilar merah konstruktivis El Lissitzky, sayap bertingkat Garuda & monolit obsidian 82 — simbol kedaulatan dan keberanian RI.',
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
+      const A = opts && opts.anim;
+      const t = A ? A.t : 0;
+      const eOut = (a, b) => { const x = Math.max(0, Math.min(1, (t - a) / Math.max(0.001, b - a))); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
       if (!artOnly) { ctx.fillStyle = '#F5F1E8'; ctx.fillRect(0, 0, W, H); }
       FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(14,14,16,0.04)', 1);
       // Iconic Constructivist Crimson Vertical Spine
-      ctx.fillStyle = '#C81E1E'; ctx.fillRect(0, 0, 134, 1080);
+      ctx.fillStyle = '#C81E1E'; ctx.fillRect(0, 0, 134, 1080 * (A ? eOut(0.0, 0.45) : 1));
 
       // Right Sculptural Constructivist Composition (Cleanly isolated x:565..1018 — ZERO text collision!)
-      // Obsidian Sovereign Anchor Block
       ctx.fillStyle = '#0E0E10'; ctx.fillRect(584, 412, 434, 512);
-      // Rising Crimson Stepped Garuda Wing Prism (5 Ascending Feathers)
+      // Rising Crimson Stepped Garuda Wing Prism (5 Ascending Feathers Fanning Live!)
       for (let i = 0; i < 5; i++) {
+        const fp = A ? eOut(0.08 + i * 0.08, 0.56 + i * 0.08) : 1;
+        const flap = A ? Math.sin(t * 2.6 - i * 0.45) * 14 : 0;
+        ctx.save(); ctx.translate((1 - fp) * 260, flap);
         ctx.fillStyle = i % 2 === 0 ? '#C81E1E' : '#0E0E10';
         ctx.beginPath();
         ctx.moveTo(584 + i * 28, 386 - i * 54);
@@ -214,17 +244,19 @@
         ctx.lineTo(1018, 356 - i * 54);
         ctx.lineTo(584 + i * 28, 416 - i * 54);
         ctx.closePath(); ctx.fill();
+        ctx.restore();
       }
-      // Golden Sovereignty Sun Disc behind Wing Crest
-      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(686, 206, 56, 0, Math.PI * 2); ctx.fill();
-      // Monumental Overlapping Constructivist "82" Monolith inside Obsidian Stage
+      // Golden Sovereignty Sun Disc Rising Behind Wing Crest
+      const sunY = 206 + (A ? Math.sin(t * 1.5) * 16 : 0);
+      ctx.fillStyle = '#D4B886'; ctx.beginPath(); ctx.arc(686, sunY, 56, 0, Math.PI * 2); ctx.fill();
+      // Monumental Overlapping Constructivist "82" Monolith Locking Together!
+      const lock82 = A ? Math.sin(t * 2.2) * 10 : 0;
       ctx.save();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `800 286px ${SYNE}`; ctx.fillStyle = '#FAF8F3'; ctx.fillText('8', 735, 595);
-      ctx.font = `800 286px ${SYNE}`; ctx.fillStyle = '#C81E1E'; ctx.fillText('2', 886, 745);
-      // Crisp Horizontal Sang Saka Divider across Left Editorial Space
-      ctx.fillStyle = '#C81E1E'; ctx.fillRect(184, 712, 352, 6);
-      ctx.fillStyle = '#0E0E10'; ctx.fillRect(184, 722, 352, 2);
+      ctx.font = `800 286px ${SYNE}`; ctx.fillStyle = '#FAF8F3'; ctx.fillText('8', 735, 595 - lock82);
+      ctx.font = `800 286px ${SYNE}`; ctx.fillStyle = '#C81E1E'; ctx.fillText('2', 886, 745 + lock82);
+      ctx.fillStyle = '#C81E1E'; ctx.fillRect(184, 712, 352 * (A ? eOut(0.3, 0.8) : 1), 6);
+      ctx.fillStyle = '#0E0E10'; ctx.fillRect(184, 722, 352 * (A ? eOut(0.3, 0.8) : 1), 2);
       ctx.restore();
       if (artOnly) return;
 
@@ -275,14 +307,26 @@
       }
       FA.drawOptionalLogo(ctx, logoImg, 536, 72, 56);
     },
-    textLayers: (cfg) => stdTexts(cfg, {
-      inkCol: '0E0E10', accCol: 'C81E1E', mutCol: '3F3D39',
-      badgeBox: { x: 0.18, y: 0.065, w: 0.50, h: 0.04, align: 'left' },
-      titleBox: { x: 0.18, y: 0.135, w: 0.45, h: 0.16, align: 'left' }, titleFont: 'Montserrat', titleBold: true, titlePt: 38,
-      subBox: { x: 0.18, y: 0.32, w: 0.40, h: 0.14, align: 'left' },
-      ctaBox: { x: 0.18, y: 0.72, w: 0.46, h: 0.05, align: 'left' },
-      brandBox: { x: 0.18, y: 0.88, w: 0.46, h: 0.04, align: 'left' },
-    }),
+    textLayers: (cfg) => {
+      const out = stdTexts(cfg, {
+        inkCol: '0E0E10', accCol: 'C81E1E', mutCol: '3F3D39',
+        defBadge: '17 AGUSTUS 2027 · DIRGAHAYU RI', defTitle: 'GEBYAR\nKEMERDEKAAN',
+        defSub: 'Panjat Pinang • Balap Karung • Jalan Sehat • Doorprize Sepeda & Elektronik',
+        defCta: 'POSTER LOMBA A4 · MERDEKA SALE', defBrand: 'KAZEPLAY · CONSTRUCTIVIST',
+        badgeBox: { x: 184 / 1080, y: 78 / 1080, w: 390 / 1080, h: 32 / 1080, align: 'left' },
+        titleBox: { x: 184 / 1080, y: 148 / 1080, w: 380 / 1080, h: 170 / 1080, align: 'left' }, titleFont: 'Montserrat', titleBold: true, titlePx: 50,
+        subBox: { x: 184 / 1080, y: 342 / 1080, w: 372 / 1080, h: 150 / 1080, align: 'left' }, subPx: 18,
+        ctaBox: { x: 184 / 1080, y: 762 / 1080, w: 380 / 1080, h: 36 / 1080, align: 'left' },
+        brandBox: { x: 184 / 1080, y: 952 / 1080, w: 380 / 1080, h: 34 / 1080, align: 'left' },
+      });
+      ['01 / POSTER LOMBA A4', '02 / PROMO MERDEKA', '03 / PROPOSAL & LPJ'].forEach((item, idx) => {
+        const yy = 526 + idx * 46;
+        out.push({ kind: 'rect', x: 184 / 1080, y: (yy + 4) / 1080, w: 14 / 1080, h: 14 / 1080, fill: idx === 0 ? 'C81E1E' : '0E0E10', alpha: 1 });
+        out.push({ x: 212 / 1080, y: yy / 1080, w: 350 / 1080, h: 28 / 1080, text: item, font: 'Space Mono', bold: true, px1080: 13, color: '0E0E10', align: 'left' });
+      });
+      out.push({ x: -340 / 1080, y: 506 / 1080, w: 814 / 1080, h: 68 / 1080, text: 'REPUBLIK INDONESIA  ·  82', font: 'Space Mono', bold: true, px1080: 36, color: 'FAF8F3', align: 'center', valign: 'ctr', rotDeg: -90 });
+      return out;
+    },
   });
 
   // =========================================================================
@@ -1070,15 +1114,19 @@
     photoSlot: { x: 0.56, y: 0.16, w: 0.37, h: 0.61, geom: 'round2SameRect' },
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
+      const A = opts && opts.anim;
+      const t = A ? A.t : 0;
       if (!artOnly) { ctx.fillStyle = '#F4EFE4'; ctx.fillRect(0, 0, W, H); }
-      // Sweeping Bronze Topographic Coffee-Elevation Contour Curves
+      // Sweeping Bronze Topographic Coffee-Elevation Contour Curves Undulating Like Warm Espresso Steam!
       ctx.save();
       for (let i = 0; i < 11; i++) {
         const dy = i * 22;
+        const w1 = A ? Math.sin(t * 1.9 + i * 0.45) * 28 : 0;
+        const w2 = A ? Math.cos(t * 1.6 + i * 0.35) * 24 : 0;
         ctx.strokeStyle = `rgba(168,123,62,${(0.14 + i * 0.03).toFixed(2)})`; ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(0, 110 + dy);
-        ctx.bezierCurveTo(260, 40 + dy, 420, 220 + dy, 660, 130 + dy);
-        ctx.bezierCurveTo(840, 70 + dy, 960, 110 + dy, 1080, 160 + dy); ctx.stroke();
+        ctx.bezierCurveTo(260, 40 + dy + w1, 420, 220 + dy - w2, 660, 130 + dy + w1 * 0.6);
+        ctx.bezierCurveTo(840, 70 + dy - w1, 960, 110 + dy + w2, 1080, 160 + dy); ctx.stroke();
       }
       // Left Obsidian Menu Ledger Box
       ctx.fillStyle = '#17120E'; ctx.fillRect(64, 505, 488, 336);
@@ -1132,13 +1180,35 @@
       FA.drawTracked(ctx, archPill, 594 + 210, 838, 1.6, 'center');
       FA.drawOptionalLogo(ctx, logoImg, 540, 118, 56);
     },
-    textLayers: (cfg) => stdTexts(cfg, {
-      inkCol: '17120E', accCol: 'A87B3E', mutCol: 'F4EFE4',
-      badgeBox: { x: 0.06, y: 0.048, w: 0.48, h: 0.04, align: 'left' },
-      titleBox: { x: 0.06, y: 0.19, w: 0.46, h: 0.22, align: 'left' }, titlePt: 52,
-      subBox: { x: 0.08, y: 0.52, w: 0.41, h: 0.24, align: 'left' },
-      ctaBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
-    }),
+    textLayers: (cfg) => {
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      const out = stdTexts(cfg, {
+        inkCol: '17120E', accCol: 'A87B3E', mutCol: 'F4EFE4',
+        defBadge: 'ROASTERY MENU SYSTEM · N° 04', defBrand: 'EST. 2027 · CANVA EDITABLE', defCta: 'ORDER VIA GOFOOD · WHATSAPP',
+        badgeBox: { x: 68 / 1080, y: 52 / 1080, w: 500 / 1080, h: 30 / 1080, align: 'left' },
+        ctaBox: { x: 68 / 1080, y: 988 / 1080, w: 480 / 1080, h: 32 / 1080, align: 'left' },
+      });
+      const br = pickB(cfg.brand, 'EST. 2027 · CANVA EDITABLE');
+      if (br) out.push({ x: 560 / 1080, y: 52 / 1080, w: 452 / 1080, h: 30 / 1080, text: br.toUpperCase().slice(0, 30), font: 'Space Mono', bold: true, px1080: 13, color: '17120E', align: 'right' });
+      out.push({ x: 560 / 1080, y: 988 / 1080, w: 452 / 1080, h: 32 / 1080, text: 'IG FEED · STORY · MENU A4 · PPTX', font: 'Space Mono', bold: true, px1080: 13, color: 'A87B3E', align: 'right' });
+      const titleRaw = pickB(cfg.title, 'KOPI Senja.').replace(/\n/g, ' ').trim();
+      if (titleRaw) {
+        const words = titleRaw.split(/\s+/);
+        out.push({ x: 64 / 1080, y: 210 / 1080, w: 492 / 1080, h: 108 / 1080, text: (words[0] || '').toUpperCase().slice(0, 12), font: 'Montserrat', bold: true, px1080: 84, color: '17120E', align: 'left' });
+        const botW = words.slice(1).join(' ').slice(0, 18);
+        if (botW) out.push({ x: 64 / 1080, y: 314 / 1080, w: 492 / 1080, h: 124 / 1080, text: botW, font: 'Playfair Display', italic: true, px1080: 96, color: 'A87B3E', align: 'left' });
+      }
+      out.push({ x: 92 / 1080, y: 530 / 1080, w: 432 / 1080, h: 28 / 1080, text: 'CURATED POUR · MENU LEDGER', font: 'Space Mono', bold: true, px1080: 11.5, color: 'D4B886', align: 'left' });
+      const items = (cfg.sub === '') ? [] : FA.parseMenuItems(cfg.sub, [['Es Kopi Susu Aren', '18K'], ['Ceremonial Matcha', '26K'], ['Single Origin V60', '28K'], ['Cultured Croissant', '24K']]).slice(0, 4);
+      items.forEach(([k, v], idx) => {
+        const iy = 574 + idx * 62;
+        out.push({ x: 92 / 1080, y: iy / 1080, w: 320 / 1080, h: 30 / 1080, text: k.slice(0, 24), font: 'Space Mono', px1080: 15.5, color: 'F4EFE4', align: 'left' });
+        out.push({ x: 400 / 1080, y: iy / 1080, w: 124 / 1080, h: 30 / 1080, text: v || '24K', font: 'Space Mono', bold: true, px1080: 15.5, color: 'D4B886', align: 'right' });
+      });
+      const archPill = cfg.hasCustomProductPhoto ? String(cfg.brand || 'SIGNATURE HOUSE MENU').toUpperCase().slice(0, 24) : 'SWAP FOTO PRODUKMU DI SINI';
+      out.push({ x: 654 / 1080, y: 818 / 1080, w: 300 / 1080, h: 40 / 1080, text: archPill, font: 'Space Mono', bold: true, px1080: 11.5, color: 'FAF9F6', align: 'center', valign: 'ctr' });
+      return out;
+    },
   });
 
   // 31. PACK_BEAUTY_SKINCARE — Picasso Single-Line Botanical + Apothecary Oval Frame
@@ -1148,16 +1218,25 @@
     photoSlot: { x: 0.55, y: 0.15, w: 0.38, h: 0.63, geom: 'ellipse' },
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
+      const A = opts && opts.anim;
+      const t = A ? A.t : 0;
       if (!artOnly) { ctx.fillStyle = '#F6F0EA'; ctx.fillRect(0, 0, W, H); }
-      // Delicate Picasso Single-Line Botanical Stem Weaving Left Stage
+      // Delicate Picasso Single-Line Botanical Stem Drawing & Swaying Organically!
       ctx.save();
-      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      const sway = A ? Math.sin(t * 1.7) * 14 : 0;
+      ctx.strokeStyle = '#9A7640'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      if (A) {
+        const dp = Math.min(1, t / 1.15);
+        ctx.setLineDash([1200 * dp, 1200]);
+      }
       ctx.beginPath();
-      ctx.moveTo(118, 860); ctx.bezierCurveTo(118, 620, 280, 480, 188, 220);
-      ctx.moveTo(192, 540); ctx.bezierCurveTo(100, 500, 96, 420, 198, 435);
-      ctx.moveTo(212, 410); ctx.bezierCurveTo(320, 370, 326, 290, 206, 316);
+      ctx.moveTo(118, 860); ctx.bezierCurveTo(118, 620, 280 + sway, 480, 188 + sway * 1.2, 220);
+      ctx.moveTo(192 + sway * 0.6, 540); ctx.bezierCurveTo(100, 500, 96, 420, 198 + sway * 0.6, 435);
+      ctx.moveTo(212 + sway * 0.8, 410); ctx.bezierCurveTo(320 + sway, 370, 326 + sway, 290, 206 + sway * 0.8, 316);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(219,39,119,0.12)'; ctx.beginPath(); ctx.arc(240, 275, 118, 0, Math.PI * 2); ctx.fill();
+      ctx.setLineDash([]);
+      const auraR = 118 * (A ? (1 + Math.sin(t * 2.1) * 0.10) : 1);
+      ctx.fillStyle = 'rgba(219,39,119,0.14)'; ctx.beginPath(); ctx.arc(240, 275, auraR, 0, Math.PI * 2); ctx.fill();
       // Right Sculptural Apothecary Pill-Oval Window Frame
       const ox = 588, oy = 158, ow = 418, oh = 688;
       ctx.strokeStyle = '#8F6B2E'; ctx.lineWidth = 2;
@@ -1197,14 +1276,32 @@
       });
       FA.drawOptionalLogo(ctx, logoImg, 520, 116, 54);
     },
-    textLayers: (cfg) => stdTexts(cfg, {
-      inkCol: '141416', accCol: '8F6B2E', mutCol: '57534E',
-      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
-      titleBox: { x: 0.06, y: 0.175, w: 0.45, h: 0.20, align: 'left' }, titlePt: 54,
-      subBox: { x: 0.06, y: 0.53, w: 0.43, h: 0.22, align: 'left' },
-      ctaBox: { x: 0.50, y: 0.915, w: 0.44, h: 0.04, align: 'right' },
-      brandBox: { x: 0.06, y: 0.915, w: 0.44, h: 0.04, align: 'left' },
-    }),
+    textLayers: (cfg) => {
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      const out = stdTexts(cfg, {
+        inkCol: '141416', accCol: '8F6B2E', mutCol: '57534E',
+        defBadge: 'APOTHECARY N° 04 · CLINICAL BOTANICAL', defBrand: 'GLOW ATELIER ID', defCta: 'PRICELIST · FEED · STORY',
+        badgeBox: { x: 68 / 1080, y: 52 / 1080, w: 560 / 1080, h: 30 / 1080, align: 'left' },
+        ctaBox: { x: 560 / 1080, y: 988 / 1080, w: 452 / 1080, h: 32 / 1080, align: 'right' },
+        brandBox: { x: 68 / 1080, y: 988 / 1080, w: 460 / 1080, h: 32 / 1080, align: 'left' },
+      });
+      out.push({ x: 680 / 1080, y: 52 / 1080, w: 332 / 1080, h: 30 / 1080, text: 'SKINCARE · MUA · SALON', font: 'Space Mono', bold: true, px1080: 13, color: '141416', align: 'right' });
+      const rawTitle = pickB(cfg.title, 'Skin &\nRitual.');
+      if (rawTitle) {
+        const lines = rawTitle.includes('\n') ? rawTitle.split('\n').slice(0, 2) : (rawTitle.includes('&') ? [rawTitle.split('&')[0].trim() + ' &', rawTitle.split('&').slice(1).join('&').trim()] : [rawTitle]);
+        lines.forEach((ln, idx) => {
+          out.push({ x: 68 / 1080, y: (188 + idx * 96) / 1080, w: 470 / 1080, h: 102 / 1080, text: ln, font: 'Playfair Display', italic: idx === 1, px1080: 94, color: idx === 1 ? '8F6B2E' : '141416', align: 'left' });
+        });
+      }
+      const items = (cfg.sub === '') ? [] : FA.parseMenuItems(cfg.sub, [['FACIAL LUMIERE', '95K'], ['LASH LIFT TINT', '120K'], ['BRIDAL MAKEUP', '250K']]).slice(0, 3);
+      items.forEach(([k, v], idx) => {
+        const iy = 568 + idx * 78;
+        out.push({ kind: 'rect', x: 68 / 1080, y: iy / 1080, w: 458 / 1080, h: 1.5 / 1080, fill: '141416', alpha: 1 });
+        out.push({ x: 68 / 1080, y: (iy + 22) / 1080, w: 340 / 1080, h: 30 / 1080, text: k.toUpperCase().slice(0, 22), font: 'Space Mono', bold: true, px1080: 14.5, color: '141416', align: 'left' });
+        out.push({ x: 400 / 1080, y: (iy + 22) / 1080, w: 126 / 1080, h: 30 / 1080, text: v || '120K', font: 'Space Mono', bold: true, px1080: 14.5, color: '8F6B2E', align: 'right' });
+      });
+      return out;
+    },
   });
 
   // 32. PACK_PROPERTI_KOS — Architectural Elevation Blueprint + Cantilevered Window
@@ -1334,27 +1431,37 @@
     photoSlot: { x: 0.55, y: 0.16, w: 0.37, h: 0.37, geom: 'ellipse' },
     render(ctx, W, H, cfg, bgImg, logoImg, opts) {
       const artOnly = Boolean(opts && opts.artOnly);
+      const A = opts && opts.anim;
+      const t = A ? A.t : 0;
+      const eOut = (a, b) => { const x = Math.max(0, Math.min(1, (t - a) / Math.max(0.001, b - a))); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
       if (!artOnly) { ctx.fillStyle = '#0D0D10'; ctx.fillRect(0, 0, W, H); }
       FA.drawSwissGrid(ctx, W, H, 6, 6, 'rgba(212,184,134,0.06)', 1);
-      // Ghost Giant Editorial Backdrop Typography
+      // Ghost Giant Editorial Backdrop Typography Drifting Gently
       ctx.save();
+      const gx = A ? Math.sin(t * 1.1) * 18 : 0;
       ctx.font = `800 166px ${SYNE}`; ctx.fillStyle = 'rgba(255,255,255,0.035)';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('MEDIA', 52, 120); ctx.fillText('RATE', 52, 265);
-      // Circular Golden Portrait Frame (Right Top)
+      ctx.fillText('MEDIA', 52 + gx, 120); ctx.fillText('RATE', 52 - gx, 265);
+      // Circular Golden Portrait Frame (Right Top) With Orbiting Gold Ring!
       const cx = 795, cy = 372, r = 198;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(A ? t * 0.55 : 0);
       ctx.strokeStyle = '#D4B886'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(cx, cy, r + 14, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(212,184,134,0.34)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(cx, cy, r + 32, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r + 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(212,184,134,0.45)'; ctx.lineWidth = 1.6;
+      if (A) ctx.setLineDash([42, 22]);
+      ctx.beginPath(); ctx.arc(0, 0, r + 32, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
       if (!artOnly) {
         FA.drawOvalPhoto(ctx, bgImg, cx - r, cy - r, r * 2, r * 2, '#1A1A20', '#D4B886', 2);
       }
-      // Horizontal Audience Metric Bars (Left Mid)
+      // Horizontal Audience Metric Bars Filling Live Left-To-Right!
       [0.92, 0.78, 0.86].forEach((pct, idx) => {
         const my = 528 + idx * 66;
+        const fp = A ? eOut(0.18 + idx * 0.14, 0.88 + idx * 0.14) : 1;
+        const pulse = A ? Math.sin(t * 2.4 + idx) * 0.04 : 0;
         ctx.fillStyle = '#1E1E24'; ctx.fillRect(68, my + 24, 420, 8);
-        ctx.fillStyle = idx === 0 ? '#D4B886' : '#FAF9F6'; ctx.fillRect(68, my + 24, Math.round(420 * pct), 8);
+        ctx.fillStyle = idx === 0 ? '#D4B886' : '#FAF9F6'; ctx.fillRect(68, my + 24, Math.round(420 * Math.min(1, pct * fp + pulse)), 8);
       });
       ctx.restore();
       if (artOnly) return;
@@ -1397,12 +1504,38 @@
       });
       FA.drawOptionalLogo(ctx, logoImg, 520, 114, 54);
     },
-    textLayers: (cfg) => stdTexts(cfg, {
-      inkCol: 'FAF9F6', accCol: 'D4B886', mutCol: 'B8B5AE',
-      badgeBox: { x: 0.06, y: 0.048, w: 0.56, h: 0.04, align: 'left' },
-      titleBox: { x: 0.06, y: 0.155, w: 0.45, h: 0.20, align: 'left' }, titlePt: 54,
-      ctaBox: { x: 0.44, y: 0.915, w: 0.50, h: 0.04, align: 'right' },
-      brandBox: { x: 0.06, y: 0.915, w: 0.40, h: 0.04, align: 'left' },
-    }),
+    textLayers: (cfg) => {
+      const pickB = (v, fb) => (v === undefined || v === null ? fb : String(v).trim());
+      const out = stdTexts(cfg, {
+        inkCol: 'FAF9F6', accCol: 'D4B886', mutCol: 'B8B5AE',
+        defBadge: 'CREATOR MEDIA KIT & RATE CARD · 2027', defBrand: 'KAZEPLAY CREATOR', defCta: 'PPTX 5 SLIDE · ENDORSE · AFFILIATE',
+        badgeBox: { x: 68 / 1080, y: 54 / 1080, w: 560 / 1080, h: 30 / 1080, align: 'left' },
+        ctaBox: { x: 520 / 1080, y: 988 / 1080, w: 492 / 1080, h: 32 / 1080, align: 'right' },
+        brandBox: { x: 68 / 1080, y: 988 / 1080, w: 420 / 1080, h: 32 / 1080, align: 'left' },
+      });
+      out.push({ x: 700 / 1080, y: 54 / 1080, w: 312 / 1080, h: 30 / 1080, text: 'VERIFIED INSIGHTS', font: 'Space Mono', bold: true, px1080: 13, color: 'FAF9F6', align: 'right' });
+      const title = pickB(cfg.title, 'Nadia\nAurelia.');
+      if (title) {
+        const lines = title.includes('\n') ? title.split('\n').slice(0, 2) : [title];
+        lines.forEach((ln, idx) => {
+          out.push({ x: 68 / 1080, y: (164 + idx * 96) / 1080, w: 468 / 1080, h: 104 / 1080, text: ln, font: 'Playfair Display', italic: idx === 1, px1080: 96, color: idx === 1 ? 'D4B886' : 'FAF9F6', align: 'left' });
+        });
+      }
+      const subLine = pickB(cfg.sub, 'LIFESTYLE · BEAUTY · TECH AFFILIATE');
+      if (subLine) out.push({ x: 68 / 1080, y: 394 / 1080, w: 468 / 1080, h: 30 / 1080, text: subLine.toUpperCase().slice(0, 46), font: 'Space Mono', bold: true, px1080: 13, color: 'B8B5AE', align: 'left' });
+      [['MONTHLY REACH', '185K+'], ['ENGAGEMENT RATE', '6.8%'], ['AVG REELS VIEWS', '92K']].forEach(([k, v], idx) => {
+        const my = 520 + idx * 66;
+        out.push({ x: 68 / 1080, y: my / 1080, w: 280 / 1080, h: 24 / 1080, text: k, font: 'Space Mono', bold: true, px1080: 12, color: 'A1A1AA', align: 'left' });
+        out.push({ x: 350 / 1080, y: my / 1080, w: 138 / 1080, h: 24 / 1080, text: v, font: 'Space Mono', bold: true, px1080: 12, color: 'D4B886', align: 'right' });
+      });
+      out.push({ kind: 'rect', x: 584 / 1080, y: 650 / 1080, w: 428 / 1080, h: 224 / 1080, fill: '', alpha: 1, stroke: 'D4B886', strokeW: 1.4 });
+      out.push({ x: 612 / 1080, y: 674 / 1080, w: 372 / 1080, h: 26 / 1080, text: 'BRAND COLLABORATION PACKAGES', font: 'Space Mono', bold: true, px1080: 12, color: 'D4B886', align: 'left' });
+      [['01 / IG REELS + STORY', 'RP 1.5 JT'], ['02 / TIKTOK VIDEO DEDICATED', 'RP 2.0 JT'], ['03 / FULL BUNDLE CAMPAIGN', 'RP 3.2 JT']].forEach(([k, v], idx) => {
+        const ry = 718 + idx * 46;
+        out.push({ x: 612 / 1080, y: ry / 1080, w: 268 / 1080, h: 28 / 1080, text: k, font: 'Space Mono', px1080: 13, color: 'FAF9F6', align: 'left' });
+        out.push({ x: 874 / 1080, y: ry / 1080, w: 110 / 1080, h: 28 / 1080, text: v, font: 'Space Mono', bold: true, px1080: 13, color: 'D4B886', align: 'right' });
+      });
+      return out;
+    },
   });
 })(typeof window !== 'undefined' ? window : globalThis);

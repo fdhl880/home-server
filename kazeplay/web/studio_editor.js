@@ -291,9 +291,9 @@ window.KazeStudio = (function () {
   };
 
   const RATIOS = {
-    feed: { w: 1440, h: 1440, label: 'IG Feed Ultra HD (1:1 · 1440×1440)' },
+    feed: { w: 2160, h: 2160, label: 'IG Feed Ultra HD 2K (1:1 · 2160×2160)' },
     story: { w: 1080, h: 1920, label: 'IG Story / TikTok Full HD (9:16 · 1080×1920)' },
-    poster: { w: 1440, h: 1920, label: 'Poster / Cetak A4 2K (3:4 · 1440×1920)' },
+    poster: { w: 1620, h: 2160, label: 'Poster / Cetak A4 Ultra HD (3:4 · 1620×2160)' },
     ppt: { w: 1920, h: 1080, label: 'Slide PPT / YouTube Full HD (16:9 · 1920×1080)' },
   };
 
@@ -3900,12 +3900,19 @@ window.KazeStudio = (function () {
   async function renderToCanvas(canvas, cfg) {
     const ratioObj = RATIOS[cfg.ratio || 'feed'] || RATIOS.feed;
     const isUnlocked = Boolean(cfg.unlocked);
-    const scaleFactor = isUnlocked ? 1 : (Math.max(ratioObj.w, ratioObj.h) >= 1440 ? 0.52 : 0.64);
+    const isExportHD = Boolean(cfg.exportHD && isUnlocked);
+    // Live Studio editor renders at crisp 1080p for 60fps zero-lag editing; unlocked HD export renders FULL Ultra HD 2160p!
+    const maxDim = Math.max(ratioObj.w, ratioObj.h);
+    const scaleFactor = isExportHD
+      ? 1
+      : (isUnlocked ? Math.min(1, 1080 / maxDim) : Math.min(1, 740 / maxDim));
     const W = Math.round(ratioObj.w * scaleFactor);
     const H = Math.round(ratioObj.h * scaleFactor);
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (_) {}
     const s = Math.min(W, H) / 1080;
 
     const [bgImg, logoImg] = await Promise.all([loadImg(cfg.productPhotoDataUrl || cfg.artwork), loadImg(cfg.logoDataUrl)]);
@@ -4180,10 +4187,10 @@ window.KazeStudio = (function () {
     },
   };
 
-  // Pure-JS 100% standards-compliant PDF 1.4 generator with cryptographic license metadata!
+  // Pure-JS 100% standards-compliant Ultra HD PDF 1.4 generator with cryptographic license metadata!
   function canvasToPdfBlob(canvas, exportSeal) {
     if (LOCKED_CANVASES.has(canvas)) return new Blob([], { type: 'application/pdf' });
-    const dataUrl = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.96);
+    const dataUrl = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.98);
     const b64 = dataUrl.split(',')[1];
     const binStr = atob(b64);
     const imgBytes = new Uint8Array(binStr.length);
@@ -4262,7 +4269,7 @@ window.KazeStudio = (function () {
       a.href = URL.createObjectURL(canvasToPdfBlob(canvas, exportSeal));
       a.download = `${baseName}.pdf`;
     } else if (fmt === 'jpg') {
-      a.href = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.96);
+      a.href = NATIVE_TO_DATA_URL.call(canvas, 'image/jpeg', 0.98);
       a.download = `${baseName}.jpg`;
     } else if (fmt === 'svg') {
       a.href = URL.createObjectURL(canvasToSvgBlob(canvas, title, exportSeal));

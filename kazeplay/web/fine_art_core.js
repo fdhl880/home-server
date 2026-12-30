@@ -488,16 +488,71 @@
     ctx.restore();
   }
 
+  let _fastGrainCanvas = null;
+  function applyFastGrain(ctx, W, H, strength) {
+    if (typeof document === 'undefined') return;
+    if (!_fastGrainCanvas) {
+      const g = document.createElement('canvas');
+      g.width = 160; g.height = 160;
+      const gx = g.getContext('2d');
+      const imgData = gx.createImageData(160, 160);
+      let seed = 4219;
+      for (let i = 0; i < imgData.data.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        imgData.data[i] = v; imgData.data[i + 1] = v; imgData.data[i + 2] = v; imgData.data[i + 3] = 255;
+      }
+      gx.putImageData(imgData, 0, 0);
+      _fastGrainCanvas = g;
+    }
+    const op = Math.max(0.015, Math.min(0.11, (strength || 14) / 260));
+    ctx.save();
+    ctx.globalAlpha = op;
+    ctx.globalCompositeOperation = 'overlay';
+    const pat = ctx.createPattern(_fastGrainCanvas, 'repeat');
+    if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+  }
+
+  // Exact shared Stage Transform used by BOTH Canvas rendering AND Canva .PPTX / .SVG exporter!
+  // Guarantees 100% pixel-identical alignment across 1:1, 9:16, 3:4, 16:9 AND Corporate Info / QR bars!
+  function getStageTransform(W, H, cfg, opts) {
+    const o = opts || {};
+    const hasQr = Boolean(cfg && cfg.showQr) && (o.allowQrHeadless || (typeof window !== 'undefined' && Boolean(window.KazePro2 && window.KazePro2._drawQr)));
+    const hasCorpBar = hasQr || Boolean(buildCorporateInfoLine(cfg));
+    const outerScale = Math.abs(W - H) < 4 ? (W / 1080) : Math.min(W / 1080, H / 1080);
+    const outerOx = Math.abs(W - H) < 4 ? 0 : (W - 1080 * outerScale) / 2;
+    const outerOy = Math.abs(W - H) < 4 ? 0 : (H - 1080 * outerScale) / 2;
+    const stage1080H = hasCorpBar ? (hasQr ? 956 : 1012) : 1080;
+    const innerScale = stage1080H / 1080;
+    const innerOx = (1080 - 1080 * innerScale) / 2;
+    const totalScale = outerScale * innerScale;
+    const totalOx = outerOx + innerOx * outerScale;
+    const totalOy = outerOy;
+    return {
+      W, H,
+      outerScale, outerOx, outerOy,
+      innerScale, innerOx, stage1080H,
+      hasCorpBar, hasQr,
+      scale: totalScale,
+      ox: totalOx,
+      oy: totalOy,
+      stageW: 1080 * totalScale,
+      stageH: 1080 * totalScale,
+    };
+  }
+
   // Execute registered SKU fine-art renderer cleanly across ANY ratio (1:1, 9:16, 3:4, 16:9)
-  // Supports live Corporate Logo positioning/badge/offset, Location/Contact bar, Docked Scannable QR, Custom Product Photo & Accent Override!
+  // Supports live Corporate Logo positioning/badge/offset, Location/Contact bar, Docked Scannable QR, Custom Product Photo, Accent Override & Motion `opts.anim`!
   function renderFineArt(ctx, W, H, cfg, bgImg, logoImg, opts) {
     const sku = String((cfg && cfg.sku) || '').toUpperCase();
     const spec = REGISTRY[sku];
     if (!spec) return false;
     const o = opts || {};
     const artOnly = Boolean(o.artOnly);
-    const hasQr = !artOnly && Boolean(cfg && cfg.showQr) && typeof window !== 'undefined' && Boolean(window.KazePro2 && window.KazePro2._drawQr);
-    const hasCorpBar = !artOnly && (hasQr || Boolean(buildCorporateInfoLine(cfg)));
+    const tr = getStageTransform(W, H, cfg, { allowQrHeadless: artOnly });
+    const hasQr = tr.hasQr;
+    const hasCorpBar = tr.hasCorpBar;
 
     ACTIVE_CFG = cfg || {};
     LOGO_DRAWN_THIS_PASS = false;
@@ -505,19 +560,28 @@
     const renderStage = () => {
       if (hasCorpBar) {
         // Gently frame 1080x1080 artwork cleanly above Corporate Footer Bar (y:0..956 with QR, or y:0..1012 without QR) — ZERO overlap!
-        const stageH = hasQr ? 956 : 1012;
-        const sc = stageH / 1080;
-        const ox = (1080 - 1080 * sc) / 2;
         ctx.save();
-        ctx.translate(ox, 0);
-        ctx.scale(sc, sc);
+        ctx.translate(tr.innerOx, 0);
+        ctx.scale(tr.innerScale, tr.innerScale);
         spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
         if (!artOnly) {
           drawCustomGalleryPhoto(ctx, bgImg, cfg, spec);
           drawOptionalLogo(ctx, logoImg, 995, 108, 84);
         }
         ctx.restore();
-        drawCorporateFooterBand(ctx, cfg, spec, hasQr);
+        if (!artOnly) {
+          drawCorporateFooterBand(ctx, cfg, spec, hasQr);
+        } else {
+          // For Canva .PPTX artOnly layer, paint ONLY the clean footer backdrop bar (text + QR are native editable Canva layers!)
+          const darkBg = isHexDark(spec.bgBase);
+          const accent = (cfg && cfg.accentTouched && cfg.accent) ? cfg.accent : (darkBg ? '#D4B886' : '#9A7640');
+          const barY = hasQr ? 956 : 1012;
+          const barH = 1080 - barY;
+          ctx.fillStyle = darkBg ? '#070709' : '#0E0E10';
+          ctx.fillRect(0, barY, 1080, barH);
+          ctx.fillStyle = accent;
+          ctx.fillRect(0, barY, 1080, 3);
+        }
       } else {
         spec.render(ctx, 1080, 1080, cfg, bgImg, logoImg, o);
         if (!artOnly) {
@@ -526,13 +590,15 @@
         }
       }
       // Subtle top 5px Brand Accent signature stripe when user explicitly picks a custom brand accent color!
-      if (!artOnly && cfg && cfg.accentTouched && cfg.accent) {
+      if (cfg && cfg.accentTouched && cfg.accent) {
         ctx.fillStyle = cfg.accent;
         ctx.fillRect(0, 0, 1080, 7);
       }
     };
 
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch (_) {}
     if (!artOnly) {
       ctx.fillStyle = spec.bgBase || '#FAF9F6';
       ctx.fillRect(0, 0, W, H);
@@ -544,12 +610,9 @@
       ctx.scale(W / 1080, H / 1080);
       renderStage();
     } else {
-      const scale = Math.min(W / 1080, H / 1080);
-      const ox = (W - 1080 * scale) / 2;
-      const oy = (H - 1080 * scale) / 2;
       if (!artOnly && spec.bgExt) spec.bgExt(ctx, W, H, cfg);
-      ctx.translate(ox, oy);
-      ctx.scale(scale, scale);
+      ctx.translate(tr.outerOx, tr.outerOy);
+      ctx.scale(tr.outerScale, tr.outerScale);
       renderStage();
     }
     ctx.restore();
@@ -557,7 +620,8 @@
     return true;
   }
 
-  // Render transparent-background art-only PNG dataUrl (for Canva .PPTX / .SVG native layered export!)
+  // Render Ultra HD transparent-background art-only PNG dataUrl (for Canva .PPTX / .SVG native layered export!)
+  // Preserves user's Canva Pro color-grading filter (`cfg.canvasFilterCss`) so export matches Studio 1-to-1!
   function renderArtOnlyPngDataUrl(sku, W, H, cfg, bgImg, logoImg) {
     if (typeof document === 'undefined') return '';
     const spec = REGISTRY[String(sku || '').toUpperCase()];
@@ -566,6 +630,20 @@
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
     renderFineArt(ctx, W, H, cfg, bgImg, logoImg, { artOnly: true });
+    const filterCss = cfg && cfg.canvasFilterCss && cfg.canvasFilterCss !== 'none' ? cfg.canvasFilterCss : '';
+    if (filterCss) {
+      try {
+        const tmp = document.createElement('canvas');
+        tmp.width = W; tmp.height = H;
+        tmp.getContext('2d').drawImage(c, 0, 0);
+        ctx.save();
+        ctx.clearRect(0, 0, W, H);
+        ctx.filter = filterCss;
+        ctx.drawImage(tmp, 0, 0);
+        ctx.filter = 'none';
+        ctx.restore();
+      } catch (_) {}
+    }
     return HTMLCanvasElement.prototype.toDataURL.call(c, 'image/png');
   }
 
@@ -573,28 +651,59 @@
   function getCanvaSpec(sku, cfg) {
     const spec = REGISTRY[String(sku || '').toUpperCase()];
     if (!spec) return null;
-    const textLayers = typeof spec.textLayers === 'function' ? [...spec.textLayers(cfg)] : [];
+    const textLayers = typeof spec.textLayers === 'function' ? [...spec.textLayers(cfg || {})] : [];
     const corpLine = buildCorporateInfoLine(cfg);
-    if (corpLine) {
-      textLayers.push({
-        x: 0.04, y: 0.945, w: 0.92, h: 0.045,
-        text: corpLine.toUpperCase(),
-        font: 'Space Mono', bold: true, sizePt: 11,
-        color: isHexDark(spec.bgBase) ? 'FAF9F6' : '0E0E10',
-        align: 'center', valign: 'ctr',
+    const hasQr = Boolean(cfg && cfg.showQr);
+    const corpLayers = [];
+    if (hasQr) {
+      const darkBg = isHexDark(spec.bgBase);
+      const accent = String((cfg && cfg.accentTouched && cfg.accent) ? cfg.accent : (darkBg ? '#D4B886' : '#9A7640')).replace('#', '');
+      const target = resolveQrTarget(cfg);
+      const brandLabel = String((cfg && cfg.brand) || 'KAZEPLAY').trim().toUpperCase();
+      const qrHint = target.includes('wa.me') ? 'SCAN QR · WHATSAPP LANGSUNG' : 'SCAN QR · INFO & LOKASI RESMI';
+      corpLayers.push({
+        x: 156 / 1080, y: 974 / 1080, w: 890 / 1080, h: 28 / 1080,
+        text: `${brandLabel}   ·   ${qrHint}`, font: 'Space Mono', bold: true, px1080: 13.5, color: accent, align: 'left', valign: 'ctr', isOuterStage: true,
+      });
+      const line1Parts = [];
+      if (cfg.dateTime && String(cfg.dateTime).trim()) line1Parts.push(`◈ ${String(cfg.dateTime).trim()}`);
+      if (cfg.location && String(cfg.location).trim()) line1Parts.push(`⌖ ${String(cfg.location).trim()}`);
+      const line2Parts = [];
+      if (cfg.phone && String(cfg.phone).trim()) line2Parts.push(`☎ ${String(cfg.phone).trim()}`);
+      if (cfg.social && String(cfg.social).trim()) line2Parts.push(`◎ ${String(cfg.social).trim()}`);
+      const l1 = line1Parts.join('   ·   ').toUpperCase() || target.replace(/^https?:\/\//i, '').toUpperCase();
+      const l2 = line2Parts.join('   ·   ').toUpperCase();
+      corpLayers.push({
+        x: 156 / 1080, y: (l2 ? 1004 : 1014) / 1080, w: 890 / 1080, h: 30 / 1080,
+        text: l1, font: 'Space Mono', bold: true, px1080: 15, color: 'FAF9F6', align: 'left', valign: 'ctr', isOuterStage: true,
+      });
+      if (l2) {
+        corpLayers.push({
+          x: 156 / 1080, y: 1036 / 1080, w: 890 / 1080, h: 28 / 1080,
+          text: l2, font: 'Space Mono', bold: false, px1080: 14, color: 'C8C4BA', align: 'left', valign: 'ctr', isOuterStage: true,
+        });
+      }
+    } else if (corpLine) {
+      corpLayers.push({
+        x: 42 / 1080, y: 1022 / 1080, w: 996 / 1080, h: 48 / 1080,
+        text: corpLine.toUpperCase(), font: 'Space Mono', bold: true, px1080: 15.5,
+        color: 'FAF9F6', align: 'center', valign: 'ctr', isOuterStage: true,
       });
     }
     return {
       bgBase: spec.bgBase || '#FAF9F6',
       meaning: spec.meaning || '',
+      isLegends: Boolean(spec.legendsMeta),
       hasPhotoSlot: Boolean(spec.photoSlot),
       photoSlot: spec.photoSlot || null,
       textLayers,
+      corpLayers,
     };
   }
 
   const API = {
-    register, has, get, renderFineArt, renderArtOnlyPngDataUrl, getCanvaSpec,
+    register, has, get, renderFineArt, renderArtOnlyPngDataUrl, getCanvaSpec, getStageTransform,
+    buildCorporateInfoLine, resolveQrTarget, applyFastGrain,
     wrapLines, fitFont, resolveUserFont, drawTracked, drawSwissGrid, drawBarcode, drawCoverPhoto,
     drawArchPhoto, drawOvalPhoto, drawRubElHizb, drawOpArtPolaris, drawIsometricStack,
     parseMenuItems, drawOptionalLogo,

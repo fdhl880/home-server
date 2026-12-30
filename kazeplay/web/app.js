@@ -1133,7 +1133,7 @@ function resetStudioToDefault() {
   if (CURRENT_STUDIO_SKU) openStudioEditor(CURRENT_STUDIO_SKU);
 }
 
-function rerenderStudioCanvas(forceUnlockedOverride) {
+function rerenderStudioCanvas(forceUnlockedOverride, exportCanvasOverride) {
   const prod = (BOOTSTRAP?.products || []).find((p) => p.sku === CURRENT_STUDIO_SKU);
   if (!prod) return Promise.resolve();
   const def = window.KazeStudio.DEFAULTS[CURRENT_STUDIO_SKU] || {};
@@ -1142,7 +1142,8 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     : isSkuUnlocked(CURRENT_STUDIO_SKU, prod.price_idr);
   const chosenArtwork = CURRENT_STUDIO_PRODUCT_PHOTO || CURRENT_STUDIO_CUSTOM_ARTWORK || prod.artwork;
   const chosenLight = CURRENT_STUDIO_CUSTOM_LIGHT !== null ? Boolean(CURRENT_STUDIO_CUSTOM_LIGHT) : Boolean(prod.light);
-  return window.KazeStudio.renderToCanvas(document.getElementById('studioCanvas'), {
+  const targetCvs = exportCanvasOverride || document.getElementById('studioCanvas');
+  return window.KazeStudio.renderToCanvas(targetCvs, {
     sku: CURRENT_STUDIO_SKU,
     archetype: def.archetype || 'editorial_event',
     layoutMode: CURRENT_STUDIO_LAYOUT_MODE || 'auto',
@@ -1179,6 +1180,7 @@ function rerenderStudioCanvas(forceUnlockedOverride) {
     canvasFilter: window.KazeCanvaPro ? window.KazeCanvaPro.getFilterKey() : 'none',
     canvasFilterCss: window.KazeCanvaPro ? window.KazeCanvaPro.getFilterCss() : 'none',
     unlocked: isUnlocked,
+    exportHD: Boolean(exportCanvasOverride),
   });
 }
 
@@ -1268,11 +1270,14 @@ async function proceedFromEditorToPay() {
       a.download = `KazePlay_${CURRENT_STUDIO_SKU}_index.html`;
       a.click();
     } else {
-      await rerenderStudioCanvas(true);
-      const c = document.getElementById('studioCanvas');
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (_) {}
+      }
+      const hdCanvas = document.createElement('canvas');
+      await rerenderStudioCanvas(true, hdCanvas);
       const fmt = (document.getElementById('edExportFmt')?.value || 'pptx').toLowerCase();
       const base = `KazePlay_${CURRENT_STUDIO_SKU}_${CURRENT_STUDIO_RATIO}`;
-      window.KazeStudio.exportAuthorized(c, fmt, base, prod.name, seal);
+      window.KazeStudio.exportAuthorized(hdCanvas, fmt, base, prod.name, seal);
     }
   } finally {
     if (topBtn) { topBtn.disabled = false; topBtn.textContent = prevLbl; }
