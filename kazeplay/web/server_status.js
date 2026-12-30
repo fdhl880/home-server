@@ -153,28 +153,28 @@
       STATE.lastData = d;
       STATE.online = true;
 
-      if (d.status === 'online') {
+      if (d.status === 'online' && !d.maintenance) {
         STATE.status = 'online';
         updateLedBeacon('online', window.location.pathname.includes('iklan') ? 'ON AIR · 8 KANAL' : 'LIVE STUDIO');
         if (manualClick || (prevStatus && prevStatus !== 'checking' && prevStatus !== 'online')) {
-          showBanner('ok', '✓ KONEKSI SERVER PULIH & NORMAL', d.message || 'Seluruh sistem KAZEPLAY terhubung normal.', 4500);
+          showBanner('ok', '✓ SERVER PULIH & KEMBALI NORMAL', d.message || 'Seluruh sistem KAZEPLAY kembali beroperasi normal.', 4500);
         } else {
           const b = document.getElementById('kpServerStatusBanner');
           if (b) b.classList.remove('show');
         }
       } else {
-        STATE.status = 'degraded';
-        updateLedBeacon('degraded', 'CLOUD MODE · SYNC');
-        if (manualClick || STATE.dismissedForStatus !== 'degraded') {
+        STATE.status = 'maintenance';
+        updateLedBeacon('error', 'MAINTENANCE');
+        if (manualClick || STATE.dismissedForStatus !== 'maintenance') {
           showBanner(
-            'warn',
-            '⚠ GANGGUAN SEMENTARA SERVER BROADCAST UTAMA',
-            (d.backend_reason ? d.backend_reason + ' ' : '') +
-              'Tenang — Studio Editor, 42+ Katalog, 9 Otomatisasi Pro & Checkout E-Wallet tetap berjalan normal di Cloud. Hanya auto-broadcast 8 kanal yang menunggu koneksi server pulih. Bantuan: kazeplayid@gmail.com',
+            'error',
+            '⚠ SERVER SEDANG GANGGUAN / MAINTENANCE SEMENTARA',
+            'Mohon maaf, server pembayaran & broadcast sedang gangguan / maintenance sementara. Katalog, Studio Editor & Tools Gratis tetap bisa dicoba, namun transaksi ditutup sementara agar dana Anda tetap aman. Silakan coba lagi beberapa saat lagi. Info: kazeplayid@gmail.com',
             0
           );
         }
       }
+      try { window.dispatchEvent(new CustomEvent('kaze:health-change', { detail: { status: STATE.status, maintenance: STATE.status !== 'online' } })); } catch (_) {}
     } catch (_) {
       STATE.status = 'api_error';
       updateLedBeacon('error', 'SERVER GANGGUAN');
@@ -182,10 +182,11 @@
         showBanner(
           'error',
           '⚠ GANGGUAN KONEKSI KE SERVER KAZEPLAY',
-          'Saat ini terjadi gangguan komunikasi dengan server (timeout / jaringan terputus). Klik "Coba Lagi" dalam beberapa detik atau hubungi kazeplayid@gmail.com jika kendala berlanjut.',
+          'Saat ini terjadi gangguan komunikasi dengan server (timeout / jaringan terputus). Mohon jangan transfer dulu — klik "Coba Lagi" dalam beberapa menit atau hubungi kazeplayid@gmail.com.',
           0
         );
       }
+      try { window.dispatchEvent(new CustomEvent('kaze:health-change', { detail: { status: STATE.status, maintenance: true } })); } catch (_) {}
     }
   }
 
@@ -200,7 +201,8 @@
 
   window.KazeHealth = Object.freeze({
     checkNow,
-    getStatus: () => ({ status: STATE.status, online: STATE.online, data: STATE.lastData }),
+    isMaintenance: () => STATE.status === 'maintenance' || STATE.status === 'api_error' || STATE.status === 'offline',
+    getStatus: () => ({ status: STATE.status, online: STATE.online, maintenance: STATE.status !== 'online' && STATE.status !== 'checking', data: STATE.lastData }),
   });
 
   window.addEventListener('DOMContentLoaded', () => {

@@ -411,10 +411,27 @@ function renderPmOptions() {
   if (!['GOPAY', 'DANA', 'SHOPEEPAY', 'OVO', 'BINANCE_PAY'].includes(SELECTED_PM)) SELECTED_PM = 'GOPAY';
   const mount = document.getElementById('paymentMethodsMount');
   if (!mount) return;
+  const submitBtn = document.getElementById('ckSubmitBtn');
+  const inMaint = Boolean(window.KazeHealth && window.KazeHealth.isMaintenance && window.KazeHealth.isMaintenance());
+  if (inMaint) {
+    mount.innerHTML = `
+      <div style="background:#1c0c0e;border:1px solid #ef4444;padding:16px;color:#fecaca;margin:8px 0;">
+        <div class="mono" style="font-size:11px;font-weight:800;letter-spacing:.12em;color:#fca5a5;margin-bottom:6px;">⚠ SEDANG GANGGUAN / MAINTENANCE</div>
+        <div style="font-size:13px;line-height:1.55;color:#f5f2eb;">Mohon maaf, server pembayaran &amp; broadcast iklan sedang dalam gangguan / maintenance sementara. <strong>Mohon jangan transfer terlebih dahulu</strong> — silakan coba beberapa menit lagi.</div>
+        <button type="button" class="btn btn-ghost" style="margin-top:12px;color:#faf9f6;border-color:#fca5a5;padding:8px 12px;font-size:12px;" onclick="window.KazeHealth&&window.KazeHealth.checkNow(true).then(()=>renderPmOptions())">🔄 Cek Status Server Sekarang</button>
+      </div>`;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Pemasangan Iklan Sedang Maintenance'; }
+    return;
+  }
+  if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Buat Invoice →'; }
   mount.innerHTML = PM_GROUPS.map((g) => `
     <div class="pm-group-title">${esc(g.title)}</div>
     <div class="pm-grid">${g.items.map((m) => `<button type="button" class="pm-opt ${SELECTED_PM === m.code ? 'active' : ''}" onclick="SELECTED_PM='${m.code}'; renderPmOptions();"><div class="pm-name">${esc(m.name)}</div><div class="pm-sub">${esc(m.sub)}</div></button>`).join('')}</div>`).join('');
 }
+window.addEventListener('kaze:health-change', () => {
+  const m = document.getElementById('checkoutModal');
+  if (m && m.classList.contains('open')) renderPmOptions();
+});
 
 function openAdCheckoutModal() {
   const errEl = document.getElementById('adError'); errEl.textContent = '';

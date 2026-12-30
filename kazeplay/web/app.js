@@ -1906,39 +1906,7 @@ function applyInitialHash() {
     setTimeout(() => document.getElementById('vaultBand')?.scrollIntoView({ behavior: 'smooth' }), 350);
   }
   try {
-    const params = new URLSearchParams(window.location.search);
-    const activateTok = (params.get('activate') || '').trim();
-    if (activateTok && activateTok.startsWith('KAZE1.')) {
-      // Immediately strip token from URL bar so it isn't leaked in history or screenshots
-      try {
-        params.delete('activate');
-        const cleanQs = params.toString();
-        window.history.replaceState({}, document.title, window.location.pathname + (cleanQs ? '?' + cleanQs : '') + (window.location.hash || ''));
-      } catch (_) {}
-      fetch(`/api/checkout?order_id=${encodeURIComponent(activateTok)}`)
-        .then((r) => r.json())
-        .then((d) => {
-          if (d && d.ok && d.status === 'PAID') {
-            const isPass = Boolean(d.is_pro_pass || d.is_sultan || d.unlocked_sku === 'PACK_SULTAN_ALL_ACCESS' || d.unlocked_sku === 'PACK_AGENCY_WHITELABEL');
-            addVerifiedToken(d.license_token || activateTok, d.unlocked_sku || d.sku_or_pkg, isPass, d.order_id, d.expires_at);
-            renderProducts();
-            if (window.KazeProServices) {
-              window.KazeProServices.previewCert();
-              window.KazeProServices.previewWebInvite();
-              window.KazeProServices.previewBulkFrame();
-            }
-            if (typeof window.showReceipt3D === 'function') {
-              window.showReceipt3D({
-                order_id: d.order_id,
-                item_name: d.unlocked_sku || d.sku_or_pkg,
-                export_seal: d.export_seal,
-              }, false);
-            }
-          }
-        })
-        .catch(() => {});
-    }
-    const openSku = params.get('open');
+    const openSku = new URLSearchParams(window.location.search).get('open');
     if (openSku) {
       const tryOpen = (tries) => {
         if (BOOTSTRAP && Array.isArray(BOOTSTRAP.products) && BOOTSTRAP.products.length) {

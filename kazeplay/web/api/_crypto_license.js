@@ -208,46 +208,6 @@ function verifyOrderInvoice({ orderId, sku, amountIdr, campaignId, sig }) {
   return safeEqualStr(String(sig).trim(), expected);
 }
 
-// 24/7 Serverless Cloud ACC token (bound strictly to one order + 72h expiry, immune to Termux/J5 Pro downtime)
-function signCloudAccToken({ orderId, sku, amountIdr, buyerName, buyerEmail, ttlMs }) {
-  const key = deriveKey('kaze-atelier/cloud-acc-v1');
-  if (!key) return '';
-  const payload = {
-    v: 1,
-    oid: String(orderId || '').trim().toUpperCase().slice(0, 32),
-    sku: String(sku || 'PACK_SULTAN_ALL_ACCESS').trim().toUpperCase().slice(0, 48),
-    amt: Math.max(0, Math.round(Number(amountIdr || 0))),
-    bn: String(buyerName || 'Pelanggan').trim().slice(0, 60),
-    be: String(buyerEmail || '').trim().slice(0, 96),
-    exp: Date.now() + Math.max(300000, Number(ttlMs || 72 * 3600 * 1000)),
-  };
-  const body = b64urlEncode(JSON.stringify(payload));
-  const sig = b64urlEncode(crypto.createHmac('sha256', key).update(`CACC1.${body}`).digest());
-  return `${body}.${sig}`;
-}
-
-function verifyCloudAccToken(token) {
-  const key = deriveKey('kaze-atelier/cloud-acc-v1');
-  if (!key) return { valid: false, reason: 'server_key_unavailable' };
-  const raw = String(token || '').trim();
-  const parts = raw.split('.');
-  if (parts.length !== 2 || !parts[0] || !parts[1] || raw.length > 2048) {
-    return { valid: false, reason: 'malformed_token' };
-  }
-  const [body, sig] = parts;
-  const expected = b64urlEncode(crypto.createHmac('sha256', key).update(`CACC1.${body}`).digest());
-  if (!safeEqualStr(sig, expected)) return { valid: false, reason: 'invalid_signature' };
-  let payload = null;
-  try {
-    payload = JSON.parse(b64urlDecode(body).toString('utf8'));
-  } catch (_) {
-    return { valid: false, reason: 'corrupt_payload' };
-  }
-  if (!payload || !payload.oid || !payload.sku || !payload.exp) return { valid: false, reason: 'invalid_claims' };
-  if (Date.now() > Number(payload.exp)) return { valid: false, reason: 'expired', expired: true, payload };
-  return { valid: true, payload };
-}
-
 function computeAdminQaCode() {
   const explicit = String(process.env.ADMIN_QA_CODE || '').trim();
   if (explicit.length >= 8) return explicit;
@@ -306,8 +266,6 @@ module.exports = {
   deriveEventPassKey,
   signOrderInvoice,
   verifyOrderInvoice,
-  signCloudAccToken,
-  verifyCloudAccToken,
   computeExportSeal,
   computeAdminQaCode,
   verifyAdminQaCode,

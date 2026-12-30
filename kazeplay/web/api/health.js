@@ -145,31 +145,31 @@ module.exports = async (req, res) => {
     }
   }
 
+  const isMaintenance = Boolean(backend && !backendConnected);
   const overallStatus = backendConnected
     ? 'online'
-    : (cryptoReady && telegramReady ? 'degraded' : 'limited');
+    : (isMaintenance ? 'maintenance' : (cryptoReady && telegramReady ? 'online' : 'maintenance'));
 
   const headline = overallStatus === 'online'
     ? 'Seluruh sistem KAZEPLAY (Web Studio, Kriptografi & Server Broadcast 8 Kanal) beroperasi normal.'
-    : (overallStatus === 'degraded'
-      ? 'Gangguan koneksi sementara ke Server Broadcast Utama — Studio Editor, 42+ Katalog, 9 Otomatisasi Pro & Checkout E-Wallet tetap aktif normal di Cloud; pengiriman otomatis 8 kanal sedang menunggu pemulihan server.'
-      : 'Sebagian layanan server sedang dalam pemeliharaan sementara. Hubungi kazeplayid@gmail.com bila butuh bantuan cepat.');
+    : 'Server pembayaran & broadcast KAZEPLAY sedang mengalami gangguan / maintenance sementara. Anda tetap bisa melihat 42 katalog, mencoba Studio Editor & memakai Tools Gratis — namun transaksi & pasang iklan ditutup sejenak sampai server kembali normal.';
 
   return res.status(200).json({
     ok: true,
     status: overallStatus,
+    maintenance: overallStatus === 'maintenance',
     cloud_web: 'online',
     backend_configured: Boolean(backend),
     backend_connected: backendConnected,
     backend_latency_ms: backendLatencyMs,
     backend_reason: backendConnected ? '' : backendReason,
-    telegram_acc_ready: telegramReady,
+    telegram_acc_ready: telegramReady && !isMaintenance,
     crypto_license_ready: cryptoReady,
     capabilities: {
       studio_editor: true,
       catalog_42: true,
       pro_tools_9: true,
-      checkout_and_telegram_acc: telegramReady && cryptoReady,
+      checkout_and_telegram_acc: !isMaintenance && telegramReady && cryptoReady,
       auto_broadcast_8ch: backendConnected,
     },
     message: headline,
