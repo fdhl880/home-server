@@ -30,7 +30,18 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------
 _orig_getaddrinfo = socket.getaddrinfo
 _dns_cache = {}
+_dns_lock = threading.Lock()
 _DNS_TTL_SEC = 600
+_POISON_IP_PREFIXES = ("202.3.", "36.86.", "114.127.", "127.", "0.")
+_REAL_REQUESTS_GET = requests.get
+_PUBLIC_SESSION = requests.Session()
+try:
+    from requests.adapters import HTTPAdapter as _MD_HTTPAdapter
+    _md_adapter = _MD_HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0)
+    _PUBLIC_SESSION.mount("https://", _md_adapter)
+    _PUBLIC_SESSION.mount("http://", _md_adapter)
+except Exception:
+    pass
 
 _BINANCE_STATIC_IPS = {
     "fapi.binance.com": "65.8.76.49",
@@ -89,7 +100,21 @@ def _public_get(url: str, timeout=8.0, headers: dict = None):
     kw = {"timeout": timeout, "verify": True}
     if headers:
         kw["headers"] = headers
-    resp = requests.get(url, **kw)
+    use_pool = (requests.get is _REAL_REQUESTS_GET)
+    try:
+        resp = _PUBLIC_SESSION.get(url, **kw) if use_pool else requests.get(url, **kw)
+    except requests.exceptions.ConnectionError:
+        if not use_pool:
+            raise
+        # Auto-heal transient Termux/ISP NewConnectionError: evict cached DNS for host and retry once on fresh socket
+        try:
+            _host = str(url).replace("https://", "").replace("http://", "").split("/")[0].lower()
+            with _dns_lock:
+                _dns_cache.pop(_host, None)
+        except Exception:
+            pass
+        time.sleep(0.3)
+        resp = _PUBLIC_SESSION.get(url, **kw)
     status = int(getattr(resp, "status_code", 0) or 0)
     resp_headers = getattr(resp, "headers", None)
 
@@ -117,28 +142,33 @@ def _public_get(url: str, timeout=8.0, headers: dict = None):
 
 def _resolve_doh(domain: str):
     now = time.time()
-    cached = _dns_cache.get(domain)
-    if cached and cached[1] > now:
-        return cached[0]
+    with _dns_lock:
+        cached = _dns_cache.get(domain)
+        if cached and cached[1] > now:
+            return cached[0]
     for doh_url in [
         f"https://1.1.1.1/dns-query?name={domain}&type=A",
+        f"https://1.0.0.1/dns-query?name={domain}&type=A",
+        f"https://8.8.8.8/resolve?name={domain}&type=A",
         f"https://dns.google/resolve?name={domain}&type=A",
     ]:
         try:
-            r = requests.get(doh_url, headers={"accept": "application/dns-json"}, timeout=2.0, verify=True)
+            r = requests.get(doh_url, headers={"accept": "application/dns-json"}, timeout=2.5, verify=True)
             data = r.json()
             ips = [ans["data"] for ans in data.get("Answer", []) if ans.get("type") == 1]
-            if ips:
-                ip = ips[0]
-                if not ip.startswith("202.3.") and not ip.startswith("36."):
-                    _dns_cache[domain] = (ip, now + _DNS_TTL_SEC)
-                    return ip
+            for ip in ips:
+                ip_s = str(ip or "").strip()
+                if ip_s and not ip_s.startswith(_POISON_IP_PREFIXES):
+                    with _dns_lock:
+                        _dns_cache[domain] = (ip_s, now + _DNS_TTL_SEC)
+                    return ip_s
         except Exception as exc:
             logger.debug("DoH lookup failed for %s via %s: %s", domain, doh_url, exc)
             continue
     fallback_ip = _BINANCE_STATIC_IPS.get(domain)
     if fallback_ip:
-        _dns_cache[domain] = (fallback_ip, now + _DNS_TTL_SEC)
+        with _dns_lock:
+            _dns_cache[domain] = (fallback_ip, now + _DNS_TTL_SEC)
         return fallback_ip
     # M14 Fix: Never cache REST static IP (65.8.76.49) for WS/testnet domains
     return None
@@ -147,7 +177,7 @@ def _custom_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
     if isinstance(host, str) and ("binance" in host.lower()):
         ip = _resolve_doh(host)
         if ip:
-            return _orig_getaddrinfo(ip, port, family, type, proto, flags)
+            return _orig_getaddrinfo(ip, port, socket.AF_INET, type, proto, flags)
     return _orig_getaddrinfo(host, port, family, type, proto, flags)
 
 socket.getaddrinfo = _custom_getaddrinfo

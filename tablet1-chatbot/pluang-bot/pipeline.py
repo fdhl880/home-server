@@ -18,6 +18,7 @@ import logging
 import math
 import re
 import time
+import threading
 import requests
 import socket
 from datetime import datetime, timezone
@@ -38,7 +39,9 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 _orig_getaddrinfo = socket.getaddrinfo
 _UNIVERSAL_DNS_CACHE = {}
+_UNIVERSAL_DNS_LOCK = threading.Lock()
 _DNS_TTL_SEC = 300.0
+_POISON_IP_PREFIXES = ("202.3.", "36.86.", "114.127.", "127.", "0.")
 
 _STATIC_EDGE_IPS = {
     "fapi.binance.com": "65.8.76.49",
@@ -51,38 +54,43 @@ _STATIC_EDGE_IPS = {
 
 def _resolve_doh(domain: str):
     now = time.time()
-    cached = _UNIVERSAL_DNS_CACHE.get(domain)
-    if cached and (now - cached["ts"] < _DNS_TTL_SEC):
-        return cached["ip"]
+    with _UNIVERSAL_DNS_LOCK:
+        cached = _UNIVERSAL_DNS_CACHE.get(domain)
+        if cached and (now - cached["ts"] < _DNS_TTL_SEC):
+            return cached["ip"]
     for doh_url in [
         f"https://1.1.1.1/dns-query?name={domain}&type=A",
-        f"https://dns.google/resolve?name={domain}&type=A"
+        f"https://1.0.0.1/dns-query?name={domain}&type=A",
+        f"https://8.8.8.8/resolve?name={domain}&type=A",
+        f"https://dns.google/resolve?name={domain}&type=A",
     ]:
         try:
-            r = requests.get(doh_url, headers={"accept": "application/dns-json"}, timeout=2.0)
+            r = requests.get(doh_url, headers={"accept": "application/dns-json"}, timeout=2.5)
             data = r.json()
             ips = [ans["data"] for ans in data.get("Answer", []) if ans.get("type") == 1]
-            if ips:
-                ip = ips[0]
-                if not ip.startswith("202.3.") and not ip.startswith("36."):
-                    _UNIVERSAL_DNS_CACHE[domain] = {"ip": ip, "ts": now}
-                    return ip
+            for ip in ips:
+                ip_s = str(ip or "").strip()
+                if ip_s and not ip_s.startswith(_POISON_IP_PREFIXES):
+                    with _UNIVERSAL_DNS_LOCK:
+                        _UNIVERSAL_DNS_CACHE[domain] = {"ip": ip_s, "ts": now}
+                    return ip_s
         except Exception:
             continue
     fallback_ip = _STATIC_EDGE_IPS.get(domain)
     if fallback_ip:
-        _UNIVERSAL_DNS_CACHE[domain] = {"ip": fallback_ip, "ts": now}
+        with _UNIVERSAL_DNS_LOCK:
+            _UNIVERSAL_DNS_CACHE[domain] = {"ip": fallback_ip, "ts": now}
         return fallback_ip
     return cached["ip"] if cached else None
 
 def _custom_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
     if isinstance(host, str) and any(
         kw in host.lower()
-        for kw in ["binance", "groq", "openrouter", "telegram", "bybit", "okx", "coinbase", "hyperliquid", "deribit"]
+        for kw in ["binance", "groq", "openrouter", "telegram", "bybit", "okx", "coinbase", "hyperliquid", "deribit", "googleapis.com"]
     ):
         ip = _resolve_doh(host)
         if ip:
-            return _orig_getaddrinfo(ip, port, family, type, proto, flags)
+            return _orig_getaddrinfo(ip, port, socket.AF_INET, type, proto, flags)
     return _orig_getaddrinfo(host, port, family, type, proto, flags)
 
 socket.getaddrinfo = _custom_getaddrinfo

@@ -255,12 +255,44 @@ _TG_WORKER_STARTED = False
 _TG_WORKER_LOCK = threading.Lock()
 
 
+_TG_SESSION = requests.Session()
+try:
+    from requests.adapters import HTTPAdapter as _AT_HTTPAdapter
+    _at_adp = _AT_HTTPAdapter(pool_connections=16, pool_maxsize=16, max_retries=0)
+    _TG_SESSION.mount("https://", _at_adp)
+    _TG_SESSION.mount("http://", _at_adp)
+except Exception:
+    pass
+_REAL_AT_REQUESTS_GET = requests.get
+
+
+def _at_pooled_get(url, **kwargs):
+    if requests.get is _REAL_AT_REQUESTS_GET:
+        try:
+            return _TG_SESSION.get(url, **kwargs)
+        except requests.exceptions.ConnectionError:
+            time.sleep(0.25)
+            return _TG_SESSION.get(url, **kwargs)
+    return requests.get(url, **kwargs)
+
+
 def _telegram_sender_loop():
     while True:
         item = _TG_QUEUE.get()
         try:
             url, payload = item
-            requests.post(url, json=payload, timeout=8)
+            last_exc = None
+            for attempt in range(3):
+                try:
+                    _TG_SESSION.post(url, json=payload, timeout=10)
+                    last_exc = None
+                    break
+                except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+                    last_exc = exc
+                    if attempt < 2:
+                        time.sleep(0.8 * (attempt + 1))
+            if last_exc is not None:
+                print(f"[TELEGRAM ASYNC ERROR] {last_exc}", flush=True)
         except Exception as e:
             print(f"[TELEGRAM ASYNC ERROR] {e}", flush=True)
         finally:
@@ -3364,7 +3396,7 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
         try:
             book = bn_client.get_order_book(pair, limit=50) if bn_client and hasattr(bn_client, "get_order_book") else {}
             if not book:
-                r_bk = requests.get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=50", timeout=2.5, verify=True)
+                r_bk = _at_pooled_get(f"https://fapi.binance.com/fapi/v1/depth?symbol={pair}&limit=50", timeout=2.5, verify=True)
                 if r_bk.status_code == 200:
                     book = r_bk.json()
                 elif r_bk.status_code in (418, 429):
@@ -3382,7 +3414,7 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
 
     if not ws_used_trades:
         try:
-            r_ag = requests.get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit=500", timeout=2.5, verify=True)
+            r_ag = _at_pooled_get(f"https://fapi.binance.com/fapi/v1/aggTrades?symbol={pair}&limit=500", timeout=2.5, verify=True)
             if r_ag.status_code == 200:
                 trades = r_ag.json() or []
                 buy_v, sell_v = 0.0, 0.0
@@ -3407,7 +3439,7 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
             logger.debug("Microstate aggTrades error for %s: %s", pair, exc)
 
     try:
-        r_pi = requests.get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}", timeout=2.0, verify=True)
+        r_pi = _at_pooled_get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={pair}", timeout=2.0, verify=True)
         if r_pi.status_code == 200:
             pi = r_pi.json() or {}
             m_p = float(pi.get("markPrice") or 0.0)
@@ -3425,7 +3457,7 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
     kl_15 = []
     px_delta_15 = 0.0
     try:
-        r_kl = requests.get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=48", timeout=2.5, verify=True)
+        r_kl = _at_pooled_get(f"https://fapi.binance.com/fapi/v1/klines?symbol={pair}&interval=15m&limit=48", timeout=2.5, verify=True)
         if r_kl.status_code == 200:
             kl_15 = r_kl.json() or []
             cl = [float(x[4]) for x in kl_15 if len(x) > 4]
@@ -3467,7 +3499,7 @@ def _fetch_live_micro_state(pair: str, bn_client=None) -> dict:
 
     # Real Open Interest 4-Quadrant Classifier (Q1_NEW_LONGS / Q2_SHORT_COVERING / Q3_NEW_SHORTS / Q4_LONG_LIQ_FLUSH)
     try:
-        r_oi = requests.get(
+        r_oi = _at_pooled_get(
             f"https://fapi.binance.com/futures/data/openInterestHist?symbol={pair}&period=15m&limit=6",
             timeout=2.0,
             verify=True,

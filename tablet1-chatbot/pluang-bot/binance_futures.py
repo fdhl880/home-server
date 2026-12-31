@@ -24,6 +24,7 @@ import logging
 import threading
 import requests
 import socket
+from requests.adapters import HTTPAdapter
 from contextlib import contextmanager
 from urllib.parse import urlencode
 from datetime import datetime, timezone
@@ -54,6 +55,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # ---------------------------------------------------------
 _orig_getaddrinfo = socket.getaddrinfo
 _dns_cache = {}  # domain -> (ip, expire_ts)
+_dns_lock = threading.Lock()
 _DNS_TTL_SEC = 600
 
 _BINANCE_STATIC_IPS = {
@@ -64,32 +66,39 @@ _BINANCE_STATIC_IPS = {
     "api.binance.com": "65.8.76.49",
 }
 
+_POISON_IP_PREFIXES = ("202.3.", "36.86.", "114.127.", "127.", "0.")
+
 
 def _resolve_doh(domain: str):
     now = time.time()
-    cached = _dns_cache.get(domain)
-    if cached and cached[1] > now:
-        return cached[0]
+    with _dns_lock:
+        cached = _dns_cache.get(domain)
+        if cached and cached[1] > now:
+            return cached[0]
     for doh_url in [
         f"https://1.1.1.1/dns-query?name={domain}&type=A",
+        f"https://1.0.0.1/dns-query?name={domain}&type=A",
+        f"https://8.8.8.8/resolve?name={domain}&type=A",
         f"https://dns.google/resolve?name={domain}&type=A",
     ]:
         try:
-            r = requests.get(doh_url, headers={"accept": "application/dns-json"}, timeout=2.0)
+            r = requests.get(doh_url, headers={"accept": "application/dns-json"}, timeout=2.5)
             data = r.json()
             ips = [ans["data"] for ans in data.get("Answer", []) if ans.get("type") == 1]
-            if ips:
-                ip = ips[0]
+            for ip in ips:
+                ip_s = str(ip or "").strip()
                 # Filter out poisoned Indonesian ISP block page IPs (e.g. Telkom 202.3.x.x)
-                if not ip.startswith("202.3.") and not ip.startswith("36."):
-                    _dns_cache[domain] = (ip, now + _DNS_TTL_SEC)
-                    return ip
+                if ip_s and not ip_s.startswith(_POISON_IP_PREFIXES):
+                    with _dns_lock:
+                        _dns_cache[domain] = (ip_s, now + _DNS_TTL_SEC)
+                    return ip_s
         except Exception as exc:
             logger.debug("DoH lookup failed for %s via %s: %s", domain, doh_url, exc)
             continue
     fallback_ip = _BINANCE_STATIC_IPS.get(domain)
     if fallback_ip:
-        _dns_cache[domain] = (fallback_ip, now + _DNS_TTL_SEC)
+        with _dns_lock:
+            _dns_cache[domain] = (fallback_ip, now + _DNS_TTL_SEC)
         return fallback_ip
     # M14 Fix: Never cache REST static IP (65.8.76.49) for WS/testnet domains (fstream/stream/testnet).
     return None
@@ -99,7 +108,7 @@ def _custom_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
     if isinstance(host, str) and ("binance" in host.lower()):
         ip = _resolve_doh(host)
         if ip:
-            return _orig_getaddrinfo(ip, port, family, type, proto, flags)
+            return _orig_getaddrinfo(ip, port, socket.AF_INET, type, proto, flags)
     return _orig_getaddrinfo(host, port, family, type, proto, flags)
 
 
@@ -168,6 +177,9 @@ class BinanceFuturesClient:
         self._alert_callback = None
 
         self.session = requests.Session()
+        _pool_adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0)
+        self.session.mount("https://", _pool_adapter)
+        self.session.mount("http://", _pool_adapter)
         self.session.verify = self.verify_ssl
         if not self.verify_ssl:
             import urllib3
