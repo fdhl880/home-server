@@ -8282,7 +8282,7 @@ def _run_periodic_residual_momentum(
 
 
 def _ensure_numpy_available() -> bool:
-    """Self-heal missing numpy on Termux (pkg install python-numpy) or pip before first scan."""
+    """Self-heal missing numpy on Termux (auto-fix broken mirror -> prebuilt python-numpy) or pip wheel."""
     try:
         import numpy  # noqa: F401
         return True
@@ -8291,23 +8291,53 @@ def _ensure_numpy_available() -> bool:
     import importlib
     import shutil
     import subprocess
-    print("[BOOT] ⚠️ NumPy belum terinstall — mencoba auto-install...", flush=True)
-    cmds = []
-    if shutil.which("pkg") and "com.termux" in os.environ.get("PREFIX", ""):
-        cmds.append(["pkg", "install", "-y", "python-numpy"])
-        cmds.append(["pkg", "reinstall", "-y", "python-numpy"])
-    cmds.append([sys.executable, "-m", "pip", "install", "--prefer-binary", "-q", "numpy"])
-    for cmd in cmds:
-        try:
-            subprocess.run(cmd, check=False, timeout=180)
-            importlib.invalidate_caches()
-            import numpy  # noqa: F401
-            print(f"[BOOT] ✅ NumPy {numpy.__version__} berhasil diinstall otomatis!", flush=True)
-            return True
-        except Exception:
-            continue
-    print("[BOOT] ❌ Auto-install NumPy gagal. Jalankan manual: pkg install -y python-numpy", flush=True)
-    return False
+    print("[BOOT] ⚠️ NumPy belum terinstall — mencoba auto-install prebuilt...", flush=True)
+    prefix = os.environ.get("PREFIX", "")
+    if "com.termux" in prefix and shutil.which("apt-get"):
+        sources_list = os.path.join(prefix, "etc", "apt", "sources.list")
+        chosen_dir = os.path.join(prefix, "etc", "termux", "chosen_mirrors")
+        env_apt = dict(os.environ)
+        env_apt["DEBIAN_FRONTEND"] = "noninteractive"
+        for mirror in (
+            "https://packages-cf.termux.dev/apt/termux-main",
+            "https://grimler.se/termux/termux-main",
+            "https://packages.termux.dev/apt/termux-main",
+        ):
+            try:
+                with open(sources_list, "w", encoding="utf-8") as sf:
+                    sf.write(f"deb {mirror} stable main\n")
+                shutil.rmtree(chosen_dir, ignore_errors=True)
+                upd = subprocess.run(["apt-get", "-o", "Acquire::ForceIPv4=true", "update", "-y"], env=env_apt, check=False, timeout=90)
+                if upd.returncode != 0:
+                    continue
+                subprocess.run(
+                    [
+                        "apt-get", "-o", "Acquire::ForceIPv4=true", "install", "-y",
+                        "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+                        "python", "libopenblas", "python-numpy",
+                    ],
+                    env=env_apt,
+                    check=False,
+                    timeout=180,
+                )
+                importlib.invalidate_caches()
+                import numpy  # noqa: F401
+                print(f"[BOOT] ✅ NumPy {numpy.__version__} berhasil diinstall otomatis via {mirror}!", flush=True)
+                return True
+            except Exception:
+                continue
+        print("[BOOT] ❌ Gagal auto-install python-numpy dari mirror Termux (cek koneksi internet).", flush=True)
+        return False
+
+    try:
+        subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "-q", "numpy"], check=False, timeout=120)
+        importlib.invalidate_caches()
+        import numpy  # noqa: F401
+        print(f"[BOOT] ✅ NumPy {numpy.__version__} berhasil diinstall otomatis!", flush=True)
+        return True
+    except Exception:
+        print("[BOOT] ❌ Auto-install NumPy gagal.", flush=True)
+        return False
 
 
 def start_loop():

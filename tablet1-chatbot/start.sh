@@ -37,7 +37,7 @@ if [ ! -d "node_modules/web-push" ]; then
     npm install web-push --no-audit --no-fund --silent >/dev/null 2>&1 || true
 fi
 
-# 2. Check Python, guarantee NumPy (prebuilt Termux pkg first!), & install pure-Python deps separately
+# 2. Check Python, auto-fix broken Termux mirror (e.g. librehat 404 on 32-bit arm), & install prebuilt python-numpy
 PY_BIN="python3"
 if ! command -v python3 &> /dev/null; then
     PY_BIN="python"
@@ -45,21 +45,29 @@ fi
 
 if ! $PY_BIN -c "import numpy" >/dev/null 2>&1; then
     echo "[*] NumPy belum terinstall di $PY_BIN — menginstall otomatis..."
-    if command -v pkg &> /dev/null; then
-        pkg update -y -q >/dev/null 2>&1 || true
-        pkg install -y python-numpy || pkg reinstall -y python-numpy || true
-    fi
-    if ! $PY_BIN -c "import numpy" >/dev/null 2>&1; then
-        $PY_BIN -m pip install --prefer-binary numpy --quiet || true
+    if [ -n "$PREFIX" ] && [ -d "$PREFIX/etc/apt" ] && command -v apt-get &> /dev/null; then
+        # Switch broken/404 mirror (like termux.librehat.com on binary-arm) directly to official Cloudflare Termux CDN
+        for _mirror in "https://packages-cf.termux.dev/apt/termux-main" "https://grimler.se/termux/termux-main" "https://packages.termux.dev/apt/termux-main"; do
+            echo "[*] Menyetel mirror Termux stabil: $_mirror"
+            printf "deb %s stable main\n" "$_mirror" > "$PREFIX/etc/apt/sources.list"
+            rm -rf "$PREFIX/etc/termux/chosen_mirrors" 2>/dev/null || true
+            if apt-get -o Acquire::ForceIPv4=true update -y; then
+                DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true install -y \
+                    -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" \
+                    python libopenblas python-numpy && break || true
+            fi
+        done
+    else
+        $PY_BIN -m pip install --only-binary=:all: numpy --quiet || $PY_BIN -m pip install --prefer-binary numpy --quiet || true
     fi
 fi
 if $PY_BIN -c "import numpy" >/dev/null 2>&1; then
     echo "[OK] NumPy $($PY_BIN -c 'import numpy; print(numpy.__version__)' 2>/dev/null) siap."
 else
-    echo "[!] Peringatan: NumPy belum terdeteksi — pastikan tidak menjalankan venv tanpa --system-site-packages."
+    echo "[!] Peringatan: NumPy belum terdeteksi — cek koneksi internet lalu jalankan ulang bash start.sh."
 fi
 
-# Install pure-Python packages separately so a binary wheel error never aborts them
+# Install pure-Python packages separately (never invoke pip on numpy on Termux ARM!)
 $PY_BIN -m pip install flask flask-cors requests python-dotenv urllib3 websocket-client websockets --quiet || true
 
 # 3. Initialize results directory and active positions if missing

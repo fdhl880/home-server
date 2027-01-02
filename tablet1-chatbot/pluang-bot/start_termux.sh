@@ -166,9 +166,20 @@ for pkg_name in python python-numpy openssl libffi tmux termux-api git util-linu
 done
 
 if ! python3 -c "import numpy" >/dev/null 2>&1; then
-    echo "     [!] NumPy belum terbaca oleh python3 — menginstall ulang python-numpy..."
-    pkg update -y -q >/dev/null 2>&1 || true
-    pkg install -y python-numpy || pkg reinstall -y python-numpy || python3 -m pip install --prefer-binary numpy || true
+    echo "     [!] NumPy belum terbaca oleh python3 — auto-switch mirror Termux & install prebuilt python-numpy..."
+    if [ -n "$PREFIX" ] && [ -d "$PREFIX/etc/apt" ] && command -v apt-get &> /dev/null; then
+        for _mirror in "https://packages-cf.termux.dev/apt/termux-main" "https://grimler.se/termux/termux-main" "https://packages.termux.dev/apt/termux-main"; do
+            printf "deb %s stable main\n" "$_mirror" > "$PREFIX/etc/apt/sources.list"
+            rm -rf "$PREFIX/etc/termux/chosen_mirrors" 2>/dev/null || true
+            if apt-get -o Acquire::ForceIPv4=true update -y; then
+                DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true install -y \
+                    -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" \
+                    python libopenblas python-numpy && break || true
+            fi
+        done
+    else
+        python3 -m pip install --only-binary=:all: numpy --quiet || true
+    fi
 fi
 
 python3 -m ensurepip --quiet 2>/dev/null || true
