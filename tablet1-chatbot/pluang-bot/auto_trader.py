@@ -8281,6 +8281,35 @@ def _run_periodic_residual_momentum(
         return None
 
 
+def _ensure_numpy_available() -> bool:
+    """Self-heal missing numpy on Termux (pkg install python-numpy) or pip before first scan."""
+    try:
+        import numpy  # noqa: F401
+        return True
+    except ImportError:
+        pass
+    import importlib
+    import shutil
+    import subprocess
+    print("[BOOT] ⚠️ NumPy belum terinstall — mencoba auto-install...", flush=True)
+    cmds = []
+    if shutil.which("pkg") and "com.termux" in os.environ.get("PREFIX", ""):
+        cmds.append(["pkg", "install", "-y", "python-numpy"])
+        cmds.append(["pkg", "reinstall", "-y", "python-numpy"])
+    cmds.append([sys.executable, "-m", "pip", "install", "--prefer-binary", "-q", "numpy"])
+    for cmd in cmds:
+        try:
+            subprocess.run(cmd, check=False, timeout=180)
+            importlib.invalidate_caches()
+            import numpy  # noqa: F401
+            print(f"[BOOT] ✅ NumPy {numpy.__version__} berhasil diinstall otomatis!", flush=True)
+            return True
+        except Exception:
+            continue
+    print("[BOOT] ❌ Auto-install NumPy gagal. Jalankan manual: pkg install -y python-numpy", flush=True)
+    return False
+
+
 def start_loop():
     """
     Main loop with two-tier scanning:
@@ -8288,6 +8317,7 @@ def start_loop():
     2. Full AI Pipeline every 5 minutes (top 50 coins)
     3. Binance Futures execution on APPROVED signals
     """
+    _ensure_numpy_available()
     # Single-instance OS process lock (prevents duplicate auto_trader.py daemons fighting over Binance orders!)
     _proc_lock_handle = None
     try:

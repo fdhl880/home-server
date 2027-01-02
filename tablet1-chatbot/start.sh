@@ -37,17 +37,30 @@ if [ ! -d "node_modules/web-push" ]; then
     npm install web-push --no-audit --no-fund --silent >/dev/null 2>&1 || true
 fi
 
-# 2. Check Python & install requirements if pip available
+# 2. Check Python, guarantee NumPy (prebuilt Termux pkg first!), & install pure-Python deps separately
 PY_BIN="python3"
 if ! command -v python3 &> /dev/null; then
     PY_BIN="python"
 fi
 
-if command -v pip3 &> /dev/null; then
-    pip3 install requests python-dotenv numpy urllib3 websocket-client websockets --quiet || true
-elif command -v pip &> /dev/null; then
-    pip install requests python-dotenv numpy urllib3 websocket-client websockets --quiet || true
+if ! $PY_BIN -c "import numpy" >/dev/null 2>&1; then
+    echo "[*] NumPy belum terinstall di $PY_BIN — menginstall otomatis..."
+    if command -v pkg &> /dev/null; then
+        pkg update -y -q >/dev/null 2>&1 || true
+        pkg install -y python-numpy || pkg reinstall -y python-numpy || true
+    fi
+    if ! $PY_BIN -c "import numpy" >/dev/null 2>&1; then
+        $PY_BIN -m pip install --prefer-binary numpy --quiet || true
+    fi
 fi
+if $PY_BIN -c "import numpy" >/dev/null 2>&1; then
+    echo "[OK] NumPy $($PY_BIN -c 'import numpy; print(numpy.__version__)' 2>/dev/null) siap."
+else
+    echo "[!] Peringatan: NumPy belum terdeteksi — pastikan tidak menjalankan venv tanpa --system-site-packages."
+fi
+
+# Install pure-Python packages separately so a binary wheel error never aborts them
+$PY_BIN -m pip install flask flask-cors requests python-dotenv urllib3 websocket-client websockets --quiet || true
 
 # 3. Initialize results directory and active positions if missing
 mkdir -p pluang-bot/results

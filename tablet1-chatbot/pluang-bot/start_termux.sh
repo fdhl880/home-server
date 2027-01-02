@@ -161,12 +161,18 @@ fi
 for pkg_name in python python-numpy openssl libffi tmux termux-api git util-linux; do
     if ! pkg list-installed 2>/dev/null | grep -q "^${pkg_name}"; then
         echo "     Installing $pkg_name..."
-        pkg install -y "$pkg_name" 2>/dev/null || true
+        pkg install -y "$pkg_name" || true
     fi
 done
 
+if ! python3 -c "import numpy" >/dev/null 2>&1; then
+    echo "     [!] NumPy belum terbaca oleh python3 — menginstall ulang python-numpy..."
+    pkg update -y -q >/dev/null 2>&1 || true
+    pkg install -y python-numpy || pkg reinstall -y python-numpy || python3 -m pip install --prefer-binary numpy || true
+fi
+
 python3 -m ensurepip --quiet 2>/dev/null || true
-echo "     [OK] Python: $(python3 --version 2>&1)"
+echo "     [OK] Python: $(python3 --version 2>&1) | NumPy: $(python3 -c 'import numpy; print(numpy.__version__)' 2>/dev/null || echo MISSING)"
 
 # ─────────────────────────────────────────────────────────────
 # STEP 2: Install Python Dependencies
